@@ -233,6 +233,16 @@ so the **last definition wins**. Search for the function name and check for late
   (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
   🔥 next to rep. Tools' positions come from the layout (`crTools`).
 
+### Bug pass (after the crime systems)
+- STASH / PUT BACK button (`#hold2`) was hidden underneath the USE button — now placed just above it every frame
+  from USE's position. Hidden while carrying a body (USE already drops / dumps). Keys: **Q** = stash / put back / drop,
+  **Esc** = leave the cameras.
+- `crInit` self-repairs saves where the carried-body flag and `S.hold` disagree (drops the body at your feet).
+- Cameras close automatically when the night ends (so the night card isn't hidden behind the feed).
+- Body over the shoulder is smaller and hugs the left edge (no longer covers the joystick).
+- Not a bug (original game): the top HUD auto-hides after 3.5 s and flashes back when money / rep / day change.
+- Randomised stress test (6+ seeds × 140 mixed actions incl. save/reload): no errors, no negative stock, no NaN.
+
 ### Inside look v2 (shop interior, first person) — module "INSIDE LOOK" at the end of the HTML, tuning in `ILOOK`
 - `drawFP` now ray-casts every column first, writing wall texels (`wallTI`) into a buffer that `iFloor` already filled
   with a per-pixel ceiling (painted pressed-tin tiles + beams every 3 tiles) and floor (worn varnished planks along x,

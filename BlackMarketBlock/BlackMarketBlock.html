@@ -2777,7 +2777,10 @@ const CRIME={
  jailDays:3,rentPerDay:25,bribeMin:150,bribeFrac:.3,bribeChance:.55,
  mopStep:.34,reach:1.5,carrySpeed:.6
 };
-function crInit(){if(S.shells==null)S.shells=CRIME.shellStart;if(!S.bodies)S.bodies=[];if(!S.blood)S.blood=[];if(S.hot==null)S.hot=0;if(S.cops==null)S.cops=0;if(S.hold===undefined)S.hold=null}
+function crInit(){if(S.shells==null)S.shells=CRIME.shellStart;if(!S.bodies)S.bodies=[];if(!S.blood)S.blood=[];if(S.hot==null)S.hot=0;if(S.cops==null)S.cops=0;if(S.hold===undefined)S.hold=null;
+ /* self-repair: exactly one carried body iff holding 'body' (old/odd saves can't leave a body floating in your arms) */
+ const cb=S.bodies.filter(b=>b.carried);if(cb.length&&(S.hold!=='body'||cb.length>1)){const P=view==='out'?OP:Pl;cb.slice(S.hold==='body'?1:0).forEach(b=>{b.carried=false;b.x=P.x;b.y=P.y;b.loc=view==='out'?'out':'in'})}
+ if(S.hold==='body'&&!S.bodies.some(b=>b.carried))S.hold=null}
 crInit();
 const crIn=c=>c.x>0&&c.x<12&&c.y>0&&c.y<10;
 const crNm=c=>c.tk?(c.dn||c.nm):'The stranger';
@@ -2849,8 +2852,9 @@ function crOutT(){crInit();if(outTarget())return {k:'door',lbl:'ENTER',t:'Enter 
  return null}
 /* second button: put things back / drop the body */
 function crHold2(){if(S.hold==='body')return crDrop(view==='out'?'out':'in');if(S.hold==='gun')toast('Shotgun back under the counter.');S.hold=null}
-setInterval(()=>{const b=document.getElementById('hold2');if(!b)return;const on=!!S.hold&&(view==='fp'||view==='out')&&!(typeof CAM!=='undefined'&&CAM.on);b.style.display=on?'block':'none';if(on)b.textContent={gun:'STASH',mop:'PUT BACK',bag:'PUT BACK',body:'DROP'}[S.hold]},150);
+setInterval(()=>{const b=document.getElementById('hold2');if(!b)return;const on=!!S.hold&&S.hold!=='body'&&(view==='fp'||view==='out')&&!(typeof CAM!=='undefined'&&CAM.on);/* carrying a body: the main button already drops / dumps */b.style.display=on?'block':'none';if(on){b.textContent={gun:'STASH',mop:'PUT BACK',bag:'PUT BACK',body:'DROP'}[S.hold];/* sit just above the USE button */const u=$('#use').getBoundingClientRect();if(u.width){b.style.bottom=(innerHeight-u.top+10)+'px';b.style.right=Math.max(6,innerWidth-u.right+(u.width-84)/2)+'px'}}},150);
 /* leaving the shop: shop tools stay inside; carrying the body is fine */
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k==='q'&&S.hold&&!(typeof ctrOn!=='undefined'&&ctrOn)&&!CAM.on)crHold2();if(k==='escape'&&CAM.on&&!$('#crm').classList.contains('show'))camClose()});/* Q: stash / put back / drop · Esc: leave the cameras */
 const _cr_go=go;go=function(v){crInit();if(v==='out'&&S.hold&&S.hold!=='body'){toast(S.hold==='gun'?'You stash the shotgun under the counter.':'You leave the '+(S.hold==='mop'?'mop':'body bag')+' behind the counter.');S.hold=null}return _cr_go(v)};
 const _cr_co=ctrOpen;ctrOpen=function(){crInit();if(S.hold==='body'){toast('Put the body down first.');return}S.hold=null;return _cr_co()};
 /* ---------- counter tools: CAMS, SHOTGUN, shells ---------- */
@@ -2919,7 +2923,7 @@ function crRes(k){const c=CRC.c,closeM=()=>{$('#crm').classList.remove('show')},
  else if(k==='gun'){c.held=1;c.heldT=CRIME.holdTime;camClose();ctrClose();S.hold='gun';toast(crNm(c)+' is frozen by the shelves. '+S.shells+' shells.')}
  save()}
 /* ---------- police: the day after a shooting ---------- */
-const _cr_cd=closeDay;closeDay=function(){_cr_cd();crInit();S.hot=Math.max(0,S.hot-CRIME.heatDecay);if(S.cops&&S.day>=S.cops){S.cops=0;crPoliceWhenFree()}};
+const _cr_cd=closeDay;closeDay=function(){if(CAM.on)camClose();_cr_cd();crInit();S.hot=Math.max(0,S.hot-CRIME.heatDecay);if(S.cops&&S.day>=S.cops){S.cops=0;crPoliceWhenFree()}};
 /* wait until the end-of-night card is dismissed before the cops walk in */
 function crPoliceWhenFree(){const d=document.getElementById('dayrec');if(d&&d.classList.contains('show'))return setTimeout(crPoliceWhenFree,400);setTimeout(crPolice,500)}
 function crPolice(){const bodies=S.bodies.length,blood=S.blood.some(p=>p.a>.2),bribe=Math.max(CRIME.bribeMin,Math.round(S.money*CRIME.bribeFrac/10)*10);let h='<h3>🚔 Morning visit</h3><p>Two cops lean on your counter, asking about gunshots on Pike Street.</p>';
@@ -2974,8 +2978,8 @@ function crHeld(tm){if(!S.hold||(typeof CAM!=='undefined'&&CAM.on))return;const 
  else if(S.hold==='mop'){const w=Math.sin((now-MOPT)*18)*Math.max(0,1-(now-MOPT)*2)*W*.05;c.strokeStyle='#8a6440';c.lineWidth=Math.max(6,W*.02);c.beginPath();c.moveTo(W*.95,H*1.02);c.lineTo(W*.55+w,H*.86);c.stroke();
   c.fillStyle='#a8a490';for(let i=0;i<14;i++){c.fillRect(W*.47+w+i*W*.012,H*.85,W*.009,H*.1+Math.sin(i*2.3)*H*.01)}c.fillStyle='#3a3020';c.fillRect(W*.46+w,H*.84,W*.18,H*.02)}
  else if(S.hold==='bag'){c.fillStyle='#15151a';c.beginPath();c.ellipse(W*.82,H*.97,W*.16,H*.08,-.3,0,7);c.fill();c.fillStyle='rgba(200,200,220,.25)';c.beginPath();c.ellipse(W*.78,H*.93,W*.06,H*.015,-.3,0,7);c.fill()}
- else if(S.hold==='body'){c.fillStyle='#101014';c.beginPath();c.moveTo(0,H*.62);c.bezierCurveTo(W*.25,H*.55,W*.45,H*.8,W*.4,H*1.02);c.lineTo(0,H*1.02);c.closePath();c.fill();c.strokeStyle='rgba(200,200,215,.45)';c.lineWidth=2;c.beginPath();c.moveTo(0,H*.68);c.bezierCurveTo(W*.2,H*.63,W*.36,H*.82,W*.33,H);c.stroke();
-  c.fillStyle='rgba(220,220,235,.18)';c.beginPath();c.ellipse(W*.14,H*.66,W*.07,H*.02,-.2,0,7);c.fill()}
+ else if(S.hold==='body'){/* bag slung over the left shoulder: hugs the left edge, clear of the joystick */const sw=Math.sin(now*4)*H*.006;c.fillStyle='#101014';c.beginPath();c.moveTo(0,H*.34+sw);c.bezierCurveTo(W*.2,H*.32+sw,W*.27,H*.48,W*.2,H*.66);c.bezierCurveTo(W*.14,H*.72,W*.05,H*.73,0,H*.72);c.closePath();c.fill();
+  c.strokeStyle='rgba(200,200,215,.45)';c.lineWidth=2;c.beginPath();c.moveTo(0,H*.4+sw);c.bezierCurveTo(W*.14,H*.38+sw,W*.21,H*.5,W*.16,H*.64);c.stroke();c.fillStyle='rgba(220,220,235,.18)';c.beginPath();c.ellipse(W*.08,H*.4+sw,W*.05,H*.012,-.2,0,7);c.fill()}
  if(S.hold==='gun'){c.setTransform(1,0,0,1,0,0);c.fillStyle='rgba(255,236,200,.8)';c.beginPath();c.arc(W/2,H/2,Math.max(2,H*.004),0,7);c.fill()}c.restore()}
 const _cr_dfp=drawFP;drawFP=function(tm){_cr_dfp(tm);crHeld(tm)};
 const _cr_dout=drawOut;drawOut=function(tm){_cr_dout(tm);crHeld(tm)};
