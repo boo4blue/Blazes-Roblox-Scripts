@@ -166,6 +166,22 @@ so the **last definition wins**. Search for the function name and check for late
 - Measured in first person with several unknown customers in view: 471 ms/frame → 25 ms/frame.
 - Don't reintroduce `ctx.filter` in per-frame drawing.
 
+### Outside: "the Block" city district (replaces the single street)
+- Map `MO` is 60×46 tiles, built in code (search `const MO=`), same scale as the shop interior. The shop
+  interior sits inside it: interior (x,y) = outside (x−SX0, y−SY0+10) with `SX0=24, SY0=22` (shop front row).
+  Tiles: `#` edge, `G` glass tower, `T` tenement, `P` garage, `C` old church, `W` warehouse, `K` pawn shop,
+  `R` rival stall, `B/S/O/D` our building / storefront / window / door, `:` alley, `.` street, `-` pier, `~` water,
+  `|` rail pillar, `c` car, `d` dumpster. Walkable = `WALK` ('.:-').
+- Heights in storeys: `BH()`. Facades: `wallC()` (lit/dark windows per storey, shopfronts, awnings, neon blades,
+  fire escapes on alley walls, church stained glass…). Skyline, rail deck + passing train (`TRN`), water/pier floor
+  painting, cars/dumpsters, street lamps (`OL`), 18 pedestrians (`ONP`, `onpNext`), minimap (`miniMap`).
+- **See into the shop:** `seeThrough()` — when a ray hits our window/door glass it continues into the real interior
+  grid (`cell()`) and draws walls/shelves/counter; Vex and customers inside are drawn as sprites clipped to the glass
+  (`CLIP`), using the interior depth in the z-buffer. Customers on Pike Street use the same 1:1 mapping.
+- Door: `outTarget()` (stand just south of the door, facing north). Stepping out puts you at the door.
+- Inside looking out (`WINFP`) now uses Pike Street's far side (interior y 14), real lamps and pedestrians.
+- Not done yet: the 2.5D overview still shows only the shop's own street.
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
