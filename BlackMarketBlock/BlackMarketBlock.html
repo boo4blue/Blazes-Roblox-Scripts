@@ -3337,6 +3337,8 @@ body.cine>*:not(#cv):not(#title):not(#cine):not(#comic):not(#tiset):not(#ticonf)
  letterbox + word-by-word subtitles, skippable, then you start on the street outside the shop.
  Voices: VOICE[i] = embedded ElevenLabs recording (data: URI) when present; otherwise the device's speech voice.
  Durations / word timings below come from the ElevenLabs recordings so subtitles match them. */
+/* older Safari / web views lack ctx.roundRect (used by the comic art) — fall back to a plain rect */
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 const LINES=[
  {s:'P',t:'Three months ago, I borrowed eight grand from the wrong man.',d:4.32,w:[.34,.56,1,1.68,1.96,2.32,2.56,3.04,3.2,3.36,3.8]},
  {s:'P',t:'Lost it in one night. Cards. Bad ones.',d:4.8,w:[.24,.6,.72,.96,1.2,2.24,3.92,4.24]},
@@ -3446,25 +3448,28 @@ const SHOTS={
 const GAP=.55;
 function ciStart(replay){TT.mode='cine';TT.replay=!!replay;TT.i=-1;TT.t0=performance.now()/1000;TT.next=TT.t0+.9;document.body.classList.add('cine');$('#cine').classList.add('show');$('#cifade').style.opacity=1;$('#cisub').innerHTML='';
  ciComic();$('#comic').classList.add('show');setTimeout(()=>$('#cifade').style.opacity=0,200);musStart()}
-function ciSpeak(i){const L=LINES[i];TT.lineT=performance.now()/1000;if(TT.audio){try{TT.audio.pause()}catch(e){}TT.audio=null}speechSynthesis&&speechSynthesis.cancel&&speechSynthesis.cancel();musDuck(true);
+function ciSpeak(i){const L=LINES[i];TT.lineT=performance.now()/1000;if(TT.audio){try{TT.audio.pause()}catch(e){}TT.audio=null}musDuck(true);
+ /* voice is best-effort: many in-app/Android web views have no speechSynthesis at all — never let that stop the cutscene */
+ try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+ try{
  if(VOICE[i]&&S.opt.snd!==0){const a=new Audio(VOICE[i]);a.volume=1;a.play().catch(()=>{});TT.audio=a}
- else if(window.speechSynthesis&&S.opt.snd!==0){const u=new SpeechSynthesisUtterance(L.t),vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=vs.find(v=>L.s==='V'?/male|daniel|fred|alex|george|guy/i.test(v.name):/uk|gb|arthur|oliver|male/i.test(v.name))||vs[0]||null;u.rate=L.s==='V'?.82:.95;u.pitch=L.s==='V'?.55:.85;speechSynthesis.speak(u)}
+ else if(window.speechSynthesis&&window.SpeechSynthesisUtterance&&S.opt.snd!==0){const u=new SpeechSynthesisUtterance(L.t),vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=vs.find(v=>L.s==='V'?/male|daniel|fred|alex|george|guy/i.test(v.name):/uk|gb|arthur|oliver|male/i.test(v.name))||vs[0]||null;u.rate=L.s==='V'?.82:.95;u.pitch=L.s==='V'?.55:.85;speechSynthesis.speak(u)}}catch(e){}
  setTimeout(()=>musDuck(false),L.d*1000+200)}
 function tiCine(tm){const now=performance.now()/1000;
  if(TT.i<LINES.length&&now>=TT.next){TT.i++;if(TT.i>=LINES.length){ciEnd();return}const i=TT.i;
   if(i===3){$('#comic').classList.remove('show');$('#cine').classList.add('lb')}
   if(i<3){const p=$('#comic').children[i];p&&p.classList.add('on');$('#cisub').innerHTML=''}else{const sp=LINES[i].s;$('#cisub').innerHTML='<b style="color:'+(sp==='V'?'#ffb24a':'#c8d8f0')+'">'+(sp==='V'?'VEX':'YOU')+'</b>';const sp2=document.createElement('div');ciWords(sp2,LINES[i]);$('#cisub').appendChild(sp2)}
-  ciSpeak(i);TT.next=now+LINES[i].d+GAP+(i===2?1:0)}
+  TT.next=now+LINES[i].d+GAP+(i===2?1:0);ciSpeak(i)}
  const i=TT.i;if(i<0)return;const L=LINES[i],lt=now-(TT.lineT||now),host=i<3?document.getElementById('ct'+i):$('#cisub');
  if(host){const sp=host.querySelectorAll('span');L.w.forEach((ws,k)=>{if(lt>=ws&&sp[k])sp[k].classList.add('on')})}
  if(i>=3){const sh=SHOTS[i];if(sh){const u=Math.min(1,lt/(L.d+GAP));tiStreet(tm,sh(u))}}
  if(i===LINES.length-1&&lt>L.d-.6)$('#cifade').style.opacity=1}
 function ciSkip(){if(TT.mode!=='cine')return;$('#cifade').style.opacity=1;setTimeout(ciEnd,500)}
-function ciEnd(){if(TT.audio){try{TT.audio.pause()}catch(e){}}window.speechSynthesis&&speechSynthesis.cancel();TT.mode=null;$('#comic').classList.remove('show');$('#cine').classList.remove('show','lb');document.body.classList.remove('cine');musStop();
+function ciEnd(){if(TT.audio){try{TT.audio.pause()}catch(e){}}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}TT.mode=null;$('#comic').classList.remove('show');$('#cine').classList.remove('show','lb');document.body.classList.remove('cine');musStop();
  S.started=1;save();if(TT.replay){tiOpen();return}
  if(view!=='out')go('out');setTimeout(()=>{OP.x=SX0+6;OP.y=SY0+2.6;OP.a=-Math.PI/2;toast('Keys are under the mat. Walk to the door and press ENTER.')},700)}
 /* ---------- loop takeover while the title / cutscene is up ---------- */
-const _ti_lp=loop;loop=function(now){if(!TT.mode)return _ti_lp(now);const tm=now/1000;last=now;if(TT.mode==='title')tiTitle(tm);else tiCine(tm);crPedTick(1/60);requestAnimationFrame(loop)};
+const _ti_lp=loop;loop=function(now){if(!TT.mode)return _ti_lp(now);const tm=now/1000;last=now;requestAnimationFrame(loop);try{if(TT.mode==='title')tiTitle(tm);else tiCine(tm);crPedTick(1/60)}catch(e){console.warn('cutscene frame',e);if(TT.mode==='cine'&&!TT.err){TT.err=1;setTimeout(()=>{TT.err=0},2000)}}};  /* schedule first: one bad frame can't freeze the cutscene */
 const _ti_held=crHeld;crHeld=function(tm){if(TT.mode)return;return _ti_held(tm)};
 if(!navigator.webdriver)tiOpen();/* automated tests (webdriver) start straight in the game; they open the title themselves */
 </script>
