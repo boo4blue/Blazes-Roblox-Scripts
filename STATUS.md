@@ -180,7 +180,12 @@ so the **last definition wins**. Search for the function name and check for late
   (`CLIP`), using the interior depth in the z-buffer. Customers on Pike Street use the same 1:1 mapping.
 - Door: `outTarget()` (stand just south of the door, facing north). Stepping out puts you at the door.
 - Inside looking out (`WINFP`) now uses Pike Street's far side (interior y 14), real lamps and pedestrians.
-- Not done yet: the 2.5D overview still shows only the shop's own street.
+- 2.5D overview shows the city too: `paintCity(g)` (own script block at the end of the file, tuning in `ISOCITY`)
+  paints it ONCE into the static overview cache after `paintStatic` (~50 ms on load/resize, 0 per frame).
+  `isoSrc()` maps overview tiles to `MO` with stylised offsets (north rows shifted 8 back behind the north backdrop box,
+  west shifted 1, south rows start at y=16 with rows 14–15 as sidewalk) so the map lines up with the overview's street.
+  Tall buildings only behind the shop (y ≤ −2, or x ≤ −10 and y ≤ 9); everything in front is a low cutaway
+  (`lowPx` + `lowStep` per storey) so it never hides the shop, street or customers. Haze by distance (`fog*`).
 
 ### Player height (eye level)
 - Player is 20% taller: first-person eye height is `EYEH=.6` of a storey (early helper script; was an implicit .5).

@@ -624,7 +624,7 @@ function drawIso(tm){
  if(!gc||gc.width!==W||gc.height!==H){gc=document.createElement('canvas');gc.width=W;gc.height=H;const g=gc.getContext('2d');g.setTransform(sc,0,0,sc,ox,oy);
   for(let x=-4;x<=16;x++)for(let y=-1;y<=15;y++){const v=hs(x,y)*10|0,inn=x>=0&&x<12&&y>=0&&y<10;g.beginPath();[P3(x,y),P3(x+1,y),P3(x+1,y+1),P3(x,y+1)].forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();
    g.fillStyle=inn?'rgb('+(40+v+((x+y)&1?5:0))+','+(30+v)+','+(22+v)+')':y>=11?(y===13&&x%3===0?'rgb(60,56,50)':'rgb('+(28+v)+','+(26+v)+','+(25+v)+')'):'rgb('+(34+v)+','+(31+v)+','+(29+v)+')';g.fill()}}
- if(!gc.p4){gc.p4=1;const g4=gc.getContext('2d');g4.setTransform(sc,0,0,sc,ox,oy);paintStatic(g4)}ctx.drawImage(gc,0,0);ctx.setTransform(sc,0,0,sc,ox,oy);ctx.lineWidth=1;ctx.lineJoin='round';ISOZONES();
+ if(!gc.p4){gc.p4=1;const g4=gc.getContext('2d');g4.setTransform(sc,0,0,sc,ox,oy);paintStatic(g4);if(typeof paintCity==='function')paintCity(g4)}ctx.drawImage(gc,0,0);ctx.setTransform(sc,0,0,sc,ox,oy);ctx.lineWidth=1;ctx.lineJoin='round';ISOZONES();
  const bc=['#4d453c','#3b342d','#2b2622'];
  box(-9,-3,-1.5,9,175,bc[0],bc[1],bc[2],true,tm);box(-1.5,-11,14,-1.5,135,bc[0],bc[1],bc[2],true,tm);decorAlley(tm);box(-.5,-.5,12.5,0,112,'#54493f','#42392f','#2f2923');box(-.5,0,0,10,112,'#54493f','#42392f','#2f2923');
  ctx.fillStyle='rgba(0,0,0,.33)';S.lay.furn.forEach(f=>{const x=f.x,y=f.y;poly([P3(x,y+1),P3(x+1,y+1),P3(x+1.4,y+1.4),P3(x+.4,y+1.4)],'rgba(0,0,0,.33)')});
@@ -2228,4 +2228,93 @@ body.ctro #hud,body.ctro #mnb,body.ctro #mns{display:none!important}
 .c4dos .notes{clear:both;padding-top:8px;font-size:13px;border-top:.5px dashed rgba(60,40,20,.45);margin-top:8px}.c4dos .notes .dim{color:#6a5a44}
 @media(max-height:700px){.c4desk{height:104px}.st4{height:48px}}
 </style>
+<script>
+/* ===== Overview city: the Block around the shop in the 2.5D view =====
+   Painted ONCE into the static overview cache (gc) after paintStatic, so it costs nothing per frame.
+   Source is the real city map MO. Iso tile (x,y) -> map tile via isoSrc() (stylised offsets so the
+   map lines up with the overview's own street and backdrop boxes). Tall buildings only where they
+   sit behind the shop (north/west); everything in front is a low cutaway so it never hides play. */
+const ISOCITY={
+ storeyPx:37,      /* overview px per storey (shop shell is 112px = 3 storeys) */
+ lowPx:30,         /* cutaway height of buildings in front of the shop */
+ lowStep:7,        /* extra cutaway px per storey above 4, so blocks step up and down */
+ lampPx:34,        /* street lamp pole height */
+ fogStart:12,      /* tiles from the shop before haze starts */
+ fogSpan:38,       /* tiles over which haze reaches fogMax */
+ fogMax:.72,
+ litWarm:.72,      /* hash above which a window is lit (warm) */
+ litCool:.58,      /* glass towers light more windows */
+ lampChance:.93,   /* hash above which a street tile gets a lamp glow */
+ railZ:58,railT:10 /* elevated rail deck height and thickness (px) */
+};
+function paintCity(g){
+ const K=ISOCITY,ST=K.storeyPx,T=g.getTransform(),sc=T.a,ox=T.e,oy=T.f;
+ const CORE=(x,y)=>x>=-4&&x<=16&&y>=-1&&y<=15,
+  UNDERBOX=(x,y)=>(x>=-9&&x<=-2&&y>=-3&&y<=8)||(x>=-2&&x<=13&&y>=-11&&y<=-2),
+  BLD='GTKRPCWN';
+ const isoSrc=(x,y)=>{const sx=x<=-10?x+1:x,sy=y<=-12?y+8:y>=16?y-2:y>=14?13:y,X=sx+SX0,Y=sy+SY0-10;
+  let t=MO[Y]&&MO[Y][X];if(sy>=25&&(!t||t==='#'))t='~';else if(!t||t==='#')t=sy<-3?'N':'T';if('BSOD'.includes(t))t='T';return{t,X,Y,sx,sy}};
+ const tall=(x,y)=>y<=-2||(x<=-10&&y<=9);
+ const hOf=(x,y,s)=>BLD.includes(s.t)?(tall(x,y)?Math.max(2,BH(s.t==='N'?'#':s.t,s.X,s.Y))*ST:Math.round(K.lowPx+(BH(s.t,s.X,s.Y)-4)*K.lowStep)):0;
+ const BASE={G:[44,56,68],T:[80,60,47],K:[86,64,42],R:[74,42,40],P:[62,60,57],C:[78,74,66],W:[58,62,55],N:[36,39,46]};
+ const fogF=(x,y)=>Math.min(K.fogMax,Math.max(0,(Math.hypot(x-6,y-6)-K.fogStart)/K.fogSpan));
+ const col=(c,m,f)=>'rgb('+c.map((v,i)=>Math.round(v*m*(1-f)+[9,8,8][i]*f)).join(',')+')';
+ const q=(pts,f,edge)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=f;g.fill();if(edge!==0){g.strokeStyle=f;g.lineWidth=.7;g.stroke()}};
+ const bx=(x0,y0,x1,y1,z0,z1,cT,cL,cR)=>{q([P3(x0,y1,z0),P3(x1,y1,z0),P3(x1,y1,z1),P3(x0,y1,z1)],cL);q([P3(x1,y0,z0),P3(x1,y1,z0),P3(x1,y1,z1),P3(x1,y0,z1)],cR);q([P3(x0,y0,z1),P3(x1,y0,z1),P3(x1,y1,z1),P3(x0,y1,z1)],cT)};
+ const onScr=(x,y,h)=>{const sxp=(x-y)*32*sc+ox,b=(x+y+2)*16*sc+oy;return sxp>-80*sc&&sxp<g.canvas.width+80*sc&&b>-10&&b-(h+40)*sc<g.canvas.height};
+ const tiles=[];
+ for(let y=-36;y<=52;y++)for(let x=-36;x<=52;x++){if(CORE(x,y))continue;const s=isoSrc(x,y),h=UNDERBOX(x,y)?0:hOf(x,y,s);if(!onScr(x,y,h))continue;tiles.push({x,y,s,h})}
+ /* ---- ground ---- */
+ tiles.forEach(({x,y,s})=>{const v=hs(x,y)*9|0,f=fogF(x,y),t=s.t,P=[P3(x,y),P3(x+1,y),P3(x+1,y+1),P3(x,y+1)];
+  if(t==='~'){q(P,col([13,28+v,44+v],1,f*.6));if(hs(y,x)>.8){g.strokeStyle='rgba(120,160,190,'+(.16*(1-f))+')';g.lineWidth=1;const a=P3(x+.2,y+.5),b=P3(x+.6,y+.5);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}}
+  else if(t==='-'){q(P,col([62,48,34],1,f));g.strokeStyle=col([30,22,16],1,f);g.lineWidth=.8;for(let i=1;i<4;i++){const a=P3(x,y+i/4),b=P3(x+1,y+i/4);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}}
+  else if(t===':')q(P,col([19+v,17+v,16+v],1,f));
+  else q(P,col([29+v,27+v,26+v],1,f));
+ });
+ /* lamp glows on streets (drawn on the ground, before buildings) */
+ tiles.forEach(({x,y,s})=>{if(s.t!=='.'||hs(s.X*1.3,s.Y*.7)<K.lampChance)return;const p=P3(x+.5,y+.5),f=fogF(x,y),r=g.createRadialGradient(p[0],p[1],0,p[0],p[1],44);
+  r.addColorStop(0,'rgba(236,176,96,'+(.2*(1-f))+')');r.addColorStop(1,'rgba(236,176,96,0)');g.fillStyle=r;g.beginPath();g.ellipse(p[0],p[1],44,23,0,0,7);g.fill()});
+ /* rail shadow on the street under the deck */
+ tiles.forEach(({x,y,s})=>{if(s.sy===22)q([P3(x,y+.35),P3(x+1,y+.35),P3(x+1,y+1.25),P3(x,y+1.25)],'rgba(0,0,0,.28)',0)});
+ /* ---- objects, back to front ---- */
+ const isLamp=o=>o.s.t==='.'&&hs(o.s.X*1.3,o.s.Y*.7)>=K.lampChance;
+ const obj=tiles.filter(o=>o.h>0||'cd|'.includes(o.s.t)||o.s.sy===22||isLamp(o)).sort((a,b)=>(a.x+a.y)-(b.x+b.y)||a.x-b.x);
+ const hAt=(x,y)=>{if(CORE(x,y))return 0;const s=isoSrc(x,y);return UNDERBOX(x,y)?0:hOf(x,y,s)};
+ obj.forEach(o=>{const {x,y,s,h}=o,t=s.t,f=fogF(x,y);
+  if(h>0){const c=BASE[t]||BASE.T,low=!tall(x,y);
+   const roof=low?[c[0]*.45+20,c[1]*.45+19,c[2]*.45+19]:c;
+   bx(x,y,x+1,y+1,0,h,col(roof,low?1:.95,f),col(c,.77,f),col(c,.56,f));
+   const nS=hAt(x,y+1),nE=hAt(x+1,y),rows=Math.floor(h/ST);
+   const win=(face,u,z0,z1,lit)=>{const w=.11;const p=face==='S'?[P3(u-w,y+1,z0),P3(u+w,y+1,z0),P3(u+w,y+1,z1),P3(u-w,y+1,z1)]:[P3(x+1,u-w,z0),P3(x+1,u+w,z0),P3(x+1,u+w,z1),P3(x+1,u-w,z1)];q(p,lit,0)};
+   const litC=(a,b)=>{const r=hs(a,b),warm=t!=='G';if(r>(warm?K.litWarm:K.litCool))return warm?'rgba(214,160,80,'+(.62*(1-f)+.1)+')':'rgba(150,196,226,'+(.5*(1-f)+.08)+')';return col([14,13,12],1,f*.5)};
+   if(low){/* cutaway: one band of windows / shopfront on the faces you can see */
+    if(nS<h){for(const u of [x+.28,x+.72]){const sp=t==='K'?'rgba(226,170,80,.7)':t==='R'?'rgba(200,60,60,.65)':t==='C'?(hs(x,y)>.5?'rgba(120,80,170,.6)':'rgba(170,60,60,.55)'):litC(s.X*3+u,s.Y);win('S',u,7,22,sp)}}
+    if(nE<h)for(const u of [y+.28,y+.72])win('E',u,7,22,litC(s.Y*5+u,s.X));
+    /* parapet: light rim only along the block's outline (where the neighbour differs) */
+    g.strokeStyle=col([150,132,110],.62,f);g.lineWidth=1.1;const ed=(a,b)=>{const A=P3(a[0],a[1],h),B=P3(b[0],b[1],h);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()};
+    if(nS!==h)ed([x,y+1],[x+1,y+1]);if(nE!==h)ed([x+1,y],[x+1,y+1]);if(hAt(x,y-1)!==h)ed([x,y],[x+1,y]);if(hAt(x-1,y)!==h)ed([x,y],[x,y+1]);
+    const r=hs(s.X*.7,s.Y*1.9);
+    if(r>.8)bx(x+.25,y+.3,x+.6,y+.7,h,h+8,col([72,72,70],1,f),col([54,54,52],1,f),col([42,42,40],1,f));
+    else if(r>.68)q([P3(x+.3,y+.3,h),P3(x+.7,y+.3,h),P3(x+.7,y+.65,h),P3(x+.3,y+.65,h)],hs(s.Y,s.X)>.5?'rgba(214,160,80,'+(.4*(1-f)+.05)+')':col([24,30,34],1,f),0);
+    else if(r<.08)bx(x+.4,y+.4,x+.6,y+.6,h,h+5,col([60,56,52],1,f),col([46,42,40],1,f),col([36,33,31],1,f));
+   }else{
+    for(let j=1;j<rows;j++){const z0=j*ST+9,z1=j*ST+25;
+     if(z0>=nS)for(const u of [x+.28,x+.72])win('S',u,z0,z1,litC(s.X*3+u*7,s.Y*11+j));
+     if(z0>=nE)for(const u of [y+.28,y+.72])win('E',u,z0,z1,litC(s.Y*5+u*7,s.X*13+j))}
+    /* roof clutter */
+    const r=hs(s.X*.7,s.Y*1.9);
+    if(t==='T'&&r>.82){bx(x+.3,y+.3,x+.7,y+.7,h,h+12,col([60,50,40],1,f),col([44,36,30],1,f),col([34,28,24],1,f));bx(x+.25,y+.25,x+.75,y+.75,h+12,h+34,col([92,70,50],1,f),col([70,52,38],1,f),col([52,40,30],1,f))}
+    else if(t==='G'&&r>.7){const a=P3(x+.5,y+.5,h),b=P3(x+.5,y+.5,h+46);g.strokeStyle=col([90,90,96],1,f);g.lineWidth=1.2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.fillStyle='rgba(220,60,50,'+(.85*(1-f)+.15)+')';g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fill()}
+    else if(r>.6)bx(x+.2,y+.45,x+.55,y+.8,h,h+9,col([70,70,68],1,f),col([52,52,50],1,f),col([40,40,38],1,f));
+   }
+  }else if(t==='c'){const cc=[[96,30,28],[40,52,70],[70,70,64],[30,30,30]][hs(x,y)*4|0];bx(x+.12,y+.3,x+.88,y+.72,0,10,col(cc,1,f),col(cc,.75,f),col(cc,.55,f));bx(x+.3,y+.34,x+.7,y+.68,10,17,col([30,40,48],1,f),col(cc,.7,f),col(cc,.5,f))}
+  else if(t==='d')bx(x+.2,y+.25,x+.8,y+.7,0,14,col([44,70,52],1,f),col([34,54,40],1,f),col([26,42,32],1,f));
+  if(isLamp(o)){const a=P3(x+.5,y+.5),b=P3(x+.5,y+.5,K.lampPx);g.strokeStyle=col([40,38,36],1,f);g.lineWidth=1.6;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+   const gl=g.createRadialGradient(b[0],b[1],0,b[0],b[1],9);gl.addColorStop(0,'rgba(255,214,150,'+(.95*(1-f)+.05)+')');gl.addColorStop(1,'rgba(255,190,110,0)');g.fillStyle=gl;g.beginPath();g.arc(b[0],b[1],9,0,7);g.fill()}
+  if(t==='|')bx(x+.38,y+.38,x+.62,y+.62,0,K.railZ,col([70,66,60],1,f),col([54,50,46],1,f),col([40,38,35],1,f));
+  if(s.sy===22){/* elevated rail deck over Rail Street */const z0=K.railZ,z1=z0+K.railT;bx(x,y+.15,x+1,y+.85,z0,z1,col([74,70,64],1,f),col([50,47,43],1,f),col([38,36,33],1,f));
+   g.strokeStyle=col([120,110,100],1,f);g.lineWidth=.9;for(const r of [.35,.65]){const a=P3(x,y+r,z1+1),b=P3(x+1,y+r,z1+1);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}}
+ });
+}
+</script>
 </body></html>
