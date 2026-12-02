@@ -1392,7 +1392,7 @@ menace:{tp:.1,st:.85,tf:[.6,.8],wt:["*cracks knuckles*", "Somebody's taking too 
 chatty:{tp:.3,st:.3,tf:[.85,1.1],wt:["Did you hear about the raid on Pike Street? Holy shit, the raid on Pike Street!", "Slow night, huh? Slow line too! Slow everything! Fuck!"],buy:["So I want the {i}, {p}, right? Great. So anyway, my ex owes a loan shark —"],hag:["How about {o} for the {i}? My cousin got one cheaper! Off a dead guy, but still!"],tr:["Okay, so I got {t}, and you got the {i}, and nobody has to know about the fire…"],ok:["You're the best! If anyone asks, we talked about the weather!"],no:["Aw, shit. Really? Alright."],cn:["Ah, c'mon… no? Okay, that's my best. My actual best. I swear."]}};
 const PW={drifter:['nervous','cheap','chatty','gruff'],collector:['snob','polite','smooth'],thug:['menace','gruff'],slummer:['smooth','chatty','cheap','polite']};
 const rl=(pk,t)=>{const a=AR[pk][t];return a[Math.random()*a.length|0]};
-function fmt(c,t){const s=S.shelf[c.slot],it=s&&s.id?item(s.id):null;return t.replace('{i}',it?it.n:'that').replace('{p}',c.deal?'$'+c.deal.p:s?'$'+s.price:'').replace('{o}','$'+(c.off||0)).replace('{t}',c.ti?c.tq+'× '+item(c.ti).n:'').replace('{c}','$'+(c.tc||0))}
+function fmt(c,t){const s=S.shelf[c.slot],it=s&&s.id?item(s.id):null;return t.replace('{i}',it?it.n:'that').replace('{p}',c.deal?'$'+c.deal.p:s?'$'+s.price:'').replace('{o}','$'+(c.off||0)).replace('{t}',c.ti?(c.tq>1?c.tq+'× ':'')+item(c.ti).n:'').replace('{c}','$'+(c.tc||0))}
 const _sp10=spawn;spawn=function(){const n=custs.length;_sp10();if(custs.length>n){const c=custs[custs.length-1],L=PW[c.t.k];c.pk=L[(c.reg?strSeed(c.reg.n):Math.random()*1e9|0)%L.length]}};
 let QS={t:0,a:[]};
 function qSpots(){if(performance.now()-QS.t<1500&&QS.a.length)return QS.a;const f=S.lay.furn.find(f=>f.k==='counter'),fc=f&&frontCell(f)||[6,8],seen=new Set([fc[0]+','+fc[1]]),q=[fc],o=[];
@@ -1760,7 +1760,7 @@ window.ctrRep=function(i){const c=ctrCust();if(!c||c.st!=='serve'||!c.cv)return;
  else if(o==='press'){eff(c,1.5);if(v!=='cold'){c.rp=clamp(c.rp-1,-5,5);mood(c,-1)}else{c.rp=clamp(c.rp+1,-5,5);mood(c,1)}}
  else if(o==='vip'){S.vip=S.day+1;note('💼 A big buyer is coming tomorrow','g')}
  else if(o==='warn'){S.heat=S.day+1;note('⚠ Heat expected tomorrow','r')}
- else if(o==='need'){const pf=c.pref&&item(c.pref)?item(c.pref).n:null;L=pf?R(['Mostly '+pf+', honestly.',pf+'. If you ever get good '+pf+', call me.','Truth? I’m after '+pf+'.']):'Nothing in particular. Just looking.';if(pf)note('👀 '+c.nm+' is after '+pf,'g')}
+ else if(o==='need'){const pf=c.pref&&item(c.pref)?item(c.pref).n:null;L=pf?R(['Mostly '+pf+', honestly.',pf+'. If you ever get good '+pf+', call me.','Truth? I’m after '+pf+'.']):'Nothing in particular. Just looking.';if(pf){c.pfk=1;note('👀 '+c.nm+' is after '+pf,'g')}}
  L=fl(c,L);c.ap--;if(c.rp>=2&&!c.apb){c.apb=1;c.ap++}c.ex=(c.ex||0)+1;
  if(c.rp>-3&&c.ap>0&&c.ex<RAP&&c.st==='serve'){const n=nextTopic(c);L=(L?L+' ':'')+fl(c,n.L);c.cv={R:repsOf(c,n.R),t:performance.now()}}
  fin(c,L,M)};
@@ -1923,6 +1923,61 @@ window.TKO=false;
  el.innerHTML='<div class="drc"><div class="drh">Night '+h.d+' is over</div>'+row('Revenue','+$'+h.rev,'g')+row('Costs (incl. $25 rent)','−$'+h.exp,'r')+row('Profit',(net>=0?'+$':'−$')+Math.abs(net),net>=0?'g':'r')+row('Customers served',h.sold)+row('Walked out',h.lost,h.lost?'r':'')+row('Cash now','$'+S.money)+
   '<div class="drb"><button onclick="document.getElementById(\'dayrec\').classList.remove(\'show\');mtab=\'sup\';go(\'mg\')">Restock</button><button class="bs" onclick="document.getElementById(\'dayrec\').classList.remove(\'show\')">Next night</button></div></div>';
  el.classList.add('show')}}
+/* ===== COUNTER v4 ("across the counter"): customer in the scene, speech + sideways replies above them,
+   the deal as a ticket on the counter, stamp buttons, goods in a pull-up drawer; tap the customer for their file ===== */
+window.CDR=0;
+const TI4={f:'🙂',p:'🔍',u:'💢',s:'🕶️'},MOOD4=['😠','😒','😐','🙂','😊'],
+ ST4={in:'walking in',browse:'browsing the shelves',pick:'grabbing goods',haggle:'wants to deal',pay:'counting out cash',out:'leaving',serve:'at your counter',queue:'waiting in line',qwalk:'getting in line'},
+ esc4=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),sgn4=v=>(v>=0?'+$':'−$')+Math.abs(Math.round(v)),
+ mood4=c=>clamp(Math.round((c.rp||0)/2.5)+2,0,4);
+function reps4(c){if(!c||c.st!=='serve'||!c.cv||c.ap<=0)return'';const due=c.cv.t+450+Math.min(1400,String(c.line||'').length*16),now=performance.now(),w=Math.max(0,due-now)/1000,still=now>due+400;
+ return'<div class="c4reps'+(still?' still':'')+'">'+c.cv.R.map((r,i)=>'<button class="crep paper" style="animation-delay:'+(w+i*.09).toFixed(2)+'s" onclick="ctrRep('+i+')"><span class="ct">'+(TI4[r[2]]||'')+'</span>'+esc4(r[0])+'</button>').join('')+
+ '<button class="crep paper mv" style="animation-delay:'+(w+.3).toFixed(2)+'s" onclick="ctrRep(-1)">Move on</button></div>'}
+function ticket4(c){if(!c||c.st!=='serve')return'<div class="c4ticket paper idle">'+(c?(c.tk?esc4(c.dn||c.nm):'Someone')+' is '+(ST4[c.st]||c.st)+'…':'The counter is clear.')+'</div>';
+ const s=S.shelf[c.slot],it=s&&s.id?item(s.id):null;if(!it)return'<div class="c4ticket paper idle">They want something you don’t have out.</div>';
+ const m=mkt(s.id),row=(a,b,cl)=>'<div class="tr4"><span>'+a+'</span><b class="'+(cl||'')+'">'+b+'</b></div>';let h='<div class="c4ticket paper"><h4>'+mi(s.id)+' '+it.n+'</h4>';
+ if(c.mode==='buy')h+=row('They pay','$'+c.deal.p,'big')+row('Market','$'+m)+row('You make',sgn4(c.deal.p-it.c));
+ else if(c.mode==='haggle')h+=row('Their offer','$'+c.off,'big')+row('Your price · market','$'+s.price+' · $'+m)+row('You make if you sell',sgn4(c.off-it.c));
+ else h+=row('They give',(c.tq>1?c.tq+'× ':'')+item(c.ti).n+(c.tc?' + $'+c.tc:''),'big')+row('Worth about','$'+(c.tv+(c.tc||0)))+row('For your','$'+s.price+' piece');
+ return h+'</div>'}
+function stamps4(c){if(!c||c.st!=='serve')return'<div class="c4stamps"></div>';const s=S.shelf[c.slot];if(!s||!s.id)return'<div class="c4stamps"><button class="st4 no" onclick="srv(\'no\')">SEND AWAY</button></div>';
+ const B=(k,t,cl,sub)=>'<button class="st4 '+cl+'" onclick="srv('+(typeof k==='number'?k:"'"+k+"'")+')">'+t+(sub?'<small>'+sub+'</small>':'')+'</button>';let h='<div class="c4stamps">';
+ if(c.mode==='buy')h+=B('ok','SELL','ok','$'+c.deal.p)+B('no','NO DEAL','no');
+ else if(c.mode==='haggle'){const mid=Math.round((c.off+s.price)/2);h+=B(0,'SELL','ok','$'+c.off)+B(1,'COUNTER','ct','$'+mid)+B(2,'HOLD','hd','$'+s.price)+B('no','NO DEAL','no')}
+ else{const need=Math.max(1,Math.round(s.price-(c.tv+c.tc)));h+=(used()+c.tq>cap()?'<button class="st4 ok dis" disabled>TRADE<small>storage full</small></button>':B('ok','TRADE','ok'))+(c.cd?'':B('cn','ASK','ct','+$'+need))+B('no','NO DEAL','no')}
+ return h+'</div>'}
+function drawer4(){const inv=ITEMS.filter(i=>(S.inv[i.id]||0)>0);
+ let h='<div class="c4drawer'+(CDR?' open':'')+'"><div class="c4grab" onclick="CDR=CDR?0:\'st\';ctrRender(1)"></div><div class="c4dh"><b>On the counter</b><span>'+
+  '<button class="'+(CDR==='st'?'on':'')+'" data-drop="store" onclick="CDR=CDR===\'st\'?0:\'st\';ctrRender(1)">📦 '+used()+'/'+cap()+'</button><button class="'+(CDR==='pr'?'on':'')+'" onclick="CDR=CDR===\'pr\'?0:\'pr\';ctrRender(1)">🏷 Prices</button></span></div>';
+ h+='<div class="c4goods">'+S.shelf.map((s,i)=>'<div class="c4g'+(s.id?'':' emp')+'" data-drop="slot" data-v="'+i+'"'+(s.id?' data-dg="slot"':'')+'>'+(s.id?'<span class="ci2">'+icon(s.id)+'</span><b>$'+s.price+'</b><small>×'+s.qty+'</small>':'<span class="c4plus">+</span><small>slot '+(i+1)+'</small>')+'</div>').join('')+'</div>';
+ if(CDR==='pr')h+='<div class="c4sheet">'+S.shelf.map((s,i)=>s.id?'<div class="row"><span class="ci2">'+icon(s.id)+'</span><div class="n"><b>'+item(s.id).n+'</b> <span class="dim">mkt $'+mkt(s.id)+' · ×'+s.qty+'</span><div id="pv'+i+'" class="pv">$'+s.price+' · '+fair(s)+'</div><input type="range" min="1" max="'+Math.max(10,Math.round(mkt(s.id)*2.2))+'" value="'+s.price+'" oninput="ctrSet('+i+',this.value)" style="width:100%"></div></div>':'').join('')+'</div>';
+ else h+='<div class="c4tray" data-drop="store">'+(inv.length?inv.map(i=>'<div class="chip2" data-dg="inv" data-v="'+i.id+'"><span class="ci2">'+icon(i.id)+'</span><b>×'+S.inv[i.id]+'</b></div>').join(''):'<span class="dim">Storage is empty — buy from Vex</span>')+'</div>'+(CDR==='st'?'<div class="dim c4hint">Drag goods between the counter and storage · drag onto the customer to sell · tap an item for options</div>':'');
+ return h+'</div>'}
+function file4(c){const known=!!c.tk,M=(S.talk&&S.talk[c.nm])||{},seg=mood4(c),tag=t=>'<span>'+t+'</span>';
+ const tags=known?[c.pk,'budget ~$'+Math.round(c.bud||0),'wants: '+(c.pfk&&c.pref&&item(c.pref)?item(c.pref).n:'?'),(M.met||1)+' visit'+((M.met||1)>1?'s':'')]:['???','budget ?','wants: ?'];
+ const now=c.st==='serve'&&c.mode?(c.mode==='buy'?'Buying':c.mode==='haggle'?'Haggling':'Offering a trade'):(ST4[c.st]||c.st);
+ return'<div class="c4dosw" onclick="ctrPop(null)"><div class="c4dos paper" onclick="event.stopPropagation()"><div class="tab">SUSPECT FILE</div><button class="c4dx" onclick="ctrPop(null)">✕</button>'+
+  '<div class="mug"><img src="'+ctrSpr(c)+'" style="'+(known?'':'filter:brightness(.45) saturate(.3)')+'"></div><div class="nm">'+(known?esc4(c.dn||c.nm):'???')+(c.reg?' ♥':'')+'</div><div class="sub">'+(c.t?c.t.n:'')+(known&&c.sub?' · '+esc4(c.sub):'')+'</div>'+
+  '<div class="lb">Mood '+MOOD4[seg]+'</div><div class="meter">'+[0,1,2,3,4].map(i=>'<i class="'+(i<=seg?'on':'')+'"></i>').join('')+'</div><div class="tags">'+tags.map(tag).join('')+'</div>'+
+  '<div class="notes"><div>Right now: '+now+'</div>'+(known?'':'<div class="dim">Talk to them to fill in this file.</div>')+(c.reg?'<div>A regular. Treat them right.</div>':'')+'</div></div></div>'}
+function pop4(c){if(!cpop)return'';const p=cpop;
+ if(p.k==='cu')return c?file4(c):'';
+ let h='<div class="cpop">';
+ if(p.k==='slot'){const s=S.shelf[p.i];if(!s||!s.id)return'';h+='<div class="ph"><span class="ci2">'+icon(s.id)+'</span><div><b>'+item(s.id).n+'</b><div class="dim">×'+s.qty+' on counter · market $'+mkt(s.id)+'</div></div><button onclick="ctrPop(null)">✕</button></div><div class="pr"><button onclick="ctrP('+p.i+',-5)">−5</button><button onclick="ctrP('+p.i+',-1)">−1</button><b>$'+s.price+'</b><button onclick="ctrP('+p.i+',1)">+1</button><button onclick="ctrP('+p.i+',5)">+5</button></div><div class="dim" style="text-align:center">'+fair(s)+' price · margin $'+(s.price-item(s.id).c)+'</div><div class="pb"><button onclick="ctrSt('+p.i+',5)">+5</button><button onclick="ctrSt('+p.i+',\'all\')">+ All</button><button onclick="ctrUn('+p.i+')">Put away</button></div>'}
+ else if(p.k==='inv')h+='<div class="ph"><span class="ci2">'+icon(p.id)+'</span><div><b>'+item(p.id).n+'</b><div class="dim">×'+(S.inv[p.id]||0)+' in storage · market $'+mkt(p.id)+'</div></div><button onclick="ctrPop(null)">✕</button></div><div class="dim">Put on counter slot:</div><div class="pb">'+S.shelf.map((s,i)=>'<button onclick="ctrPl('+i+',\''+p.id+'\')">'+(i+1)+(s.id?' '+mi(s.id):'')+'</button>').join('')+'</div>';
+ return h+'</div>'}
+ctrRender=function(force){if(!ctrOn||DG&&DG.on)return;const sig=ctrS()+'|'+CDR+'|'+JSON.stringify(cpop);if(!force&&sig===ctrSig)return;ctrSig=sig;
+ const c=ctrCust(),q=custs.filter(x=>x.st==='queue'||x.st==='qwalk').length;CE.classList.add('v4');
+ let h='<div class="cv4"><div class="c4top"><button class="c4neon'+(S.open?' on':'')+'" onclick="toggleOpen();ctrRender(1)">'+(S.open?'OPEN':'CLOSED')+'<small>tap to switch</small></button>'+
+  (q?'<span class="c4qq">👥 '+q+'</span>':'')+'<div class="clcd c4reg"><b>$'+S.money+'</b><i>tonight +$'+S.dRev+'</i></div><button class="cx c4x" onclick="ctrClose()">✕</button></div><div class="c4stage"><div class="c4lamp"></div>';
+ if(c)h+='<div class="ccust c4cust" data-drop="cust" onclick="ctrPop({k:\'cu\'})"><img class="cspr c4spr" style="'+(c.tk?'':'filter:brightness(.5) saturate(.35)')+'" src="'+ctrSpr(c)+'"><span class="c4tap">tap for file</span></div>'+
+  '<div class="c4talk"><div class="c4say paper"><b>'+(c.tk?esc4(c.dn||c.nm):'???')+(c.tk&&c.reg?' ♥':'')+(c.st==='serve'&&c.tki?' '+MOOD4[mood4(c)]:'')+'</b><span>'+ctrSay(c)+'</span></div>'+reps4(c)+'</div>';
+ else h+='<div class="c4empty">🕯️<b>Nobody at the counter</b>'+(S.open?'':'<small>Flip the sign to open up</small>')+'</div>';
+ h+='</div><div class="c4desk"><div class="c4plank"></div>'+ticket4(c)+'</div>'+stamps4(c)+drawer4()+'</div>'+pop4(c);
+ CE.innerHTML=h;
+ const r=CE.querySelector('.c4reps');if(r)['pointerdown','pointerup','pointermove','touchstart','click'].forEach(ev=>r.addEventListener(ev,e=>e.stopPropagation()));
+ const ts=CE.querySelector('.c4reps');if(ts)ts.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ts.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})};
+
 /* walking up to the window and pressing USE flips the sign (= opens/closes the shop) */
 {const _itS=interact;interact=function(){if(view==='fp'&&!(typeof ctrOn!=='undefined'&&ctrOn)){const t=fpTarget();if(t&&t.k==='sign'){toggleOpen();return}}_itS()}}
 if(S.arcN){setTimeout(()=>toast('Shop rebuilt: '+S.arcN+' piece'+(S.arcN>1?'s':'')+' moved out of the new walls · +$'+S.arcRef+' refunded'),1500);S.arcN=0;save()}
@@ -1980,5 +2035,75 @@ body.mgv #tod,body.mgv #sndb,body.ctro #tod,body.ctro #sndb{display:none!importa
 .creps.still .crep{animation:none}
 @keyframes crepIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.crep{animation:none}}
+</style>
+<style>/* ===== COUNTER v4 ===== */
+body.ctro #hud,body.ctro #mnb,body.ctro #mns{display:none!important}
+#ctr.v4{padding:0!important;display:none;overflow:hidden;background:#0a0807}#ctr.v4.show{display:block}
+.cv4{position:relative;height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+.paper{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .38  0 0 0 0 .29  0 0 0 0 .17  0 0 0 .16 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"),linear-gradient(170deg,rgba(243,234,212,.86),rgba(224,211,180,.80));
+ color:#231d14;border:.5px solid rgba(40,26,12,.7);box-shadow:0 3px 12px #0009,inset 0 0 18px rgba(120,90,50,.18);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.c4top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 6px;position:relative;z-index:3}
+.c4neon{border:2px solid #b0524a;background:#140d0c;color:#d06a62;padding:4px 12px;border-radius:7px;font:bold 15px Georgia;letter-spacing:3px;line-height:1.05;text-align:center}
+.c4neon small{display:block;font:9px Georgia;letter-spacing:1px;opacity:.7}
+.c4neon.on{border-color:#ff4a6a;color:#ff7a92;text-shadow:0 0 8px #ff3050;box-shadow:0 0 16px #ff305066,inset 0 0 10px #ff305033}
+.c4reg{position:static!important;margin-left:auto;background:#0d1a0f;border:1px solid #2c4a30;border-radius:7px;padding:3px 10px;text-align:right;cursor:pointer}
+.c4reg b{display:block;background:none!important;padding:0!important;font:18px monospace!important;color:#9bd08a;text-shadow:0 0 6px #9bd08a}.c4reg i{font-size:11px!important;color:#6f8f68!important;font-style:normal}
+.c4reg::after{display:none}
+.c4x{position:static!important;width:42px;height:42px;border-radius:21px;font-size:17px;padding:0}
+.c4stage{position:relative;flex:1 1 auto;min-height:220px;overflow:hidden;margin-top:-58px;padding-top:58px;background:radial-gradient(ellipse at 50% 22%,#3c2b1c,#140e0a 72%)}
+.c4stage::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 46px,#0003 46px 48px),repeating-linear-gradient(0deg,#0000 0 70px,#0002 70px 72px)}
+.c4lamp{position:absolute;left:50%;top:0;width:2px;height:66px;background:#1e1a16}.c4lamp::after{content:'';position:absolute;left:-7px;top:62px;width:16px;height:16px;border-radius:50%;background:#ffd38a;box-shadow:0 0 50px 24px #ffb35a44}
+.c4qq{margin-left:auto;font-size:13px;color:#d29a4a;background:#0009;border:1px solid #4a4037;padding:4px 9px;border-radius:12px}.c4qq+.c4reg{margin-left:0}.c4q{position:absolute;right:12px;top:62px;font-size:13px;color:#d29a4a;z-index:2;background:#0009;padding:3px 9px;border-radius:10px}
+.c4cust{position:absolute!important;left:50%;bottom:0;transform:translateX(-50%);height:88%;display:flex;align-items:flex-end;justify-content:center;padding:0!important;z-index:1;cursor:pointer}
+#ctr.v4 .c4spr{height:100%!important;width:auto;max-width:none}
+.c4tap{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#e8dcc4;background:#000a;padding:2px 8px;border-radius:9px;white-space:nowrap;opacity:.8}
+.c4cust.hot .c4spr{filter:drop-shadow(0 0 12px #d29a4a)!important}
+.c4talk{position:absolute;left:10px;right:10px;top:62px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.c4talk>*{pointer-events:auto}
+.c4say{position:relative;max-width:88%;border-radius:14px;padding:9px 13px;font-size:15px;line-height:1.32;animation:cpop .25s ease-out}
+.c4say b{display:block;font-size:12px;color:#8a3a2e;margin-bottom:2px}.c4say span{font-style:italic}
+.c4say::after{content:'';position:absolute;left:46%;bottom:-9px;width:16px;height:16px;background:rgba(228,215,186,.84);border-right:.5px solid rgba(40,26,12,.7);border-bottom:.5px solid rgba(40,26,12,.7);transform:rotate(45deg)}
+.c4reps{display:flex;flex-direction:row;gap:8px;overflow-x:auto;max-width:calc(100% + 20px);margin:4px -10px 0;padding:4px 10px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.c4reps::-webkit-scrollbar{display:none}
+.c4reps .crep{flex:none;max-width:210px;scroll-snap-align:start;border-radius:14px 14px 14px 4px;padding:8px 12px;font:14px/1.28 Georgia,serif;text-align:left;display:flex;gap:6px;align-items:flex-start;cursor:pointer;animation:crepIn .26s ease-out both}
+.c4reps .crep.mv{align-self:center;font-style:italic;font-size:13px;opacity:.85}
+.c4reps.still .crep{animation:none}
+.c4empty{position:absolute;inset:58px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:40px;color:#a89f8e}.c4empty b{font-size:15px;font-weight:normal}.c4empty small{font-size:12px;color:#d29a4a}
+.c4desk{flex:none;position:relative;height:124px;margin:0 -10px}
+.c4plank{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 120px,#0002 120px 122px),linear-gradient(#80502e,#4a2a18);border-top:6px solid #a06e46;box-shadow:0 -8px 22px #000c;transform:perspective(520px) rotateX(16deg);transform-origin:50% 0}
+.c4ticket{position:absolute;left:50%;top:10px;transform:translateX(-50%) rotate(-1.5deg);width:min(290px,84%);border-radius:3px;padding:8px 12px;font-size:13px}
+.c4ticket h4{margin:0 0 3px;font-size:15px;display:flex;align-items:center;gap:6px}.c4ticket h4 .mi{width:22px;height:22px}
+.c4ticket .tr4{display:flex;justify-content:space-between;gap:8px;border-top:.5px dashed rgba(60,40,20,.45);padding-top:3px;margin-top:3px;color:#3a2e22}.c4ticket .tr4 b{font-weight:normal}.c4ticket .big{font-size:20px;color:#8a2f2c}
+.c4ticket.idle{top:34px;text-align:center;font-style:italic;color:#4a3d2e}
+.c4stamps{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:7px;padding:10px 10px 8px;min-height:10px}
+.st4{height:56px;border-radius:10px;border:3px solid;background:#120e0b;font:bold 14px Georgia;letter-spacing:1px;line-height:1.1;transform:rotate(-1deg);padding:0 2px}
+.st4 small{display:block;font:12px Georgia;letter-spacing:0;margin-top:2px}
+.st4.ok{border-color:#7fbf6a;color:#9bd08a}.st4.ct{border-color:#d29a4a;color:#e8b86a}.st4.hd{border-color:#8a8478;color:#cfc8b8}.st4.no{border-color:#c0504a;color:#e0706a}.st4.dis{opacity:.5;border-style:dashed}
+.st4:active{transform:rotate(-1deg) scale(.96)}
+.c4drawer{flex:none;background:#17120f;border-top:1px solid #4a4037;border-radius:16px 16px 0 0;padding:6px 10px 10px;position:relative;z-index:4;max-height:60vh;display:flex;flex-direction:column}
+.c4drawer.open{min-height:44vh}
+.c4grab{width:48px;height:16px;margin:0 auto;cursor:pointer;position:relative}.c4grab::after{content:'';position:absolute;left:0;right:0;top:5px;height:5px;border-radius:3px;background:#4a4037}
+.c4dh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#a89f8e;margin-bottom:6px}.c4dh b{color:#e8dcc4;font-weight:normal}
+.c4dh span{display:flex;gap:6px}.c4dh button{padding:6px 10px;font-size:13px;min-height:34px}.c4dh button.on{border-color:var(--amb);color:var(--amb)}
+.c4goods{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.c4goods::-webkit-scrollbar{display:none}
+.c4g{flex:none;width:78px;background:#221c17;border:1px solid #3a322a;border-radius:10px;padding:6px 4px;text-align:center;font-size:12px;display:flex;flex-direction:column;align-items:center;touch-action:none;cursor:grab}
+.c4g .ci2{width:40px;height:40px}.c4g b{color:#e8b86a;font-size:14px;font-weight:normal}.c4g small{color:#a89f8e}
+.c4g.emp{border-style:dashed;background:#0000}.c4plus{font-size:24px;color:#ffffff40;line-height:40px}
+.c4g.hot,.c4tray.hot,.c4dh button.hot{outline:2px solid var(--amb);background:#d29a4a22}
+.c4tray{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding:6px;border:1px dashed var(--line);border-radius:8px;min-height:52px;align-items:center}
+.c4drawer.open .c4tray{flex-wrap:wrap;overflow:auto;align-content:flex-start;flex:1 1 auto}
+.c4hint{font-size:12px;margin-top:6px}
+.c4sheet{overflow:auto;flex:1 1 auto;margin-top:6px}
+.c4dosw{position:fixed;inset:0;z-index:35;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;animation:cpop .2s ease-out}
+.c4dos{position:relative;width:min(360px,100%);border-radius:4px 14px 14px 14px;padding:14px;font-size:14px}
+.c4dos .tab{position:absolute;top:-18px;left:-.5px;padding:3px 12px 1px;border-radius:7px 7px 0 0;font-size:11px;letter-spacing:2px;color:#6a5a44;background:rgba(236,226,200,.9);border:.5px solid rgba(40,26,12,.7);border-bottom:0}
+.c4dx{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:18px;padding:0;background:#231d14;color:#e8dcc4}
+.c4dos .mug{float:left;width:104px;height:138px;margin:0 12px 8px 0;border:1.5px solid rgba(60,40,20,.7);background:repeating-linear-gradient(0deg,rgba(200,188,160,.7) 0 12px,rgba(180,168,140,.7) 12px 13px);overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.c4dos .mug img{height:150%;width:auto;margin-bottom:-55%}
+.c4dos .nm{font-size:18px;font-weight:bold;padding-right:36px}.c4dos .sub{font-size:12px;color:#6a5a44;margin-bottom:8px}
+.c4dos .lb{font-size:13px}.c4dos .meter{display:flex;gap:3px;margin:4px 0 8px}.c4dos .meter i{flex:1;height:8px;border-radius:2px;background:rgba(120,100,70,.35)}.c4dos .meter i.on{background:#8a2f2c}
+.c4dos .tags span{display:inline-block;background:rgba(120,100,70,.22);border:.5px solid rgba(60,40,20,.5);border-radius:10px;padding:1px 8px;margin:2px 3px 0 0;font-size:12px}
+.c4dos .notes{clear:both;padding-top:8px;font-size:13px;border-top:.5px dashed rgba(60,40,20,.45);margin-top:8px}.c4dos .notes .dim{color:#6a5a44}
+@media(max-height:700px){.c4desk{height:104px}.st4{height:48px}}
 </style>
 </body></html>

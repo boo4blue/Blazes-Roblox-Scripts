@@ -144,6 +144,20 @@ so the **last definition wins**. Search for the function name and check for late
 - Known: two customers with the same personality and deal type get the same greeting replies
   (same core line); the optional prefix remark in a greeting isn't answered directly.
 
+### Counter v4 ("across the counter") — replaces the old counter screen
+- `ctrRender` is fully replaced (tail script, block "COUNTER v4"). Layout top→bottom: neon OPEN sign (tap = open/close),
+  queue chip, green register (tap = books), ✕ · the stage: customer sprite standing under a lamp, paper speech bubble
+  above them, **replies in a sideways scroll row** · the deal as a paper ticket on the counter plank · stamp buttons
+  (SELL / COUNTER / HOLD / NO DEAL, or TRADE / ASK / NO DEAL) · pull-up drawer: goods on the counter (sideways cards),
+  storage tray, Prices sheet (`window.CDR` = 0 / 'st' / 'pr').
+- Tap the customer → their **suspect file** (`file4`): mugshot, name/type/job once known, mood meter, tags
+  (personality, budget, wants — `c.pfk` set when they tell you, visits) and what they're doing now.
+- Paper look: `.paper` class = translucent parchment + SVG noise texture + 0.5px ink outline (speech, replies,
+  ticket, file).
+- Kept hooks so old systems still work: `.ccust` + `data-drop="cust"` (swipe to serve, drop goods to sell),
+  `data-dg` / `data-drop` (drag between counter slots and storage), `.clcd` (books), `cpop` popups, `srv`, `ctrRep`.
+- HUD and ☰ are hidden while the counter is open (`body.ctro`).
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
