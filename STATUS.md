@@ -76,6 +76,10 @@ so the **last definition wins**. Search for the function name and check for late
 - Afro is large with curl texture; braids drawn as rope braids + cornrows; build variety 0.55→0.8;
   trousers vary in colour.
 - HUD chips no longer slide under the ☰ menu button on narrow screens (CSS rule at end of file).
+- First-person storage crate (open top) fixed: the rim/interior were sized as fixed fractions of the
+  on-screen top face, so up close the near rim became a huge floating slab and the contents flickered as
+  per-column colour stripes. Now each ray is intersected with the crate's inner opening (`RIM` = 0.1 tile)
+  and contents are a 3×3 world-anchored grid. Hits carry the ray direction (`rx,ry`) for this.
 
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.

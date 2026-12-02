@@ -443,7 +443,7 @@ function drawFP(tm){
   else if(t==='r'){ctx.fillStyle='rgba(0,0,0,.35)';if(h.u*3%1<.08)ctx.fillRect(X,top,cw+1,hh)}};
  const colum=(i,h,lw)=>{if(LOW[h.t])FPX(i,h,lw,hz,cw,fl,tm);else colum0(i,h,lw)};
  for(let i=0;i<N;i++){const cx=2*i/N-1,rx=dx+px*cx,ry=dy+py*cx;const lo=LWS[i]||(LWS[i]=[]);lo.length=0;let mx=Math.floor(Cm.x),my=Math.floor(Cm.y);const ddx=Math.abs(1/(rx||1e-9)),ddy=Math.abs(1/(ry||1e-9)),sx=rx<0?-1:1,sy=ry<0?-1:1;let sdx=(rx<0?Cm.x-mx:mx+1-Cm.x)*ddx,sdy=(ry<0?Cm.y-my:my+1-Cm.y)*ddy,near=null,far=null;
-  for(let n=0;n<40;n++){let side;if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}const t=cell(mx,my);if(t==='0')continue;const d=Math.max(.05,side?sdy-ddy:sdx-ddx);let u=side?Cm.x+d*rx:Cm.y+d*ry;u-=Math.floor(u);const h={t,d,u,side,mx,my,nx:side?0:-sx,ny:side?-sy:0,f:FS[my]&&FS[my][mx],te:Math.min(sdx,sdy)};if(LOW[t]){const pv=lo[lo.length-1];if(t==='c'&&pv&&pv.t==='c'&&Math.abs(d-pv.te)<.03){pv.te=h.te;continue}lo.push(h);continue}far=h;break}
+  for(let n=0;n<40;n++){let side;if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}const t=cell(mx,my);if(t==='0')continue;const d=Math.max(.05,side?sdy-ddy:sdx-ddx);let u=side?Cm.x+d*rx:Cm.y+d*ry;u-=Math.floor(u);const h={t,d,u,side,mx,my,nx:side?0:-sx,ny:side?-sy:0,f:FS[my]&&FS[my][mx],te:Math.min(sdx,sdy),rx,ry};if(LOW[t]){const pv=lo[lo.length-1];if(t==='c'&&pv&&pv.t==='c'&&Math.abs(d-pv.te)<.03){pv.te=h.te;continue}lo.push(h);continue}far=h;break}
   if(!far)continue;zb[i]=far.d;colum(i,far,1);for(let q=lo.length-1;q>=0;q--)colum(i,lo[q],LOW[lo[q].t]);PC(colum,i,rx,ry,9e9,far.d,hz,cw,fl,lo)}
  const SP=[{x:Vex.x,y:Vex.y,col:'#1b1917',eye:'#d29a4a',look:LK.vex}];custs.forEach(c=>{if(c.x>0&&c.x<12&&c.y>0&&c.y<10)SP.push({x:c.x,y:c.y,col:c.col,eye:'#9bb07f',c,look:c.look})});
  SP.forEach(s=>s.d=(s.x-Cm.x)**2+(s.y-Cm.y)**2);SP.sort((a,b)=>b.d-a.d);const inv=1/(px*dy-dx*py);
@@ -978,7 +978,7 @@ window.FPX=function(i,h,lw,hz,cw,fl,tm){
  /* top face (visible on low pieces) */
  if(lw<.5&&h.te>d+.02){const yF=hz+(H*.95/h.te)*(.5-lw),hb=top-yF;
   if(hb>.4){yMid=(yF+top)/2;c.fillStyle=rq(P.top,k*1.05);c.fillRect(X,yF,W,hb+.6);
-   if(t==='r'){c.fillStyle=rq(P.b,k);c.fillRect(X,yF+hb*.16,W,hb*.66);const r=hs(i>>1,h.mx*3+h.my);if(r<.6){c.fillStyle=FLECK[(r*20|0)%4];c.globalAlpha=Math.min(1,k);c.fillRect(X,yF+hb*.28,W,hb*.42);c.globalAlpha=1}}
+   if(t==='r'&&h.rx!==undefined){/* open crate: intersect the ray with the inner opening (rim CRATE_RIM tiles thick) */const RIM=.1,x0=h.mx+RIM,x1=h.mx+1-RIM,y0=h.my+RIM,y1=h.my+1-RIM,sl=(o,dd,a,b)=>{if(Math.abs(dd)<1e-9)return o>a&&o<b?[-1e9,1e9]:[1,0];let p=(a-o)/dd,q=(b-o)/dd;return p<q?[p,q]:[q,p]},A=sl(Cm.x,h.rx,x0,x1),B=sl(Cm.y,h.ry,y0,y1),tE=Math.max(A[0],B[0],d),tX=Math.min(A[1],B[1],h.te),Y=z=>hz+(H*.95/z)*(.5-lw);if(tX>tE+.005){const yN=Y(tE),yX=Y(tX);c.fillStyle=rq(P.d,k*1.05);c.fillRect(X,yX,W,yN-yX);for(let s=0;s<8;s++){const za=tE+(tX-tE)*s/8,zb=tE+(tX-tE)*(s+1)/8,zm=(za+zb)/2,wx=Cm.x+zm*h.rx,wy=Cm.y+zm*h.ry,gx=Math.floor((wx-x0)/(x1-x0)*3),gy=Math.floor((wy-y0)/(y1-y0)*3),r=hs(gx*7+gy*13+fid,h.mx*3+h.my);if(r<.65){const ya=Y(za),yb=Y(zb);c.fillStyle=FLECK[(r*20|0)%4];c.globalAlpha=Math.min(.85,k*.9);c.fillRect(X,yb,W,ya-yb+.5);c.globalAlpha=1}}c.fillStyle='rgba(0,0,0,.3)';c.fillRect(X,yX,W,Math.max(1,(yN-yX)*.12))}}
    else if(hs(i,h.mx*5+h.my)<.28){c.fillStyle='rgba(0,0,0,.09)';c.fillRect(X,yF,W,hb)}
    c.fillStyle='rgba(0,0,0,.14)';c.fillRect(X,yF,W,Math.max(1,hb*.12));
    c.fillStyle='rgba(255,236,200,.24)';c.fillRect(X,top-Math.max(1,hb*.1),W,Math.max(1,hb*.1)+.5)}}
