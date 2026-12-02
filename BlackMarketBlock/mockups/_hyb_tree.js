@@ -1,0 +1,8 @@
+/* lays out rows of polaroid nodes: [label, [main1, main2, [branchA, branchB]]] ; node = [icon, name, price|'own'|null(locked)] */
+function hybTree(el,rows,o){const H=el.clientHeight,W=el.clientWidth,rh=H/rows.length,ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);el.appendChild(svg);
+ const line=(x1,y1,x2,y2,hot)=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',o.curve?`M${x1} ${y1} Q${(x1+x2)/2} ${(y1+y2)/2+14} ${x2} ${y2}`:`M${x1} ${y1} H${(x1+x2)/2} V${y2} H${x2}`);p.setAttribute('stroke',hot?o.hot:o.line);p.setAttribute('stroke-width',hot?2.6:2);p.setAttribute('fill','none');svg.appendChild(p)};
+ const card=(n,x,y,w,ph,rot)=>{const d=document.createElement('div'),lock=n[2]==null;d.className='pol'+(lock?' lock':'');d.style.cssText=`left:${x}px;top:${y}px;width:${w}px;--r:${rot}deg`+(n[3]?';outline:3px solid #d29a4a':'');
+  d.innerHTML=`<span class="${o.fix}"></span><div class="ph" style="height:${ph}px;font-size:${ph*.5}px">${lock?'?':n[0]}</div><div class="cap">${lock?'???':n[1]}</div>`+(lock?'<span class="lkc">🔒</span>':`<span class="pr${n[2]==='own'?' own':''}">${n[2]==='own'?'✓':n[2]}</span>`);el.appendChild(d);return {cx:x+w/2,cy:y+ph/2+6,r:x+w,l:x}};
+ rows.forEach(([lab,nodes],i)=>{const y0=i*rh,lb=document.createElement('div');lb.className='row';lb.style.top=(y0+4)+'px';lb.textContent=lab;el.appendChild(lb);
+  const rot=k=>((i*3+k)%5-2)*(o.tilt||0),a=card(nodes[0],14,y0+26,82,48,rot(0)),b=card(nodes[1],W*.39,y0+26,82,48,rot(1));line(a.r,a.cy,b.l,b.cy,nodes[0][2]==='own'&&nodes[1][3]);
+  const br=nodes[2]||[],mw=64,mph=30;br.forEach((n,k)=>{const c=card(n,W-mw-14,y0+18+k*(rh/2-8),mw,mph,rot(2+k));line(b.r,b.cy,c.l,c.cy)})})}

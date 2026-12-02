@@ -1,0 +1,13 @@
+*{box-sizing:border-box}body{margin:0;height:100vh;overflow:hidden;font-family:Georgia,serif;color:#e8d4b0}
+.top{padding:12px 14px 6px;display:flex;align-items:center;gap:10px;position:relative;z-index:3}.lg{width:40px;height:40px;border-radius:9px;background:linear-gradient(#d29a4a,#8a5a22);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 14px #d29a4a55}
+.top h1{margin:0;font:bold 21px Georgia;letter-spacing:3px}.top small{display:block;color:#b8a080;font-size:12px;letter-spacing:0}
+.stats{display:flex;gap:6px;padding:6px 14px;position:relative;z-index:3}.stats span{background:#1a1512e6;border:1px solid #3a2e24;border-radius:7px;padding:5px 9px;font-size:13px}.stats .e{color:#ff9a6a}
+.pol{position:absolute;background:#efe5cf;padding:5px 5px 6px;box-shadow:2px 4px 8px #000a;color:#2a1d12;transform:rotate(var(--r,0deg))}
+.pol .ph{background:#2b2420;display:flex;align-items:center;justify-content:center;filter:saturate(.7) sepia(.2)}
+.pol.lock{background:#bdb29b}.pol.lock .ph{background:#0e0c0b;color:#4a4238;font-weight:bold}
+.pol .cap{font-size:11px;line-height:1.15;margin-top:4px;font-weight:bold}.pol .cap i{display:block;font-weight:normal;color:#6a5238;font-size:10px}
+.pin{position:absolute;top:-6px;left:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a7a,#b0201a 60%,#5a0e0a);box-shadow:1px 2px 3px #0009}
+.tape{position:absolute;top:-8px;left:calc(50% - 18px);width:36px;height:13px;background:#e8dcb0aa;transform:rotate(-4deg);box-shadow:0 1px 2px #0004}
+.pr{position:absolute;right:-7px;bottom:-8px;background:#c23b2e;color:#fff;font:bold 11px Georgia;padding:2px 6px;transform:rotate(6deg);box-shadow:1px 2px 4px #0007}
+.pr.own{background:#2f5a2a}.lkc{position:absolute;right:3px;top:3px;font-size:11px}
+.bot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;display:flex;gap:8px;align-items:center;z-index:4}.bot button{background:#6a1d18;border:1px solid #c25a4a;color:#ffe2b0;border-radius:8px;padding:11px 14px;font:bold 14px Georgia}.bot .g{background:#2a1d12;border-color:#6a5238}
