@@ -3448,4 +3448,82 @@ const _ti_lp=loop;loop=function(now){if(!TT.mode)return _ti_lp(now);const tm=now
 const _ti_held=crHeld;crHeld=function(tm){if(TT.mode)return;return _ti_held(tm)};
 if(!navigator.webdriver)tiOpen();/* automated tests (webdriver) start straight in the game; they open the title themselves */
 </script>
+<style>
+#tut{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:96;display:none;pointer-events:none}#tut.show{display:block}
+#tut .card{pointer-events:auto;max-width:440px;margin:0 auto;background:#0f1412f2;border:1px solid #3f6a4a;border-radius:14px;box-shadow:0 6px 20px #000c;padding:9px 11px 9px;color:#e8f0e4;font:14.5px/1.35 Georgia,serif;animation:tutIn .35s ease-out}
+@keyframes tutIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+#tut .hd{display:flex;align-items:center;gap:7px;font:bold 11px ui-monospace,Menlo,monospace;color:#8fd0a0;letter-spacing:1px}#tut .hd i{font-style:normal;margin-left:auto;color:#6a8a72}
+#tut .av{width:22px;height:22px;border-radius:50%;background:#2a1d12;border:1px solid #d29a4a;display:flex;align-items:center;justify-content:center;font-size:12px}
+#tut .tx{margin:5px 0 2px}#tut .tx b{color:#ffd27a}
+#tut .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#tut .bt button{border:0;border-radius:7px;padding:6px 11px;font:bold 12.5px Georgia}#tut .bt .nx{background:#d29a4a;color:#1a1208}#tut .bt .sk{background:transparent;color:#8a9a8e;text-decoration:underline}
+body.tuthud #hud{display:flex!important;opacity:1!important;visibility:visible!important;z-index:95}
+#tutRing{position:fixed;z-index:97;pointer-events:none;border:3px solid #ffd27a;border-radius:12px;box-shadow:0 0 0 4000px #0004,0 0 18px #ffd27a;display:none;animation:tutPulse 1.1s ease-in-out infinite}
+@keyframes tutPulse{50%{box-shadow:0 0 0 4000px #0004,0 0 30px #ffd27a;transform:scale(1.04)}}
+</style>
+<div id="tut"><div class="card" id="tutc"></div></div><div id="tutRing"></div>
+<script>
+/* ===================== TUTORIAL: Vex's burner texts + arrows/spotlights, first night on a new save =====================
+ Starts after the intro on a new save (S.tut = step index; -1 = finished/skipped). Each step: text, how it completes
+ (done), an optional UI element to spotlight (spot) and an optional world target for the arrow (world). Info steps
+ have a "Got it" button. Skippable; "Replay tutorial" in Settings. While it runs: no shoplifting, first customer fast. */
+/* bug fix: suppliers had no stock of the new goods until the first night ended */
+(function(){const fix=()=>{if(!S.sup)return;SUP.forEach(s=>{const o=S.sup[s.id]||(S.sup[s.id]={});if(!s.pool.some(id=>(o[id]||0)>0))s.pool.forEach(id=>{const r=rar(id);if(r<3||Math.random()<.3)o[id]=Math.max(2,Math.round(s.mx*(.45+Math.random()*.5)/(1+r*.6)))})})};
+ fix();const _rs=resetSave;resetSave=function(){const r=_rs.apply(this,arguments);ecInit();ecPools();fix();return r}})();
+const $q=s=>document.querySelector(s),$qt=(sel,txt)=>[...document.querySelectorAll(sel)].find(e=>e.offsetParent&&(!txt||e.innerText.includes(txt)));
+const TUTF={sold:0,replied:0};
+const shelfF=()=>{const fs=S.lay.furn.filter(f=>FK[f.k]&&FK[f.k].disp);fs.sort((a,b)=>Math.hypot(a.x+.5-Pl.x,a.y+.5-Pl.y)-Math.hypot(b.x+.5-Pl.x,b.y+.5-Pl.y));return fs[0]};
+const regF=()=>{const cs=S.lay.furn.filter(f=>f.k==='counter');return cs[1]||cs[0]};
+const TSTEPS=[
+ {t:'You\'re on Pike Street. <b>Drag the joystick</b> (or WASD) to walk. Follow the arrow to your door.',world:()=>({x:SX0+6,y:SY0+1.05,z:.95,sp:'out'}),done:()=>view!=='out'||outTarget()},
+ {t:'Door\'s unlocked. Hit <b>ENTER</b>.',spot:()=>$q('#use'),world:()=>({x:SX0+6,y:SY0+1.05,z:.95,sp:'out'}),done:()=>view==='fp'},
+ {t:'Your shop. Empty shelves don\'t pay. Find <b>me</b> — I\'m the supplier. Walk up and press <b>TALK</b>.',world:()=>({x:Vex.x,y:Vex.y,z:1.05,sp:'in'}),done:()=>view==='mg'&&mtab==='sup'},
+ {t:'This is the <b>Buy</b> screen. Pick a supplier up top, then tap <b>+1</b> or <b>+5</b> to buy. Weed and bars are cheap. Get at least 5.',spot:()=>$qt('#mgi button','+5')||$qt('#mgi button','+1'),done:()=>used()>=5},
+ {t:'Good. Now the <b>Shop</b> tab — that\'s where your shelves are.',spot:()=>$q('#mgi button[onclick*="setTab(\'shop\')"]'),done:()=>view==='mg'&&mtab==='shop'},
+ {t:'Put stock on a shelf: <b>drag a card onto a shelf</b>, or tap a card then a shelf. Use <b>+1 / +5</b> to top it up.',spot:()=>$q('#mgi .zone'),done:()=>S.shelf.some(s=>s.id&&s.qty>0)},
+ {t:'Stocked. Now flip the sign: <b>Open shop</b>.',spot:()=>$q('#mgi .cta'),done:()=>S.open},
+ {t:'Customers are coming. Get behind the <b>counter</b>: tap <b>✕ Back to shop</b>, walk to the counter, press <b>USE</b>.',spot:()=>view==='mg'?$q('#bk'):null,world:()=>{const f=regF();return f?{x:f.x+.5,y:f.y+.5,z:.75,sp:'in'}:null},done:()=>typeof ctrOn!=='undefined'&&ctrOn},
+ {t:'This is the counter. Wait — your first customer will walk up.',done:()=>ctrOn&&!!(typeof ctrCust==='function'&&ctrCust())},
+ {t:'Read what they want. The buttons <b>under their bubble</b> are your replies — tap one. What you say changes their mood and the price.',spot:()=>$q('.c4reps'),done:()=>TUTF.replied||TUTF.sold,next:1},
+ {t:'Make the sale. <b>Drag the item</b> from your drawer onto them, or take their offer. Lowball? <b>Haggle</b> — but push too hard and they walk.',spot:()=>{const b=$qt('button','NO DEAL');return b?b.parentElement:($q('.c4desk')||$q('.c4goods'))},done:()=>TUTF.sold},
+ {t:'Money in. <b>Tap a customer</b> any time to see their file — name, mood, what they like, if they\'ve been back.',spot:()=>$q('.c4cust'),next:1},
+ {t:'<b>Prices</b> live here. Too greedy, they walk. Too cheap, you starve. Market price is your guide.',spot:()=>$qt('#ctr button','Prices')||$qt('button','Prices'),next:1},
+ {t:'Watch your <b>⚡ energy</b> (top bar). Serving costs 6, digging trash 8, lifting a wallet 10. At zero the night ends. About 12 customers a night.',spot:()=>{const h=$q('#hud');h&&h.classList.add('hf');return $q('#hud .hd')},next:1},
+ {t:'Counter tools: <b>CAMS</b> to watch the floor and the street (tap a shoplifter to stop them), the <b>SHOTGUN</b> under the counter, shells, and the <b>CASE FILE</b>.',spot:()=>$q('.c4tools'),next:1},
+ {t:'Slow night? Go outside and <b>SEARCH</b> trash cans and dumpsters, or sneak up behind someone and <b>LIFT</b> their wallet. Get caught and the heat goes up.',next:1},
+ {t:'When the night ends you get the <b>Case File</b>. Spend cash on unlocks — pharma, iron, paper, better hustles, more energy. The good stuff is locked till you pay.',next:1},
+ {t:'Bodies, blood, cops… you\'ll figure that part out. Keep your head down. Keep the lights on. <b>Don\'t miss a week.</b>',next:1}];
+let TUTU={i:-1,shown:-1};
+function tutStart(){S.tut=0;TUTF.sold=0;TUTF.replied=0;save();tutShow()}
+function tutEnd(){S.tut=-1;save();document.body.classList.remove('tuthud');$('#tut').classList.remove('show');$('#tutRing').style.display='none'}
+function tutSkip(){tutEnd();toast('Tutorial skipped. Replay it from Settings.')}
+function tutNext(){if(S.tut==null||S.tut<0)return;S.tut++;save();if(S.tut>=TSTEPS.length){tutEnd();note('📱 Vex: That\'s the job. Go.','g');return}window.SND&&SND.till&&SND.till();tutShow()}
+function tutShow(){const st=TSTEPS[S.tut];if(!st)return;$('#tutc').innerHTML='<div class="hd"><span class="av">🕶️</span>VEX · BURNER<i>'+(S.tut+1)+'/'+TSTEPS.length+'</i></div><div class="tx">'+st.t+'</div><div class="bt"><button class="sk" onclick="tutSkip()">Skip tutorial</button>'+(st.next?'<button class="nx" onclick="tutNext()">Got it</button>':'')+'</div>';
+ const c=$('#tutc');c.style.animation='none';void c.offsetWidth;c.style.animation='';$('#tut').classList.add('show');TUTU.shown=S.tut}
+setInterval(()=>{if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)){$('#tut').classList.remove('show');$('#tutRing').style.display='none';return}
+ document.body.classList.toggle('tuthud',S.tut===13);if(TUTU.shown!==S.tut)tutShow();const st=TSTEPS[S.tut];if(!st)return;
+ if(st.done&&!st.next){let d=false;try{d=st.done()}catch(e){}if(d){tutNext();return}}
+ if(st.next&&st.done){let d=false;try{d=st.done()}catch(e){}if(d){tutNext();return}}
+ const el=st.spot?(()=>{try{return st.spot()}catch(e){return null}})():null,R=$('#tutRing');
+ if(el&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.width>0){R.style.display='block';R.style.left=(r.left-5)+'px';R.style.top=(r.top-5)+'px';R.style.width=(r.width+10)+'px';R.style.height=(r.height+10)+'px';
+  /* keep the card from covering the highlighted thing */const tc=$('#tut');tc.style.top=(r.top<innerHeight*.42&&r.bottom>60)?'auto':'';tc.style.bottom=(r.top<innerHeight*.42&&r.bottom>60)?'calc(env(safe-area-inset-bottom,0px) + 150px)':''}}else R.style.display='none'},150);
+/* tutorial hooks: replies + first sale; no shoplifting and a quick first customer while it runs */
+(function(){const r0=window.ctrRep;if(typeof r0==='function')window.ctrRep=function(){TUTF.replied=1;return r0.apply(this,arguments)};
+ const fs=finishSale;finishSale=function(c){const had=!!(c&&c.deal);const r=fs(c);if(had)TUTF.sold=1;return r};
+ const ev=eval1;eval1=function(c){if(S.tut>=0&&S.tut!=null){const k=CRIME.theftBase,h=CRIME.theftShady;CRIME.theftBase=-1;CRIME.theftShady=0;try{return ev(c)}finally{CRIME.theftBase=k;CRIME.theftShady=h}}return ev(c)};
+ const to=toggleOpen;toggleOpen=function(){const r=to.apply(this,arguments);if(S.open&&S.tut>=0&&S.tut!=null&&typeof spawnT!=='undefined')spawnT=1.2;return r}})();
+/* world arrow: bouncing chevron over the target, or an edge arrow when it's off screen */
+function tutWorld(tm){if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)||(typeof CAM!=='undefined'&&CAM.on))return;const st=TSTEPS[S.tut];if(!st||!st.world)return;let w;try{w=st.world()}catch(e){return}if(!w)return;
+ if((w.sp==='out')!==(view==='out')||(view!=='out'&&view!=='fp'))return;const c=ctx;let sx,sy,ty,ok;
+ if(view==='out'){if(!OC)return;const p=oPt(w.x,w.y,w.z);sx=p[0];sy=p[1];ty=p[2]}
+ else{const dx=Math.cos(Cm.a),dy=Math.sin(Cm.a),f=.66*Math.min(1.4,(W/H)/1.2+.3),px=-dy*f,py=dx*f,inv=1/(px*dy-dx*py),rx=w.x-Cm.x,ry=w.y-Cm.y,tx=inv*(dy*rx-dx*ry);ty=inv*(-py*rx+px*ry);sx=W/2*(1+tx/ty);sy=H/2+Cm.b*H*.5+(H*.95/ty)*(EYEH-w.z)}
+ ok=ty>.25&&sx>20&&sx<W-20&&sy>40&&sy<H-40;const now=performance.now()/1000,b=Math.sin(now*5)*8;c.save();c.setTransform(1,0,0,1,0,0);
+ if(ok){const cr=$('#tutc').getBoundingClientRect(),cb=$('#tut').style.bottom?0:(cr.bottom+12)*(H/innerHeight);sy=Math.max(sy,cb+Math.max(14,Math.min(40,H*.6/ty*.06))*1.6+10);const s=Math.max(14,Math.min(40,H*.6/ty*.06));c.translate(sx,sy-s*1.6+b);c.shadowColor='#ffb24a';c.shadowBlur=18;c.fillStyle='#ffd27a';c.beginPath();c.moveTo(-s*.7,-s*.5);c.lineTo(s*.7,-s*.5);c.lineTo(0,s*.55);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle='#5a3a12';c.lineWidth=2;c.stroke()}
+ else{const right=ty<.25?!(sx>W/2):sx>W/2,x=right?W-28:28,y=H*.45;c.translate(x+(right?-1:1)*Math.abs(b)*.5,y);c.rotate(right?0:Math.PI);c.shadowColor='#ffb24a';c.shadowBlur=16;c.fillStyle='#ffd27a';c.beginPath();c.moveTo(14,0);c.lineTo(-10,-14);c.lineTo(-4,0);c.lineTo(-10,14);c.closePath();c.fill()}
+ c.restore()}
+const _tu_fp=drawFP;drawFP=function(tm){_tu_fp(tm);tutWorld(tm)};
+const _tu_out=drawOut;drawOut=function(tm){_tu_out(tm);tutWorld(tm)};
+/* start after the intro (new saves only); replay from Settings */
+const _tu_end=ciEnd;ciEnd=function(){const rep=TT.replay;_tu_end();if(!rep)setTimeout(tutStart,1400)};
+(function(){const b=document.createElement('button');b.textContent='📱 Replay tutorial';b.onclick=()=>{$('#tiset').classList.remove('show');tiContinue();tutStart()};const box=document.querySelector('#tiset .box');if(box)box.insertBefore(b,box.querySelector('button:last-child'))})();
+</script>
 </body></html>

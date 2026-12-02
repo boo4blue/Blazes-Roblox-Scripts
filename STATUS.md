@@ -233,6 +233,16 @@ so the **last definition wins**. Search for the function name and check for late
   (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
   🔥 next to rep. Tools' positions come from the layout (`crTools`).
 
+### Tutorial — script block "TUTORIAL" at the end of the HTML
+- Starts after the intro on a new save (`S.tut` = step, −1 done/skipped); "📱 Replay tutorial" in Settings.
+  18 steps (`TSTEPS`) as Vex's burner texts (`#tut` card), a pulsing spotlight ring on the exact button (`spot`) and a
+  bouncing world arrow / edge arrow for places (`world`, drawn after drawFP/drawOut, kept below the card).
+  Do-steps complete on the real action (`done`): walk to the door, ENTER, talk to Vex (Buy screen), buy 5, Shop tab,
+  stock a shelf, Open shop, get behind the counter, first customer, reply, first sale. Info steps ("Got it"): customer
+  file, Prices, ⚡ energy (HUD forced visible: `body.tuthud`), counter tools (cams/shotgun/case file), street hustles,
+  Case File, closing line. While it runs: no shoplifting, first customer arrives fast. Skippable on every step.
+- Fix: on new saves suppliers had no stock of the new goods until the first night ended — now restocked on load/reset.
+
 ### Title screen + intro cutscene — script block "INTRO" at the end of the HTML
 - **Title** (`tiOpen`, shown on every page load except under automation/`navigator.webdriver`): live render of Pike
   Street (slow dolly along the shop front, rain), neon logo, Continue (if the save has progress) / New Game (confirm
