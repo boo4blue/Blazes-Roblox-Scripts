@@ -256,6 +256,13 @@ so the **last definition wins**. Search for the function name and check for late
   `VOICE[i]` should hold each recording as a data URI — NOT EMBEDDED YET: the sandbox network blocks
   elevenlabsusercontent.com, so until then the cutscene uses the device's speech voice as a stand-in.
 - While the title/intro is up the loop renders only them (`TT.mode`); the game is paused; HUD hidden (`body.cine`).
+- **Cutscene polish pass**: comic page lays out by orientation (portrait: wide strip + two panels; landscape: two
+  panels left + tall Vex panel right); panel 1 is hand-drawn (skyline, PIKE ST neon, $8K stack) instead of the dark
+  inked render; card fan centred so narrow panels keep all cards; Vex's bubble sits under his face (tail up).
+  Shot 4 no longer starts inside the south building (dolly in from across the road); shot 8 is a side-on glance;
+  final shot turns from the shop door to the neon street. During the cutscene passers-by within 3.2 of the camera
+  or 2.2 of Vex are hidden (`tiStreet`), and Vex lip-flaps while his line plays (`drawPerson` `a.talk`).
+  Subtitle / caption fonts scale with the screen (`clamp`).
 
 ### Night economy — script block "NIGHT ECONOMY" at the end of the HTML, tuning in `ECON`
 - **Energy** `S.en` / `enMax()` (100, +20 per stamina unlock). Serving a customer −6 (`finishSale`), searching trash −8,
