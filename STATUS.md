@@ -233,6 +233,20 @@ so the **last definition wins**. Search for the function name and check for late
   (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
   🔥 next to rep. Tools' positions come from the layout (`crTools`).
 
+### Crime look v2 (shotgun / mop / body bags) — script block "CRIME LOOK" at the end of the HTML
+- Held items are real 3D models in camera space (`vmBox`/`vmTube`/`vmFaces`, lit by the room light at your position
+  via `vmLight`), with rounded leather gloves (`vmGloves`). Shotgun: tilted so the barrel rises to just under the
+  crosshair; vent rib, bead, mag tube, grooved wooden pump, receiver with ejection port + rail, grip.
+- **Shotgun cooldown** `CRIME.fireCooldown` (0.95 s): fire is ignored while racking; USE shows PUMP / "Racking the pump…",
+  a ring fills round the crosshair; recoil kick, pump slides back at `CRL.pumpAt`, red shell ejects, pump sound,
+  muzzle flash + smoke.
+- Mop held ready (head above the floor — the floor right at your feet is below the view); swish + dip when mopping.
+  Folded body bag with zipper and yellow toe tag. Bag over the shoulder: folds, zipper, strap, glove.
+- World props are 3D using the street helpers from the interior camera (`crIn3D`): lying body in the victim's clothes
+  (`crBody3D`, look colours sk/c1/pc/hc), zipped body bag with zipper, pull tab, toe tag (`crBag3D`, also outside),
+  yellow wringer mop bucket with leaning mop (`crMop3D`), open cardboard box of body bags with label (`crBox3D`).
+- Floor props are hidden when a counter/table/rack is between you and them (`crLowBlocked`).
+
 ### Bug pass (after the crime systems)
 - STASH / PUT BACK button (`#hold2`) was hidden underneath the USE button — now placed just above it every frame
   from USE's position. Hidden while carrying a body (USE already drops / dumps). Keys: **Q** = stash / put back / drop,

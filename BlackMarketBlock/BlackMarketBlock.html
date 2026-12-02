@@ -2987,4 +2987,139 @@ const _cr_dout=drawOut;drawOut=function(tm){_cr_dout(tm);crHeld(tm)};
 function crIso(){crInit();S.blood.forEach(p=>{const q=P3(p.x,p.y);ctx.fillStyle='rgba(96,10,12,'+(.85*p.a).toFixed(2)+')';ctx.beginPath();ctx.ellipse(q[0],q[1],34*p.r*(.5+.5*p.a),17*p.r*(.5+.5*p.a),0,0,7);ctx.fill()})}
 function crIsoBody(b){const q=P3(b.x,b.y);ctx.save();ctx.translate(q[0],q[1]);ctx.fillStyle=b.bag?'#141418':'#2a2420';ctx.beginPath();ctx.ellipse(0,-3,15,6,-.45,0,7);ctx.fill();if(!b.bag){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.arc(12,-8,4,0,7);ctx.fill()}else{ctx.strokeStyle='rgba(200,200,210,.5)';ctx.beginPath();ctx.moveTo(-11,-2);ctx.lineTo(11,-9);ctx.stroke()}ctx.restore()}
 </script>
+<script>
+/* ===================== CRIME LOOK: 3D shotgun / mop / body bag viewmodels, 3D bodies, bags, mop bucket, bag box ===================
+ Viewmodels are real 3D models in camera space (x right, y up, z forward; eye at the origin), projected like the world
+ and lit from the room's light at your position. World props use the street's 3D helpers (oBox/oCyl/oQuad) with the
+ camera temporarily switched to the interior one. Shotgun: pump-action cooldown (CRIME.fireCooldown), recoil, pump
+ slide, ejected shell, muzzle flash + smoke. */
+CRIME.fireCooldown=.95;   /* seconds between shots (racking the pump) */
+const CRL={pumpAt:.28};   /* when in the cooldown the pump racks (sound + shell) */
+/* ---------- camera-space viewmodel helpers ---------- */
+const VM={hz:0,kick:0,L:[1,1,1],T:null};
+function vmXf(p){let [x,y,z]=p;if(VM.T)[x,y,z]=VM.T(x,y,z);return [x,y,z]}
+function vmPj(p){const K=H*.95,z=Math.max(.035,p[2]);return [W/2+p[0]/z*K,VM.hz-p[1]/z*K,z]}
+const vmLD=(()=>{const l=[-.35,.85,-.4],m=Math.hypot(...l);return l.map(v=>v/m)})();
+function vmCol(c,n,em){const L=VM.L,k=em?1:.42+.75*Math.max(0,n[0]*vmLD[0]+n[1]*vmLD[1]+n[2]*vmLD[2]);return 'rgb('+Math.min(255,c[0]*k*L[0]|0)+','+Math.min(255,c[1]*k*L[1]|0)+','+Math.min(255,c[2]*k*L[2]|0)+')'}
+function vmFaces(F){/* F: [{pts:[3d...], n:[...], c, em}] — transform, cull back faces, sort far→near, draw */
+ const c=ctx,out=[];for(const f of F){const P=f.pts.map(vmXf);if(P.some(p=>p[2]<.03))continue;let n=f.n;if(VM.T){const o=VM.T(0,0,0),q=VM.T(n[0],n[1],n[2]);n=[q[0]-o[0],q[1]-o[1],q[2]-o[2]]}
+  const cx=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length,cz=P.reduce((a,p)=>a+p[2],0)/P.length;if(n[0]*cx+n[1]*cy+n[2]*cz>=0)continue;out.push({S:P.map(vmPj),d:cz,col:vmCol(f.c,n,f.em)})}
+ out.sort((a,b)=>b.d-a.d);for(const f of out){c.beginPath();c.moveTo(f.S[0][0],f.S[0][1]);for(let i=1;i<f.S.length;i++)c.lineTo(f.S[i][0],f.S[i][1]);c.closePath();c.fillStyle=f.col;c.fill();c.strokeStyle=f.col;c.lineWidth=.6;c.stroke()}
+ vmGloves()}
+function vmBox(x0,x1,y0,y1,z0,z1,c,F,em){F=F||[];const v=(x,y,z)=>[x,y,z];
+ F.push({pts:[v(x0,y1,z0),v(x1,y1,z0),v(x1,y1,z1),v(x0,y1,z1)],n:[0,1,0],c,em},{pts:[v(x0,y0,z0),v(x0,y0,z1),v(x1,y0,z1),v(x1,y0,z0)],n:[0,-1,0],c,em},
+  {pts:[v(x1,y0,z0),v(x1,y0,z1),v(x1,y1,z1),v(x1,y1,z0)],n:[1,0,0],c,em},{pts:[v(x0,y0,z0),v(x0,y1,z0),v(x0,y1,z1),v(x0,y0,z1)],n:[-1,0,0],c,em},
+  {pts:[v(x0,y0,z0),v(x1,y0,z0),v(x1,y1,z0),v(x0,y1,z0)],n:[0,0,-1],c,em},{pts:[v(x0,y0,z1),v(x0,y1,z1),v(x1,y1,z1),v(x1,y0,z1)],n:[0,0,1],c,em});return F}
+function vmTube(x,y,r,z0,z1,c,F,sides,sy){F=F||[];sides=sides||10;sy=sy||1;for(let i=0;i<sides;i++){const a0=i/sides*6.2832,a1=(i+1)/sides*6.2832,am=(a0+a1)/2,P=(a,z)=>[x+Math.cos(a)*r,y+Math.sin(a)*r*sy,z];
+  F.push({pts:[P(a0,z0),P(a1,z0),P(a1,z1),P(a0,z1)],n:[Math.cos(am),Math.sin(am),0],c})}
+ const cap=z=>Array.from({length:sides},(_,i)=>[x+Math.cos(i/sides*6.2832)*r,y+Math.sin(i/sides*6.2832)*r*sy,z]);F.push({pts:cap(z0),n:[0,0,-1],c});return F}
+function vmLight(){if(view==='out'){const l=oLs(OP.x,OP.y),a=OLOOK.amb;return [a[0]+l[0]+.25,a[1]+l[1]+.22,a[2]+l[2]+.2]}const l=iLs(Pl.x,Pl.y),a=ILOOK.amb;return [Math.min(1.5,a[0]+l[0]+.2),Math.min(1.5,a[1]+l[1]+.18),Math.min(1.5,a[2]+l[2]+.15)]}
+/* glove: a rounded box with knuckle ridge */
+function vmGlove(x,y,z,w,h,d,F){(VM.G||(VM.G=[])).push(vmXf([x,y,z]).concat([w,h]));return F}
+/* gloves: rounded leather fists drawn over the item they hold */
+function vmGloves(){const G=VM.G||[];VM.G=[];const c=ctx,K=H*.95,L=VM.L,col=(v,k)=>'rgb('+Math.min(255,v[0]*L[0]*k|0)+','+Math.min(255,v[1]*L[1]*k|0)+','+Math.min(255,v[2]*L[2]*k|0)+')';
+ for(const g of G){const p=vmPj(g),rx=g[3]/Math.max(.04,g[2])*K,ry=g[4]/Math.max(.04,g[2])*K*1.15;c.save();c.translate(p[0],p[1]);
+  const gr=c.createRadialGradient(-rx*.35,-ry*.45,rx*.1,0,0,rx*1.3);gr.addColorStop(0,col([92,74,60],1));gr.addColorStop(.55,col([48,38,32],1));gr.addColorStop(1,col([20,16,14],1));c.fillStyle=gr;
+  c.beginPath();c.ellipse(0,0,rx,ry,0,0,7);c.fill();
+  c.fillStyle=col([62,50,42],1);for(let i=0;i<4;i++){c.beginPath();c.ellipse(-rx*.6+i*rx*.4,-ry*.72,rx*.2,ry*.24,0,0,7);c.fill()}
+  c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=Math.max(1,rx*.05);for(let i=1;i<4;i++){c.beginPath();c.moveTo(-rx+i*rx*.5,-ry*.55);c.lineTo(-rx+i*rx*.5,ry*.1);c.stroke()}
+  c.fillStyle=col([54,44,36],1);c.beginPath();c.ellipse(-rx*.85,ry*.15,rx*.28,ry*.42,-.5,0,7);c.fill();
+  c.fillStyle='rgba(255,240,220,.12)';c.beginPath();c.ellipse(-rx*.3,-ry*.5,rx*.35,ry*.12,-.2,0,7);c.fill();c.restore()}}
+/* ---------- shotgun ---------- */
+function vmShotgun(now){const t=now-FIRET,cd=CRIME.fireCooldown,r=Math.max(0,1-t*6),X=.016,Y=-.112,F=[];
+ const pk=Math.min(1,Math.max(0,(t-CRL.pumpAt)/.42)),pump=t<cd?-.075*Math.sin(Math.PI*pk):0;
+ /* base aim: tilt up so the barrel rises from the bottom edge to just under the crosshair; recoil adds kick */
+ VM.T=(x,y,z)=>{const th=.085+r*.2,py=Y,pz=.25,yy=y-py,zz=z-pz;return [x+r*.004,py+yy*Math.cos(th)+zz*Math.sin(th)+r*.012,pz-yy*Math.sin(th)+zz*Math.cos(th)-r*.045]};
+ vmTube(X,Y-.025,.0105,.31,.71,[40,42,46],F,8);vmTube(X,Y,.0118,.3,.8,[66,69,76],F,10);vmBox(X-.003,X+.003,Y+.011,Y+.017,.775,.785,[210,200,170],F);           /* mag tube, barrel, bead */
+ vmBox(X-.0035,X+.0035,Y+.0105,Y+.014,.32,.77,[80,84,92],F);                                                                                                   /* vent rib */
+ const p0=.41+pump,p1=.58+pump;vmTube(X,Y-.024,.021,p0,p1,[118,76,42],F,10,.85);for(let k=0;k<6;k++){const z=p0+.02+k*.027;vmTube(X,Y-.024,.0216,z,z+.006,[74,46,24],F,10,.85)}   /* pump + grooves */
+ vmBox(X-.022,X+.022,Y-.044,Y+.013,.15,.31,[30,31,35],F);vmBox(X+.0222,X+.0235,Y-.012,Y+.006,.2,.27,[12,12,14],F);vmBox(X-.0222,X-.021,Y-.03,Y-.004,.18,.29,[22,22,25],F);  /* receiver, ejection port, loading groove */
+ vmBox(X-.009,X+.009,Y+.013,Y+.017,.16,.31,[70,74,82],F);vmBox(X-.0025,X+.0025,Y+.017,Y+.019,.16,.31,[120,124,132],F);   /* top rail + highlight */  /* receiver, ejection port, top */
+ vmBox(X-.004,X+.004,Y-.062,Y-.044,.2,.24,[30,30,33],F);                                                                                                        /* trigger guard */
+ vmBox(X-.017,X+.017,Y-.085,Y-.03,.07,.16,[96,60,32],F);                                                                                                        /* grip / stock */
+ vmGlove(X-.002,Y-.042,p0+.09,.024,.014,.036,F);vmGlove(X+.002,Y-.07,.22,.02,.016,.03,F);                                                                          /* hands */
+ if(t>CRL.pumpAt+.05&&t<CRL.pumpAt+.6){const q=t-CRL.pumpAt-.05,sx=X+.03+q*.32,sy=Y+.01+q*.55-q*q*2.4,sz=.24-q*.06;vmBox(sx-.014,sx+.014,sy-.0055,sy+.0055,sz-.0055,sz+.0055,[170,30,26],F);vmBox(sx+.008,sx+.016,sy-.0058,sy+.0058,sz-.0058,sz+.0058,[200,170,80],F)}
+ vmFaces(F);VM.T=null;
+ if(t<.09){const tip=vmPj(vmXf([X,Y,.8])),c=ctx,R=H*.09*(1+Math.random()*.3);c.save();c.globalCompositeOperation='lighter';let g=c.createRadialGradient(tip[0],tip[1],0,tip[0],tip[1],R*2.4);g.addColorStop(0,'rgba(255,248,215,.95)');g.addColorStop(.2,'rgba(255,190,80,.75)');g.addColorStop(1,'rgba(255,110,20,0)');c.fillStyle=g;c.fillRect(tip[0]-R*2.4,tip[1]-R*2.4,R*4.8,R*4.8);
+  c.fillStyle='rgba(255,230,160,.9)';c.beginPath();for(let i=0;i<10;i++){const a=i/10*6.283+Math.random()*.2,rr=i%2?R*.35:R*(1+Math.random()*.6);c.lineTo(tip[0]+Math.cos(a)*rr,tip[1]+Math.sin(a)*rr*.75)}c.fill();c.fillStyle='rgba(255,200,120,.10)';c.fillRect(0,0,W,H);c.restore()}
+ if(t<1.4){const tip=vmPj(vmXf([X,Y,.8])),c=ctx;for(let i=0;i<5;i++){const q=t+i*.06,x=tip[0]+Math.sin(i*2.1+q*3)*H*.02*q*4,y=tip[1]-q*H*.12-i*H*.008,R=H*(.02+q*.05),a=Math.max(0,.22*(1-q/1.4));const g=c.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,'rgba(190,185,180,'+a.toFixed(3)+')');g.addColorStop(1,'rgba(190,185,180,0)');c.fillStyle=g;c.fillRect(x-R,y-R,2*R,2*R)}}
+ ctx.fillStyle='rgba(255,236,200,.85)';ctx.beginPath();ctx.arc(W/2,H/2,Math.max(2,H*.004),0,7);ctx.fill();
+ if(t<cd){ctx.strokeStyle='rgba(255,236,200,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,H/2,H*.016,-Math.PI/2,-Math.PI/2+6.283*Math.min(1,t/cd));ctx.stroke()}}
+/* ---------- mop ---------- */
+function vmMop(now){const c=ctx,sw=Math.sin((now-MOPT)*16)*Math.max(0,1-(now-MOPT)*1.6),dip=Math.max(0,1-(now-MOPT)*2)*.05,hx=.055,hy=-.06,hz2=.3,fx=-.03+sw*.07,fy=-.25-dip,fz=.6+dip;
+ const P=p=>vmPj(p),a=P([hx,hy,hz2]),b=P([fx,fy,fz]),wa=.011*H*.95/hz2,wb=.008*H*.95/fz,ang=Math.atan2(b[1]-a[1],b[0]-a[0]),nx=-Math.sin(ang),ny=Math.cos(ang),L=VM.L,col=(v,k)=>'rgb('+Math.min(255,v[0]*L[0]*k|0)+','+Math.min(255,v[1]*L[1]*k|0)+','+Math.min(255,v[2]*L[2]*k|0)+')';
+ /* strands: wet grey cotton hanging and fanning below the head */
+ for(let i=0;i<30;i++){const k=i/29-.5,ox=k*.07,oz=Math.sin(i*2.7)*.025,len=.09+Math.sin(i*1.7)*.02,s0=P([fx+ox*.6,fy-.008,fz+oz*.5]),s1=P([fx+ox*1.1+sw*.02,fy-len*.55,fz+oz]),s2=P([fx+ox*1.5+sw*.04+Math.sin(i+now)*.004,fy-len,fz+oz*1.3]);
+  c.strokeStyle=col(i%4?[176,170,150]:[128,120,100],1);c.lineWidth=Math.max(1.2,H*.95*.0055/fz);c.beginPath();c.moveTo(s0[0],s0[1]);c.quadraticCurveTo(s1[0],s1[1],s2[0],s2[1]);c.stroke()}
+ /* metal clamp */const m=P([fx,fy+.004,fz]);c.fillStyle=col([150,156,164],1);c.beginPath();c.ellipse(m[0],m[1],wb*3.2,wb*1.6,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.4)';c.fillRect(m[0]-wb*2,m[1]-wb*1.1,wb*2.2,wb*.5);
+ /* wooden handle (shaded across its width) */
+ const g=c.createLinearGradient(a[0]+nx*wa,a[1]+ny*wa,a[0]-nx*wa,a[1]-ny*wa);g.addColorStop(0,col([196,150,100],1));g.addColorStop(.45,col([140,100,64],1));g.addColorStop(1,col([70,48,28],1));c.fillStyle=g;
+ c.beginPath();c.moveTo(a[0]+nx*wa,a[1]+ny*wa);c.lineTo(b[0]+nx*wb,b[1]+ny*wb);c.lineTo(b[0]-nx*wb,b[1]-ny*wb);c.lineTo(a[0]-nx*wa,a[1]-ny*wa);c.closePath();c.fill();
+ const F=[];vmGlove(hx,hy-.004,hz2+.01,.015,.011,.018,F);const h2=[hx+(fx-hx)*.45,hy+(fy-hy)*.45,hz2+(fz-hz2)*.45];vmGlove(h2[0]-.004,h2[1],h2[2],.014,.01,.017,F);vmFaces(F)}
+/* ---------- folded body bag in the left hand ---------- */
+function vmBagHeld(now){const F=[],b=Math.sin(now*2)*.002,X=-.05,Y=-.105+b;const zo=.2;VM.T=(x,y,z)=>[x,y,z+zo];
+ for(let i=0;i<4;i++)vmBox(X-.034,X+.034,Y+i*.0055,Y+i*.0055+.005,.24-i*.002,.31-i*.003,[24+i*4,24+i*4,30+i*4],F);
+ vmBox(X-.033,X+.033,Y+.022,Y+.0235,.265,.272,[170,170,180],F);vmBox(X+.018,X+.026,Y+.021,Y+.026,.25,.26,[205,205,215],F);   /* zipper + pull */
+ vmBox(X-.028,X-.006,Y+.0225,Y+.0245,.29,.305,[232,200,60],F);                                                                /* yellow toe tag */
+ vmGlove(X+.006,Y-.008,.27,.02,.012,.024,F);vmFaces(F);VM.T=null}
+/* ---------- body bag over the shoulder ---------- */
+function vmCarry(now){const c=ctx,L=VM.L,sw=Math.sin(now*4)*H*.006,k=v=>'rgb('+Math.min(255,v*L[0]|0)+','+Math.min(255,v*L[1]|0)+','+Math.min(255,(v+5)*L[2]|0)+')';
+ c.save();c.translate(0,sw);const g=c.createLinearGradient(0,H*.3,W*.3,H*.7);g.addColorStop(0,k(58));g.addColorStop(.45,k(24));g.addColorStop(1,k(10));c.fillStyle=g;
+ c.beginPath();c.moveTo(-5,H*.3);c.bezierCurveTo(W*.12,H*.26,W*.2,H*.3,W*.21,H*.4);c.bezierCurveTo(W*.24,H*.48,W*.26,H*.56,W*.19,H*.66);c.bezierCurveTo(W*.13,H*.73,W*.05,H*.74,-5,H*.72);c.closePath();c.fill();
+ c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=2;for(const [a,b2,d] of [[.36,.44,.12],[.5,.56,.16],[.6,.64,.1]]){c.beginPath();c.moveTo(W*.02,H*a);c.quadraticCurveTo(W*d,H*(a+.02),W*.19,H*b2);c.stroke()}
+ c.strokeStyle='rgba(210,210,225,.6)';c.lineWidth=2.5;c.beginPath();c.moveTo(0,H*.36);c.bezierCurveTo(W*.12,H*.33,W*.21,H*.45,W*.17,H*.65);c.stroke();
+ c.fillStyle='rgba(225,225,235,.85)';c.fillRect(W*.165,H*.6,W*.018,H*.022);
+ c.fillStyle='rgba(230,230,245,.18)';c.beginPath();c.ellipse(W*.09,H*.33,W*.06,H*.012,-.15,0,7);c.fill();
+ c.strokeStyle='#4a3424';c.lineWidth=Math.max(5,W*.018);c.beginPath();c.moveTo(W*.04,H*.74);c.quadraticCurveTo(W*.12,H*.86,W*.1,H*1.02);c.stroke();
+ const F=[];vmGlove(-.1,-.17,.2,.035,.024,.04,F);vmFaces(F);c.restore()}
+/* ---------- held-item dispatcher (replaces the flat drawings) ---------- */
+function crHeld(tm){if(!S.hold||(typeof CAM!=='undefined'&&CAM.on))return;const now=performance.now()/1000,mv=view==='out'?OB:Cm.b;ctx.save();ctx.setTransform(1,0,0,1,0,0);
+ VM.hz=H/2+(mv||0)*H*.5;VM.L=vmLight();
+ if(S.hold==='gun')vmShotgun(now);else if(S.hold==='mop')vmMop(now);else if(S.hold==='bag')vmBagHeld(now);else if(S.hold==='body')vmCarry(now);ctx.restore()}
+/* ---------- cooldown ---------- */
+const _crl_fire=crFire;crFire=function(){const now=performance.now()/1000;if(now-FIRET<CRIME.fireCooldown)return;const s0=S.shells;_crl_fire();if(S.shells<s0)setTimeout(()=>crSnd('pump'),CRL.pumpAt*1000)};
+const _crl_snd=crSnd;crSnd=function(k){if(k!=='pump')return _crl_snd(k);if(typeof ok!=='function'||!ok())return;const t=SND.ctx.currentTime;noise(t,.05,1800,3,'bandpass',.45);tone(t,180,.05,.2,'square');noise(t+.16,.05,2200,3,'bandpass',.5);tone(t+.16,240,.05,.2,'square')};
+const _crl_ft=fpTarget;fpTarget=function(){const t=_crl_ft();if(t&&t.k==='fire'&&performance.now()/1000-FIRET<CRIME.fireCooldown)return {k:'fire',t:'Racking the pump…',lbl:'PUMP'};return t};
+/* ---------- 3D world props inside: run the street's 3D helpers from the interior camera ---------- */
+function crIn3D(hz,dx,dy,px,py,x,y,fn){const oc=OC,ox=OP.x,oy=OP.y;OC={hz,dx,dy,px,py,inv:1/(px*dy-dx*py)};OP.x=Cm.x;OP.y=Cm.y;const l=iLs(x,y),a=ILOOK.amb,d=Math.hypot(x-Cm.x,y-Cm.y),kd=1/(1+d*.06);
+ OST.L=[(a[0]+l[0]*1.1)*kd*1.25,(a[1]+l[1]*1.1)*kd*1.25,(a[2]+l[2]*1.1)*kd*1.25];OST.fg=0;OST.lod=false;try{fn()}finally{OC=oc;OP.x=ox;OP.y=oy}}
+/* a lying body as 3D parts in the victim's clothes */
+function crBody3D(b){const L=b.look||{},sk=hx2(L.sk||'#c89a74'),c1=hx2(L.c1||'#4a3f3a'),pc=hx2(L.pc||'#2e2a26'),hc=hx2(L.hc||'#2a2018'),a=b.ang!=null?b.ang:(b.ang=hs(b.x*13,b.y*7)*6.283),ca=Math.cos(a),sa=Math.sin(a),P=(u,v)=>[b.x+ca*u-sa*v,b.y+sa*u+ca*v];
+ const parts=[];const add=(u,v,f)=>{const p=P(u,v);parts.push({d:(p[0]-OP.x)**2+(p[1]-OP.y)**2,f:()=>f(p)})};
+ add(-.38,.055,p=>oBox(p[0],p[1],a,.035,.04,0,.07,[26,22,20]));add(-.38,-.06,p=>oBox(p[0],p[1],a+.2,.035,.04,0,.07,[26,22,20]));
+ add(-.2,.055,p=>oBox(p[0],p[1],a,.16,.042,0,.075,pc));add(-.2,-.058,p=>oBox(p[0],p[1],a+.08,.16,.042,0,.075,pc));
+ add(.09,0,p=>oBox(p[0],p[1],a,.15,.115,0,.11,c1));
+ add(.08,.15,p=>oBox(p[0],p[1],a,.13,.035,0,.065,c1));add(.2,.15+.0,p=>oBox(...P(.23,.15),a,.03,.03,0,.05,sk));
+ const ra=a-1.1;add(.17,-.22,p=>oBox(p[0],p[1],ra,.13,.035,0,.065,c1));add(.22,-.36,p=>oBox(...P(.26,-.36),ra,.03,.03,0,.05,sk));
+ add(.33,0,p=>{oCyl(p[0],p[1],.064,0,.075,sk,10);const q=P(.345,0);oCyl(q[0],q[1],.067,.075,.1,hc,10,.05)});
+ parts.sort((A,B2)=>B2.d-A.d).forEach(q=>q.f())}
+/* a zipped body bag: rounded segments, zipper, pull tab, toe tag, carry straps */
+function crBag3D(b){const a=b.ang!=null?b.ang:(b.ang=hs(b.x*13,b.y*7)*6.283),ca=Math.cos(a),sa=Math.sin(a),P=(u,v)=>[b.x+ca*u-sa*v,b.y+sa*u+ca*v],N=9,segs=[];
+ for(let i=0;i<N;i++){const u=-.4+(i+.5)*.8/N,t=(u+.4)/.8,wd=.07+.07*Math.sin(Math.PI*Math.min(1,t*1.15)),ht=.06+.07*Math.sin(Math.PI*Math.min(1,t*1.1)),p=P(u,0);segs.push({u,p,wd,ht,d:(p[0]-OP.x)**2+(p[1]-OP.y)**2})}
+ segs.slice().sort((A,B2)=>B2.d-A.d).forEach(s=>{oBox(s.p[0],s.p[1],a,.8/N/2+.004,s.wd,0,s.ht,[24,24,29])});
+ const c=ctx,pts=segs.map(s=>oPt(s.p[0],s.p[1],s.ht+.002));if(pts.every(p=>p[2]>.12)){c.strokeStyle=oCol([170,172,182],OST.L,0);c.lineWidth=Math.max(1,H*.95*.008/pts[4][2]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();
+  const tab=pts[N-2];c.fillStyle=oCol([210,212,220],OST.L,0);c.fillRect(tab[0]-2,tab[1]-2,5,4);
+  c.fillStyle='rgba(255,255,255,'+(.18*Math.min(1,OST.L[0])).toFixed(2)+')';const hl=segs.map(s=>oPt(...P(s.u,-s.wd*.5),s.ht*.92));c.lineWidth=Math.max(1,H*.95*.006/pts[4][2]);c.strokeStyle=c.fillStyle;c.beginPath();hl.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}
+ const tg=P(-.42,.04),tp=oPt(tg[0],tg[1],.05);if(tp[2]>.12){const s=H*.95/tp[2];c.fillStyle=oCol([230,205,90],OST.L,0);c.fillRect(tp[0]-s*.02,tp[1]-s*.012,s*.04,s*.026);c.strokeStyle='rgba(40,30,20,.7)';c.lineWidth=1;c.beginPath();c.moveTo(tp[0],tp[1]);c.lineTo(tp[0]+s*.02,tp[1]+s*.02);c.stroke()}}
+/* mop standing in a yellow wringer bucket */
+function crMop3D(x,y,a){const ca=Math.cos(a),sa=Math.sin(a);oCyl(x,y,.12,0,.26,[206,164,40],10,.136,true);oCyl(x,y,.13,.24,.262,[160,124,30],10);
+ const w=oPt(x,y,.265),s=H*.95/Math.max(.2,w[2]);oCyl(x,y,.118,.2,.21,[88,78,58],10);
+ oBox(x+ca*.1,y+sa*.1,a,.04,.09,.26,.34,[176,138,32]);oBox(x+ca*.13,y+sa*.13,a,.012,.03,.34,.42,[60,60,64]);
+ for(const [u,v] of [[-.1,-.1],[-.1,.1],[.1,-.1],[.1,.1]]){const q=[x+ca*u-sa*v,y+sa*u+ca*v];oCyl(q[0],q[1],.025,0,.03,[30,30,32],6)}
+ const h0=oPt(x-ca*.02,y-sa*.02,.2),h1=oPt(x-ca*.13+sa*.06,y-sa*.13-ca*.06,1.02);if(h0[2]>.15&&h1[2]>.15){const c=ctx,g=c.createLinearGradient(h0[0]-5,0,h0[0]+5,0);g.addColorStop(0,oCol([170,126,80],OST.L,0));g.addColorStop(1,oCol([96,66,40],OST.L,0));c.strokeStyle=g;c.lineWidth=Math.max(2,s*.022);c.lineCap='round';c.beginPath();c.moveTo(h0[0],h0[1]);c.lineTo(h1[0],h1[1]);c.stroke();c.lineCap='butt';
+  c.strokeStyle=oCol([160,154,136],OST.L,0);c.lineWidth=Math.max(1,s*.006);for(let i=0;i<7;i++){const ang=i/7*6.283,p0=oPt(x+Math.cos(ang)*.05,y+Math.sin(ang)*.05,.27),p1=oPt(x+Math.cos(ang)*.15,y+Math.sin(ang)*.15,.1);c.beginPath();c.moveTo(p0[0],p0[1]);c.quadraticCurveTo((p0[0]+p1[0])/2+3,(p0[1]+p1[1])/2-4,p1[0],p1[1]);c.stroke()}}}
+/* cardboard box of body bags: open flaps, folded bags inside, one hanging out, label */
+function crBox3D(x,y,a){const ca=Math.cos(a),sa=Math.sin(a),B=oBox(x,y,a,.15,.13,0,.27,[150,112,70],true);if(!B)return;
+ for(const k of B.vis){oQuad(oSubQ(B,k,0,1,.9,.95),'rgba(0,0,0,.18)');if(k===1){oQuad(oSubQ(B,k,.12,.88,.38,.72),oFc([236,228,206],ca,sa,0));oQuad(oSubQ(B,k,.12,.88,.6,.7),'rgba(200,40,30,.85)');for(const v of [.44,.5])oQuad(oSubQ(B,k,.2,.8,v,v+.025),'rgba(40,30,20,.75)');oQuad(oSubQ(B,k,.55,.8,.72,1.06),oFc([20,20,24],ca,sa,0))}}
+ const T=B.P1;if(.27<EYEH){oQuad(T,oFc([30,22,14],0,0,1));oQuad(oTopQ(B,.08,.92,.1,.9),oFc([22,22,27],0,0,1));oQuad(oTopQ(B,.08,.92,.45,.55),'rgba(170,170,180,.5)')}
+ for(const [i,j,s] of [[0,1,-1],[2,3,1]]){const ax=-sa*s*.13,ay=ca*s*.13,q=(k,o)=>{const cx=x+(k===0?-ca*.15:ca*.15),cy=y+(k===0?-sa*.15:sa*.15);return oPt(cx+ax+ax*o,cy+ay+ay*o,.27+.12*o)};const P4=[q(0,0),q(1,0),q(1,.9),q(0,.9)];if(P4.every(p=>p[2]>.12))oQuad(P4,oFc([168,128,82],s*-sa,s*ca,.3))}}
+/* low furniture (counters, tables, racks) between the camera and something lying on the floor hides it */
+function crLowBlocked(x,y){const dx=x-Cm.x,dy=y-Cm.y,d=Math.hypot(dx,dy),n=Math.ceil(d/.08);for(let i=1;i<n;i++){const t=i/n;if(d*(1-t)<.32)break;const c=cell(Cm.x+dx*t,Cm.y+dy*t);if(c==='c'||c==='T'||c==='r')return true}return false}
+/* replaces the flat interior drawings */
+function crFPDraw(s,dx,dy,px,py,hz,zb,N,cw){if(crLowBlocked(s.x,s.y))return;const inv=1/(px*dy-dx*py),rx=s.x-Cm.x,ry=s.y-Cm.y,tx=inv*(dy*rx-dx*ry),ty=inv*(-py*rx+px*ry);if(ty<.3)return;const sx=W/2*(1+tx/ty),ci=Math.max(0,Math.min(N-1,sx/cw|0));if(zb[ci]<ty-.1)return;
+ const T=crTools(),reg=S.lay.furn.find(f=>f.k==='counter'),fr=reg?FD[reg.r|0]:[0,1],fa=Math.atan2(-fr[1],-fr[0]);
+ crIn3D(hz,dx,dy,px,py,s.x,s.y,()=>{if(s.crb){s.crb.bag?crBag3D(s.crb):crBody3D(s.crb)}else if(s.crt==='mop')crMop3D(s.x,s.y,fa);else crBox3D(s.x,s.y,fa)})}
+/* a body bag dropped on the street */
+function crOutDraw(b){const l=oLs(b.x,b.y),a=OLOOK.amb;OST.L=[a[0]+l[0]+.15,a[1]+l[1]+.15,a[2]+l[2]+.15];OST.fg=0;crBag3D(b)}
+</script>
 </body></html>
