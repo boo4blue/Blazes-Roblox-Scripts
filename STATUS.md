@@ -110,6 +110,22 @@ so the **last definition wins**. Search for the function name and check for late
 - Customers may path through the gate tile; nothing targets the staff area/back room, so they don't linger.
 - First-person floors are not zoned per room (only the 2.5D view tints room floors).
 
+### UI pass (counter, overlays, end of night)
+- Load-order fix: the layout-v2 helper functions now sit in a `<script>` *before* the game's first script.
+  The first frame (~50 ms) used to run before they were defined (`ISOZONES is not defined`).
+- Counter screen (phone first, final `<style>` block "UI pass"): 14–15px dialogue/deal text, 46px buttons,
+  bubble beside the portrait (can't cover ✕), unknown customers dimmed not black, "👥 n waiting",
+  no tiny "probably stolen" tag, centred 560px column on wide screens.
+- Talk options collapse behind "💬 … ▸ Talk" (`window.TKO`, wrapper around `ctrAct`); they open by
+  themselves when a customer is waiting on a follow-up (`c.fu`).
+- Trade shows "Trade · storage full" (disabled) instead of silently doing nothing.
+- "Dawn" chip + sound button hidden on the Ledger and the counter (they covered buttons).
+- Overview (2.5D) text is sized for the screen: customer bubbles, floating speech (with a dark backing)
+  and name tags (`NM`) never render below ~12–13 screen px.
+- End-of-night recap card (`#dayrec`): revenue, costs incl. rent, profit, served, walked out, cash;
+  buttons Restock (→ Ledger supplier tab) / Next night.
+- Layout editor arrows fixed (a shadowed variable printed "undefined"); new games start at the entry.
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
