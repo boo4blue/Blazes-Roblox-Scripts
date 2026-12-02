@@ -233,6 +233,20 @@ so the **last definition wins**. Search for the function name and check for late
   (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
   🔥 next to rep. Tools' positions come from the layout (`crTools`).
 
+### Title screen + intro cutscene — script block "INTRO" at the end of the HTML
+- **Title** (`tiOpen`, shown on every page load except under automation/`navigator.webdriver`): live render of Pike
+  Street (slow dolly along the shop front, rain), neon logo, Continue (if the save has progress) / New Game (confirm
+  before wiping a save with progress) / Settings (sound, music, joystick speed, replay intro). Music loop `musStart`
+  (Am–F–Dm–E synth pad, bass, lo-fi drums, rain), ducks under voice lines.
+- **Intro** (`ciStart`): 12 voiced lines (`LINES`, durations + word timings from the ElevenLabs recordings). Lines 1–3:
+  three comic panels (night city render inked, card table, Vex close-up) with caption boxes / speech bubble. Lines 4–12:
+  in-engine shots (`SHOTS`) on Pike Street with Vex standing at the door (`tiVex`), letterbox, word-by-word subtitles,
+  skip button. Ends with `go('out')`, player at (SX0+6, SY0+2.6) facing the shop door, `S.started=1`.
+- **Voices**: recorded with ElevenLabs (Vex = "Grav", you = "Mike"; flow "Black Market Block — intro cutscene").
+  `VOICE[i]` should hold each recording as a data URI — NOT EMBEDDED YET: the sandbox network blocks
+  elevenlabsusercontent.com, so until then the cutscene uses the device's speech voice as a stand-in.
+- While the title/intro is up the loop renders only them (`TT.mode`); the game is paused; HUD hidden (`body.cine`).
+
 ### Night economy — script block "NIGHT ECONOMY" at the end of the HTML, tuning in `ECON`
 - **Energy** `S.en` / `enMax()` (100, +20 per stamina unlock). Serving a customer −6 (`finishSale`), searching trash −8,
   pickpocket attempt −10 (unlocks reduce). At 0 the night ends (`ecEndNight` → `closeDay`). The old 110 s timer no longer
