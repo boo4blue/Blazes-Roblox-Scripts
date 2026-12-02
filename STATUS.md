@@ -158,6 +158,14 @@ so the **last definition wins**. Search for the function name and check for late
   `data-dg` / `data-drop` (drag between counter slots and storage), `.clcd` (books), `cpop` popups, `srv`, `ctrRep`.
 - HUD and ☰ are hidden while the counter is open (`body.ctro`).
 
+### Performance: unknown ("???") customers
+- They used `ctx.filter='brightness(.2)'`, which cost ~318 ms per customer per frame (flushed, headless) —
+  the lag when looking at them. Now `drawPersonDark()` (early helper script) draws the person into a small
+  off-screen canvas covering only their screen area (ctx calls are redirected for the duration of `drawPerson`),
+  darkens it with one `source-atop` fill and copies it back: ~2.4 ms. Same look.
+- Measured in first person with several unknown customers in view: 471 ms/frame → 25 ms/frame.
+- Don't reintroduce `ctx.filter` in per-frame drawing.
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
