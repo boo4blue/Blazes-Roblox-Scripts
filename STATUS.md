@@ -233,6 +233,25 @@ so the **last definition wins**. Search for the function name and check for late
   (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
   🔥 next to rep. Tools' positions come from the layout (`crTools`).
 
+### Night economy — script block "NIGHT ECONOMY" at the end of the HTML, tuning in `ECON`
+- **Energy** `S.en` / `enMax()` (100, +20 per stamina unlock). Serving a customer −6 (`finishSale`), searching trash −8,
+  pickpocket attempt −10 (unlocks reduce). At 0 the night ends (`ecEndNight` → `closeDay`). The old 110 s timer no longer
+  ends the night (`S.t` capped at 100); you can still close up via the sign. Energy and quota reset in `closeDay`.
+  HUD: day chip shows ⚡ number + amber ring; open chip shows "👥 N left".
+- **Customers per night** `S.custLeft` = 12 (+3 Neon, +3 Word of Mouth); `spawn` stops at 0.
+- **Trash searching** (street only, empty-handed, cans/dumpsters/bag piles): 6 face-down tiles, 3 picks (+1 gloves);
+  junk / cash / item / rare (Cold Wallet Drive or Hot Rolex). Each spot once per night (`S.srch`). Full storage → fenced.
+- **Pickpocketing** (street pedestrians only, from behind): timing bar, tap in the green. Hit → cash or an item;
+  miss → "HEY! THIEF!", heat +3, they run (unless Quiet Feet saves you). 2-minute cooldown per person.
+- **Items**: 15 new black-market goods (`NEWI`: weed, bars, burner, fake ID, knuckles, switchblade, oxy, snow, snub
+  revolver, Kevlar vest, ghost gun, sawn-off, cloned cards, cold wallet drive, hot Rolex) with SVG art (`ART2`) and 3D
+  shapes. Old stock kept for sale: masks, relics, skeleton keys; other old items stay in saves but are no longer sold.
+  Supplier pools follow unlocks (`ecPools`); new supplier **Iron Ike** appears with the Hardware unlock.
+- **Case File** (design H2): opened from the night card ("📁 Case File — unlocks") or the counter tools. Tabs
+  Contraband / Streets / Shop / Hustle; rows of taped polaroids; locked = ??? until the previous one is bought (`CF`, `S.unl`).
+  Shop tab reuses the old upgrades (sets `S.ups`). Effects are wired in `ecPools`, `enMax`, `custQuota`, `eCost`, loot.
+- Mockups kept in `BlackMarketBlock/mockups/` (A/B/C and hybrids H1–H3; H2 chosen).
+
 ### Crime look v2 (shotgun / mop / body bags) — script block "CRIME LOOK" at the end of the HTML
 - Held items are real 3D models in camera space (`vmBox`/`vmTube`/`vmFaces`, lit by the room light at your position
   via `vmLight`), with rounded leather gloves (`vmGloves`). Shotgun: tilted so the barrel rises to just under the
