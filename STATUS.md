@@ -212,6 +212,27 @@ so the **last definition wins**. Search for the function name and check for late
 - Fixed: the first-person use button kept "LEAVE / Step outside" outside — the outside loop now drives it (ENTER at the
   door, USE otherwise).
 
+### Crime: cameras, shoplifting, shotgun, bodies, mop, police — module "CRIME" at the end of the HTML, tuning in `CRIME`
+- **Counter tools** (`.c4tools`, right side of the counter screen): 📹 CAMS, 🔫 SHOTGUN (shows shells), +5 SHELLS ($30).
+- **CCTV** (`CAMS`, `camOpen/camRender/camFX`): 4 feeds — shop floor (4.3,9.5), Pike St, side alley, rail & docks. Renders
+  the real views by temporarily moving the camera (`Cm`/`OP`) and raising eye height (`EYEH` is `let` for this), then a
+  grey-green CCTV filter, timestamp, REC. While on, `loop` renders the feed and the game keeps running.
+  Tap a customer on a feed (`CAMREC` hit rects, small tolerance) → confrontation card.
+- **Shoplifting** (wraps `eval1`): ~1 in 12 browsers (more with heat; drifters/thugs more), visibly pocket an item
+  (shelf count drops) and walk out; escaped thefts go to notes + ledger.
+- **Confrontation** (`crConfront`): thief → give it back & get out (+rep) / fine (1.5× market) / talk (up to 3 lines) /
+  hold them there (grab the shotgun; they stay frozen ~25 s) / let it go. Innocent → they storm out, no penalty.
+- **Shotgun** (`S.hold='gun'`): shop only (auto-stashed when you walk out), USE = FIRE at the crosshair, shells cost
+  money. Anyone can be shot (not Vex). A kill: body + blood, heat +6, witnesses flee (−1.5 rep each, max −5),
+  police scheduled for the next day (`S.cops`). Killing a thief recovers the item.
+- **Body**: take a body bag from the box behind the register counter → USE on the body to zip it → LIFT → carry
+  (slower; you can leave the shop) → USE next to any trash can / dumpster outside = DUMP. DROP anywhere (second button).
+  Customers walk out if they see an unbagged body or blood.
+- **Mop**: leans behind the register counter; USE on blood ×3 cleans it.
+- **Police** (`crPolice`): morning after a shooting, once the night card is dismissed. Undisposed body → bribe
+  (30% of cash, min $150, 55% works) or jail (3 days, rent still due). Blood only → heat +8. Heat decays 3/day; shown as
+  🔥 next to rep. Tools' positions come from the layout (`crTools`).
+
 ### Inside look v2 (shop interior, first person) — module "INSIDE LOOK" at the end of the HTML, tuning in `ILOOK`
 - `drawFP` now ray-casts every column first, writing wall texels (`wallTI`) into a buffer that `iFloor` already filled
   with a per-pixel ceiling (painted pressed-tin tiles + beams every 3 tiles) and floor (worn varnished planks along x,
