@@ -2895,7 +2895,9 @@ function camFX(tm,f){const c=ctx;c.setTransform(1,0,0,1,0,0);
  if((tm*1.4)%1<.6){c.fillStyle='#ff3b30';c.beginPath();c.arc(pad+fs*.5,y0+fs*3.2,fs*.38,0,7);c.fill();c.fillStyle='#d8ecd0';c.fillText('REC',pad+fs*1.2,y0+fs*2.75)}
  c.shadowBlur=0;
  if(CAMREC)for(const r of CAMREC){const q=r[0];if(q.held){c.strokeStyle='#ffd23c';c.lineWidth=2;c.strokeRect(r[1],r[2],r[3]-r[1],r[4]-r[2])}}}
-const _cr_lp=loop;loop=function(now){if(!CAM.on)return _cr_lp(now);const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);camRender(now/1000);requestAnimationFrame(loop)};
+/* street pedestrians normally move in the street view's loop; the cameras keep them walking too */
+function crPedTick(dt){ONP.forEach(n=>{const ex=n.tx-n.x,ey=n.ty-n.y,d=Math.hypot(ex,ey);if(d<.1)onpNext(n);else{n.x+=ex/d*n.sp*dt;n.y+=ey/d*n.sp*dt}})}
+const _cr_lp=loop;loop=function(now){if(!CAM.on)return _cr_lp(now);const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);if(view!=='out')crPedTick(dt);camRender(now/1000);requestAnimationFrame(loop)};
 $('#cctv').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(!CAMREC)return;const R=cv.getBoundingClientRect(),x=(e.clientX-R.left)*cv.width/R.width,y=(e.clientY-R.top)*cv.height/R.height;
  const m=Math.max(14,cv.width*.03);let best=null,bd=1e9;for(let i=CAMREC.length-1;i>=0;i--){const r=CAMREC[i];if(!custs.includes(r[0]))continue;const ddx=Math.max(r[1]-x,0,x-r[3]),ddy=Math.max(r[2]-y,0,y-r[4]),d=Math.hypot(ddx,ddy);if(d<=m&&d<bd){bd=d;best=r[0]}}if(best)crConfront(best)});
 /* ---------- confrontation ---------- */
