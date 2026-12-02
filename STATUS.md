@@ -203,11 +203,17 @@ so the **last definition wins**. Search for the function name and check for late
   cars (lights, glass, wheels), dumpsters, trash cans, bag piles, burning barrels, hydrants, newspaper boxes, mailboxes,
   vending machines, phone booths, crates, cardboard boxes, benches, bollards, cones, steam vents; pier lamps added to `OL`.
   Props block the player (`foP`) and pedestrians' paths (`propHit`); occluded per column; contact shadows.
+- **Trash bags** are drawn by `oBag()` (lumpy body, cinched neck + knot, creases, glossy highlights tinted by light;
+  palette `OBAGC`, some lie slumped). Cans: liner folded over the rim; overflowing cans have the lid on the ground and a
+  stuffed bag bulging out. Open dumpsters have bags poking out.
 - **Glow:** all halos/cones queued (`OGQ`/`OCQ`) and drawn in one additive pass (`oGlowFlush`). Sky: haze, clouds,
   searchlights (`oSkyFX`), blinking rooftop beacons (`oBeacons`).
 - **Adaptive quality:** `oQual` drops to 4px columns/texels when frames average > `slowMs`, back at < `fastMs`.
 - Fixed: the first-person use button kept "LEAVE / Step outside" outside — the outside loop now drives it (ENTER at the
   door, USE otherwise).
+
+### Counter register
+- The register/monitor screen faces the shopkeeper's side (back of the counter, `-p.fr`), not the customers.
 
 ### Player height (eye level)
 - Player is 20% taller: first-person eye height is `EYEH=.6` of a storey (early helper script; was an implicit .5).
