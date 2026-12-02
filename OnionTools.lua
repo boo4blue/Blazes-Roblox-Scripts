@@ -8,18 +8,67 @@
     Prompts tab      : all ProximityPrompts, same controls + instant (no hold time)
                        (the pick lists in Clicks/Touch/Prompts auto-refresh)
     Farm tab         : tap-select parts/models (mode or tools), select-all-similar, then pathfind,
-                       jump over obstacles, and fire prompts / click detectors on arrival
+                       jump over obstacles, and fire prompts / click detectors on arrival.
+                       "Select all similar" is remembered as a rule and re-scanned every lap, so
+                       respawned / streamed-in targets get picked up again
+    Tools tab        : anti-AFK, rejoin server
 
     Needs an executor with: hookmetamethod, getnamecallmethod, checkcaller, newcclosure,
     fireclickdetector, firetouchinterest, fireproximityprompt
+    Optional: getcallingscript (caller info), setclipboard (copy code), loadstring (custom args)
 ]]
 
 if getgenv().__MobileRemoteSpy then
     pcall(function() getgenv().__MobileRemoteSpy.Destroy() end)
 end
 
-local MIN_INTERVAL, MAX_INTERVAL = 0.1, 1000
-local MAX_LIST = 150 -- max entries shown in each dropdown (nearest first)
+----------------------------------------------------------------------
+-- Tuning (all balance / timing numbers live here)
+----------------------------------------------------------------------
+local CONFIG = {
+    -- shared
+    MIN_INTERVAL = 0.1,          -- smallest loop interval a user can type (s)
+    MAX_INTERVAL = 1000,         -- largest loop interval (s)
+
+    -- remote spy
+    REMOTE_DEFAULT_INTERVAL = 1, -- default loop interval per remote (s)
+    REMOTE_UI_BUILD_PER_TICK = 3,-- new remote sections built per UI tick
+    REMOTE_UI_REFRESH = 0.5,     -- how often remote text is refreshed (s)
+    REMOTE_ARG_PREVIEW = 500,    -- max characters of args shown in a section
+    SER_MAX_DEPTH = 5,           -- table nesting depth when serializing args
+    SER_MAX_ITEMS = 40,          -- table entries shown per table when serializing
+
+    -- detector tabs (clicks / touch / prompts)
+    MAX_LIST = 150,              -- max entries shown in each dropdown (nearest first)
+    LIST_RANGE = 100,            -- default list range (studs, 0 = all)
+    NEAREST_SHOWN = 8,           -- rows in "Nearest to you"
+    RECENT_SHOWN = 6,            -- rows in "Recently ..."
+    DROPDOWN_IGNORE = 0.7,       -- ignore dropdown callbacks this long after we refresh it (s)
+    AUTO_REFRESH_EVERY = 2,      -- auto refresh pick list period (s)
+    AUTO_REFRESH_IDLE = 4,       -- wait this long after you touch the dropdown (s)
+    DETECTOR_UI_REFRESH = 1,     -- detector status refresh period (s)
+    SCAN_YIELD_EVERY = 1500,     -- yield every N instances during the initial scan
+
+    -- farm
+    FARM_STOP_DIST = 6,          -- studs from target surface before firing
+    FARM_DELAY_AFTER = 1,        -- wait after each target (s)
+    FARM_WAYPOINT_TIMEOUT = 6,   -- give up on a single waypoint after this (s)
+    FARM_STUCK_CHECK = 0.6,      -- how often we check if we're stuck (s)
+    FARM_STUCK_MOVE = 0.6,       -- moved less than this in a check = stuck (studs)
+    FARM_STUCK_LIMIT = 3,        -- stuck checks in a row before repathing
+    FARM_STEP = 0.08,            -- walk loop tick (s)
+    FARM_JUMP_PROBE = 3.2,       -- how far ahead we look for jumpable obstacles (studs)
+    FARM_PATH_ATTEMPTS = 3,      -- repath attempts per target
+    FARM_APPROACH_TRIES = 4,     -- stand points tried around a target per attempt
+    FARM_RESCAN_MIN = 5,         -- min seconds between similar-rule rescans
+    SIMILAR_MAX = 200,           -- default max targets added by select-all-similar
+    SIMILAR_YIELD_EVERY = 2000,  -- yield every N instances during similar scans
+    SIMILAR_SIZE_TOL = 0.1,      -- part size tolerance for property matching (studs)
+    SIMILAR_MODEL_TOL = 0.5,     -- model extents tolerance for property matching (studs)
+}
+
+local MIN_INTERVAL, MAX_INTERVAL = CONFIG.MIN_INTERVAL, CONFIG.MAX_INTERVAL
+local MAX_LIST = CONFIG.MAX_LIST
 
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
 
@@ -104,7 +153,7 @@ local function ser(v, depth, seen)
         return string.format("Ray.new(%s, %s)", ser(v.Origin), ser(v.Direction))
     elseif t == "table" then
         if seen[v] then return "{} --[[ cycle ]]" end
-        if depth >= 5 then return "{} --[[ max depth ]]" end
+        if depth >= CONFIG.SER_MAX_DEPTH then return "{} --[[ max depth ]]" end
         seen[v] = true
         local items, count = {}, 0
         local isArray = true
@@ -115,7 +164,7 @@ local function ser(v, depth, seen)
         end
         for k, val in pairs(v) do
             count += 1
-            if count > 40 then
+            if count > CONFIG.SER_MAX_ITEMS then
                 table.insert(items, "--[[ ... more ]]")
                 break
             end
@@ -243,8 +292,13 @@ local Tab_Clicks  = Window:Tab({ Title = "Clicks", Icon = "mouse-pointer-click" 
 local Tab_Touch   = Window:Tab({ Title = "Touch", Icon = "hand" })
 local Tab_Prompts = Window:Tab({ Title = "Prompts", Icon = "message-square" })
 local Tab_Farm    = Window:Tab({ Title = "Farm", Icon = "navigation" })
-local Tab_Skills  = Window:Tab({ Title = "Skills", Icon = "swords" })
 local Tab_Tools   = Window:Tab({ Title = "Tools", Icon = "wrench" })
+
+local function notify(title, content, duration)
+    pcall(function()
+        WindUI:Notify({ Title = title, Content = content, Duration = duration or 2.5 })
+    end)
+end
 
 ----------------------------------------------------------------------
 -- Remote spy
@@ -253,14 +307,37 @@ local entries = {}
 local order = {}
 local pendingUI = {}
 local logging = true
-local onRemoteSeen = nil -- assigned by the Skills tab
+local hookActive = true
+local blocked = {} -- [remote] = true : the game's own calls are dropped (ours still go through)
+local ignored = {} -- [remote] = true : calls go through but aren't logged
+
+-- args are serialized lazily (only when the UI shows them), so spammy remotes stay cheap
+local function argString(e)
+    if e.argStr == nil then
+        local ok, str = pcall(serArgs, e.args or { n = 0 })
+        e.argStr = ok and str or "<failed to serialize>"
+    end
+    return e.argStr
+end
+
+local function setArgs(e, args)
+    e.args = args
+    e.argStr = nil
+    e.dirty = true
+end
 
 local function describe(e)
+    local flags = {}
+    if e.locked then flags[#flags + 1] = "custom args" end
+    if blocked[e.remote] then flags[#flags + 1] = "BLOCKED" end
+    if ignored[e.remote] then flags[#flags + 1] = "ignored" end
+    local argStr = argString(e)
     local lines = {
         e.path,
-        string.format("%s  |  Calls: %d", e.class, e.calls),
+        string.format("%s  |  Calls: %d%s", e.class, e.calls,
+            #flags > 0 and ("  |  " .. table.concat(flags, ", ")) or ""),
         "Caller: " .. e.caller,
-        "Args: " .. ((e.argStr or "") == "" and "(none)" or trunc(e.argStr, 500)),
+        "Args: " .. (argStr == "" and "(none)" or trunc(argStr, CONFIG.REMOTE_ARG_PREVIEW)),
     }
     return table.concat(lines, "\n")
 end
@@ -272,15 +349,17 @@ local function fireRemoteOnce(e)
         e.running = false
         return
     end
-    task.spawn(function()
-        pcall(function()
-            if e.class == "RemoteFunction" then
-                remote:InvokeServer(unpack(e.args, 1, e.args.n))
-            else
-                remote:FireServer(unpack(e.args, 1, e.args.n))
-            end
+    if e.class == "RemoteFunction" then
+        -- InvokeServer yields until the server answers; never stack calls on a slow server
+        if e.inFlight then return end
+        e.inFlight = true
+        task.spawn(function()
+            pcall(function() remote:InvokeServer(unpack(e.args, 1, e.args.n)) end)
+            e.inFlight = false
         end)
-    end)
+    else
+        pcall(function() remote:FireServer(unpack(e.args, 1, e.args.n)) end)
+    end
 end
 
 local function startRemoteLoop(e)
@@ -306,45 +385,63 @@ table.insert(stopCallbacks, function()
     end
 end)
 
+-- runs deferred, outside the game's thread
+local function recordCall(remote, class, args, callerScript)
+    local e = entries[remote]
+    if not e then
+        e = {
+            remote = remote,
+            name = remote.Name,
+            class = class,
+            path = getPath(remote),
+            calls = 0,
+            interval = CONFIG.REMOTE_DEFAULT_INTERVAL,
+            running = false,
+            caller = "unknown",
+        }
+        entries[remote] = e
+        table.insert(order, e)
+        table.insert(pendingUI, e)
+    end
+    e.calls += 1
+    e.captured = args
+    if not e.locked then setArgs(e, args) end
+    if callerScript then
+        local ok, full = pcall(function() return callerScript:GetFullName() end)
+        if ok then e.caller = full end
+    end
+    e.dirty = true
+end
+
 local oldNamecall
 oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
     local method = getnamecallmethod()
-    if logging and not destroyed and (method == "FireServer" or method == "InvokeServer") and not checkcaller() then
-        local ok, class = pcall(function() return self.ClassName end)
-        if ok and (class == "RemoteEvent" or class == "UnreliableRemoteEvent" or class == "RemoteFunction") then
-            local args = table.pack(...)
-            task.defer(function()
-                local e = entries[self]
-                if not e then
-                    e = {
-                        remote = self,
-                        name = self.Name,
-                        class = class,
-                        path = getPath(self),
-                        calls = 0,
-                        interval = 1,
-                        running = false,
-                        caller = "unknown",
-                    }
-                    entries[self] = e
-                    table.insert(order, e)
-                    table.insert(pendingUI, e)
-                end
-                e.calls += 1
-                e.args = deepCopyArgs(args)
-                local okS, str = pcall(serArgs, args)
-                e.argStr = okS and str or "<failed to serialize>"
+    if hookActive and (method == "FireServer" or method == "InvokeServer") and not checkcaller() then
+        if blocked[self] then
+            return nil
+        end
+        if logging and not ignored[self] then
+            local ok, class = pcall(function() return self.ClassName end)
+            if ok and (class == "RemoteEvent" or class == "UnreliableRemoteEvent" or class == "RemoteFunction") then
+                -- copy args and read the caller NOW, while we're still in the game's thread
+                local okA, args = pcall(deepCopyArgs, table.pack(...))
+                local callerScript
                 if getcallingscript then
                     local okC, scr = pcall(getcallingscript)
-                    if okC and scr then e.caller = scr:GetFullName() end
+                    if okC and typeof(scr) == "Instance" then callerScript = scr end
                 end
-                e.dirty = true
-                if onRemoteSeen then pcall(onRemoteSeen, e) end
-            end)
+                if okA then task.defer(recordCall, self, class, args, callerScript) end
+            end
         end
     end
     return oldNamecall(self, ...)
 end))
+
+table.insert(cleanupCallbacks, function()
+    hookActive = false
+    -- put the original __namecall back so re-running the script doesn't stack hooks
+    pcall(hookmetamethod, game, "__namecall", oldNamecall)
+end)
 
 local function buildRemoteUI(e)
     local prefix = e.class == "RemoteFunction" and "[F] " or (e.class == "UnreliableRemoteEvent" and "[U] " or "[E] ")
@@ -359,7 +456,7 @@ local function buildRemoteUI(e)
 
     e.toggle = box:Toggle({
         Title = "Loop fire",
-        Desc = "Repeats the last captured call",
+        Desc = "Repeats the last captured call (or your custom args)",
         Value = false,
         Default = false,
         Callback = function(state)
@@ -370,7 +467,7 @@ local function buildRemoteUI(e)
     box:Input({
         Title = "Interval (seconds)",
         Desc = string.format("%s to %s", MIN_INTERVAL, MAX_INTERVAL),
-        Value = "1",
+        Value = tostring(CONFIG.REMOTE_DEFAULT_INTERVAL),
         Placeholder = "0.1 - 1000",
         Callback = function(text)
             local n = parseInterval(text)
@@ -383,16 +480,87 @@ local function buildRemoteUI(e)
         Callback = function() fireRemoteOnce(e) end,
     })
 
+    e.blockToggle = box:Toggle({
+        Title = "Block game calls",
+        Desc = "Drops the game's calls to this remote (Fire once / Loop still work)",
+        Value = false,
+        Default = false,
+        Callback = function(state)
+            blocked[e.remote] = state or nil
+            e.dirty = true
+        end,
+    })
+
+    e.ignoreToggle = box:Toggle({
+        Title = "Ignore (stop logging)",
+        Desc = "Calls still go through, they just stop updating here",
+        Value = false,
+        Default = false,
+        Callback = function(state)
+            ignored[e.remote] = state or nil
+            e.dirty = true
+        end,
+    })
+
+    local pendingArgs = ""
+    box:Input({
+        Title = "Custom args",
+        Desc = 'Lua values, comma separated, e.g.  1, "hi", Vector3.new(0, 5, 0)\nThen tap "Apply custom args"',
+        Value = "",
+        Placeholder = "1, \"hi\"",
+        Callback = function(text)
+            pendingArgs = text or ""
+        end,
+    })
+
+    box:Button({
+        Title = "Apply custom args",
+        Desc = "Fire once / Loop will use these until you go back to captured args",
+        Callback = function()
+            if pendingArgs:match("^%s*$") then
+                notify("No args", "Type some args first")
+                return
+            end
+            if not loadstring then
+                notify("Not supported", "This executor has no loadstring", 4)
+                return
+            end
+            local fn, err = loadstring("return table.pack(" .. pendingArgs .. ")")
+            if not fn then
+                notify("Bad args", tostring(err), 5)
+                return
+            end
+            local ok, packed = pcall(fn)
+            if not ok or type(packed) ~= "table" then
+                notify("Bad args", tostring(packed), 5)
+                return
+            end
+            e.locked = true
+            setArgs(e, packed)
+            notify("Custom args set", e.name)
+        end,
+    })
+
+    box:Button({
+        Title = "Use captured args",
+        Desc = "Go back to the args from the game's last call",
+        Callback = function()
+            e.locked = false
+            setArgs(e, e.captured)
+        end,
+    })
+
     box:Button({
         Title = "Copy code",
         Callback = function()
             local call = e.class == "RemoteFunction" and "InvokeServer" or "FireServer"
-            local code = string.format("%s:%s(%s)", e.path, call, serArgs(e.args or {n = 0}))
+            local code = string.format("%s:%s(%s)", e.path, call, argString(e))
             if setclipboard then
-                setclipboard(code)
-                pcall(function()
-                    WindUI:Notify({ Title = "Copied", Content = e.name, Duration = 2 })
-                end)
+                pcall(setclipboard, code)
+                notify("Copied", e.name, 2)
+            else
+                print("[RemoteSpy] " .. code)
+                notify("No setclipboard", "Code printed to the console instead", 4)
             end
         end,
     })
@@ -430,7 +598,7 @@ local function makeDetectorTab(cfg)
         recentDirty = false,
         dirtyList = false,
         nearRange = cfg.defaultRange or 15,
-        listRange = 100,
+        listRange = CONFIG.LIST_RANGE,
         selInterval = 1,
         nearInterval = cfg.defaultNearInterval or 0.25,
         selOn = false,
@@ -447,7 +615,7 @@ local function makeDetectorTab(cfg)
     ------------------------------------------------------------
     local function pushRecent(item)
         table.insert(S.recent, 1, string.format("%s  x%d  (%s)", nameOf(item), item.count, os.date("%H:%M:%S")))
-        while #S.recent > 6 do table.remove(S.recent) end
+        while #S.recent > CONFIG.RECENT_SHOWN do table.remove(S.recent) end
         S.recentDirty = true
     end
 
@@ -595,7 +763,7 @@ local function makeDetectorTab(cfg)
         S.labelMap = map
         S.listedLabels = labels
         S.listedItems = listedItems
-        S.ignoreUntil = os.clock() + 0.7
+        S.ignoreUntil = os.clock() + CONFIG.DROPDOWN_IGNORE
         S.selected = keepSel
 
         if S.dropdown then
@@ -707,7 +875,7 @@ local function makeDetectorTab(cfg)
             for _, item in ipairs(S.listedItems) do
                 if not item.dead then sel[item.inst] = true end
             end
-            S.ignoreUntil = os.clock() + 0.7
+            S.ignoreUntil = os.clock() + CONFIG.DROPDOWN_IGNORE
             S.selected = sel
             if S.dropdown and #S.listedLabels > 0 then
                 pcall(function() S.dropdown:Select(S.listedLabels) end)
@@ -717,7 +885,7 @@ local function makeDetectorTab(cfg)
     pickBox:Button({
         Title = "Clear selection",
         Callback = function()
-            S.ignoreUntil = os.clock() + 0.7
+            S.ignoreUntil = os.clock() + CONFIG.DROPDOWN_IGNORE
             S.selected = {}
             if S.dropdown then pcall(function() S.dropdown:Select({}) end) end
         end,
@@ -769,7 +937,7 @@ local function makeDetectorTab(cfg)
     ------------------------------------------------------------
     function S.refreshUI()
         -- auto refresh the pick list every ~2s (not right after you touched the dropdown)
-        if S.autoRefresh and os.clock() - S.lastAutoTime >= 2 and os.clock() - S.lastInteract > 4 then
+        if S.autoRefresh and os.clock() - S.lastAutoTime >= CONFIG.AUTO_REFRESH_EVERY and os.clock() - S.lastInteract > CONFIG.AUTO_REFRESH_IDLE then
             S.lastAutoTime = os.clock()
             pcall(S.rebuildList, true)
         end
@@ -802,10 +970,9 @@ local function makeDetectorTab(cfg)
                     if ip then
                         local d = (ip - pos).Magnitude
                         local n = #top
-                        if n < 8 or d < top[n].d then
+                        if n < CONFIG.NEAREST_SHOWN or d < top[n].d then
                             local entry = { item = item, d = d }
-                            local i = n + 1
-                            if n >= 8 then i = n; top[n] = nil end
+                            if n >= CONFIG.NEAREST_SHOWN then top[n] = nil end
                             -- insertion by distance
                             local placed = false
                             for j = 1, #top do
@@ -965,16 +1132,17 @@ do
         ignoreInvisible = true,
         match = MATCH_OPTIONS[1],
         similarRange = 0,
-        similarMax = 200,
+        similarMax = CONFIG.SIMILAR_MAX,
         on = false,
         loop = true,
         sortNearest = true,
-        stopDist = 6,
-        delayAfter = 1,
+        stopDist = CONFIG.FARM_STOP_DIST,
+        delayAfter = CONFIG.FARM_DELAY_AFTER,
         firePrompts = true,
         fireClicks = true,
         fireTouch = false,
         fallbackDirect = true,
+        rescan = true,
         state = "Idle",
         current = nil,
         toolsOn = false,
@@ -1134,83 +1302,121 @@ do
     ------------------------------------------------------------
     -- select all similar (name first, else properties)
     ------------------------------------------------------------
-    local function partMatches(ref, p, mode)
-        if p == ref then return false end
-        if mode == "name" then
-            return p.Name == ref.Name and p.ClassName == ref.ClassName
-        end
-        return p.ClassName == ref.ClassName
-            and (p.Size - ref.Size).Magnitude < 0.1
-            and p.Color == ref.Color
-            and p.Material == ref.Material
-    end
+    -- A rule stores WHAT to match (not instance references), so it still works after the
+    -- original targets respawn or stream out. Rules are rescanned every farm lap.
+    local similarRules = {}
+    local lastRescan = 0
 
-    local function modelSig(m)
-        local ok, size = pcall(function() return m:GetExtentsSize() end)
-        return { size = ok and size or Vector3.zero, kids = #m:GetChildren() }
-    end
-
-    local function modelMatches(ref, refSig, m, mode)
-        if m == ref then return false end
-        if mode == "name" then return m.Name == ref.Name end
-        local s = modelSig(m)
-        return s.kids == refSig.kids and (s.size - refSig.size).Magnitude < 0.5
-    end
-
-    local function collectSimilar(ref, isModel)
-        local char = LocalPlayer.Character
-        local root = getRoot()
-        local rootPos = root and root.Position
-        local refSig = isModel and modelSig(ref) or nil
-
-        local function gather(mode)
-            local out = {}
-            local n = 0
-            for _, d in ipairs(workspace:GetDescendants()) do
-                n += 1
-                if n % 2000 == 0 then task.wait() end
-                if destroyed then return out end
-                if isModel then
-                    if d:IsA("Model") and d ~= char and not (char and d:IsDescendantOf(char))
-                        and modelMatches(ref, refSig, d, mode) then
-                        out[#out + 1] = d
-                    end
-                else
-                    if d:IsA("BasePart") and not d:IsA("Terrain") and not (char and d:IsDescendantOf(char))
-                        and partMatches(ref, d, mode) then
-                        out[#out + 1] = d
-                    end
-                end
-            end
-            return out
-        end
-
-        local found
-        if farm.match == MATCH_OPTIONS[2] then
-            found = gather("name")
-        elseif farm.match == MATCH_OPTIONS[3] then
-            found = gather("props")
+    local function makeRule(ref, isModel, mode)
+        local rule = {
+            isModel = isModel,
+            mode = mode,
+            name = ref.Name,
+            className = ref.ClassName,
+            range = farm.similarRange,
+            max = farm.similarMax,
+        }
+        if isModel then
+            local ok, size = pcall(function() return ref:GetExtentsSize() end)
+            rule.size = ok and size or Vector3.zero
+            rule.kids = #ref:GetChildren()
         else
-            found = gather("name")
-            if #found == 0 then found = gather("props") end
+            rule.size, rule.color, rule.material = ref.Size, ref.Color, ref.Material
         end
+        local root = getRoot()
+        rule.anchor = root and root.Position -- range is measured from where you were standing
+        return rule
+    end
 
+    local function ruleKey(rule)
+        return table.concat({
+            tostring(rule.isModel), rule.mode, rule.className, rule.name,
+            tostring(rule.size), tostring(rule.color), tostring(rule.material), tostring(rule.kids),
+        }, "|")
+    end
+
+    local function matches(rule, d)
+        if rule.isModel then
+            if not d:IsA("Model") then return false end
+            if rule.mode == "name" then return d.Name == rule.name end
+            if #d:GetChildren() ~= rule.kids then return false end
+            local ok, size = pcall(function() return d:GetExtentsSize() end)
+            return ok and (size - rule.size).Magnitude < CONFIG.SIMILAR_MODEL_TOL
+        end
+        if d.ClassName ~= rule.className then return false end
+        if rule.mode == "name" then return d.Name == rule.name end
+        return (d.Size - rule.size).Magnitude < CONFIG.SIMILAR_SIZE_TOL
+            and d.Color == rule.color
+            and d.Material == rule.material
+    end
+
+    local function gatherRule(rule)
+        local char = LocalPlayer.Character
+        local out, n = {}, 0
+        for _, d in ipairs(workspace:GetDescendants()) do
+            n += 1
+            if n % CONFIG.SIMILAR_YIELD_EVERY == 0 then task.wait() end
+            if destroyed then return out end
+            local ok, hit = pcall(matches, rule, d)
+            if ok and hit and d.Parent
+                and not (char and (d == char or d:IsDescendantOf(char)))
+                and not (rule.isModel and Players:GetPlayerFromCharacter(d)) then
+                out[#out + 1] = d
+            end
+        end
+        return out
+    end
+
+    -- adds the nearest matches (to the rule's anchor) to the selection; returns added, found
+    local function applyRule(rule)
+        local found = gatherRule(rule)
         local list = {}
         for _, inst in ipairs(found) do
-            local p = targetPos(inst)
-            local d = (rootPos and p) and (p - rootPos).Magnitude or math.huge
-            if farm.similarRange <= 0 or d <= farm.similarRange then
-                list[#list + 1] = { inst = inst, d = d }
+            if inst.Parent then
+                local p = targetPos(inst)
+                local d = (rule.anchor and p) and (p - rule.anchor).Magnitude or math.huge
+                if rule.range <= 0 or d <= rule.range then
+                    list[#list + 1] = { inst = inst, d = d }
+                end
             end
         end
         table.sort(list, function(a, b) return a.d < b.d end)
-
         local added = 0
-        if selAdd(ref) then added += 1 end
-        for i = 1, math.min(#list, farm.similarMax) do
+        for i = 1, math.min(#list, rule.max) do
             if selAdd(list[i].inst) then added += 1 end
         end
-        note("Select all similar", string.format("Added %d (%d matches found)", added, #found))
+        return added, #found
+    end
+
+    local function collectSimilar(ref, isModel)
+        local mode = farm.match == MATCH_OPTIONS[3] and "props" or "name"
+        local rule = makeRule(ref, isModel, mode)
+        local added = selAdd(ref) and 1 or 0
+        local a, found = applyRule(rule)
+        -- "Auto": if the name only matched the thing you tapped, match by properties instead
+        if found <= 1 and farm.match == MATCH_OPTIONS[1] then
+            rule.mode = "props"
+            a, found = applyRule(rule)
+        end
+        added += a
+
+        local key = ruleKey(rule)
+        for i, r in ipairs(similarRules) do
+            if ruleKey(r) == key then table.remove(similarRules, i) break end
+        end
+        table.insert(similarRules, rule)
+        note("Select all similar", string.format("Added %d (%d matches, matched by %s)", added, found, rule.mode))
+    end
+
+    local function rescanRules()
+        if not farm.rescan or #similarRules == 0 then return end
+        if os.clock() - lastRescan < CONFIG.FARM_RESCAN_MIN then return end
+        lastRescan = os.clock()
+        farm.state = "Rescanning similar targets"
+        for _, rule in ipairs(similarRules) do
+            if not farm.on or destroyed then return end
+            applyRule(rule)
+        end
     end
 
     local function applyMode(mode, part)
@@ -1364,10 +1570,10 @@ do
         local maxH = jumpHeightOf(hum)
         local feetY = root.Position.Y - (root.Size.Y / 2 + hum.HipHeight)
         local low = Vector3.new(root.Position.X, feetY + 0.6, root.Position.Z)
-        local hit = workspace:Raycast(low, dir * 3.2, params)
+        local hit = workspace:Raycast(low, dir * CONFIG.FARM_JUMP_PROBE, params)
         if not hit then return end
         local high = Vector3.new(root.Position.X, feetY + maxH + 0.8, root.Position.Z)
-        if workspace:Raycast(high, dir * 3.2, params) then return end -- too tall to clear
+        if workspace:Raycast(high, dir * CONFIG.FARM_JUMP_PROBE, params) then return end -- too tall to clear
         hum.Jump = true
     end
 
@@ -1396,19 +1602,19 @@ do
                     break
                 end
                 autoJump(LocalPlayer.Character, hum, root, flat)
-                if os.clock() - lastCheck > 0.6 then
-                    if (root.Position - lastPos).Magnitude < 0.6 then
+                if os.clock() - lastCheck > CONFIG.FARM_STUCK_CHECK then
+                    if (root.Position - lastPos).Magnitude < CONFIG.FARM_STUCK_MOVE then
                         stuck += 1
                         if hum.FloorMaterial ~= Enum.Material.Air then hum.Jump = true end
-                        if stuck >= 3 then return false end
+                        if stuck >= CONFIG.FARM_STUCK_LIMIT then return false end
                         hum:MoveTo(wp.Position)
                     else
                         stuck = 0
                     end
                     lastPos, lastCheck = root.Position, os.clock()
                 end
-                if os.clock() - t0 > 6 then return false end
-                task.wait(0.08)
+                if os.clock() - t0 > CONFIG.FARM_WAYPOINT_TIMEOUT then return false end
+                task.wait(CONFIG.FARM_STEP)
             end
         end
         local root = getRoot()
@@ -1416,7 +1622,7 @@ do
     end
 
     local function walkTo(target)
-        for _ = 1, 3 do
+        for _ = 1, CONFIG.FARM_PATH_ATTEMPTS do
             if not farm.on then return false end
             local char, hum, root = LocalPlayer.Character, getHum(), getRoot()
             if not (char and hum and root and hum.Health > 0) then return false end
@@ -1426,7 +1632,7 @@ do
             local waypoints
             local tried = 0
             for _, pt in ipairs(pts) do
-                if tried >= 4 or not farm.on then break end
+                if tried >= CONFIG.FARM_APPROACH_TRIES or not farm.on then break end
                 tried += 1
                 local dest = groundAt(pt, char, height)
                 waypoints = computePath(root.Position, dest, char)
@@ -1551,6 +1757,7 @@ do
                 task.wait(0.5)
                 continue
             end
+            rescanRules()
             local targets = orderedTargets()
             if #targets == 0 then
                 farm.state = "No targets selected"
@@ -1674,7 +1881,7 @@ do
     })
     selBox:Input({
         Title = "Select-all max count",
-        Value = "200",
+        Value = tostring(CONFIG.SIMILAR_MAX),
         Placeholder = "200",
         Callback = function(text)
             local n = tonumber(text)
@@ -1683,7 +1890,22 @@ do
     })
     selBox:Button({
         Title = "Clear all selections",
-        Callback = function() selClear() end,
+        Callback = function()
+            selClear()
+            table.clear(similarRules)
+        end,
+    })
+    selBox:Toggle({
+        Title = "Rescan similar targets each lap",
+        Desc = "Re-finds everything matching your select-all-similar picks (respawns, streamed-in parts)",
+        Value = true,
+        Default = true,
+        Callback = function(state) farm.rescan = state end,
+    })
+    selBox:Button({
+        Title = "Forget similar rules",
+        Desc = "Keeps the current selection, stops re-adding matches",
+        Callback = function() table.clear(similarRules) end,
     })
 
     local farmBox = group(Tab_Farm, "Farm", true)
@@ -1711,7 +1933,7 @@ do
     farmBox:Input({
         Title = "Stop distance (studs)",
         Desc = "How close to get before firing",
-        Value = "6",
+        Value = tostring(CONFIG.FARM_STOP_DIST),
         Placeholder = "6",
         Callback = function(text)
             local n = tonumber(text)
@@ -1721,7 +1943,7 @@ do
     farmBox:Input({
         Title = "Delay after each target (seconds)",
         Desc = string.format("%s to %s", MIN_INTERVAL, MAX_INTERVAL),
-        Value = "1",
+        Value = tostring(CONFIG.FARM_DELAY_AFTER),
         Placeholder = "0.1 - 1000",
         Callback = function(text)
             local n = parseInterval(text)
@@ -1788,8 +2010,8 @@ do
             local mode = farm.toolMode or (farm.selectOn and farm.mode) or nil
             pcall(function()
                 farmStatus:SetDesc(string.format(
-                    "State: %s\nSelect: %s\nSelected: %d parts, %d models\nJump height: %s",
-                    farm.state, mode or "off", parts, models, jh
+                    "State: %s\nSelect: %s\nSelected: %d parts, %d models  |  Similar rules: %d\nJump height: %s",
+                    farm.state, mode or "off", parts, models, #similarRules, jh
                 ))
                 farmList:SetDesc(#lines > 0 and table.concat(lines, "\n") or "(none)")
             end)
@@ -1814,7 +2036,7 @@ task.spawn(function()
         if destroyed then return end
         consider(d)
         n += 1
-        if n % 1500 == 0 then task.wait() end
+        if n % CONFIG.SCAN_YIELD_EVERY == 0 then task.wait() end
     end
     for _, S in ipairs(detectorTabs) do pcall(S.rebuildList) end
 end)
@@ -1854,11 +2076,62 @@ Tab_Control:Button({
 })
 
 Tab_Control:Button({
+    Title = "Unblock / unignore all remotes",
+    Callback = function()
+        for _, e in ipairs(order) do
+            if e.blockToggle then pcall(function() e.blockToggle:Set(false) end) end
+            if e.ignoreToggle then pcall(function() e.ignoreToggle:Set(false) end) end
+            e.dirty = true
+        end
+        table.clear(blocked)
+        table.clear(ignored)
+    end,
+})
+
+Tab_Control:Button({
     Title = "Destroy script",
     Callback = function()
         getgenv().__MobileRemoteSpy.Destroy()
     end,
 })
+
+----------------------------------------------------------------------
+-- Tools tab
+----------------------------------------------------------------------
+do
+    local antiAfk = false
+    local VirtualUser = game:GetService("VirtualUser")
+
+    -- Roblox kicks after ~20 min idle; Idled fires before that, a fake click resets the timer
+    table.insert(connections, LocalPlayer.Idled:Connect(function()
+        if not antiAfk or destroyed then return end
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+    end))
+
+    Tab_Tools:Toggle({
+        Title = "Anti-AFK",
+        Desc = "Stops the idle kick (useful for long farm / loop sessions)",
+        Value = false,
+        Default = false,
+        Callback = function(state) antiAfk = state end,
+    })
+
+    Tab_Tools:Button({
+        Title = "Rejoin this server",
+        Callback = function()
+            local TeleportService = game:GetService("TeleportService")
+            local ok = pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+            end)
+            if not ok then
+                pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+            end
+        end,
+    })
+end
 
 ----------------------------------------------------------------------
 -- Background loops
@@ -1867,14 +2140,14 @@ task.spawn(function()
     local lastRefresh = 0
     while not destroyed do
         local built = 0
-        while #pendingUI > 0 and built < 3 do
+        while #pendingUI > 0 and built < CONFIG.REMOTE_UI_BUILD_PER_TICK do
             local e = table.remove(pendingUI, 1)
             local ok, err = pcall(buildRemoteUI, e)
             if not ok then warn("[RemoteSpy] UI error:", err) end
             built += 1
         end
 
-        if os.clock() - lastRefresh > 0.5 then
+        if os.clock() - lastRefresh > CONFIG.REMOTE_UI_REFRESH then
             lastRefresh = os.clock()
             local running = 0
             for _, e in ipairs(order) do
@@ -1900,7 +2173,7 @@ task.spawn(function()
         for _, S in ipairs(detectorTabs) do
             pcall(S.refreshUI)
         end
-        task.wait(1)
+        task.wait(CONFIG.DETECTOR_UI_REFRESH)
     end
 end)
 
@@ -1924,10 +2197,11 @@ getgenv().__MobileRemoteSpy = {
     end,
 }
 
+-- check the same globals the tabs call (some executors don't mirror them into getgenv())
 local missing = {}
-for _, fname in ipairs({ "fireclickdetector", "firetouchinterest", "fireproximityprompt" }) do
-    if not getgenv()[fname] then table.insert(missing, fname) end
-end
+if not fireclickdetector then table.insert(missing, "fireclickdetector") end
+if not firetouchinterest then table.insert(missing, "firetouchinterest") end
+if not fireproximityprompt then table.insert(missing, "fireproximityprompt") end
 
 pcall(function()
     if #missing > 0 then
