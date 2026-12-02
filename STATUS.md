@@ -187,6 +187,28 @@ so the **last definition wins**. Search for the function name and check for late
   Tall buildings only behind the shop (y ≤ −2, or x ≤ −10 and y ≤ 9); everything in front is a low cutaway
   (`lowPx` + `lowStep` per storey) so it never hides the shop, street or customers. Haze by distance (`fog*`).
 
+### Outside look v2 (street view) — module "OUTSIDE LOOK" at the end of the HTML, tuning in `OLOOK`
+- **One pixel buffer per frame:** `oFloor` (lit ground: sidewalks with slabs, curbs, gutters, asphalt + manholes,
+  cobbled alleys, pier planks, rippling water, puddles that reflect lights) and `wallT` (facade texels lit per pixel)
+  write into the same small buffer; `oFlush` uploads/draws it once. Then `wallC` draws crisp per-column details on top.
+  Don't go back to one drawImage / blend-mode switch per column — that was 3× slower.
+- **Facades:** textures from `oTex` (brick ×3, stone, concrete, dark concrete, glass curtain wall, corrugated metal).
+  Windows are recessed with parallax (jambs, head soffit, sill shift with view angle: `win()`), sills/lintels, string
+  courses, cornices, AC units, blinds/curtains/silhouettes, fire escapes on alley walls, shutters with graffiti, recessed
+  lit shop windows with goods, doors, striped awnings, neon signs with halos, garage levels with strip lights, church
+  stained glass + arched doors, warehouse roller doors, corner AO / edge highlights, contact shadow, distance haze.
+- **Light:** `oLight` lightmap (8 cells/tile) from lamps, neon, lit windows, our shop (shop channel follows OPEN/CLOSED),
+  sign, rail lamps, vending/phone booths and fire barrels (fire channel flickers); occluded by buildings; soft curve `tone`.
+- **Props** (`oProps`, models in `OPRD`, real 3D boxes/cylinders projected with `oPt`): lamp posts with light cones,
+  cars (lights, glass, wheels), dumpsters, trash cans, bag piles, burning barrels, hydrants, newspaper boxes, mailboxes,
+  vending machines, phone booths, crates, cardboard boxes, benches, bollards, cones, steam vents; pier lamps added to `OL`.
+  Props block the player (`foP`) and pedestrians' paths (`propHit`); occluded per column; contact shadows.
+- **Glow:** all halos/cones queued (`OGQ`/`OCQ`) and drawn in one additive pass (`oGlowFlush`). Sky: haze, clouds,
+  searchlights (`oSkyFX`), blinking rooftop beacons (`oBeacons`).
+- **Adaptive quality:** `oQual` drops to 4px columns/texels when frames average > `slowMs`, back at < `fastMs`.
+- Fixed: the first-person use button kept "LEAVE / Step outside" outside — the outside loop now drives it (ENTER at the
+  door, USE otherwise).
+
 ### Player height (eye level)
 - Player is 20% taller: first-person eye height is `EYEH=.6` of a storey (early helper script; was an implicit .5).
   Every first-person projection uses it: `y = hz + (H*.95/d)*(EYEH - z)` (walls, sprites, floor/ceiling casting,
