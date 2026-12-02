@@ -1314,10 +1314,10 @@ const MO=(()=>{const g=Array.from({length:OH_},()=>Array(OW_).fill('.')),R=(x0,y
  /* the docks: water and two piers */
  R(1,37,OW_-2,OH_-2,'~');R(21,37,24,OH_-3,'-');R(47,37,49,OH_-3,'-');
  /* parked cars + dumpsters */
- [[3,23],[9,25],[18,25],[37,23],[46,25],[52,23],[14,4],[43,16],[14,29],[44,28],[31,9],[8,10],[55,9],[11,35],[38,35]].forEach(([x,y])=>g[y][x]='c');
+ /* (parked cars removed: they were far too small next to people) */
  [[7,15],[21,13],[21,20],[51,18],[27,29],[51,30],[18,16]].forEach(([x,y])=>g[y][x]='d');
  return g.map(r=>r.join(''))})();
-const WALK='.:-',oc=(x,y)=>(MO[Math.floor(y)]||'#')[Math.floor(x)]||'#',fo=(x,y)=>{const r=.2;return WALK.includes(oc(x-r,y-r))&&WALK.includes(oc(x+r,y-r))&&WALK.includes(oc(x-r,y+r))&&WALK.includes(oc(x+r,y+r))};
+const WALK='.:-d',/* 'd' dumpster tiles are walkable; the dumpster itself is a prop with box collision */oc=(x,y)=>(MO[Math.floor(y)]||'#')[Math.floor(x)]||'#',fo=(x,y)=>{const r=.2;return WALK.includes(oc(x-r,y-r))&&WALK.includes(oc(x+r,y-r))&&WALK.includes(oc(x-r,y+r))&&WALK.includes(oc(x+r,y+r))};
 /* street lamps along the sidewalks */
 const OL=(()=>{const a=[];for(let x=3;x<OW_-2;x+=7){a.push([x+.5,23.3],[x+3.5,25.7],[x+.5,9.3],[x+2,35.6])}for(let y=12;y<33;y+=6){a.push([14.3,y+.5],[44.7,y+.5])}return a.filter(([x,y])=>WALK.includes(oc(x,y)))})();
 const OP={x:SX0+6,y:SY0+2.8,a:-Math.PI/2};let OB=0,OBT=0,OS=0;
@@ -2333,6 +2333,7 @@ let OTY=null,ONB=null;
 function oMap(){if(OTY)return;OTY=new Uint8Array(OW_*OH_);ONB=new Uint8Array(OW_*OH_);
  const code=ch=>ch==='.'||ch==='c'||ch==='d'||ch==='|'?0:ch===':'?2:ch==='-'?3:ch==='~'?4:5;
  for(let y=0;y<OH_;y++)for(let x=0;x<OW_;x++)OTY[y*OW_+x]=code(MO[y][x]);
+ for(let y=1;y<OH_-1;y++)for(let x=1;x<OW_-1;x++)if(MO[y][x]==='d'&&[MO[y-1][x],MO[y+1][x],MO[y][x-1],MO[y][x+1]].includes(':'))OTY[y*OW_+x]=2;
  const T=(x,y)=>x<0||y<0||x>=OW_||y>=OH_?5:OTY[y*OW_+x];
  for(let y=0;y<OH_;y++)for(let x=0;x<OW_;x++){const q=OTY[y*OW_+x];if(q!==0&&q!==2)continue;let b=0;if(T(x,y-1)===5)b|=1;if(T(x,y+1)===5)b|=2;if(T(x-1,y)===5)b|=4;if(T(x+1,y)===5)b|=8;ONB[y*OW_+x]=b}}
 /* ---------- street props (built once, deterministic) ---------- */
@@ -2345,9 +2346,10 @@ function oProps(){if(OPR)return OPR;oMap();const P=[],R=(a,b)=>hs(a*1.91+3.3,b*2
   P.push({k:'lamp',x:l[0],y:l[1],a:Math.atan2(ay,ax),r:.07,w:1.1})});
  for(let ty=1;ty<OH_-1;ty++)for(let tx=1;tx<OW_-1;tx++){const ch=MO[ty][tx],cx=tx+.5,cy=ty+.5,h1=R(tx,ty),h2=R(ty+.5,tx+.25);
   if(ch==='c'){const ax=T(tx-1,ty)!==5&&T(tx+1,ty)!==5;P.push({k:'car',x:cx,y:cy,a:(ax?0:Math.PI/2)+(h1>.5?Math.PI:0),col:DC[(h2*7)|0],on:h2>.72,r:0,w:.75});continue}
-  if(ch==='d'){let a=0,ox=0,oy=0;if(T(tx,ty-1)===5)oy=-.2;else if(T(tx,ty+1)===5)oy=.2;else if(T(tx-1,ty)===5){ox=-.2;a=Math.PI/2}else if(T(tx+1,ty)===5){ox=.2;a=Math.PI/2}
-   P.push({k:'dump',x:cx+ox,y:cy+oy,a,col:h1>.5?[46,88,60]:[40,62,96],r:0,w:.65,open:h2>.5});continue}
+  if(ch==='d'){let a=0,ox=0,oy=0;if(T(tx,ty-1)===5)oy=-.28;else if(T(tx,ty+1)===5)oy=.28;else if(T(tx-1,ty)===5){ox=-.28;a=Math.PI/2}else if(T(tx+1,ty)===5){ox=.28;a=Math.PI/2}
+   P.push({k:'dump',x:cx+ox,y:cy+oy,a,col:h1>.5?[46,88,60]:[40,62,96],r:.47,box:[.42,.22],w:.65,open:h2>.5});continue}
   if(ch!=='.'&&ch!==':'&&ch!=='-')continue;if(shopClear(cx,cy))continue;
+  if([MO[ty-1][tx],MO[ty+1][tx],MO[ty][tx-1],MO[ty][tx+1]].includes('d'))continue;/* keep room to squeeze past dumpsters */
   const nb=ONB[ty*OW_+tx]||0,wat=[[0,-1],[0,1],[-1,0],[1,0]].find(d=>T(tx+d[0],ty+d[1])===4);
   if(wat){if(h1>.55)P.push({k:'bollard',x:cx+wat[0]*.4,y:cy+wat[1]*.4,r:.06,w:.2});else if(h1<.14&&ch!==':')P.push({k:'bench',x:cx+wat[0]*.22,y:cy+wat[1]*.22,a:Math.atan2(wat[1],wat[0]),r:.2,w:.5});continue}
   if(ch==='-'){if(h1>.86)P.push({k:'crates',x:cx+(h2-.5)*.4,y:cy,a:h2*3,r:.22,w:.5,parts:[{dx:0,dy:0,a:h2*3,s:.17,z0:0},{dx:.03,dy:-.02,a:h2*3+.4,s:.14,z0:.34}]});continue}
@@ -2358,7 +2360,7 @@ function oProps(){if(OPR)return OPR;oMap();const P=[],R=(a,b)=>hs(a*1.91+3.3,b*2
   if(nearLamp(px,py,.75))continue;
   const k2=R(tx*7.1,ty*3.3),alley=ch===':';let k;
   if(alley)k=k2<.22?'barrel':k2<.44?'bags':k2<.62?'crates':k2<.82?'can':'boxes';
-  else k=k2<.22?'can':k2<.36?'bags':k2<.46?'news':k2<.54?'boxes':k2<.62?'vend':k2<.67?'booth':k2<.74?'mail':k2<.82?'cans2':'hyd';
+  else k=k2<.22?'can':k2<.36?'bags':k2<.46?'news':k2<.54?'boxes':k2<.62?'vend':k2<.67?'booth':k2<.74?'mail':k2<.95?'cans2':'hyd';
   const o={k,x:px,y:py,a:fa,r:.14,w:.4};
   if(k==='hyd'){o.x=cx+wx*.06;o.y=cy+wy*.06;o.r=.08}
   if(k==='barrel'){o.r=.15;o.light={c:OLOOK.fireCol,r:OLOOK.fireR,i:OLOOK.fireI,ch:2}}
@@ -2372,7 +2374,7 @@ function oProps(){if(OPR)return OPR;oMap();const P=[],R=(a,b)=>hs(a*1.91+3.3,b*2
   P.push(o)}
  OPG=new Map();P.forEach(p=>{if(!p.r)return;const key=Math.floor(p.y)*OW_+Math.floor(p.x);if(!OPG.has(key))OPG.set(key,[]);OPG.get(key).push(p)});
  OPR=P;return P}
-function propHit(x,y,rr){oProps();const tx=Math.floor(x),ty=Math.floor(y);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const a=OPG.get((ty+j)*OW_+tx+i);if(a)for(const p of a)if(Math.hypot(p.x-x,p.y-y)<p.r+rr)return true}return false}
+function propHit(x,y,rr){oProps();const tx=Math.floor(x),ty=Math.floor(y);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const a=OPG.get((ty+j)*OW_+tx+i);if(a)for(const p of a){if(p.box){const dx=x-p.x,dy=y-p.y,ca=Math.cos(p.a),sa=Math.sin(p.a),lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;if(Math.abs(lx)<p.box[0]+rr&&Math.abs(ly)<p.box[1]+rr)return true}else if(Math.hypot(p.x-x,p.y-y)<p.r+rr)return true}}return false}
 /* walkable for the player: tiles + props (if already overlapping a prop, let them walk free so they never get stuck) */
 function foP(x,y){return fo(x,y)&&(!propHit(x,y,.18)||propHit(OP.x,OP.y,.18))}
 /* ---------- lightmap: static rgb + shop (open/closed) + fire (flicker), occluded by buildings ---------- */

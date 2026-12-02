@@ -212,6 +212,11 @@ so the **last definition wins**. Search for the function name and check for late
 - Fixed: the first-person use button kept "LEAVE / Step outside" outside — the outside loop now drives it (ENTER at the
   door, USE otherwise).
 
+### Street fixes
+- Parked cars removed (too small next to people). Hydrants rarer (~8).
+- Dumpster tiles `d` are walkable (`WALK` includes 'd'); the dumpster is a prop pushed flat against the wall with box
+  collision (`p.box`), and no other props spawn next to one — so the 1-wide alley beside the shop is passable.
+
 ### Counter register
 - The register/monitor screen faces the shopkeeper's side (back of the counter, `-p.fr`), not the customers.
 
