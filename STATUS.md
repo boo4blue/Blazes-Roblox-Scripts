@@ -47,3 +47,40 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 - Also hook `FireServer`/`InvokeServer` via `hookfunction` to catch non-namecall calls.
 - Save/load settings with WindUI's config manager.
 - Remote search / clear log (needs WindUI element removal — not verified that the API exists).
+
+## BlackMarketBlock/BlackMarketBlock.html
+
+Single-file browser game (canvas 2D): 2.5D alley/shop view, first-person shop view, 2D ledger.
+Built in layered `STEP` sections; later sections override earlier functions (e.g. `drawPerson=function…`),
+so the **last definition wins**. Search for the function name and check for later overrides before editing.
+
+| What | Where (search for) |
+|---|---|
+| Item list | `const ITEMS=` + two `ITEMS.push(` |
+| Item shape per id | `SHP6=` (in-hand) and `SHAPE=` (shelves) — keep both maps in sync |
+| Item in a customer's hand | `function held(` |
+| Item on a 2.5D shelf | `function isoItem(` (inside the iso-furniture section) |
+| Item on a first-person shelf | `bProps` → `const item=` (3D box/cylinder props) |
+| Characters (everyone, incl. player) | `function ug(` (upgraded renderer); old `drawPerson` is fallback only |
+| Character look generation | `function mkLook(`, `LK=` (player/Vex presets) |
+
+### Changed (this session)
+- Item models now match their icons: pills = jar, tonic = flask, keys = key ring, relic = urn, idol = hooded
+  weeping figure, jacket = hanging jacket, coins = round stacks, watch = watch face. In all 3 renderers.
+- 2.5D shelf items gained cylinder/cone drawing (`FR` helper in `isoItem`).
+- Held items: smaller (0.85×), thinner outlines, shaded; highlight no longer floats above short items.
+- Bug fix: the holder's hand was drawn at their feet (`held()` drew it after restoring the transform).
+  The thumb now draws over the item in the holder's skin tone (`held(...,sk)`).
+- Player now uses the same renderer as everyone else (was the old chibi renderer).
+- Hands 0.78× smaller; haggle pose = one hand on hip, one gesturing (was both arms straight out).
+- Afro is large with curl texture; braids drawn as rope braids + cornrows; build variety 0.55→0.8;
+  trousers vary in colour.
+- HUD chips no longer slide under the ☰ menu button on narrow screens (CSS rule at end of file).
+
+### Intentional quirks — do not "fix"
+- `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
+- Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
+
+### Verification
+- Headless Chromium (phone 430×860 and desktop 1280×800): no console errors or warnings; all 14 items
+  rendered in hand / 2.5D / first-person; 29 characters rendered incl. haggle/pay/carry; 15 s open-shop run.
