@@ -212,6 +212,18 @@ so the **last definition wins**. Search for the function name and check for late
 - Fixed: the first-person use button kept "LEAVE / Step outside" outside — the outside loop now drives it (ENTER at the
   door, USE otherwise).
 
+### Inside look v2 (shop interior, first person) — module "INSIDE LOOK" at the end of the HTML, tuning in `ILOOK`
+- `drawFP` now ray-casts every column first, writing wall texels (`wallTI`) into a buffer that `iFloor` already filled
+  with a per-pixel ceiling (painted pressed-tin tiles + beams every 3 tiles) and floor (worn varnished planks along x,
+  the patterned rug at x 4.55–7.45 / y 5.5–10); `iFlush` draws it once; then shelves/counters/doors/props per column.
+- Wall texture `iTex` (3 variants): stained plaster, cracks, water streaks, exposed-brick patches, conduit with brackets,
+  outlets, crown moulding, dark panelled wainscot, chair rail, baseboard. `wallDecFP` no longer draws its own wainscot
+  lines (posters/cables/tally still drawn).
+- Interior lightmap `iLight` (rebuilt when furniture moves): bulbs (`LAMPS4`, flicker), shop window + door glass (cool
+  street light), OPEN sign (red when open), register screen (green/orange), neon posters; occluded by walls/shelves;
+  AO near walls. `ILK`/`ILKp` replace the old distance-only brightness for shelves, counters, doors, window and 3D props.
+- Light cones under the bulbs (`iCones`).
+
 ### Street fixes
 - Parked cars removed (too small next to people). Hydrants rarer (~8).
 - Dumpster tiles `d` are walkable (`WALK` includes 'd'); the dumpster is a prop pushed flat against the wall with box
