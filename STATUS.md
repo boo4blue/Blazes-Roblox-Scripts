@@ -81,6 +81,35 @@ so the **last definition wins**. Search for the function name and check for late
   per-column colour stripes. Now each ray is intersected with the crate's inner opening (`RIM` = 0.1 tile)
   and contents are a 3×3 world-anchored grid. Hits carry the ray direction (`rx,ry`) for this.
 
+### Layout v2 (rooms, walls, doors, shop window, neon OPEN sign)
+- Room plan lives in `const ARCH=` (12 strings × 12 chars, y=0 = back wall). `#` wall, `P` pillar,
+  `b` barred door (rare room), `k` curtain (back room), `g` swing gate (staff area), `.` open.
+  Helpers: `ARC(x,y)` (tile char), `ISWALL`, `DOORS`, `NOPLACE` (doorway approach tiles kept clear).
+  NB: the name `AR` is already taken (haggle personalities table) — don't reuse it.
+- Walls are written into `FG` as `'1'` by `buildFG()`, so collision (`free`), first-person raycast, routing
+  (`blk`) and placement (`canPlace`) all respect them. `frontCell()` skips wall tiles.
+- New-game layout: `defLay()` — 4 shelves in the back bay, rare case (`vend`, slot 4) in the rare room,
+  3-tile counter at x=8 facing west, crate in the back room. Vex stands at (10,5) behind the counter.
+- Old saves: `archMig()` (called from `mig3`) removes furniture standing on a wall/doorway tile, returns its
+  stock to storage, refunds the full price and shows a one-time toast. It also pads `S.shelf` to the
+  highest display slot.
+- First person: doorway tiles push extra "low" entries during the raycast — `L` lintel/frame at the
+  entry face plus a panel on the tile's centre line (`B` bars, `K` curtain, `G` gate) via `DOORPANEL`/`DOORFP`.
+  The front wall x 0–2 returns `'w'` from `cell()` and is drawn by `WINFP` (painted street, real
+  `npcs`/customers as silhouettes, neon sign on the middle pane via `SIGNCOL`).
+- 2.5D view: `ISOZONES` (floor tints), `ISOARCH` (interior walls 44 high cutaway, doorways), `ISOWIN`
+  (3 glass panes), `ISOSIGN` (neon OPEN in the window; CLOSED card on the door when shut). The old
+  OPEN/CLOSED label above the door was replaced by this.
+- Street view: outside map columns 6–8 are the shop window `'O'` (`SHOPWIN`), 9–11 and 15 shop front.
+- The OPEN sign *is* the open/closed switch: walk to the window → USE shows SIGN → `toggleOpen()`
+  (switching off ends the day, same as the counter).
+
+### Intentional quirks — layout v2
+- Interior walls are whole tiles (engine is tile-based); thin walls would need a renderer rewrite.
+- The neon lettering reads correctly from both inside and outside (not physically mirrored), on purpose.
+- Customers may path through the gate tile; nothing targets the staff area/back room, so they don't linger.
+- First-person floors are not zoned per room (only the 2.5D view tints room floors).
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
