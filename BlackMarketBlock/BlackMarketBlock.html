@@ -3466,10 +3466,13 @@ function tiCine(tm){const now=performance.now()/1000;
  if(i===LINES.length-1&&lt>L.d-.6)$('#cifade').style.opacity=1}
 function ciSkip(){if(TT.mode!=='cine')return;$('#cifade').style.opacity=1;setTimeout(ciEnd,500)}
 function ciEnd(){if(TT.audio){try{TT.audio.pause()}catch(e){}}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}TT.mode=null;$('#comic').classList.remove('show');$('#cine').classList.remove('show','lb');document.body.classList.remove('cine');musStop();
- S.started=1;save();if(TT.replay){tiOpen();return}
+ S.started=1;save();
+ /* watchdog: if the frame loop died during the cutscene, restart it so the game isn't left frozen after a skip */
+ setTimeout(()=>{if(performance.now()-(TT.lf||0)>400)requestAnimationFrame(loop)},350);
+ if(TT.replay){tiOpen();return}
  if(view!=='out')go('out');setTimeout(()=>{OP.x=SX0+6;OP.y=SY0+2.6;OP.a=-Math.PI/2;toast('Keys are under the mat. Walk to the door and press ENTER.')},700)}
 /* ---------- loop takeover while the title / cutscene is up ---------- */
-const _ti_lp=loop;loop=function(now){if(!TT.mode)return _ti_lp(now);const tm=now/1000;last=now;requestAnimationFrame(loop);try{if(TT.mode==='title')tiTitle(tm);else tiCine(tm);crPedTick(1/60)}catch(e){console.warn('cutscene frame',e);if(TT.mode==='cine'&&!TT.err){TT.err=1;setTimeout(()=>{TT.err=0},2000)}}};  /* schedule first: one bad frame can't freeze the cutscene */
+const _ti_lp=loop;loop=function(now){TT.lf=performance.now();if(!TT.mode)return _ti_lp(now);const tm=now/1000;last=now;requestAnimationFrame(loop);try{if(TT.mode==='title')tiTitle(tm);else tiCine(tm);crPedTick(1/60)}catch(e){console.warn('cutscene frame',e);if(TT.mode==='cine'&&!TT.err){TT.err=1;setTimeout(()=>{TT.err=0},2000)}}};  /* schedule first: one bad frame can't freeze the cutscene */
 const _ti_held=crHeld;crHeld=function(tm){if(TT.mode)return;return _ti_held(tm)};
 if(!navigator.webdriver)tiOpen();/* automated tests (webdriver) start straight in the game; they open the title themselves */
 </script>
