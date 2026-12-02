@@ -263,6 +263,22 @@ so the **last definition wins**. Search for the function name and check for late
   final shot turns from the shop door to the neon street. During the cutscene passers-by within 3.2 of the camera
   or 2.2 of Vex are hidden (`tiStreet`), and Vex lip-flaps while his line plays (`drawPerson` `a.talk`).
   Subtitle / caption fonts scale with the screen (`clamp`).
+- **Robustness**: voice is best-effort (no `speechSynthesis` in Android/in-app web views used to throw and kill the
+  loop → frozen intro, and a frozen game after Skip). The title/cutscene loop schedules its next frame before
+  drawing and catches errors; `ciEnd` restarts the loop if it stalled (`TT.lf` watchdog). `roundRect` polyfilled.
+
+### Character accessories v2 — block "ACCESSORIES v2" (`ACC`), just above the CUSTOMERS renderer
+- NOTE: the live person renderer is `ug` inside the "CUSTOMERS: realistic humans" block; it replaces `drawPerson`
+  (the original `drawPerson` near the top is only a fallback if `ug` throws, logged as `UGERR`).
+- `ug` builds a geometry object `F` and calls `ACC.back` (backpack body), `ACC.neck` (necklace, tie + collar,
+  backpack straps, knit scarf rolls + fringed tail), `ACC.mask` (bandana or respirator), `ACC.mouth` (full beard /
+  goatee / stubble, chevron / handlebar / pencil moustache, cigarette with pulsing ember + smoke), `ACC.hat`
+  (fedora with pinched crown + band + brim shadow, top hat with sheen, cap with visor + logo, ribbed beanie ± pompom),
+  `ACC.face` (wire / thick / tortoise glasses, aviator / wayfarer / round shades incl. mirrored, brass goggles,
+  stitched eyepatch, healed scar, plasters, freckles, hoop earrings, headphones or earbuds) and `ACC.talk`
+  (cutscene lip-flap — this is where Vex's talking mouth actually comes from).
+- Variants are picked from the look's seed (`R(301..)`), so each person keeps the same style forever.
+- Backpacks and freckles were previously listed on looks but never drawn by `ug` — now drawn.
 
 ### Night economy — script block "NIGHT ECONOMY" at the end of the HTML, tuning in `ECON`
 - **Energy** `S.en` / `enMax()` (100, +20 per stamina unlock). Serving a customer −6 (`finishSale`), searching trash −8,
