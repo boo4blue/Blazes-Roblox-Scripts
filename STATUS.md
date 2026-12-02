@@ -182,6 +182,12 @@ so the **last definition wins**. Search for the function name and check for late
 - Inside looking out (`WINFP`) now uses Pike Street's far side (interior y 14), real lamps and pedestrians.
 - Not done yet: the 2.5D overview still shows only the shop's own street.
 
+### Player height (eye level)
+- Player is 20% taller: first-person eye height is `EYEH=.6` of a storey (early helper script; was an implicit .5).
+  Every first-person projection uses it: `y = hz + (H*.95/d)*(EYEH - z)` (walls, sprites, floor/ceiling casting,
+  door/window views, crate, city facades, see-through, rail). 2.5D model `LK.player.h` 1.02 → 1.22.
+- The name `EYE` is already taken (an SVG icon string) — don't name a constant `EYE`.
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
