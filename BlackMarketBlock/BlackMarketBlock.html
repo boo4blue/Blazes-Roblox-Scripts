@@ -1733,6 +1733,190 @@ const _qs=qServe;qServe=function(c){_qs(c);init(c);const M=mem(c),v=vc(c),vi=VI[
 const _fs=finishSale;finishSale=function(c){const d=c&&c.deal,p=d?d.p:0;if(d){const m=mkt(d.id);S.lastE={k:p<m*.9?'steal':p>m*1.2?'rip':'sale',n:c.nm,ii:item(d.id).n}}
  const tp=d?Math.round(p*Math.min(.3,(c.rp>0?.05*c.rp:0)+(c.xt||0))):0,g=c&&(c.rp||0)>=2;_fs(c);if(tp>0){S.money+=tp;S.rev+=tp;S.dRev+=tp;note('💬 '+c.nm+' tips +$'+tp,'g')}if(g)S.rep=clamp(S.rep+.3,0,100)};
 const st=document.createElement('style');st.textContent='.tk{flex:1 1 100%;border-top:1px solid #3a342c;padding-top:6px;margin-top:2px}.tk .at{padding-right:40px}.tkb button{font-size:12px;padding:8px 6px!important;background:#241f19;flex:1 1 45%}.cbub2 small{display:block;font-size:10px;color:#7a6a58;margin-bottom:2px}';document.head.appendChild(st);
+/* ===== REPLIES v3: every line a customer says has its own replies. Format "reply|outcome|tone|their answer".
+   outcomes: tip favor disc press vip warn need jab storm none · tones: f friendly, p probing, u tough, s shady.
+   {i} item  {p} price  {o} their offer  {m} market price  {t} trade goods  {pf} what they like  {ph} time of night  {job} their job ===== */
+const GRR={
+"gruff:buy":["Not weird. Just good taste.|favor|f|Hmph. …Thanks.","{p} it is. Want it wrapped quiet?|disc|s|Quiet's good. Here, a little extra for that.","Weird's free. Discretion costs.|press|u|…Fine. Don't push it."],
+"gruff:haggle":["Market's {m}. You know that.|press|u|Market's a rumor. …But fine, I'll stretch.","Rough week? Talk to me.|tip|f|Docks are crawling with badges. And:","What else are you after?|need|p|"],
+"gruff:trade":["Where'd the {t} come from?|warn|p|Don't ask. Somebody's watching the docks. Tomorrow, stay sharp.","Throw in a few bucks and it's done.|press|u|You're greedy. I respect it.","Fair swap. You're good people.|favor|f|Don't spread it around."],
+"polite:buy":["Good evening yourself. Fine choice.|favor|f|You're very kind. I'll remember the service.","Buying it for anyone special?|need|p|","Gift-wrapped, for a little extra?|disc|s|Oh — yes, why not. It's for someone."],
+"polite:haggle":["For manners like yours, let's talk.|favor|f|How gracious. I'll send friends your way.","It lists at {m}. Meet me closer?|press|p|I suppose that's reasonable. A little more, then.","Manners don't pay rent.|jab|u|…I see. How disappointing."],
+"polite:trade":["Where did you come by the {t}?|tip|p|An estate sale. Between us, the auction houses are skittish:","It suits me. Lovely doing business.|favor|f|Likewise. Truly.","Add a little cash and it suits me better.|press|u|Hm. Very well, a small sweetener."],
+"nervous:buy":["Breathe. Nobody's watching.|favor|f|…Thank you. Really.","Who would be watching?|warn|p|There's a guy. Says enforcers come round tomorrow. Be careful.","Quiet costs extra, friend.|disc|s|Okay, okay — here. Just be quiet."],
+"nervous:haggle":["Honest's rare. I'll hear you out.|favor|f|You mean it? You're a good one.","Turn out your pockets, then.|press|u|Okay! Okay. There's a little more. Please.","What's got you so jumpy?|tip|p|People talk on my block. Like this:"],
+"nervous:trade":["I won't ask. I never do.|favor|f|That's why I come here.","Then who's looking for it?|warn|p|N-nobody. …Watch the alley tomorrow. Please.","Hot goods get a hot discount.|press|u|What? Fine — fine, I'll add a bit. Just take it."],
+"smooth:buy":["And you've got taste. Enjoy it.|favor|f|Taste recognizes taste.","Who are you dressing up for?|need|p|","Gentlemen take tips, you know.|disc|s|Ha! Of course. For the gentleman."],
+"smooth:haggle":["For me it's {p}. For you, maybe in between.|press|u|Now now. Alright — I can stretch a little.","Smooth. Who taught you?|tip|p|The street, friend. Speaking of which:","Bring me richer friends and we'll talk.|vip|s|I know just the man. He'll come tomorrow."],
+"smooth:trade":["Top quality? Prove it.|press|u|You wound me. Fine — a little cash on top.","Your word's good enough for me.|favor|f|And yours for me, friend.","Who else is buying {t} these days?|tip|p|Collectors uptown. And:"],
+"cheap:buy":["Don't sound so sad. It's worth it.|favor|f|…Yeah. Okay. It is.","Fine twice means you'd pay more.|press|u|Tch. Smart. …Here.","What would make it feel cheaper?|need|p|"],
+"cheap:haggle":["Not a coin? Check your other pocket.|press|u|…How did you know. Fine.","Where are you seeing it cheaper?|tip|p|Stall by the tracks. And:","Tough night for money?|favor|f|Every night. …Thanks for asking."],
+"cheap:trade":["Generous for who?|press|u|Ugh. Fine, a few bucks on top.","Let's see the {t} first.|warn|p|Careful with this stuff. Heat's coming tomorrow, I hear.","You drive a hard bargain. I like it.|favor|f|Ha. Nobody likes it."],
+"snob:buy":["Genuine as your accent.|jab|u|How dreadfully common of you.","I can tell you where it came from.|favor|p|Provenance — finally, a professional.","Collectors like you know others?|vip|s|One or two. I'll send someone tomorrow."],
+"snob:haggle":["A piece like this is worth {m}.|press|u|Hmph. You do know your stock. Very well.","What are you really hunting for?|need|p|","For your collection, I'll be fair.|favor|f|Fairness. How quaint. I approve."],
+"snob:trade":["Rare to you. Common to me.|press|u|Insufferable. …I'll add a little.","It's a beautiful piece. Thank you.|favor|f|At last, someone who appreciates it.","Who else wants {t}?|tip|p|Discerning people. And:"],
+"menace:buy":["*smiles* Pleasure.|favor|f|Good. Keep smiling.","I smile wider when people tip.|disc|s|Heh. Funny. …Here.","Who sent you?|warn|p|Nobody. …The boss wants quiet tomorrow. Take the hint."],
+"menace:haggle":["Friends pay full price.|press|u|…You've got guts. Fine.","Sure. Friends.|favor|f|Smart answer.","Not in my shop, pal.|storm|u|"],
+"menace:trade":["Once is plenty. Deal.|favor|f|Good.","Where's the {t} from?|warn|p|Places you don't go. Enforcers move tomorrow. Lie low.","Ask twice, pay twice.|press|u|Heh. Brave. Fine."],
+"chatty:buy":["So anyway — what's the news?|tip|f|Oh, you'll love this:","Who's it for? Someone special?|need|p|","Talk less, pay a little more?|press|u|Ha! Rude! …Okay, fine."],
+"chatty:haggle":["Then buy from your cousin.|jab|u|Wow. Okay. Harsh.","Where'd your cousin shop?|tip|p|Some stall by the docks. And:","Tell your cousin I'm cheaper.|vip|s|Ha! I'll bring her tomorrow — she's loaded."],
+"chatty:trade":["And you've got a deal.|favor|f|Yes! You're the best.","And where'd you get the {t}?|tip|p|Long story! Short version:","And I need a little cash too.|press|u|Aw. Okay, okay, a little."]};
+const CHR={
+boast0:["Teach me how you close.|tip|p|First rule: know the market. Right now:","Then you can afford full price.|press|u|Ha. Fair. Fine.","Sleep's overrated anyway.|favor|f|Finally, someone gets it."],
+boast1:["What would the Fox pay for this?|press|u|More than a sheep would. Fine.","Why the Fox?|tip|p|Because I hear things first. Like:","Suits you.|favor|f|Ha. Don't tell him I said that."],
+boast2:["Never? Not once?|tip|p|Once. I learned. And I learned this:","Then you won't come up short here either.|press|u|Heh. Cute. Alright.","That's rare in this town.|favor|f|It is. Thanks for noticing."],
+boast3:["Lucky money spends fastest. Spend it here.|disc|s|Ha! Maybe I will.","What was the bet?|tip|p|Whether the docks get raided. Speaking of:","Dumb luck's still luck.|favor|f|That's what I keep saying!"],
+boast4:["Then send some of them my way.|vip|s|I know just the one. Deep pockets. Tomorrow.","Who owes you the most?|tip|p|A guy who talks too much. He said:","Put me on the list. I'll owe you.|favor|f|Careful. I collect."],
+boast5:["Then you know this one's real.|press|u|…It is. Fine, I'll pay the price.","What's the best fake you've seen?|tip|p|A bronze idol. Fooled half of uptown. Also:","Good eye. I could use one.|favor|f|Maybe I'll lend it. For a price."],
+boast6:["Then you'll want the {pf} I'm keeping back.|disc|s|Keeping it back? For me? …I'll pay well.","Prove it. What's {pf} worth now?|tip|p|Depends on the street. Here's the read:","I'll call you when good {pf} comes in.|favor|f|Do that. I'll remember."],
+boast7:["Talk your way into a deal, then.|press|u|Ha. Different audience. Fine.","Which cop? I'd like to avoid him.|warn|p|Big guy, Fourth Street. They're sweeping tomorrow, too.","You've got a gift.|favor|f|My mother called it a curse."],
+boast8:["Streak ends tonight.|press|u|…You're cold. I like it. Fine.","What was the city like back then?|favor|f|Better. Everything was. Thanks for asking.","Bring a friend and I'll keep your streak alive.|vip|s|Deal. I know a rich one. Tomorrow."],
+worry0:["How much are you short?|favor|f|…Too much. Thanks for asking, though.","Pay him in goods. I'll do you a deal.|disc|s|That's… actually smart. I'll throw in a little.","Not my problem, pal.|jab|u|Yeah. It never is."],
+worry1:["Wrong how? What did you see?|warn|p|Vans. No plates. Somebody's coming tomorrow.","Stay a while. It's warm in here.|favor|f|…Thanks. I will, a minute.","Then buy and get home.|press|u|Right. Right. Fine."],
+worry2:["Where was she last seen?|tip|p|Near the docks. People there said:","I'll ask around for you.|favor|f|You'd do that? …Thank you.","She'll turn up. They always do.|none|u|…I hope so."],
+worry3:["I could use a {job} on call.|favor|f|You mean it? I'm yours. Anytime.","Who's doing the cutting?|tip|p|Money from uptown. And word is:","Spend it while you've still got it.|press|u|Ha. Grim. Fine."],
+worry4:["Watching how? Describe them.|warn|p|Long coat, same corner, every night. Tomorrow, be careful.","Everyone watches. That's the Block.|none|u|I guess.","Thanks for the heads-up.|favor|f|Just… look after yourself."],
+worry5:["Who's the worst of them?|tip|p|The ones who smile. And listen:","You're safe in here.|favor|f|I know. That's why I come.","Mean crowds buy more. Good for me.|jab|u|Wow. Okay."],
+worry6:["I know a mechanic. Cheap.|favor|f|Seriously? Write it down for me.","Walking's how you hear things. Heard anything?|tip|p|Actually, yeah:","Save the cab fare. Spend it here.|press|u|You never stop, do you. Fine."],
+worry7:["Sit down. Breathe.|favor|f|…Okay. Okay. Thanks.","What would fix it? Exactly?|need|p|","Then don't haggle with me.|press|u|…Fine. I won't."],
+worry8:["It won't. I'll make sure of it.|favor|f|Why are you so good to me?","What's riding on it?|tip|p|Everything. And between us:","Then this is a bad time to bargain.|press|u|…Point taken."],
+gossip0:["Who got taken?|warn|p|Nobody you know. Yet. More sweeps tomorrow.","Anybody hurt?|favor|f|Shaken. You're kind to ask.","Good. Less competition.|jab|u|Cold. Really cold."],
+gossip1:["Who's buying from them?|tip|p|Fools. And this, word for word:","Tell them I pay better.|vip|s|Ha. I'll send the right one. Tomorrow.","Stay away from that.|favor|f|I will. Thanks."],
+gossip2:["Send him to me.|vip|s|I'll whisper your name. Expect him tomorrow.","Buying what, exactly?|tip|p|Anything old. And here's the rest:","Rich people never pay fair.|none|u|True enough."],
+gossip3:["When does it change back?|warn|p|Not soon. Heavy sweep tomorrow, I hear.","Appreciate the warning.|favor|f|We look after each other here.","Cops don't scare me.|jab|u|They should."],
+gossip4:["Cheaper than me?|tip|p|On junk, yes. But listen:","They won't last. Shady never does.|favor|f|Ha. You're right.","Shop there, then.|jab|u|Whoa. Touchy."],
+gossip5:["When?|warn|p|Soon. Some say tomorrow. Hide the ledger.","He won't find me.|none|s|Nobody finds you. That's the charm.","Thanks. I owe you one.|favor|f|You do. I'll collect."],
+gossip6:["What's in it?|tip|p|Nobody's sure. But here's the buzz:","Know anyone moving it?|vip|s|Maybe. I'll point them here tomorrow.","Shipments mean cheap stock. Good.|disc|u|Ha, always the angle. Here, a tip for the tip."],
+gossip7:["Who's skimming?|warn|p|Don't say I said it. Bosses check the shops tomorrow.","Not me. My books are clean.|favor|f|I believe you. Mostly.","Spread that around and you'll get hurt.|jab|u|Was that a threat?"],
+gossip8:["I'll keep my {pf} out of sight.|favor|f|Smart. Real smart.","Which crews?|warn|p|The dock rats and the Pike boys. Blows tomorrow, maybe.","Then {pf} prices go up. Thanks.|tip|s|Ha. Always counting. Here's more:"],
+secret0:["Where does it go?|tip|p|Lean in:","Your secret's safe with me.|favor|f|I know. That's why I said it.","Then bring the good stuff here.|vip|s|…Maybe I will. Tomorrow."],
+secret1:["Who runs that door?|warn|p|A guy called Teague. Cops lean on him tomorrow, though.","My door's better.|disc|s|Ha. Prove it. Here's a little extra.","Thanks. I'll keep it in mind.|favor|f|Just don't say who told you."],
+secret2:["Keep it hidden in here.|favor|f|Always. Respect.","Extra what?|tip|p|You don't need to know. But you need to know this:","No trouble in my shop.|jab|u|Relax. It stays in the pocket."],
+secret3:["Which crew?|tip|p|Doesn't matter now. But they still talk:","Takes guts to walk away.|favor|f|Not everyone sees it that way. Thanks.","Bring that trouble here and we're done.|jab|u|…Understood."],
+secret4:["I can move it. For a cut.|vip|s|You'd do that? I'll send my buyer tomorrow.","How hot?|warn|p|Hot enough the cops are asking. Tomorrow, keep clean.","Keep it out of my shop.|jab|u|Fine. Fine."],
+secret5:["Things like what?|tip|p|Like a whole crate. And I heard:","Your cousin should meet me.|vip|s|I'll tell him. Expect a visit tomorrow.","Careful who you tell that.|favor|f|You're right. Just you."],
+secret6:["Now I have to ask.|tip|p|Tunnels. Smugglers. And:","I won't ask. Promise.|favor|f|Good. Some things should stay buried.","Ghost stories don't pay.|jab|u|You'd be surprised."],
+secret7:["You were never here.|favor|f|Exactly. Thank you.","Who are you hiding from?|warn|p|People with guns. They're out tomorrow too.","Silence costs extra.|disc|s|…Fair. Here."],
+secret8:["Then what are you?|tip|p|Someone who listens. Like now:","Your secret's safe.|favor|f|I knew it would be.","I don't care what you are. Just pay.|press|u|Ha. Refreshing. Fine."],
+request0:["I'll hold the next {pf} for you.|disc|f|Perfect. I'll pay a little extra for that.","How much is 'well'?|press|u|Ha. More than fair. Promise.","What kind of {pf}?|need|p|"],
+request1:["Quiet's my specialty.|disc|s|That's what I heard. Here, for your trouble.","Quiet from who?|warn|p|From the badges. They sweep tomorrow.","Quick costs more.|press|u|Fine. Just hurry."],
+request2:["I know a guy. I'll ask.|favor|f|You're a lifesaver.","Or just buy a new {i}.|press|u|Ha. Salesman. Fine.","How'd it break?|tip|p|Long story. Short version:"],
+request3:["Whisper it.|need|p|","When you can say, I'll find it.|favor|f|I believe you would.","Special costs special.|press|u|I know. I'm ready."],
+request4:["For you, sure.|favor|f|You're a good one.","With a deposit.|disc|s|Fair. Here, extra for the trouble.","No holds. First come, first served.|jab|u|…Fine. Rules are rules."],
+request5:["Never saw you.|favor|f|Thank you.","Who'd be asking?|warn|p|Bad people. Tomorrow, maybe. Be careful.","Forgetting costs extra.|disc|s|…Of course it does. Here."],
+request6:["Just this once. For you.|favor|f|I won't forget it.","What's going on with you?|tip|p|Money's tight. But I can give you this:","Discounts are for regulars.|press|u|Then I'll be a regular. …Full price."],
+request7:["A little. Don't tell anyone.|favor|f|My lips are sealed.","Why this {i}?|need|p|","The {i} is priced right.|press|u|…Yeah. Okay."],
+request8:["What can you do for me?|vip|s|I can bring a big spender. Tomorrow.","What needs scratching?|tip|p|Information. And I'll pay first:","Favors don't pay rent.|jab|u|Spoken like someone with no friends."],
+threat0:["Nothing will happen. Will it?|favor|f|Not to friends. Smart.","Who's asking?|warn|p|People. They walk the block tomorrow.","Get out of my shop.|storm|u|"],
+threat1:["Then you know I sleep fine.|jab|u|…Tough guy, huh.","What do you want, exactly?|tip|p|Nothing. Just letting you know:","Let's keep this friendly.|favor|f|Friendly works."],
+threat2:["Tell the boss my prices are fair.|favor|f|I'll tell him. You'd better be right.","Which boss?|warn|p|The only one that matters. He checks tomorrow.","Tell him to come himself.|storm|u|"],
+threat3:["Not in here they don't.|jab|u|We'll see.","Whose accidents?|warn|p|Shopkeepers who talk. Tomorrow, keep it quiet.","Let's make sure none happen.|disc|s|Smart. Very smart. Here."],
+threat4:["New here. Not new to this.|press|u|…Huh. Alright. Fine.","Extra to who?|warn|p|The people who run the block. They visit tomorrow.","Then teach me the rules.|favor|f|Rule one: be polite. You're learning."],
+threat5:["Quiet sounds nice.|favor|f|Good choice.","What does quiet cost?|disc|s|Less than loud. Here — for the trouble.","Loud's good for business.|storm|u|"],
+threat6:["I charge everyone fair.|favor|f|Keep it that way.","Who got overcharged?|tip|p|A friend. And word is:","Careful who you threaten.|jab|u|…Noted."],
+threat7:["Friends it is.|favor|f|Smart.","What do friends get?|vip|s|Customers. I'll send one tomorrow.","I pick my own friends.|jab|u|Your mistake."],
+threat8:["Mine's paid for. And insured.|press|u|Insured. Ha. …Fine.","Whose windows?|warn|p|The ones who don't pay. Rounds are tomorrow.","Let's keep the glass in one piece.|favor|f|Now we understand each other."],
+complaint0:["I'll keep yours steady.|favor|f|Thank you. Really.","Where's it climbing the most?|tip|p|Everywhere. But listen:","Then eat less, buy more.|jab|u|Wow."],
+complaint1:["Good things take time.|favor|f|Hm. I suppose.","Want it faster? Tip the clerk.|disc|s|Fine. Here. Hurry.","Then wait outside.|jab|u|Charming."],
+complaint2:["Which stall? I'll remember it.|tip|p|The one by the tracks. And:","Not here. I'll make it right.|favor|f|We'll see. …Thanks.","Should've come here first.|press|u|Yeah, yeah. Fine."],
+complaint3:["Then let me give a little.|favor|f|…Huh. Didn't expect that.","Who took from you?|tip|p|Everyone. Here's how:","Then go somewhere else.|jab|u|Maybe I will."],
+complaint4:["Busy shop, good stock.|favor|f|Hm. Fair point.","Pay a little extra, skip it next time.|disc|s|…Tempting. Fine.","Nobody's forcing you.|jab|u|Rude."],
+complaint5:["Take a seat on the crate.|favor|f|Oh, bless you.","The squeak's my alarm. Heard anything else lately?|tip|p|Ha! Actually, yes:","Your knees aren't my problem.|jab|u|Heartless."],
+complaint6:["Prices moved. You hear why?|tip|p|Sure did:","For you, I'll round down a little.|favor|f|That's all I wanted.","Last time was last time.|press|u|…Fine."],
+complaint7:["I don't. Ask anyone.|favor|f|I did. They said you're fair.","How would you know?|tip|p|I check every stall. Right now:","Then you know this is fair.|press|u|…Yes. Fine."],
+complaint8:["New stock soon. What do you want?|need|p|","Junk to you, treasure to others.|press|u|Hmph. Fine.","I'll find you something better.|favor|f|Hm. I'd like that."],
+flirt0:["Steady hands. Honest work.|favor|f|I bet.","Is that why you keep coming back?|tip|p|Partly. Also, I heard:","Hands off the merchandise.|jab|u|Ouch."],
+flirt1:["Start with one item. Then we'll see.|disc|f|Ha. Smooth. Here, extra.","Who's keeping you broke?|tip|p|The whole city. And:","Broke doesn't flirt here.|jab|u|Cold."],
+flirt2:["Only when the good customers leave.|favor|f|Then I'll never leave.","Planning a visit after hours?|warn|s|Ha. No. But someone is — tomorrow. Lock up.","I close when I want.|none|u|Mysterious."],
+flirt3:["Then I'll keep smiling.|favor|f|Please do.","Bring friends next time.|vip|s|Ha. I'll bring a rich one. Tomorrow.","Smiles don't pay.|jab|u|Neither does that attitude."],
+flirt4:["You first.|tip|p|Fine:","My secret? I like you.|favor|f|Ha. That counts.","Secrets cost. Buy something.|press|u|Ugh. Fine."],
+flirt5:["A little of both.|favor|f|I'll take it.","What else is in the air tonight?|tip|p|Rumors. Like this:","Neither. It's business.|none|u|Shame."],
+flirt6:["Good. I like loyal customers.|favor|f|Loyal's my middle name.","How attached?|disc|s|Attached enough to pay a little extra. Here.","Don't. I'm bad news.|none|u|Now I'm more attached."],
+flirt7:["What happened to them?|tip|p|They sold me out. And they're still around:","Trust me all the way, then.|favor|f|…Maybe I will.","Almost is the smart amount.|none|u|Ha. Fair."],
+flirt8:["I wasn't. Was I?|favor|f|A little. It suits you.","Compliments get discounts. Sometimes.|disc|s|Then here's another — and a tip.","Let's stick to business.|press|u|Fine. Business."],
+nostalgia0:["What changed it?|tip|p|Money. And now:","Let's make it warm again.|favor|f|You already do.","Warm doesn't pay rent.|jab|u|Nothing does anymore."],
+nostalgia1:["What did he sell?|need|p|","He'd be proud you still come here.|favor|f|…Thank you. I think he would.","And now you're buying. Funny world.|none|u|Funny's one word for it."],
+nostalgia2:["Things cost what people pay.|press|u|Hmph. Fine.","Who sold them back then?|tip|p|An old fence. He still talks:","For old times' sake, a little off.|favor|f|You're too kind."],
+nostalgia3:["It's not too late.|favor|f|You think? …Maybe.","What would you sell?|need|p|","The dream's expensive. Trust me.|none|u|Ha. I bet."],
+nostalgia4:["I'm real. My prices too.|favor|f|You are. That's why I'm here.","Who ran the old market?|tip|p|People who still know things. Like:","Nostalgia's cheaper than my stock.|jab|u|Ouch."],
+nostalgia5:["Sing one for me.|favor|f|*hums a few bars* …There.","Who still remembers the songs?|vip|s|Old money does. I'll bring one by tomorrow.","No singing in my shop.|jab|u|Killjoy."],
+nostalgia6:["In here, you can be nobody.|favor|f|…That's exactly what I needed.","Who's looking at you now?|warn|p|Too many people. Tomorrow especially.","Nobody pays cash. Somebody pays more.|press|u|Ha. Fine, Somebody pays."],
+nostalgia7:["And now look at you.|favor|f|Yeah. Look at me.","What did you find while sweeping?|tip|p|Secrets, mostly. Here's one:","Want a broom? I'm hiring.|none|u|Funny."],
+nostalgia8:["I keep mine on. For people like you.|favor|f|I noticed. Thank you.","What turned them off?|tip|p|The city. And:","Electricity's expensive. So's this.|press|u|Ha. Fine."]};
+const STR={
+debt0:["How much do you owe him?|favor|f|Too much. But thanks for caring.","Who is Rusk, exactly?|warn|p|Loan shark. His boys collect tomorrow.","Don't bring Rusk to my door.|jab|u|I won't. …I hope."],
+debt1:["Sell me something. I'll pay fair.|vip|s|I've got a buyer who owes me. I'll send him tomorrow.","Short how much?|favor|f|A lot. …You're the only one who asks.","Friday's your problem.|jab|u|Yeah. It is."],
+debt2:["Glad I could help.|favor|f|More than you know.","Stay away from him now.|none|p|I will. Lesson learned.","Then you've got money to spend.|press|u|Ha! Fair enough."],
+kid0:["Take something for her. Pay me later.|favor|f|…I don't know what to say.","What does she need?|tip|p|Medicine. The clinic's out. People say:","Medicine's not my business.|jab|u|Right. Sorry I said anything."],
+kid1:["Tell her I said hi.|favor|f|She'll love that.","What did she ask?|none|p|If the shop man is nice. I said yes.","Good. Now, business.|press|u|Right, right."],
+kid2:["Best news all week.|favor|f|For me too.","Bring her by some time.|vip|f|I will. And my brother — he's got money.","Then we're square.|none|u|More than square."],
+rival0:["What's he selling cheap?|tip|p|Junk, mostly. But listen:","Cheap never lasts.|favor|f|Ha. Hope you're right.","Then go shop with him.|jab|u|Hey, I came here, didn't I?"],
+rival1:["Thanks for the warning.|favor|f|Someone has to look out for you.","What's he asking?|warn|p|Your hours. Your door. Tomorrow, watch it.","Let him ask.|none|u|Brave."],
+rival2:["Loyal customer. I like it.|favor|f|Loyal to the good ones.","Burned how?|tip|p|Sold fakes to the wrong person. And:","Then buy more.|press|u|Ha! Okay, okay."],
+bro0:["I'm sorry. What was his name?|favor|f|Danny. Nobody's said it in years.","Who was he working for?|tip|p|The dock crews. They still talk:","Docks swallow people. Move on.|jab|u|…I can't."],
+bro1:["I'll keep my eyes open.|favor|f|Thank you. Really.","Who saw him?|warn|p|A runner. Said cops are on Pike tomorrow — careful.","People see lots of things.|none|u|I know. But still."],
+bro2:["Incredible. Tell him hello back.|favor|f|He wants to meet you.","Where was he all this time?|tip|p|Hiding. He knows things, like:","Good. Bring him shopping.|vip|s|He's got money now. Tomorrow."],
+snitch0:["I don't listen to rumors.|favor|f|You're one of the few.","Mostly?|warn|p|Once. Okay? And they're planning something tomorrow.","Talk to cops, don't talk to me.|jab|u|See? This is what I mean."],
+snitch1:["This is your quiet place.|favor|f|I know. That's why I'm here.","Who's spreading it?|tip|p|A loudmouth. And he said:","Quiet costs extra.|disc|s|…Fine. Worth it."],
+snitch2:["Never doubted you.|favor|f|That means a lot.","Who cleared it?|none|p|The truth. Finally.","Clean name, clean wallet?|press|u|Ha. Not quite. But I'll pay."],
+love0:["What do they like?|need|p|","Pick anything. I'll wrap it.|disc|f|You're a romantic. Here — extra for the bow.","Gifts don't buy love.|jab|u|They buy a second date."],
+love1:["Told you so.|favor|f|You did! Thank you.","What's next? Another gift?|disc|s|Probably! Hold something nice.","Don't mess it up.|none|u|I'll try not to."],
+love2:["Best thing I ever sold.|favor|f|Ha! Agreed.","Bring them by. Couples' discount.|vip|f|We will. Their family's got money too.","Then you owe me.|press|u|Fair. Paying up."]};
+/* tone → mood change, by voice [warm,cold,nervous,snob] */
+const TF={f:[1,0,1,0],p:[0,0,0,1],u:[0,1,-1,-1],s:[1,1,0,-1]},RAP=6;
+const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+/* placeholders: deal-aware first ({i} {p} {o} {t} {c}), then market {m}, then the shared ones */
+function fl(c,s){const sh=S.shelf[c.slot],m=sh&&sh.id?mkt(sh.id):0;s=String(s).replace(/\{m\}/g,'$'+m).replace(/\{o\}/g,'$'+(c.off||0)).replace(/\{t\}/g,c.ti?(c.tq>1?c.tq+'× ':'')+item(c.ti).n:'goods');
+ let k=0;while(/\{[ipc]\}/.test(s)&&k++<4)s=fmt(c,s);return fill(c,s)}
+const repsOf=(c,arr)=>(arr||[]).map(x=>{const a=x.split('|');return[fl(c,a[0]),a[1],a[2],a[3]||'']});
+/* the next thing they bring up: a story beat when one is due, otherwise a chat line they haven't said to you yet */
+function nextTopic(c){const M=mem(c),v=vc(c),st=T.find(t=>t.id==='story');
+ if(st&&st.req(c)&&Math.random()<.6){const sk=c.idt.sk,s=ST[sk],b=M.b;let L=s.b[b];M.b=b+1;M.bm=M.met;c.sb=1;
+  if(b===2){const e=c.rp>=2?'trust':c.rp<=-1?'rival':'favor';M.end=e;L+=END[e];if(e==='trust'){const g=15+M.met*5;S.money+=g;note('🎁 '+c.nm+' slips you $'+g+' — their story ends well','g')}else if(e==='favor'){M.owe=(M.owe||0)+1;note('🤝 '+c.nm+' owes you one','g')}else{c.rp=clamp(c.rp-1,-5,5);note('😒 '+c.nm+' holds a grudge now','r')}}
+  else note('📖 '+c.nm+' opens up about '+s.t,'g');
+  return{L,R:STR[sk+b]}}
+ M.sl=M.sl||[];const tags=Object.keys(CH).filter(t=>!(VX[v]||[]).includes(t));let pool=[];
+ tags.forEach(tg=>CH[tg].forEach((_,k)=>{if(!M.sl.includes(tg+k))pool.push([tg,k])}));
+ if(!pool.length){M.sl=[];tags.forEach(tg=>CH[tg].forEach((_,k)=>pool.push([tg,k])))}
+ const[tg,k]=R(pool);M.sl.push(tg+k);if(M.sl.length>70)M.sl.shift();let L=CH[tg][k];
+ if(v==='nervous'&&Math.random()<.4)L='Um… '+L;if(v==='snob'&&Math.random()<.3)L='Frankly, '+L;
+ return{L,R:CHR[tg+k]||pick3(tg).map(r=>r[0]+'|'+r[1]+'|'+r[2])}}
+/* you pick one of their replies (i = -1 → "Move on") */
+window.ctrRep=function(i){const c=ctrCust();if(!c||c.st!=='serve'||!c.cv)return;init(c);c.tk=1;const v=vc(c),M=mem(c);
+ if(i<0){c.cv=null;c.ap=0;return fin(c,PU[VI[v]],M)}
+ const r=c.cv.R[i];if(!r)return;c.cv=null;
+ const d=TF[r[2]]?TF[r[2]][VI[v]]:0;if(d){c.rp=clamp(c.rp+d,-5,5);mood(c,d)}
+ const o=r[1];let L=r[3]||OL[o]||OL.no;const good=c.rp>=0||Math.random()<.4;
+ if(o==='storm'){c.rp=clamp(c.rp-2,-5,5);mood(c,-1);c.ap=0;return fin(c,r[3]||'Say that again?',M)}
+ if(o==='jab'){c.rp=clamp(c.rp-1,-5,5);mood(c,-1)}
+ else if(o==='none'){}
+ else if(!good&&o!=='need'){L=OL.no;c.rp=clamp(c.rp-1,-5,5);mood(c,-1)}
+ else if(o==='tip'){let t=rumor();if(/^Nothing but noise/.test(t))t=fill(c,R(CH.gossip));if(/[:—]\s*$/.test(L))L+=' '+t}
+ else if(o==='disc'){c.xt=(c.xt||0)+.08;eff(c,2);note('💸 '+c.nm+' will pay a little more','g')}
+ else if(o==='favor'){M.owe=(M.owe||0)+1;note('🤝 '+c.nm+' owes you one','g')}
+ else if(o==='press'){eff(c,1.5);if(v!=='cold'){c.rp=clamp(c.rp-1,-5,5);mood(c,-1)}else{c.rp=clamp(c.rp+1,-5,5);mood(c,1)}}
+ else if(o==='vip'){S.vip=S.day+1;note('💼 A big buyer is coming tomorrow','g')}
+ else if(o==='warn'){S.heat=S.day+1;note('⚠ Heat expected tomorrow','r')}
+ else if(o==='need'){const pf=c.pref&&item(c.pref)?item(c.pref).n:null;L=pf?R(['Mostly '+pf+', honestly.',pf+'. If you ever get good '+pf+', call me.','Truth? I’m after '+pf+'.']):'Nothing in particular. Just looking.';if(pf)note('👀 '+c.nm+' is after '+pf,'g')}
+ L=fl(c,L);c.ap--;if(c.rp>=2&&!c.apb){c.apb=1;c.ap++}c.ex=(c.ex||0)+1;
+ if(c.rp>-3&&c.ap>0&&c.ex<RAP&&c.st==='serve'){const n=nextTopic(c);L=(L?L+' ':'')+fl(c,n.L);c.cv={R:repsOf(c,n.R),t:performance.now()}}
+ fin(c,L,M)};
+/* their greeting at the counter gets replies about that exact deal */
+const _qsR=qServe;qServe=function(c){_qsR(c);init(c);const g=GRR[c.pk+':'+c.mode];c.cv=g&&c.ap>0?{R:repsOf(c,g),t:performance.now()}:null};
+/* the old tone/topic buttons are gone from the deal panel */
+ctrAct=_ca;
+/* replies appear under their speech bubble, in the same style, once they've said their line */
+const RV=s=>450+Math.min(1400,String(s||'').length*16);
+const _crR=ctrRender;ctrRender=function(f){_crR(f);if(!ctrOn)return;const c=ctrCust(),b=CE.querySelector('.cbub2');if(!b||b.parentNode.classList.contains('ccol'))return;
+ const col=document.createElement('div');col.className='ccol';b.parentNode.insertBefore(col,b);col.appendChild(b);
+ if(c&&c.tk!==undefined){const nm=b.querySelector('b');if(nm&&c.st==='serve'&&c.tki)nm.insertAdjacentHTML('beforeend',' <i class="cmood">'+MOOD[clamp(Math.round((c.rp||0)/2.5)+2,0,4)]+'</i>')}
+ if(!c||c.st!=='serve'||!c.cv||c.ap<=0)return;
+ const due=c.cv.t+RV(c.line),now=performance.now(),w=Math.max(0,due-now)/1000,still=now>due+400;
+ const box=document.createElement('div');box.className='creps'+(still?' still':'');['pointerdown','pointerup','pointermove','touchstart','click'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
+ box.innerHTML=c.cv.R.map((r,i)=>'<button class="crep" style="animation-delay:'+(w+i*.09).toFixed(2)+'s" onclick="ctrRep('+i+')"><span class="ct">'+TI[r[2]]+'</span>'+escH(r[0])+'</button>').join('')+
+  '<button class="crep mv" style="animation-delay:'+(w+.32).toFixed(2)+'s" onclick="ctrRep(-1)">Move on</button>';
+ col.appendChild(box)};
+
 })();
 
 /* ===== MINIMAL UI: world-driven controls, swipe serving, shelf price dial ===== */
@@ -1919,5 +2103,19 @@ body.mgv #tod,body.mgv #sndb,body.ctro #tod,body.ctro #sndb{display:none!importa
 .dr2{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid #3a342c;font-size:15px}
 .dr2 b{font-weight:normal;color:var(--ink)}.dr2 b.g{color:#9bd08a}.dr2 b.r{color:#d0584a}
 .drb{display:flex;gap:8px;margin-top:14px}.drb button{flex:1;min-height:46px;font-size:15px}.drb .bs{border-color:var(--acc);color:var(--acc)}
+</style>
+<style>/* counter replies: under the speech bubble, same parchment style, pop in after the line */
+.cwall{flex:0 0 auto!important;min-height:170px;padding-top:56px;align-items:flex-end!important}
+.ccol{display:flex;flex-direction:column;align-items:stretch;flex:1 1 auto;min-width:0;max-width:360px;margin:0 0 12px 4px;align-self:flex-end}
+.ccol .cbub2{margin:0!important;max-height:none!important;align-self:flex-start!important}
+.cmood{font-style:normal}
+.creps{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
+.crep{display:flex;gap:7px;align-items:flex-start;max-width:100%;background:#e9e0c8;color:#231d14;border:0;border-radius:12px;padding:8px 12px;font:14px/1.3 Georgia,serif;text-align:left;box-shadow:0 3px 10px #000a;cursor:pointer;animation:crepIn .26s ease-out both}
+.crep:active{background:#d8ccb0}
+.crep .ct{flex:none}
+.crep.mv{align-self:flex-end;background:#bfb396;color:#4a3d2e;font-style:italic;font-size:13px;padding:6px 12px}
+.creps.still .crep{animation:none}
+@keyframes crepIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.crep{animation:none}}
 </style>
 </body></html>

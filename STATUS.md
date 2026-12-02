@@ -126,6 +126,21 @@ so the **last definition wins**. Search for the function name and check for late
   buttons Restock (→ Ledger supplier tab) / Next night.
 - Layout editor arrows fixed (a shadowed variable printed "undefined"); new games start at the entry.
 
+### Counter conversations v3 (replies per line)
+- Lives at the end of the "COUNTER TALK v2" closure. Data: `GRR` (greeting replies, key `personality:mode`,
+  24 sets), `CHR` (one set per chat line, key `tag+index` matching `CH`, 81 sets), `STR` (story beats,
+  key `story+beat`, 18 sets). Each entry: `"reply|outcome|tone|their answer"`; 369 replies, no duplicates.
+  If you add a line to `CH`/`ST`, add its reply set at the same key (falls back to the old tag pools if missing).
+- Flow: greeting → replies about that deal → `ctrRep(i)` applies tone mood (`TF`) + outcome (same effects as
+  before: tip/disc/favor/press/vip/warn/need/jab/storm/none) → they answer in their own words and raise a new
+  subject (`nextTopic`: due story beat or an unseen chat line) with its own replies. "Move on" ends it.
+  Length: voice budget (`AP`), +1 once when they like you (rp ≥ 2), max 6 exchanges (`RAP`).
+- UI: replies are injected under the speech bubble (`.ccol` / `.creps` / `.crep`, parchment like the bubble)
+  and pop in only after the line has had time to be read (`RV`). The old tone/topic button grid is gone
+  (`ctrAct=_ca`). Reply taps stop propagating (the portrait area has its own tap/swipe handlers).
+- Known: two customers with the same personality and deal type get the same greeting replies
+  (same core line); the optional prefix remark in a greeting isn't answered directly.
+
 ### Intentional quirks — do not "fix"
 - `fpItem()` is dead code (never called); first-person items come from `bProps`. Left untouched.
 - Standing against a wall/door in first person fills the screen — normal for the raycaster, not clipping.
