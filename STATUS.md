@@ -138,6 +138,9 @@ so the **last definition wins**. Search for the function name and check for late
 - UI: replies are injected under the speech bubble (`.ccol` / `.creps` / `.crep`, parchment like the bubble)
   and pop in only after the line has had time to be read (`RV`). The old tone/topic button grid is gone
   (`ctrAct=_ca`). Reply taps stop propagating (the portrait area has its own tap/swipe handlers).
+- Voice: hard black-market tone with swearing (no slurs, nothing sexual). Lines live in `AR` (personality
+  greetings/deal lines), `CH`, `ST` (story beats), `END`, `OL`, `RT`, `STORM`, `PU`, `GG`/`GB`/`OW`, `TYL`, `FR`;
+  replies in `GRR`/`CHR`/`STR`. Keys and outcomes unchanged from v3, so mechanics are the same.
 - Known: two customers with the same personality and deal type get the same greeting replies
   (same core line); the optional prefix remark in a greeting isn't answered directly.
 
