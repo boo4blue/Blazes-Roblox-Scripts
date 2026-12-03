@@ -310,8 +310,18 @@ so the **last definition wins**. Search for the function name and check for late
     vignette / grain, shake on thunder + door kick. Vex bust `vexBust` is painted in the VEX LOOK palette (hood,
     gold trim, fur collar, amber eyes that blink, scar, goatee, talking jaw + gold tooth, cigar + smoke); full-body
     shots reuse `drawPerson(LK.vex)`.
-  - Voice = recordings only (no speech-synthesis fallback). Synth SFX (`sfx`: thunder, flip, chips, cash, kick, car,
-    siren, buzz, hum, keys) obey Settings → Sound. All timings in `IA` / `TM`; `FX` uses the same `TM` times.
+  - Voice = recordings only (no speech-synthesis fallback). All timings in `IA` / `TM`; `FX` uses the same `TM` times.
+  - **INTRO VOICES v3 + SFX** (own `<script>` just before CUTSCENE VOICE v2): Vex's 8 lines (1, 4, 5, 7, 9, 10, 12, 13)
+    re-voiced with emotion (ElevenLabs v3 audio tags, voice "Grav", one take cut at the silent gaps). It replaces those
+    `VOICE` entries and re-times `LINES[i].d` / `.w` from the take's word timestamps. The old Vex clips in
+    `window.VOICE` / `VOICE_ADD` are `null` now (dead weight removed). "Knock knock" has 0.85 s of lead silence on
+    purpose so the door kick (beat 5, `TM.kick`) lands first and Vex speaks after it.
+  - Real recorded SFX in `window.SFXS` (kick, thunder, cash, flip, chips, siren, carin, cargo, keys, neon, crate),
+    decoded once on the first tap, played through `SND.mg` with per-sample levels in `SFX_GAIN`. `sfx(n)` calls
+    `window.sfxSample(n)` first; if that sample isn't decoded yet it falls back to the old synth sound
+    (`SFX_FB` maps carin/cargo→car, neon→buzz, crate→flip). Settings → Sound still mutes everything.
+    The `FX` table now uses the sample names (car in = `carin`, car leaving = `cargo`, one `neon` per hotel/sign beat,
+    `crate` for the lid, one `keys`). Test: `sfx3/t.js` (all samples decode + fire as samples, word counts match).
   - `window.IART` exposes `BS/LB/span/ART` for tests.
 - **Robustness**: voice is best-effort (no `speechSynthesis` in Android/in-app web views used to throw and kill the
   loop → frozen intro, and a frozen game after Skip). The title/cutscene loop schedules its next frame before
