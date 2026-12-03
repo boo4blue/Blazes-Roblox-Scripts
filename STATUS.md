@@ -433,3 +433,26 @@ so the **last definition wins**. Search for the function name and check for late
 - Situations per character, for example: Grits greet/friend/burned/give/due/late/paid/paidLate; Dime greet/good/bad/holding/give/back/full; Kowalski greet/hot/bribe/tipBase/tipNone/snitch/refuse/refuse2; Twitch greet/done/spike/sup/heat/raid/noraid.
 - Every character has a free **💬 Small talk** choice (added in `talkRender`). It plays their `chat` lines in order (`S.cast.chat[id]` saves where you are), so the street's backstory unfolds over visits.
 - Add lines by appending strings to the lists. No logic changes needed.
+
+## Vex texts (one-time tips) — block "VEX TEXTS" (own `<script>`, after PIKE STREET CAST)
+- `vtxt(id,msg,day)`: burner-phone text from Vex that slides in under the HUD (`#vtx`), never pauses, fades after `VTX.secs`, tap to close.
+  With an `id` it shows once per save (`S.tips`). With a `day` it is dropped if it didn't get shown that night (no stale "Tomorrow" texts).
+- Waits while the night card, tutorial card (`S.tut>=0`), ending card or cutscene is up.
+- Triggers: first basement visit (`bsOpen` wrap), first street character (`talkOpen` wrap), first Nadia run (`delStart` wrap), first Mama Grits loan (poll).
+
+## Vex's debt (the goal) — block "STORY: VEX'S DEBT", tuning in `STORY`
+- You owe Vex `STORY.debt` ($8,000). Story nights count from `S.story.start` (0 on a new game; old saves start from the night they loaded).
+- Every 7th story night (7/14/21/28) Vex collects that week's cut at close: `STORY.cuts` = $1,000 / $1,500 / $2,500 / $3,000.
+  The plan said a flat $2,000/week; changed to a ramp because early margins are ~$20–25 a sale × 12 customers (~$250–400/night),
+  so a flat $2,000 in week 1 would force nearly every new player to miss. Same $8,000 total.
+- Early payments: pay box at the top of Vex's stock screen (`vexPay`): $500 / $1,000 (hidden when equal to the cut), "Pay the cut", "Pay all".
+  Early money counts toward this week's cut; anything over rolls to the next week (`wkPaid`).
+- Short at collection: he takes what you have but leaves `STORY.keep` ($25 rent), the rest + 20% rolls into next week (`carry`),
+  his muscle takes 30% of every storage stack and halves ⚡ the next night, `missed`+1. The run never ends early (user's choice: bad ending only).
+- Beats (story night → Vex text): 4 Rook, 9 Kowalski (+10 heat), 15 Mama Grits, 22 final week; reminder the night before each collection.
+  Nights 15–21 Mama Grits offers a "Cover Vex" $2,000 loan at ×1.5 (her normal loans are ×1.25; same late rules).
+- Ending at the first night card after the debt hits $0, or after story night 30: `clean` (paid, no missed weeks), `bruised` (paid, missed),
+  `owned` (still owing). Ending card `#vend` shows after the night card closes; then free play, no more collections.
+- HUD: desktop gets an "Owe Vex" chip (owed, progress bar, next cut + nights left). Phones (<600px) show it under the cash amount
+  ("vex $8k / $1k · 6n"), because the phone HUD is already full. Night card line `.vexrep`.
+- Test: scratchpad `story/t.js` (pay early, a paid week, a missed week, Grits' loan, all three endings, tips, phone + desktop) and `story/pb.js` (pay box + HUD).

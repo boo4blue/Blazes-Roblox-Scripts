@@ -4596,6 +4596,99 @@ setInterval(()=>{const d=document.querySelector('#dayrec.show');if(!d||!S.cast||
 </script>
 
 <script>
+/* ===================== VEX TEXTS: one-time tips as burner-phone texts from Vex =====================
+ vtxt(id,msg): queues a text; with an id it shows once per save (S.tips). Never pauses the game; waits while the
+ night card, tutorial card, ending card or cutscene is up. Tap to dismiss. Timing in VTX. */
+const VTX={secs:6.5,gap:.8};
+(function(){const st=document.createElement('style');st.textContent=
+ '#vtx{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:95;pointer-events:none;display:flex;justify-content:center;transform:translateY(-140%);opacity:0;transition:transform .35s ease-out,opacity .35s}'+
+ '#vtx.show{transform:none;opacity:1}#vtx .card{pointer-events:auto;max-width:420px;width:100%;background:#0f1412f2;border:1px solid #3f6a4a;border-radius:14px;box-shadow:0 6px 20px #000c;padding:8px 11px 9px;color:#e8f0e4;font:14px/1.35 Georgia,serif}'+
+ '#vtx .hd{display:flex;align-items:center;gap:7px;font:bold 11px ui-monospace,Menlo,monospace;color:#8fd0a0;letter-spacing:1px}#vtx .hd i{font-style:normal;margin-left:auto;color:#6a8a72;font-weight:normal}'+
+ '#vtx .av{width:22px;height:22px;border-radius:50%;background:#2a1d12;border:1px solid #d29a4a;display:flex;align-items:center;justify-content:center;font-size:12px}#vtx .tx{margin-top:4px}#vtx .tx b{color:#ffd27a}';
+ document.head.appendChild(st);const d=document.createElement('div');d.id='vtx';d.innerHTML='<div class="card"></div>';d.onclick=()=>{VT.until=0};document.body.appendChild(d)})();
+const VT={q:[],on:0,until:0,next:0};
+function vtxt(id,msg,day){S.tips=S.tips||{};if(id&&(S.tips[id]||VT.q.some(x=>x.id===id)))return;VT.q.push({id,msg,day})}   /* day: only show on that night */
+function vtFree(){const q=s=>!!document.querySelector(s);return !(typeof TT!=='undefined'&&TT.mode)&&!q('#dayrec.show')&&!q('#tut.show')&&!q('#vend.show')&&!(S.tut>=0)}
+setInterval(()=>{const now=performance.now()/1000,el=document.getElementById('vtx');
+ if(VT.on){if(now>=VT.until||!vtFree()&&now>VT.until-VTX.secs+1.5){VT.on=0;el.classList.remove('show');VT.next=now+VTX.gap}return}
+ if(!VT.q.length||now<VT.next||!vtFree())return;const m=VT.q.shift();if(m.day!=null&&m.day!==S.day)return;if(m.id){S.tips=S.tips||{};S.tips[m.id]=1;save()}
+ el.firstChild.innerHTML='<div class="hd"><span class="av">🕶️</span>VEX · BURNER<i>tap to close</i></div><div class="tx">'+m.msg+'</div>';el.classList.add('show');VT.on=1;VT.until=now+VTX.secs},200);
+/* triggers: basement, first street character, first Nadia run, first Mama Grits loan */
+if(typeof bsOpen==='function'){const _v_bo=bsOpen;bsOpen=function(){const r=_v_bo.apply(this,arguments);if(typeof BS!=='undefined'&&BS.on)vtxt('bsmt','The basement. <b>Grow</b> takes nights, the <b>lab</b> is fast but can catch fire, <b>bag</b> it all at the table. More heat, more raid risk. Keep it quiet.');return r}}
+{const _v_to=talkOpen;talkOpen=function(id){const r=_v_to.apply(this,arguments);const c=castBy(id);if(c)vtxt('cast','That\'s '+c.n+'. Everybody on Pike Street wants something. Every deal costs <b>cash</b>, <b>⚡</b> or <b>heat</b>. Pick your friends.');return r}}
+{const _v_ds=delStart;delStart=function(d){const r=_v_ds.apply(this,arguments);vtxt('nadia','Nadia\'s run. Follow the <b>green beam</b>, beat the clock. Cops walking the route take the package if you get close. Go <b>around</b> them.');return r}}
+setInterval(()=>{if(S.cast&&S.cast.loan)vtxt('loan','You took Mama Grits\' money? She collects on time, every time. Late and her boys take <b>20% of your cash</b> a night. Pay her first.')},1000);
+</script>
+
+<script>
+/* ===================== STORY: VEX'S DEBT =====================
+ You owe Vex STORY.debt. Every STORY.every nights (counted from S.story.start) he collects that week's cut at the night
+ card; early payments at his counter (Vex's stock screen) count toward it. Short → he takes what you have, the rest
+ rolls over with interest, his muscle takes stock + half your ⚡ next night, and the week counts as missed.
+ Weekly beats as Vex texts. Ending on night STORY.end or at the first night card after the debt hits $0:
+ clean (paid, no misses) / bruised (paid, missed) / owned (still owing). Then free play. State in S.story. */
+const STORY={keep:25/* he leaves you the night's rent */,debt:8000,cuts:[1000,1500,2500,3000],every:7,interest:.2,muscleStock:.3,muscleEn:.5,end:30,
+ pay:[500,1000],kowHeat:10,grits:{amt:2000,rate:1.5,nights:5,from:15,to:21},
+ beats:{4:'rook',9:'kow',15:'grits',22:'final'}};
+function stS(){if(!S.story){S.story={start:Math.max(0,S.day-1),owed:STORY.debt,paid:0,wkPaid:0,carry:0,missed:0,end:null,endShown:0,rep:'',repD:0};
+  vtxt('deal','Here\'s the deal. You owe me <b>$'+STORY.debt.toLocaleString()+'</b>. Every '+STORY.every+'th night I collect: '+STORY.cuts.map(c=>'$'+c.toLocaleString()).join(', ')+'. Pay early at my counter if you like. Miss a week... don\'t.')}return S.story}
+const stRel=d=>(d==null?S.day:d)-stS().start;           /* story night 1,2,3… */
+function stWeek(){return Math.min(STORY.cuts.length-1,Math.floor((stRel()-1)/STORY.every))}
+function stNext(){const st=stS(),k=stWeek();return st.start+(k+1)*STORY.every}   /* absolute night of the next collection */
+function stDue(){const st=stS();if(st.end||stRel()>STORY.cuts.length*STORY.every)return 0;return Math.max(0,Math.min(st.owed,STORY.cuts[stWeek()]+st.carry-st.wkPaid))}
+function vexPay(n){const st=stS();n=Math.min(n|0,st.owed,S.money);if(n<=0)return;S.money-=n;st.owed-=n;st.paid+=n;st.wkPaid+=n;log('Paid Vex $'+n);
+ note(st.owed?'🕶️ Paid Vex $'+n+'. $'+st.owed+' to go.':'🕶️ Paid Vex $'+n+'. That\'s the last of it.','g');updHUD();save();if(typeof render2D==='function')render2D()}
+/* HUD chip: owed + this week's cut */
+{const _s_uh=updHUD;updHUD=function(){const r=_s_uh.apply(this,arguments);const h=document.getElementById('hud');if(!h||!S.story&&!S.day)return r;const st=stS();
+ if(st.end&&st.end!=='owned')return r;const due=stDue(),nx=stNext(),left=nx-S.day,pg=Math.round((1-st.owed/STORY.debt)*100),late=due>S.money&&!st.end,when=st.end||!due?'':'$'+due.toLocaleString()+(left<=0?' tonight':' in '+left+'n');
+ if(innerWidth<600){const m=h.querySelector('.hm'),c=m&&m.querySelector('#cash');if(c){const w=document.createElement('div');w.className='vxm';c.replaceWith(w);w.appendChild(c);
+  const k=v=>v>=1000?'$'+(Math.round(v/100)/10)+'k':'$'+v;w.insertAdjacentHTML('beforeend','<small class="'+(late?'r':'')+'">'+(st.end?'owned ':'vex ')+k(st.owed)+'</small>'+(when?'<small>'+k(due)+(left<=0?' now':' · '+left+'n')+'</small>':''))}return r}
+ h.insertAdjacentHTML('beforeend','<div class="hp hvx" title="Vex"><div><small>'+(st.end?'Owned':'Owe Vex')+'</small><b class="'+(due>S.money&&!st.end?'r':'')+'">$'+st.owed.toLocaleString()+'</b>'+
+  '<div class="vxb"><i style="width:'+Math.max(0,pg)+'%"></i></div>'+(st.end||!due?'':'<small class="vxd">$'+due.toLocaleString()+(left<=0?' tonight':' in '+left+'n')+'</small>')+'</div></div>');return r}}
+(function(){const s=document.createElement('style');s.textContent='.hvx{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:74px}.hvx b{font-size:15px}.hvx .vxb{height:3px;width:100%;background:#2a2621;border-radius:2px;margin:2px 0 1px}.hvx .vxb i{display:block;height:100%;background:#d29a4a;border-radius:2px}.hvx .vxd{letter-spacing:.6px;text-transform:none;color:#c8a870}.vxm{display:flex;flex-direction:column;line-height:1}.hp .vxm small{letter-spacing:.4px;text-transform:none;color:#c8a870;font-size:9.5px;margin-top:1px}.hp .vxm small.r{color:#e07060}'+
+ '.vxpay{margin:0 0 10px;padding:9px 10px;border:1px solid #6a4a2a;border-radius:10px;background:#1a140ef0;color:#e8dcc0;font:13.5px Georgia}.vxpay b{color:#ffd27a}.vxpay .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.vxpay button{flex:1 1 auto;min-height:40px;border:0;border-radius:8px;background:#d29a4a;color:#1a120a;font:bold 13px Georgia;padding:6px 8px}.vxpay button:disabled{background:#3a332a;color:#7a7060}'+
+ '#vend{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#000d;padding:18px}#vend.show{display:flex}#vend .c{max-width:440px;background:#120e0a;border:1px solid #d29a4a;border-radius:14px;padding:18px 18px 14px;color:#eadfc2;font:15px/1.45 Georgia;box-shadow:0 10px 40px #000}'+
+ '#vend h2{margin:0 0 4px;font:bold 24px Georgia;letter-spacing:2px;color:#ffd27a}#vend .k{font:11px ui-monospace,monospace;letter-spacing:2px;color:#8f8878}#vend .st{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:12px 0;font-size:14px}#vend .st b{color:#ffd27a;font-weight:normal;text-align:right}#vend button{width:100%;min-height:44px;border:0;border-radius:9px;background:#d29a4a;color:#1a120a;font:bold 15px Georgia}';
+ document.head.appendChild(s);const d=document.createElement('div');d.id='vend';document.body.appendChild(d)})();
+/* pay box on Vex's stock screen */
+{const _s_r2=render2D;render2D=function(){const r=_s_r2.apply(this,arguments);if(view!=='mg'||mtab!=='sup')return r;const st=stS();if(st.owed<=0)return r;const el=$('#mgi'),t=el&&el.querySelector('.tabs');if(!t)return r;
+ const due=stDue(),nx=stNext(),b=(n,lbl)=>'<button '+(S.money<n||n<=0?'disabled':'')+' onclick="vexPay('+n+')">'+lbl+'</button>',all=Math.min(S.money,st.owed);
+ t.insertAdjacentHTML('afterend','<div class="vxpay">🕶️ You owe Vex <b>$'+st.owed.toLocaleString()+'</b>'+(st.end?'':' · '+(due?'next cut <b>$'+due.toLocaleString()+'</b> on night '+nx:'this week\'s cut is covered'))+(st.missed?' · missed weeks: '+st.missed:'')+
+  '<div class="bt">'+STORY.pay.filter(n=>n<st.owed&&n!==due).map(n=>b(n,'Pay $'+n.toLocaleString())).join('')+(due&&due!==all?b(due,'Pay the cut $'+due.toLocaleString()):'')+b(all,'Pay all $'+all.toLocaleString())+'</div></div>');return r}}
+/* nightly: collection, muscle, beats, reminders, ending */
+{const _s_cd=closeDay;closeDay=function(){const st=stS(),d0=S.day,rel=stRel(d0),out=[];let muscle=0;
+ if(!st.end&&rel>0&&rel%STORY.every===0&&rel<=STORY.cuts.length*STORY.every){const due=stDue(),take=Math.min(Math.max(0,S.money-STORY.keep),due),short=due-take,over=Math.max(0,st.wkPaid-(STORY.cuts[stWeek()]+st.carry));
+  S.money-=take;st.owed-=take;st.paid+=take;
+  if(short>0){const add=Math.round(short*STORY.interest);st.owed+=add;st.carry=short+add;st.missed++;muscle=1;out.push('<span class="r">🕶️ Vex came to collect $'+due+'. He took $'+take+' (left you rent). +$'+add+' interest, his boys took stock. Owe $'+st.owed+'</span>')}
+  else{st.carry=0;out.push('<span class="g">🕶️ Vex collected $'+due+'. Owe $'+st.owed+'</span>')}st.wkPaid=over}
+ const r=_s_cd.apply(this,arguments);   /* day rolls over in here */
+ if(muscle){let lost=0;Object.keys(S.inv).forEach(id=>{const k=Math.floor((S.inv[id]||0)*STORY.muscleStock);if(k>0){S.inv[id]-=k;lost+=k}});S.en=Math.round(S.en*STORY.muscleEn);out.push('<span class="r">🥊 '+lost+' items gone, ⚡ halved tonight</span>');
+  vtxt(null,'You came up <b>$'+st.carry.toLocaleString()+'</b> short. That\'s on next week now, with interest. Don\'t make my boys come back.',S.day)}
+ if(!st.end&&(st.owed<=0||stRel()>STORY.end)){st.end=st.owed<=0?(st.missed?'bruised':'clean'):'owned';st.endD=d0;out.push('<span class="y">🕶️ It\'s over. One way or another.</span>')}
+ if(!st.end){const n=stRel(),b=STORY.beats[n];
+  if(b==='rook')vtxt('b_rook','Word is <b>Rook</b>\'s moving product on my street. Pike Street pays me, not him. Pay him off, rob him, or let Kowalski have him. Just handle it.',S.day);
+  if(b==='kow'){S.hot=Math.min(100,(S.hot||0)+STORY.kowHeat);out.push('<span class="r">👮 Kowalski\'s been asking about you: heat +'+STORY.kowHeat+'</span>');vtxt('b_kow','<b>Kowalski</b>\'s been asking about you. Heat\'s up. Grease him or keep your head down till it blows over.',S.day)}
+  if(b==='grits')vtxt('b_grits','<b>Mama Grits</b> is going to offer to "help" with my money. Her help costs more than I do. Your call.',S.day);
+  if(b==='final')vtxt('b_final','Last week. <b>$'+stDue().toLocaleString()+'</b> by night '+stNext()+' and we\'re square. Don\'t make me come down there.',S.day);
+  if(n%STORY.every===STORY.every-1&&n<STORY.cuts.length*STORY.every){const due=stDue();vtxt('rem'+stNext(),due?'Tomorrow. <b>$'+due.toLocaleString()+'</b>.':'Tomorrow\'s cut is already paid. Smart.',S.day)}}
+ if(out.length){st.rep=out.join(' · ');st.repD=S.day}updHUD();save();return r}}
+/* Mama Grits' "cover Vex" loan in week 3 (worse rate) */
+{const _s_tg=TALK.grits;TALK.grits=function(){const r=_s_tg.apply(this,arguments),s=castS(),st=stS(),n=stRel(),G=STORY.grits;
+ if(!s.loan&&!st.end&&n>=G.from&&n<=G.to)r.o.unshift({t:'"Cover Vex" — borrow $'+G.amt,s:'Pay back $'+Math.round(G.amt*G.rate)+' by the end of night '+(S.day+G.nights)+'. Same late rules as her other loans.',
+  f:()=>{s.loan={amt:G.amt,owe:Math.round(G.amt*G.rate),due:S.day+G.nights};castGain(G.amt);S.dRev-=G.amt;log('Borrowed $'+G.amt+' from Mama Grits to cover Vex');return 'Course, baby. Vex gets his, I get mine. Fifty percent. Don\'t make me send the boys.'}});return r}}
+/* night card line + ending card */
+setInterval(()=>{const d=document.querySelector('#dayrec.show'),st=S.story;if(!d||!st||!st.rep||st.repD!==S.day)return;if(!d.querySelector('.vexrep')){const e=document.createElement('div');e.className='vexrep';e.style.cssText='margin:6px 0 2px;font:13px Georgia;color:#e8d8b0';const box=d.querySelector('.drc')||d;const b=box.querySelector('.drb');b?box.insertBefore(e,b):box.appendChild(e)}const e=d.querySelector('.vexrep');if(e.dataset.t!==st.rep){e.dataset.t=st.rep;e.innerHTML=st.rep}},300);
+const ENDS={clean:['VEX SIGNS IT OVER','Every week, on time. On the last night Vex slides a folded deed across the counter. "Number forty-seven. Yours. Don\'t make me regret it." Pike Street is yours now.'],
+ bruised:['PAID, WITH BRUISES','You paid him back, but not every week. Vex counts the last of it twice, then tosses you the keys. "We\'re square. The block remembers, though."'],
+ owned:['OWNED','Night thirty. You still owe him. Vex doesn\'t raise his voice. "Guess you work for me now. For life." The OPEN sign hums. Nothing\'s changed. That\'s the point.']};
+function vendShow(){const st=stS(),[h,t]=ENDS[st.end],row=(a,b)=>'<span>'+a+'</span><b>'+b+'</b>';const el=$('#vend');
+ el.innerHTML='<div class="c"><div class="k">ENDING · NIGHT '+(st.endD||S.day-1)+'</div><h2>'+h+'</h2><div>'+t+'</div><div class="st">'+row('Paid to Vex','$'+st.paid.toLocaleString())+row('Still owed','$'+Math.max(0,st.owed).toLocaleString())+row('Missed weeks',st.missed)+row('Cash','$'+S.money.toLocaleString())+'</div><button onclick="vendClose()">Keep playing</button></div>';el.classList.add('show')}
+function vendClose(){$('#vend').classList.remove('show');stS().endShown=1;save();updHUD()}
+setInterval(()=>{const st=S.story;if(!st||!st.end||st.endShown||document.querySelector('#vend.show'))return;if(document.querySelector('#dayrec.show')||(typeof TT!=='undefined'&&TT.mode))return;vendShow()},400);
+setTimeout(()=>{stS();updHUD()},0);
+</script>
+
+<script>
 /* ===================== MENU CLEANUP: world prompts never sit on top of menus ===================== */
 setInterval(()=>{if(view!=='mg')return;if(typeof setPrompt==='function')setPrompt('');const u=document.getElementById('uc');if(u&&u.classList.contains('on')){u.classList.remove('on');u.textContent='';if(typeof lastUC!=='undefined')lastUC=''}},120);
 </script>
