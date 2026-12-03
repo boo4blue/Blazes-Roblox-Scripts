@@ -271,10 +271,14 @@ so the **last definition wins**. Search for the function name and check for late
   - Beat 9: crate moved left (`VB.b9crate`), Vex right (`VB.b9vex`), camera zoom capped at 1.06 so nothing touches. Items (`pills`, `papers`, `pistol`) are detailed and sit in separate slots; each rises out of the straw on its word (`W9[10..12]`) and settles. The lower part is hidden behind the crate front.
   - Beat 10: the bust is capped at scale 1.32. The old arm blob across the chest is replaced by a tapered sleeve from below frame on screen-right, with a gold cuff and a gloved raised index finger that wags from the wrist (`VB.hand`, `handS`, `wag`, `wagHz`), plus a signet ring.
   - Beat 12: the keys no longer drop onto the WELCOME text. The mat's lower-right corner flips up (`VB.fold`) to reveal the keys lying under it (`VB.keyAt`). WELCOME moved to (468,590) so the flap clears it.
-  - `vexBust` breathes (chest and shoulders lift), and the head sways, tilts and nods with speech. The blink is eased. The mouth is one continuous shape (the smirk fades as the jaw opens), so it never pops.
+  - **Close-ups (v3):** `vexBust` now renders Vex with the full-body `drawVex` (via `drawPerson`), scaled by `VB.bustK`=22 and cropped by the frame. Hood, fur collar, suit, idle motion and mouth are identical to the street/crate shots. The old separately painted bust (round hood, ball-chain collar) is gone. Do not bring it back.
+  - The beat 10 raised hand is `vexHand()`: palm to camera, three curled fingers, thumb across them, and an index finger the same width as the other fingers, with signet ring and gold cuff. Size is `VB.handS`.
+  - `glove()` (used by every Vex render) now has a palm, four curled fingers and a thumb instead of a mitten blob. It has the same footprint as before.
+  - `talkOn()` is a stable "Vex is speaking this line" flag for drawVex's talking pose (cigar in hand). `talkV()` drives only the jaw, so the arm no longer flips between words.
   - `talkV()` is a per-word open/close envelope built from `L.w` word times, with a syllable ripple, low-passed (`VB.mouthK`). Measured maximum jaw change is about 0.11 per frame; before, it jumped 0↔1.
   - `vexFull` passes `say` (0..1) to `drawVex`. `drawVex` uses `a.say` when present (cutscene only); gameplay keeps its old flap. The open-mouth threshold was lowered (.04) so the switch from the smirk is invisible.
   - Intentional: the finger overlaps the right end of the fur collar (it is in front of him). Do not move the hand further right; x ≈ 737 is the edge of the phone frame.
+- **Legs fix:** `ug` used to skip legs for `robe`/`poncho` outfits, but those end above the knee, so the customers floated over their shoes. Legs are now always drawn under the garment. The old `_old` fallback renderer (error path only) still skips legs for robes.
 - **CUTSCENE VOICE v2** — block at the end of the HTML overrides `ciSpeak` again: voice lines play as Web Audio
   buffers through `SND.ctx` (decoded once on the first tap; a tap also resumes the context and plays a silent sample
   for older iOS). Reason: a new `<audio>` per line started from a timer is blocked on iPhone/iPad Safari and many

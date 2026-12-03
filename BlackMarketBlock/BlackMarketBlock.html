@@ -1803,7 +1803,8 @@ function ug(L,a){
   shc=['#1a1614','#2a1c14','#141418','#3a2e26','#cfc8bc'][R(17)*5|0],shL=mx(shc,'#fff',.25),shD=mx(shc,'#000',.6);
  [-1,1].forEach(s=>{const dep=mv?lg*s:0,lift=mv?Math.max(0,lgc*s)*PQ.lift:(P==='jittery'&&s>0&&!st?Math.max(0,Math.sin(t*9))*.7:0),
   fx=s*sw*.38+s*dep*.25-sx,fy=-1.2-bob-lift+dep*PQ.stride,top=s*sw*.3,kx=(top+fx)/2+s*(.35+lift*.35),ky=(hipY+fy-1.5)/2-lift*.15;
-  if(L.cl==='robe'||L.cl==='poncho'){}else{c.strokeStyle=pcol;c.lineWidth=lw*1.08;c.beginPath();c.moveTo(top,hipY);c.lineTo(kx,ky);c.stroke();c.lineWidth=lw*.86;c.beginPath();c.moveTo(kx,ky);c.lineTo(fx,fy-1.5);c.stroke();
+  /* always draw legs (robes/ponchos end above the knee; the garment drawn next covers whatever it reaches) */
+  {c.strokeStyle=pcol;c.lineWidth=lw*1.08;c.beginPath();c.moveTo(top,hipY);c.lineTo(kx,ky);c.stroke();c.lineWidth=lw*.86;c.beginPath();c.moveTo(kx,ky);c.lineTo(fx,fy-1.5);c.stroke();
    c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=lw*.26;c.beginPath();c.moveTo(top-lw*.3,hipY);c.lineTo(kx-lw*.28,ky);c.lineTo(fx-lw*.22,fy-1.5);c.stroke();
    c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=lw*.32;c.beginPath();c.moveTo(top+lw*.32,hipY);c.lineTo(kx+lw*.3,ky);c.lineTo(fx+lw*.24,fy-1.5);c.stroke();
    c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=.35;c.beginPath();c.moveTo(kx-lw*.32,ky+.2);c.quadraticCurveTo(kx,ky+.9+lift*.4,kx+lw*.32,ky+.1);c.stroke();
@@ -1932,11 +1933,16 @@ poly=p=>{ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)
 function trim(c,p,w){poly(p);c.strokeStyle=VX.goldD;c.lineWidth=w*1.7;c.stroke();c.strokeStyle=VX.gold;c.lineWidth=w;c.stroke();
  c.strokeStyle=al('#fff0b8',.55);c.lineWidth=w*.3;c.stroke();c.setLineDash([w*.5,w*1.1]);c.strokeStyle=VX.goldD;c.lineWidth=w*.35;c.stroke();c.setLineDash([])}
 function goldBall(c,x,y,r){c.fillStyle=RG(x-r*.35,y-r*.4,r*.1,r*1.1,[[0,VX.goldHi],[.45,VX.gold],[1,VX.goldD]]);EL(x,y,r,r*.92);c.fill();c.fillStyle='rgba(255,255,255,.75)';EL(x-r*.35,y-r*.38,r*.22,r*.15,-.5);c.fill()}
-function glove(c,x,y,ang,ring){c.save();c.translate(x,y);c.rotate(ang);
- c.fillStyle=LG(-1.6,0,1.6,0,[[0,'#3a3440'],[.5,VX.glove],[1,'#050405']]);c.beginPath();c.moveTo(-1.5,-.6);c.quadraticCurveTo(-1.8,1.6,-1.1,2.5);c.quadraticCurveTo(0,3.1,1.1,2.5);c.quadraticCurveTo(1.8,1.6,1.5,-.6);c.closePath();c.fill();
- c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=.22;[-.55,.05,.65].forEach(fx=>{c.beginPath();c.moveTo(fx,1.4);c.lineTo(fx+.05,2.6);c.stroke()});
- c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=.25;c.beginPath();c.moveTo(-1.1,-.2);c.quadraticCurveTo(-1.4,1.3,-.8,2.2);c.stroke();
- if(ring){c.fillStyle=VX.gold;EL(.1,1.85,.62,.34);c.fill();c.fillStyle='#8a1424';EL(.1,1.85,.28,.2);c.fill();c.fillStyle='rgba(255,240,190,.9)';EL(-.12,1.75,.12,.08);c.fill()}
+/* Vex's glove: palm + four curled fingers + thumb (same footprint as before, ~3 wide, wrist at 0, fingers toward +y), optional signet ring */
+function glove(c,x,y,ang,ring){c.save();c.translate(x,y);c.rotate(ang);c.lineJoin='round';
+ const lea=(a,b)=>LG(a,0,b,0,[[0,'#46404c'],[.45,VX.glove],[1,'#050405']]),ol='rgba(0,0,0,.75)';
+ c.fillStyle=lea(-1.6,1.6);c.beginPath();c.roundRect(-1.45,-.6,2.9,2.1,.7);c.fill();c.strokeStyle=ol;c.lineWidth=.14;c.stroke();
+ [[-1.06,2.55],[-.36,2.8],[.36,2.75],[1.04,2.45]].forEach(([fx,fy])=>{c.fillStyle=lea(fx-.36,fx+.36);c.beginPath();c.roundRect(fx-.34,1.0,.68,fy-1.0,.34);c.fill();c.strokeStyle=ol;c.lineWidth=.11;c.stroke();
+  c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=.07;c.beginPath();c.moveTo(fx-.2,fy-.75);c.quadraticCurveTo(fx,fy-.68,fx+.2,fy-.75);c.stroke();
+  c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=.09;c.beginPath();c.moveTo(fx-.16,1.25);c.lineTo(fx-.16,fy-.3);c.stroke()});
+ c.fillStyle=lea(-2,-1);c.save();c.translate(-1.35,.2);c.rotate(.5);c.beginPath();c.roundRect(-.34,0,.68,1.75,.34);c.fill();c.strokeStyle=ol;c.lineWidth=.11;c.stroke();c.restore();
+ c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=.16;c.beginPath();c.moveTo(-1.15,-.3);c.quadraticCurveTo(-1.3,.5,-1.1,1.0);c.stroke();
+ if(ring){c.fillStyle=VX.gold;c.beginPath();c.roundRect(.0,1.55,.72,.36,.1);c.fill();c.fillStyle='#8a1424';EL(.36,1.73,.2,.15);c.fill();c.fillStyle='rgba(255,240,190,.9)';EL(.3,1.68,.07,.05);c.fill()}
  c.restore()}
 function cigar(c,x0,y0,ang,len){const x1=x0+Math.cos(ang)*len,y1=y0+Math.sin(ang)*len;
  c.strokeStyle='#1e0e06';c.lineWidth=.95;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
@@ -3933,7 +3939,7 @@ window.VOICE_ADD=["data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5Lj
 (function(){
 const IA={wide:1400,lead:.9,gap:.55,pre:3.2,wipe:.8,grain:.07,rainN:170,vig:.8,grade:.3,shake:14};
 /* Vex/prop motion tuning (cutscene): breath/sway/nod of the bust, finger wag, speech envelope, crate + mat layout */
-const VB={breath:.22,chest:.011,sway:3.2,tilt:.028,nod:3,wagHz:2.1,wag:.17,hand:[130,118],handS:1.25,mouthHz:4.2,mouthK:18,mouthAtk:.04,item:1.15,b9crate:405,b9vex:640,fold:122,keyAt:[664,690,.62]};
+const VB={bustK:22,wagHz:2.1,wag:.17,hand:[126,122],handS:1.45,mouthHz:4.2,mouthK:18,mouthAtk:.04,item:1.15,b9crate:405,b9vex:640,fold:122,keyAt:[664,690,.62]};
 const TM={bolt:.15,bolt2:3.4,cash:1.3,flips:[.35,.95,1.55,2.5],opp:3.1,sweep:3.7,kick:.15,lid:.5,keys:.55,walk:1.6,carGo:1.9,hotel:[.5,.75],sign:[.35,.8,1.3,1.7],titleIn:2};
 /* ---- the 3 new lines (same voices), spliced in story order: 0 old0 · 1 NEW · 2 old1 · 3 NEW · 4 NEW · 5.. old2.. ---- */
 const NL=[{s:'V',t:"Eight grand. Ninety days. Don't make me come looking.",d:5.04,w:[.16,.56,1.84,2.32,3.52,3.76,4,4.16,4.4]},
@@ -3979,78 +3985,45 @@ function dust(t,x0,w){g.save();g.fillStyle='rgba(255,220,170,.6)';for(let k=0;k<
 /* ---------- characters ---------- */
 function gold(path,w){path();g.strokeStyle=VC.goldD;g.lineWidth=w*1.8;g.stroke();g.strokeStyle=VC.gold;g.lineWidth=w;g.stroke();g.strokeStyle='rgba(255,240,184,.5)';g.lineWidth=w*.35;g.stroke()}
 /* Vex, painted bust. Origin = base of the neck; head ~130 wide at s=1. o: t, talk (0..1 jaw), key (key-light colour), pt (0..1 pointing arm) */
+/* Vex close-up. Uses the same full-body renderer as the street/crate shots (drawVex via drawPerson), scaled up by VB.bustK
+   and cropped by the frame, so hood, fur collar and suit match his locked design. Origin = neck base. o: t, talk (0..1 jaw), key, pt (0..1 warning finger) */
 function vexBust(x,y,s,o){const T=o.t||0,key=o.key||'#ff5a3a',tk=cl(o.talk||0,0,1),pt=cl(o.pt||0,0,1);g.save();g.translate(x,y);g.scale(s,s);g.lineCap='round';g.lineJoin='round';
- /* idle life (VB): a slow breath lifts the chest/shoulders; the head rides on it, sways and tilts on its own slower rhythm and nods with the speech envelope */
- const br=.5-.5*Math.cos(T*VB.breath*P*2),lift=br*VB.chest*440,
-  hx=Math.sin(T*.53)*VB.sway+Math.sin(T*1.9)*tk*VB.nod*.4,hy=-lift-tk*VB.nod*(.6+.4*Math.sin(T*3.3)),hr=Math.sin(T*.41)*VB.tilt+Math.sin(T*1.13+1)*VB.tilt*.35;
- const body=()=>{g.translate(0,440);g.scale(1+br*VB.chest*.5,1+br*VB.chest);g.translate(0,-440)},head=()=>{g.translate(hx,hy);g.rotate(hr)};
- g.save();body();
- const coat=()=>{g.beginPath();g.moveTo(-60,-5);g.bezierCurveTo(-160,0,-235,50,-255,150);g.lineTo(-300,440);g.lineTo(300,440);g.lineTo(255,150);g.bezierCurveTo(235,50,160,0,60,-5);g.closePath()};
- coat();g.fillStyle=LGr(-260,0,260,0,[[0,VC.coatHi],[.35,VC.coat],[1,VC.coatDk]]);g.fill();
- g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.4;g.strokeStyle=key;g.lineWidth=5;g.beginPath();g.moveTo(-60,-5);g.bezierCurveTo(-160,0,-235,50,-255,150);g.lineTo(-290,400);g.stroke();g.restore();
- /* waistcoat, shirt, tie, buttons, watch chain */
- g.fillStyle=VC.vest;g.beginPath();g.moveTo(-75,10);g.lineTo(75,10);g.lineTo(95,440);g.lineTo(-95,440);g.closePath();g.fill();
- g.fillStyle=VC.shirt;g.beginPath();g.moveTo(-36,8);g.lineTo(36,8);g.lineTo(0,175);g.closePath();g.fill();
- g.fillStyle=LGr(0,10,0,230,[[0,'#f0c060'],[1,VC.tie]]);g.beginPath();g.moveTo(-10,14);g.lineTo(10,14);g.lineTo(18,190);g.lineTo(0,222);g.lineTo(-18,190);g.closePath();g.fill();
- g.fillStyle=VC.gold;[250,310,370].forEach(yy=>{g.beginPath();g.arc(-30,yy,6,0,7);g.fill()});
- g.strokeStyle=VC.gold;g.lineWidth=3;g.beginPath();g.moveTo(-30,310);g.quadraticCurveTo(10,345,60,320);g.stroke();
- /* lapels: lining + gold trim */
- [-1,1].forEach(m=>{g.fillStyle=VC.coatDk;g.beginPath();g.moveTo(-60*m,-5);g.lineTo(-75*m,10);g.lineTo(-95*m,440);g.lineTo(-145*m,440);g.lineTo(-150*m,170);g.closePath();g.fill();
-  g.strokeStyle=VC.lining;g.lineWidth=8;g.beginPath();g.moveTo(-82*m,12);g.lineTo(-103*m,440);g.stroke();
-  gold(()=>{g.beginPath();g.moveTo(-75*m,10);g.lineTo(-95*m,440)},4)});
- g.restore();
- g.save();head();
- /* hood */
- const hood=()=>{g.beginPath();g.moveTo(-118,25);g.bezierCurveTo(-142,-60,-132,-170,-60,-205);g.quadraticCurveTo(0,-232,60,-205);g.bezierCurveTo(132,-170,142,-60,118,25);g.closePath()};
- hood();g.fillStyle=RGr(-50,-160,10,240,[[0,VC.coatHi],[.5,VC.coat],[1,VC.coatDk]]);g.fill();
- g.save();hood();g.clip();g.globalCompositeOperation='lighter';g.globalAlpha=.3;g.strokeStyle=key;g.lineWidth=12;hood();g.stroke();g.restore();
- const op=()=>{g.beginPath();g.ellipse(0,-92,64,86,0,0,7)};op();g.fillStyle='#040303';g.fill();
- /* face, deep in the hood */
- g.save();op();g.clip();
- g.fillStyle=LGr(-55,0,55,0,[[0,mix(VC.skin,key,.4)],[.45,VC.skin],[.8,VC.skinD],[1,'#120a08']]);g.beginPath();g.ellipse(0,-78,46,60,0,0,7);g.fill();
- g.fillStyle=LGr(0,-180,0,-90,[[0,'rgba(4,3,3,1)'],[.7,'rgba(4,3,3,.8)'],[1,'rgba(4,3,3,0)']]);g.fillRect(-70,-180,140,90);
- g.strokeStyle='#0c0605';g.lineWidth=6;g.beginPath();g.moveTo(-34,-113);g.lineTo(-9,-102);g.moveTo(34,-113);g.lineTo(9,-102);g.stroke();
- g.strokeStyle='rgba(255,210,190,.45)';g.lineWidth=2.5;g.beginPath();g.moveTo(-37,-125);g.lineTo(-14,-74);g.stroke();
- g.strokeStyle='rgba(20,8,6,.6)';g.lineWidth=3;g.beginPath();g.moveTo(3,-96);g.quadraticCurveTo(11,-72,0,-66);g.stroke();
- /* smooth blink: lids close and open over ~0.16 s */
- const bp=((T%3.9)-3.74)/.16,bl=bp>0&&bp<1?1-.88*Math.sin(P*bp):1;
- [-19,19].forEach(ex=>{g.fillStyle=VC.eye;g.beginPath();g.ellipse(ex,-95,10,4*bl,ex<0?.12:-.12,0,7);g.fill()});
- g.fillStyle=VC.beard;g.beginPath();g.moveTo(-24,-55);g.quadraticCurveTo(0,-64,24,-55);g.lineTo(15,-24);g.quadraticCurveTo(0,-14,-15,-24);g.closePath();g.fill();
- /* mouth: the smirk fades as the jaw opens; the opening is one continuous shape, so it never pops between states */
- const sm=1-cl(tk*4,0,1);if(sm>0){g.globalAlpha=sm;g.strokeStyle='#1a0606';g.lineWidth=3;g.beginPath();g.moveTo(-12,-48);g.quadraticCurveTo(2,-45,13,-52);g.stroke();g.globalAlpha=1}
- if(tk>.01){const mh=1.5+tk*9,mw=9+tk*4,my=-48+tk*1.5;g.save();g.fillStyle='#1a0606';g.beginPath();g.ellipse(0,my,mw,mh,0,0,7);g.fill();g.clip();
-  g.fillStyle='#e8d8b8';g.fillRect(-9,my-mh,18,3);g.fillStyle=VC.gold;g.fillRect(3,my-mh,5,4);g.fillStyle='#5a1a14';g.beginPath();g.ellipse(0,my+mh,mw*.6,mh*.45,0,0,7);g.fill();g.restore()}
- g.restore();
- [-19,19].forEach(ex=>glow(ex,-95,34,VC.eye,.55*bl));
- gold(op,5);
- /* cigar, ember, smoke (ride with the head) */
- g.strokeStyle=VC.cigar;g.lineWidth=8;g.beginPath();g.moveTo(14,-48);g.lineTo(64,-37);g.stroke();g.strokeStyle=VC.gold;g.lineWidth=8.5;g.beginPath();g.moveTo(24,-46);g.lineTo(28,-45);g.stroke();
- const fl=.7+.3*Math.sin(T*7.3)*Math.sin(T*3.1);g.fillStyle='#8a8580';g.beginPath();g.arc(65,-37,4,0,7);g.fill();g.fillStyle=VC.ember;g.globalAlpha=fl;g.beginPath();g.arc(66,-37,3.5,0,7);g.fill();g.globalAlpha=1;glow(66,-37,26,'#ff6a20',.45*fl);
- smoke(68,-46,T,6,46,'215,205,195',.16);
- g.restore();
- /* fur collar (rides on the breath, covers the hood's lower edge) */
- g.save();body();
- for(let k=-6;k<=6;k++){const fx=k*20,fy=24-k*k*.85;g.fillStyle=RGr(fx-8,fy-8,2,28,[[0,VC.furHi],[.45,VC.fur],[1,'#0e0b0a']]);g.beginPath();g.ellipse(fx,fy,27,21,k*.1,0,7);g.fill()}
- g.restore();
- /* warning finger (beat 10): a tapered sleeve rises from below frame on his left (screen right), clear of the collar and face;
-    gold cuff, gloved fist with a raised index finger that wags from the wrist, signet ring */
- if(pt>0){const wx=lerp(VB.hand[0]+60,VB.hand[0],pt),wy=lerp(560,VB.hand[1],pt),ex=wx+95,ey=520,wg=Math.sin(T*VB.wagHz*P*2)*VB.wag*cl((pt-.7)/.3,0,1);
-  const slv=()=>{g.beginPath();g.moveTo(ex-80,ey+60);g.quadraticCurveTo(wx-52,(wy+ey)/2+30,wx-34,wy+20);g.lineTo(wx+34,wy+26);g.quadraticCurveTo(wx+70,(wy+ey)/2+20,ex+80,ey+60);g.closePath()};
-  slv();g.fillStyle=LGr(wx-50,0,wx+90,0,[[0,VC.coatHi],[.4,VC.coat],[1,VC.coatDk]]);g.fill();g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=3;g.stroke();
-  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.4;g.strokeStyle=key;g.lineWidth=4;g.beginPath();g.moveTo(ex-80,ey+60);g.quadraticCurveTo(wx-52,(wy+ey)/2+30,wx-34,wy+20);g.stroke();g.restore();
-  g.save();g.translate(wx,wy);g.rotate(wg-.1);g.scale(VB.handS,VB.handS);
-  g.fillStyle=VC.goldD;g.beginPath();g.roundRect(-37,5,74,24,9);g.fill();g.fillStyle=LGr(-36,0,36,0,[[0,'#ffe0a0'],[.4,VC.gold],[1,VC.goldD]]);g.beginPath();g.roundRect(-34,8,68,17,7);g.fill();
-  const gl=LGr(-34,-110,34,10,[[0,'#4c4452'],[.45,'#231f28'],[1,VC.glove]]);g.fillStyle=gl;g.strokeStyle='rgba(0,0,0,.65)';g.lineWidth=2.5;
-  g.beginPath();g.roundRect(-30,-108,22,74,11);g.fill();g.stroke();
-  g.beginPath();g.roundRect(-31,-46,62,56,18);g.fill();g.stroke();
-  [[-2,-40],[10,-39],[21,-36]].forEach(([kx,ky])=>{g.fillStyle=gl;g.beginPath();g.ellipse(kx,ky,7,9,0,0,7);g.fill();g.stroke()});
-  g.fillStyle=gl;g.beginPath();g.ellipse(-6,-16,20,8,-.35,0,7);g.fill();g.stroke();
-  g.strokeStyle='rgba(255,255,255,.2)';g.lineWidth=2;g.beginPath();g.moveTo(-26,-100);g.lineTo(-26,-50);g.moveTo(-24,-38);g.quadraticCurveTo(-26,-12,-20,2);g.stroke();
-  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.35;g.strokeStyle=key;g.lineWidth=3;g.beginPath();g.moveTo(-10,-104);g.lineTo(-10,-48);g.moveTo(29,-30);g.lineTo(29,0);g.stroke();g.restore();
-  g.fillStyle=VC.goldD;g.beginPath();g.roundRect(-32,-56,26,10,3);g.fill();g.fillStyle=VC.gold;g.beginPath();g.roundRect(-31,-55,24,7,3);g.fill();
-  g.fillStyle='#a01020';g.beginPath();g.arc(-19,-51.5,4.5,0,7);g.fill();g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.arc(-20.5,-53,1.3,0,7);g.fill();
-  g.restore()}
+ g.save();g.scale(VB.bustK,VB.bustK);g.translate(0,32.4);drawPerson(LK.vex,{mv:0,st:'',tm:performance.now()/1000,fp:1,talk:talkOn(),say:tk});g.restore();
+ /* warning finger (beat 10): a sleeve rises from below frame on screen-right to a gold cuff and a gloved hand, index raised, wagging from the wrist */
+ if(pt>0){const wx=lerp(VB.hand[0]+60,VB.hand[0],pt),wy=lerp(560,VB.hand[1],pt),ex=wx+95,ey=520,wg=Math.sin(T*VB.wagHz*P*2)*VB.wag*cl((pt-.7)/.3,0,1),sc=VB.handS;
+  const slv=()=>{g.beginPath();g.moveTo(ex-78,ey+60);g.quadraticCurveTo(wx-46*sc,(wy+ey)/2+30,wx-27*sc,wy+12*sc);g.lineTo(wx+27*sc,wy+16*sc);g.quadraticCurveTo(wx+64,(wy+ey)/2+20,ex+78,ey+60);g.closePath()};
+  slv();g.fillStyle=LGr(wx-50,0,wx+90,0,[[0,'#2c2832'],[.45,'#121015'],[1,'#040305']]);g.fill();g.strokeStyle='#020203';g.lineWidth=4;g.stroke();
+  g.strokeStyle='rgba(255,255,255,.09)';g.lineWidth=10;g.beginPath();g.moveTo(ex-62,ey+60);g.quadraticCurveTo(wx-36*sc,(wy+ey)/2+30,wx-18*sc,wy+16*sc);g.stroke();
+  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.3;g.strokeStyle=key;g.lineWidth=3;g.beginPath();g.moveTo(ex-78,ey+60);g.quadraticCurveTo(wx-46*sc,(wy+ey)/2+30,wx-27*sc,wy+12*sc);g.stroke();g.restore();
+  g.save();g.translate(wx,wy);g.scale(sc,sc);g.rotate(wg-.08);vexHand(wg,key);g.restore()}
  g.restore()}
+/* Vex's left glove, palm to camera: middle/ring/pinky curled, thumb across them, index raised (same width as the others), signet ring.
+   Origin = wrist, fingers point up (-y). About 56 wide, index tip at -104 */
+function vexHand(wg,key){const lea=(x0,x1)=>LGr(x0,0,x1,0,[[0,'#4e4856'],[.4,'#25212b'],[1,'#08070b']]),ol='rgba(0,0,0,.8)',
+  cap=(x,y0,y1,w)=>{g.beginPath();g.roundRect(x-w/2,y1,w,y0-y1,w/2)},hi=(x0,y0,x1,y1,w)=>{g.strokeStyle='rgba(255,255,255,.2)';g.lineWidth=w||1.6;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()};
+ g.lineJoin='round';g.lineCap='round';
+ /* gold cuff (matches the bands on his sleeves) */
+ g.fillStyle=VC.goldD;g.beginPath();g.roundRect(-30,2,60,18,6);g.fill();g.fillStyle=LGr(-30,0,30,0,[[0,'#ffe0a0'],[.4,VC.gold],[1,VC.goldD]]);g.beginPath();g.roundRect(-28,4,56,12,5);g.fill();
+ /* palm */
+ g.fillStyle=lea(-28,28);g.beginPath();g.moveTo(-21,3);g.quadraticCurveTo(-28,-18,-24,-40);g.quadraticCurveTo(0,-45,25,-37);g.quadraticCurveTo(28,-16,21,3);g.closePath();g.fill();g.strokeStyle=ol;g.lineWidth=2;g.stroke();
+ g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1.2;g.beginPath();g.moveTo(-14,-4);g.quadraticCurveTo(0,-12,16,-8);g.stroke();
+ /* curled fingers: we see their backs folded down over the palm */
+ [[0,14,-46,-20],[13.5,13,-45,-20],[25,11,-40,-20]].forEach(([fx,w,y1,y0])=>{g.fillStyle=lea(fx-w/2,fx+w/2);cap(fx,y0,y1,w);g.fill();g.strokeStyle=ol;g.lineWidth=1.8;g.stroke();
+  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1.1;g.beginPath();g.moveTo(fx-w*.3,y1+10);g.quadraticCurveTo(fx,y1+12,fx+w*.3,y1+10);g.stroke();hi(fx-w*.25,y1+4,fx-w*.25,y0-4,1.4)});
+ /* index finger: raised, two joint creases, flexes slightly with the wag */
+ g.save();g.translate(-15,-40);g.rotate(-wg*.35);
+  g.fillStyle=lea(-7,7);cap(0,6,-64,14);g.fill();g.strokeStyle=ol;g.lineWidth=1.8;g.stroke();
+  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1.1;[-24,-44].forEach(cy=>{g.beginPath();g.moveTo(-4,cy);g.quadraticCurveTo(0,cy+2,4,cy);g.stroke()});
+  hi(-3.5,-4,-3.5,-58,1.8);
+  g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.35;g.strokeStyle=key;g.lineWidth=2;g.beginPath();g.moveTo(6,-2);g.lineTo(6,-56);g.stroke();g.restore();
+  g.fillStyle=VC.goldD;g.beginPath();g.roundRect(-8,-11,16,7,2);g.fill();g.fillStyle=VC.gold;g.beginPath();g.roundRect(-7.5,-10.5,15,5,2);g.fill();
+  g.fillStyle='#8a1424';g.beginPath();g.ellipse(0,-8,3.6,3,0,0,7);g.fill();g.fillStyle='rgba(255,240,190,.9)';g.beginPath();g.arc(-1,-9,1,0,7);g.fill();
+ g.restore();
+ /* thumb, wrapped across the curled fingers */
+ g.save();g.translate(-24,-12);g.rotate(-.42);g.fillStyle=lea(0,32);g.beginPath();g.roundRect(-2,-7.5,34,15,7.5);g.fill();g.strokeStyle=ol;g.lineWidth=1.8;g.stroke();
+  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=1.1;g.beginPath();g.moveTo(16,-6);g.quadraticCurveTo(18,0,16,6);g.stroke();hi(2,-4,28,-4,1.6);g.restore();
+ /* edge light from the swinging lamp */
+ g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.3;g.strokeStyle=key;g.lineWidth=2;g.beginPath();g.moveTo(25,-37);g.quadraticCurveTo(28,-16,21,3);g.stroke();g.restore()}
 /* henchman in a fedora + trench coat (silhouette with rim light). Origin ≈ waist line, hat top ≈ -312 */
 function goon(x,y,s,rim,cig,t){g.save();g.translate(x,y);g.scale(s,s);g.beginPath();
  g.moveTo(-26,-298);g.quadraticCurveTo(0,-312,26,-298);g.lineTo(30,-268);g.quadraticCurveTo(58,-266,62,-258);g.quadraticCurveTo(0,-250,-62,-258);g.quadraticCurveTo(-58,-266,-30,-268);g.closePath();
@@ -4178,8 +4151,9 @@ function talkRaw(){const L=LINES[TT.i];if(!L||L.s!=='V'||!TT.spoke)return 0;cons
  for(let i=0;i<w.length;i++){const st=w[i]-VB.mouthAtk,en=Math.min(i+1<w.length?w[i+1]-.02:L.d-.15,st+.8);if(lt<st||lt>en||en-st<.05)continue;
   const ph=(lt-st)/(en-st);v=Math.max(v,Math.pow(Math.sin(P*ph),.6)*(.62+.38*(.5-.5*Math.cos((lt-st)*VB.mouthHz*P*2))))}
  return v}
+function talkOn(){const L=LINES[TT.i];if(!L||L.s!=='V'||!TT.spoke)return false;const lt=performance.now()/1000-TT.lineT;return lt>=0&&lt<=L.d}
 function talkV(){const now=performance.now()/1000,dt=cl(now-TV.t,0,.1);TV.t=now;TV.v+=(talkRaw()-TV.v)*(1-Math.exp(-dt*VB.mouthK));return TV.v<.01?0:TV.v}
-function vexFull(x,y,s,now,mv){g.save();g.translate(x,y);g.scale(s,s);const v=talkV();drawPerson(LK.vex,{mv:mv?1:0,st:'',tm:now,fp:1,talk:v>0,say:v});g.restore()}
+function vexFull(x,y,s,now,mv){g.save();g.translate(x,y);g.scale(s,s);const v=talkV();drawPerson(LK.vex,{mv:mv?1:0,st:'',tm:now,fp:1,talk:talkOn(),say:v});g.restore()}
 const ART={
  1(t,u){cam(lerp(450,550,ez(u)),lerp(520,480,u),lerp(1,1.08,ez(u)));
   lay(0);g.fillStyle=LGr(0,0,0,820,[[0,'#07060f'],[.45,'#1c1030'],[.8,'#4a2236'],[1,'#7a3a3a']]);g.fillRect(-500,-500,2000,2000);
