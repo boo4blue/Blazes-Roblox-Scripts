@@ -58,7 +58,8 @@ constexpr float kActionCellHeight = 132.0f; // >= 44 dp on a phone
 constexpr float kActionCellGap = 12.0f;
 constexpr int kActionColumns = 2;
 constexpr float kPanelAnchorGap = 48.0f;    // distance between the object and the panel
-constexpr float kCloseButtonSize = 120.0f;
+constexpr float kCloseButtonSize = 104.0f;  // sits inside the panel header
+static_assert(kCloseButtonSize <= kPanelHeaderHeight, "close button must fit in the header");
 } // namespace HudMetrics
 
 struct HudLayout
