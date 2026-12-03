@@ -253,8 +253,11 @@ so the **last definition wins**. Search for the function name and check for late
   in-engine shots (`SHOTS`) on Pike Street with Vex standing at the door (`tiVex`), letterbox, word-by-word subtitles,
   skip button. Ends with `go('out')`, player at (SX0+6, SY0+2.6) facing the shop door, `S.started=1`.
 - **Voices**: recorded with ElevenLabs (Vex = "Grav", you = "Mike"; flow "Black Market Block — intro cutscene").
-  `VOICE[i]` should hold each recording as a data URI — NOT EMBEDDED YET: the sandbox network blocks
-  elevenlabsusercontent.com, so until then the cutscene uses the device's speech voice as a stand-in.
+  EMBEDDED: the 12 mp3s (~117 KB) are base64 data URIs in `window.VOICE`, set by the small
+  "INTRO VOICES" `<script>` right before the INTRO block (order = `LINES` order). `ciSpeak` plays
+  `VOICE[i]` (respects the sound option); the device speech voice is only a fallback if a clip is missing.
+  To re-record: regenerate, then replace that one script tag; keep `LINES[i].d`/`w` in sync with the new clip.
+  (They were pulled out via the ElevenLabs sandbox as base64 because the network blocks elevenlabsusercontent.com.)
 - While the title/intro is up the loop renders only them (`TT.mode`); the game is paused; HUD hidden (`body.cine`).
 - **Cutscene polish pass**: comic page lays out by orientation (portrait: wide strip + two panels; landscape: two
   panels left + tall Vex panel right); panel 1 is hand-drawn (skyline, PIKE ST neon, $8K stack) instead of the dark
