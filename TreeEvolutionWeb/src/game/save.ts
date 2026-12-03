@@ -24,6 +24,8 @@ export interface GameSave {
   objects: Record<string, InteractableSave>;
   creatures: Record<string, CreatureSave>;
   camera: { yaw: number; pitch: number; mode: CameraMode };
+  evolution?: number; // Evolution points
+  daySeconds?: number; // in-game seconds since dawn of day 1
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

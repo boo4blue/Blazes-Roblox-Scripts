@@ -10,17 +10,19 @@ import { TreeProgress } from '../../src/game/progress';
 import { TreeResources } from '../../src/game/treeResources';
 import { evaluateActions, type TreeContext } from '../../src/game/actionEvaluator';
 import { executeAction } from '../../src/game/actionExecutor';
+import { Evolution } from '../../src/game/evolution';
 
 const data = new DataStore(tuningJson as unknown as Tuning);
 
-function setup(defId: string, distanceM = 3) {
+function setup(defId: string, distanceM = 3, rand: () => number = () => 0) {
   const clock = new GameClock(0.25);
   const resources = new TreeResources();
   resources.configure(data.tuning.Resources);
   const progress = new TreeProgress();
-  const tree: TreeContext = { resources, progress, trunk: [0, 0, 0] };
-  const obj = new Interactable(0, defId, data, clock, () => [distanceM, 0.3, 0], 0.5, () => [distanceM, 0, 0], 0.3);
-  return { clock, resources, progress, tree, obj };
+  const evolution = new Evolution();
+  const tree: TreeContext = { resources, progress, evolution, trunk: [0, 0, 0] };
+  const obj = new Interactable(0, defId, data, clock, () => [distanceM, 0.3, 0], 0.5, () => [distanceM, 0, 0], 0.3, rand);
+  return { clock, resources, progress, tree, obj, evolution };
 }
 
 describe('actions', () => {
@@ -76,13 +78,80 @@ describe('actions', () => {
     expect(resources.get('NatureEnergy')).toBe(energy);
   });
 
-  it('attacking a hare twice leaves remains that can be absorbed', () => {
-    const { tree, obj } = setup('animal_hare');
+  it('a level 1 hare dies in two hits, pays kill points, then its remains pay more', () => {
+    const { tree, obj, evolution } = setup('animal_hare');
+    expect(obj.getLevel()).toBe(1);
     expect(executeAction(data, 'attack', obj, tree).message).toContain('flees');
-    expect(executeAction(data, 'attack', obj, tree).message).toContain('falls still');
+    const kill = executeAction(data, 'attack', obj, tree);
+    expect(kill.message).toBe('Killed Hare Lv 1 · Evolution +0.05');
+    expect(evolution.points).toBeCloseTo(0.05, 6);
     expect(obj.id).toBe('remains_hare');
     expect(obj.isAvailable()).toBe(true);
-    expect(executeAction(data, 'absorb_nutrients', obj, tree).succeeded).toBe(true);
+    expect(obj.getLevel()).toBe(1); // remains remember the level
+    const absorb = executeAction(data, 'absorb_nutrients', obj, tree);
+    expect(absorb.succeeded).toBe(true);
+    expect(absorb.evolution).toBeCloseTo(0.05 * 0.35, 6);
+    expect(evolution.points).toBeCloseTo(0.05 + 0.05 * 0.35, 6);
+  });
+
+  it('higher levels have more health and defense and pay more', () => {
+    const { obj } = setup('animal_hare', 3, () => 0.999);
+    expect(obj.getLevel()).toBe(5);
+    const st = obj.stats()!;
+    expect(st.maxHealth).toBeCloseTo(4, 6);
+    expect(st.defense).toBeCloseTo(0.32, 6);
+    expect(st.speed).toBeCloseTo(1.24, 6);
+    let hits = 0;
+    while (obj.id === 'animal_hare' && hits < 20) {
+      obj.applyDamage(1);
+      hits++;
+    }
+    expect(hits).toBe(6); // 4 health / 0.68 per hit
+    const moth = setup('animal_glowmoth', 3, () => 0);
+    expect(moth.obj.getLevel()).toBe(3);
+  });
+
+  it('remains vanish when fully absorbed and a new monster respawns with a new level', () => {
+    let roll = 0;
+    const { clock, tree, obj } = setup('animal_hare', 3, () => roll);
+    obj.applyDamage(10);
+    obj.applyDamage(10);
+    expect(obj.id).toBe('remains_hare');
+    for (let i = 0; i < 3; i++) executeAction(data, 'absorb_nutrients', obj, tree);
+    obj.tick(0);
+    expect(obj.isConsumed()).toBe(true);
+    roll = 0.999;
+    clock.worldTime += 181;
+    obj.tick(0);
+    expect(obj.id).toBe('animal_hare');
+    expect(obj.isAvailable()).toBe(true);
+    expect(obj.getLevel()).toBe(5);
+    expect(obj.getHealth()).toBeCloseTo(4, 6);
+  });
+
+  it('untouched remains disappear after their timeout', () => {
+    const { clock, obj } = setup('animal_glowmoth');
+    obj.applyDamage(100);
+    expect(obj.id).toBe('remains_glowmoth');
+    clock.worldTime += 299;
+    obj.tick(0);
+    expect(obj.isConsumed()).toBe(false);
+    clock.worldTime += 2;
+    obj.tick(0);
+    expect(obj.isConsumed()).toBe(true);
+  });
+
+  it('save keeps level and remains timer', () => {
+    const a = setup('animal_hare', 3, () => 0.5);
+    a.obj.applyDamage(100);
+    a.obj.applyDamage(100);
+    a.clock.worldTime += 100;
+    const saved = a.obj.toSave();
+    const b = setup('animal_hare', 3, () => 0);
+    b.obj.restore(saved);
+    expect(b.obj.id).toBe('remains_hare');
+    expect(b.obj.getLevel()).toBe(3);
+    expect(b.obj.expiresIn()).toBeCloseTo(200, 4);
   });
 
   it('protect hides itself while active (hide when unavailable)', () => {

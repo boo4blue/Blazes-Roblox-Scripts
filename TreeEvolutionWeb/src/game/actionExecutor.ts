@@ -4,6 +4,7 @@ import { ACTION_DEFAULT_COLLECT_FRACTION, type DataStore } from '../data/dataSto
 import type { ActionDef, ResourceAmount } from '../data/types';
 import { collectedResources, evaluateOne, formatAmounts, type TreeContext } from './actionEvaluator';
 import type { Interactable } from './interactable';
+import { formatPoints, killPoints, remainsPoints } from './creatureStats';
 
 export interface ActionOutcome {
   succeeded: boolean;
@@ -11,10 +12,14 @@ export interface ActionOutcome {
   gained: ResourceAmount[];
   showInspectDetails: boolean;
   targetGone: boolean;
+  /** Evolution points earned by this action (already added to tree.evolution). */
+  evolution: number;
 }
 
 function executeCollect(data: DataStore, action: ActionDef, target: Interactable, tree: TreeContext, out: ActionOutcome): void {
   let total = 0;
+  let capacityTotal = 0;
+  for (const id of collectedResources(action, target)) capacityTotal += target.capacity(id);
   const fraction = action.CollectFraction ?? ACTION_DEFAULT_COLLECT_FRACTION;
   for (const id of collectedResources(action, target)) {
     const held = target.amount(id);
@@ -27,6 +32,12 @@ function executeCollect(data: DataStore, action: ActionDef, target: Interactable
     out.gained.push({ Resource: id, Amount: stored });
   }
   const name = target.definition?.DisplayName ?? '';
+  // Remains of a levelled creature pay Evolution in proportion to how much of them was absorbed.
+  const levelDef = target.levelDef();
+  if (levelDef && !target.isCreatureForm() && capacityTotal > 0 && total > 0) {
+    out.evolution = remainsPoints(levelDef, target.getLevel(), total / capacityTotal);
+    tree.evolution.add(out.evolution, 'absorb');
+  }
   if (action.bConsumesTarget) {
     target.consume();
     out.targetGone = true;
@@ -34,10 +45,11 @@ function executeCollect(data: DataStore, action: ActionDef, target: Interactable
     target.notifyCollected(total);
   }
   out.message = `${formatAmounts(data, out.gained, true)} - ${name}`;
+  if (out.evolution > 0) out.message += ` · Evolution +${formatPoints(out.evolution)}`;
 }
 
 export function executeAction(data: DataStore, actionId: string, target: Interactable, tree: TreeContext): ActionOutcome {
-  const out: ActionOutcome = { succeeded: false, message: '', gained: [], showInspectDetails: false, targetGone: false };
+  const out: ActionOutcome = { succeeded: false, message: '', gained: [], showInspectDetails: false, targetGone: false, evolution: 0 };
   const action = data.findAction(actionId);
   if (!action) return out;
   const { state, status } = evaluateOne(data, action, target, tree);
@@ -68,10 +80,20 @@ export function executeAction(data: DataStore, actionId: string, target: Interac
     case 'Collect':
       executeCollect(data, action, target, tree, out);
       break;
-    case 'Attack':
-      target.applyDamage(action.Damage ?? 0);
-      out.message = target.getHealth() > 0 ? `Your roots lash the ${name} - it flees!` : `The ${name} falls still`;
+    case 'Attack': {
+      const level = target.getLevel();
+      const levelDef = target.levelDef();
+      const hit = target.applyDamage(action.Damage ?? 0);
+      const tag = level > 0 ? `${name} Lv ${level}` : name;
+      if (!hit.killed) {
+        out.message = `Your roots lash the ${tag} (-${hit.dealt.toFixed(1)} health) - it flees!`;
+      } else if (levelDef) {
+        out.evolution = killPoints(levelDef, level);
+        tree.evolution.add(out.evolution, 'kill');
+        out.message = `Killed ${tag} · Evolution +${formatPoints(out.evolution)}`;
+      } else out.message = `The ${name} falls still`;
       break;
+    }
     case 'Protect':
       target.protect(action.ProtectSeconds ?? 0);
       out.message = `${name} shelters under your leaves (${Math.round(action.ProtectSeconds ?? 0)} s)`;

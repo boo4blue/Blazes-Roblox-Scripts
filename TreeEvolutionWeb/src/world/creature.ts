@@ -75,6 +75,11 @@ export class Creature extends InteractableProp {
       if (this.state === 'rest') this.timer = 0;
     };
     it.events.died = () => this.die();
+    const baseRespawned = it.events.respawned;
+    it.events.respawned = () => {
+      this.resetAtHome();
+      baseRespawned?.();
+    };
     it.events.protected = () => {
       this.fleeHopsLeft = 0;
       if (this.state === 'rest') this.timer = 0;
@@ -92,6 +97,21 @@ export class Creature extends InteractableProp {
     this.root.position.set(s.x, s.y, s.z);
     if (this.state === 'dead') this.die();
     else this.applyTransform();
+  }
+
+  /** A new creature appears at its home spot, upright and calm. */
+  private resetAtHome(): void {
+    this.state = 'rest';
+    this.fleeHopsLeft = 0;
+    this.heading = -this.placement.rotationY;
+    this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+    this.root.position.copy(this.home);
+    this.applyTransform();
+  }
+
+  /** Movement multiplier from the creature's level (1 for creatures without levels). */
+  private get speed(): number {
+    return this.interactable?.stats()?.speed ?? 1;
   }
 
   private die(): void {
@@ -166,7 +186,7 @@ export class Creature extends InteractableProp {
       if (this.timer > 0) return;
       const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
       let target: THREE.Vector2;
-      let seconds = this.t.HareHopSeconds;
+      let seconds = this.t.HareHopSeconds / this.speed;
       if (this.fleeHopsLeft > 0) {
         target = this.pickFlee();
         seconds *= FLEE_HOP_TIME;
@@ -200,7 +220,7 @@ export class Creature extends InteractableProp {
   private tickMoth(dt: number): void {
     const shelter = this.interactable!.isProtected();
     const centre = shelter ? this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0)) : this.home;
-    this.orbitAngle += this.t.MothOrbitSpeed * dt;
+    this.orbitAngle += this.t.MothOrbitSpeed * this.speed * dt;
     this.flapTime += dt;
     const r = this.t.MothOrbitRadius * UE_TO_M;
     const desired = new THREE.Vector3(
@@ -224,6 +244,7 @@ export class Creature extends InteractableProp {
 
   override update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     super.update(worldDt, worldTime, realDt, realTime);
+    if (this.state === 'dead' || this.interactable?.isConsumed()) return;
     if (this.isMoth) this.tickMoth(worldDt);
     else this.tickHare(worldDt);
   }

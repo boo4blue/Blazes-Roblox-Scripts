@@ -142,6 +142,29 @@ struct FTreeActionDef
 };
 
 USTRUCT(BlueprintType)
+struct FTreeCreatureLevelDef
+{
+	GENERATED_BODY()
+
+	// Each spawn rolls a level in [MinLevel, MaxLevel] (0 = no levels). Stats = Base + PerLevel * (Level - 1).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MinLevel = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxLevel = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HealthBase = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HealthPerLevel = 0.0f;
+	// Fraction of each hit's damage ignored (capped at MaxDefense).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DefenseBase = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DefensePerLevel = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxDefense = 0.6f;
+	// Movement speed multiplier (hop time / flight speed).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SpeedBase = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SpeedPerLevel = 0.0f;
+	// Evolution points: killing pays KillPointsPerLevel * Level; fully absorbing the remains pays
+	// RemainsPointsPerLevel * Level more, in proportion to the amount absorbed.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float KillPointsPerLevel = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RemainsPointsPerLevel = 0.0f;
+};
+
+USTRUCT(BlueprintType)
 struct FTreeObjectDef
 {
 	GENERATED_BODY()
@@ -162,6 +185,11 @@ struct FTreeObjectDef
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MaxHealth = 0.0f;
 	// Creatures only: object definition the creature turns into when its health reaches 0.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString RemainsId;
+	// Creatures only: level range, stats and Evolution rewards.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeCreatureLevelDef Level;
+	// Remains only: the body disappears after this many seconds if not fully absorbed (0 = never).
+	// The creature then respawns at home after its own RespawnSeconds.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RemainsTimeoutSeconds = 0.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -283,6 +311,44 @@ struct FTreeAtmosphereTuning
 };
 
 USTRUCT(BlueprintType)
+struct FTreeDayNightTuning
+{
+	GENERATED_BODY()
+
+	// In-game seconds of daylight and of night (one day = both).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float DaySeconds = 600.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float NightSeconds = 600.0f;
+	// A new game starts this many seconds after dawn.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StartSeconds = 45.0f;
+	// Seconds over which light fades in after dawn / dusk and out before them.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float TwilightSeconds = 60.0f;
+	// Sun / moon arc: elevation (degrees above the horizon) at the ends and the middle, yaw at rise and set.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float HorizonElevation = 18.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float NoonElevation = 58.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RiseYaw = 45.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float SetYaw = -115.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float MoonIntensityLux = 1.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor MoonColor = FLinearColor(0.55f, 0.65f, 1.0f, 1.0f);
+	// Sky light at night as a fraction of Atmosphere.SkyLightIntensity.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float NightSkyLightFraction = 0.16f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor NightFogColor = FLinearColor(0.025f, 0.04f, 0.09f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor NightSkyTopColor = FLinearColor(0.01f, 0.015f, 0.05f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor NightSkyHorizonColor = FLinearColor(0.04f, 0.06f, 0.14f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor NightSkyLightColor = FLinearColor(0.2f, 0.3f, 0.85f, 1.0f);
+};
+
+USTRUCT(BlueprintType)
+struct FTreeEvolutionTuning
+{
+	GENERATED_BODY()
+
+	// Evolution points received at every dawn (the first after one full day).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PointsPerDay = 0.1f;
+	// Seconds a kill / absorb / sunrise notice stays on screen.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float NoticeSeconds = 3.2f;
+};
+
+USTRUCT(BlueprintType)
 struct FTreeTuning
 {
 	GENERATED_BODY()
@@ -294,6 +360,8 @@ struct FTreeTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeCreatureTuning Creatures;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeWorldTuning World;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeAtmosphereTuning Atmosphere;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeDayNightTuning DayNight;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FTreeEvolutionTuning Evolution;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FTreeResourceDef> Resources;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FTreeAbilityDef> Abilities;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FString> StartingAbilities;

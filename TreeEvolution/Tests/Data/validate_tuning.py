@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HEADER = ROOT / "Source/TreeEvolution/Data/TreeTuningTypes.h"
 TYPES = ROOT / "Source/TreeEvolution/Data/TreeTypes.h"
 JSON_PATH = ROOT / "Content/Data/TreeTuning.json"
-SCALAR_SECTIONS = ["Camera", "Input", "Time", "Interaction", "Creatures", "World", "Atmosphere"]
+SCALAR_SECTIONS = ["Camera", "Input", "Time", "Interaction", "Creatures", "World", "Atmosphere", "DayNight", "Evolution"]
 
 
 def parse_structs(text):

@@ -8,15 +8,21 @@ import type { TreeContext } from './game/actionEvaluator';
 import { CameraRig } from './game/cameraRig';
 import { GameClock } from './game/clock';
 import { InteractionController } from './game/interaction';
+import { formatPoints } from './game/creatureStats';
+import { DayNightClock } from './game/dayNight';
+import { Evolution } from './game/evolution';
 import { TreeProgress } from './game/progress';
 import { clearGame, loadGame, loadSettings, writeGame, writeSettings, type GameSave, type SettingsSave } from './game/save';
 import { pickAtScreen } from './game/selection';
 import { TouchInput } from './game/touchInput';
 import { TreeResources } from './game/treeResources';
 import { createAtmosphere } from './render/atmosphere';
+import { DayNightLighting } from './render/dayNightLighting';
+import { ClockPanel } from './ui/clockPanel';
 import { sharedUniforms } from './render/materials';
 import { GameRenderer } from './render/renderer';
 import { HudRoot } from './ui/hud';
+import { HudMetrics } from './core/hudLayout';
 import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
 import { SettingsPanel } from './ui/settingsPanel';
@@ -44,6 +50,10 @@ export class TreeGame {
   readonly interaction: InteractionController;
   readonly resources = new TreeResources();
   readonly progress = new TreeProgress();
+  readonly evolution = new Evolution();
+  readonly dayClock: DayNightClock;
+  private readonly lighting: DayNightLighting;
+  private readonly clockPanel: ClockPanel;
   private readonly gfx: GameRenderer;
   private readonly hud: HudRoot;
   private readonly resourcePanel: ResourcePanel;
@@ -71,6 +81,8 @@ export class TreeGame {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
     const atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance);
     atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
+    this.dayClock = new DayNightClock(t.DayNight);
+    this.lighting = new DayNightLighting(this.scene, atmosphere, t.Atmosphere, t.DayNight);
     this.gfx.onShadowsChanged = (enabled, size) => {
       atmosphere.setShadows(enabled, size);
       this.scene.traverse((o) => {
@@ -89,6 +101,8 @@ export class TreeGame {
       const c = data.resource(id).Color;
       if (delta > 0) sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
     });
+    const hl = t.Interaction.HighlightColor;
+    this.evolution.onGain(() => sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B)));
 
     this.rig = new CameraRig(this.camera, t.Camera, sapling.group.position.clone(), sapling.crownTop.clone());
     this.rig.setSensitivity(this.settings.sensitivity);
@@ -99,6 +113,7 @@ export class TreeGame {
     // ---- HUD
     this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings());
     this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
+    this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution);
     this.toast = new Toast(this.hud.element);
     this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
@@ -145,6 +160,7 @@ export class TreeGame {
     });
 
     this.loadSave();
+    this.lighting.apply(this.dayClock.daylight());
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
@@ -157,7 +173,7 @@ export class TreeGame {
   }
 
   treeContext(): TreeContext {
-    return { resources: this.resources, progress: this.progress, trunk: this.forest.sapling.trunk };
+    return { resources: this.resources, progress: this.progress, evolution: this.evolution, trunk: this.forest.sapling.trunk };
   }
 
   private tapAt(x: number, y: number): void {
@@ -200,6 +216,8 @@ export class TreeGame {
     this.camera.updateProjectionMatrix();
     this.hud.resize(w, h);
     this.hud.placeStatic(this.resourcePanel.element, this.toast);
+    const r = this.hud.layout.resourcePanel;
+    this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
   }
 
   // ---- Save
@@ -222,6 +240,8 @@ export class TreeGame {
       objects,
       creatures,
       camera: this.rig.state,
+      evolution: this.evolution.points,
+      daySeconds: this.dayClock.seconds,
     };
   }
 
@@ -243,8 +263,27 @@ export class TreeGame {
       if (c && prop instanceof Creature) prop.restoreCreature(c);
     });
     if (s.camera) this.rig.restore(s.camera);
+    if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
+    if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
     this.hud.viewButton.classList.toggle('on', this.rig.mode === 'canopy');
     this.resourcePanel.snap();
+  }
+
+  /** World time: moves the sun / moon and pays the daily Evolution points at each dawn. */
+  private advanceDay(worldDt: number): void {
+    const dawns = this.dayClock.advance(worldDt);
+    if (dawns > 0) {
+      const ev = this.data.tuning.Evolution;
+      const gained = dawns * ev.PointsPerDay;
+      this.evolution.add(gained, 'dawn');
+      this.toast.show(`Sunrise · Day ${this.dayClock.dayNumber} · Evolution +${formatPoints(gained)}`, ev.NoticeSeconds);
+    }
+    this.lighting.apply(this.dayClock.daylight());
+  }
+
+  /** Test hook: jump the in-game clock forward (world seconds), paying dawns like normal play. */
+  debugAdvanceDay(seconds: number): void {
+    this.advanceDay(seconds);
   }
 
   // ---- Loop
@@ -261,6 +300,7 @@ export class TreeGame {
     const c = this.clock;
 
     this.resources.tick(c.worldDt);
+    this.advanceDay(c.worldDt);
     this.interaction.update();
     this.rig.update(c.realDt);
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
@@ -270,6 +310,7 @@ export class TreeGame {
 
     // HUD (real time)
     this.resourcePanel.update(c.realDt);
+    this.clockPanel.update(c.realDt);
     this.toast.update(c.realDt);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;

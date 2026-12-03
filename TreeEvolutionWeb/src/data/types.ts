@@ -46,6 +46,18 @@ export interface AtmosphereTuning {
   FogDensity: number; FogHeightFalloff: number; FogColor: LinearColor; FogStartDistance: number;
   BloomIntensity: number; Saturation: number; VignetteIntensity: number; ShadowDistance: number;
 }
+export interface DayNightTuning {
+  DaySeconds: number; NightSeconds: number; StartSeconds: number; TwilightSeconds: number;
+  HorizonElevation: number; NoonElevation: number; RiseYaw: number; SetYaw: number;
+  MoonIntensityLux: number; MoonColor: LinearColor; NightSkyLightFraction: number;
+  NightFogColor: LinearColor; NightSkyTopColor: LinearColor; NightSkyHorizonColor: LinearColor; NightSkyLightColor: LinearColor;
+}
+export interface EvolutionTuning { PointsPerDay: number; NoticeSeconds: number }
+export interface CreatureLevelDef {
+  MinLevel: number; MaxLevel: number; HealthBase: number; HealthPerLevel: number;
+  DefenseBase: number; DefensePerLevel: number; MaxDefense: number; SpeedBase: number; SpeedPerLevel: number;
+  KillPointsPerLevel: number; RemainsPointsPerLevel: number;
+}
 export interface ResourceDef { Resource: ResourceId; DisplayName: string; Description: string; Color: LinearColor; Capacity: number; Start: number; RegenPerSecond: number }
 export interface ResourceAmount { Resource: ResourceId; Amount: number }
 export interface ResourceHold { Resource: ResourceId; Capacity: number; StartFraction?: number; RegenPerSecond?: number }
@@ -58,9 +70,10 @@ export interface ActionDef {
 export interface ObjectDef {
   Id: string; DisplayName: string; Category: string; CategoryIcon: IconName; Description: string; InspectText: string;
   Actions: string[]; Holds?: ResourceHold[]; RespawnSeconds?: number; MaxHealth?: number; RemainsId?: string;
+  Level?: CreatureLevelDef; RemainsTimeoutSeconds?: number;
 }
 export interface Tuning {
   Camera: CameraTuning; Input: InputTuning; Time: TimeTuning; Interaction: InteractionTuning; Creatures: CreatureTuning;
-  World: WorldTuning; Atmosphere: AtmosphereTuning; Resources: ResourceDef[]; Abilities: AbilityDef[];
+  World: WorldTuning; Atmosphere: AtmosphereTuning; DayNight: DayNightTuning; Evolution: EvolutionTuning; Resources: ResourceDef[]; Abilities: AbilityDef[];
   StartingAbilities: string[]; Actions: ActionDef[]; Objects: ObjectDef[];
 }

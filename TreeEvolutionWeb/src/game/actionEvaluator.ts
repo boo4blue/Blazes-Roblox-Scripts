@@ -7,10 +7,12 @@ import { UE_TO_M } from '../wasm/coreBridge';
 import type { Interactable } from './interactable';
 import type { TreeProgress } from './progress';
 import type { TreeResources } from './treeResources';
+import type { Evolution } from './evolution';
 
 export interface TreeContext {
   resources: TreeResources;
   progress: TreeProgress;
+  evolution: Evolution;
   trunk: [number, number, number];
 }
 

@@ -41,7 +41,11 @@ export class DataStore {
     for (const o of this.tuning.Objects) {
       for (const a of o.Actions) if (!this.actions.has(a)) errors.push(`Object ${o.Id}: unknown action ${a}`);
       if (o.RemainsId && !this.objects.has(o.RemainsId)) errors.push(`Object ${o.Id}: unknown RemainsId ${o.RemainsId}`);
+      if (o.Level && o.Level.MaxLevel > 0 && (o.Level.MinLevel < 1 || o.Level.MinLevel > o.Level.MaxLevel)) errors.push(`Object ${o.Id}: bad level range`);
     }
+    const dn = this.tuning.DayNight;
+    if (!dn || dn.DaySeconds <= 0 || dn.NightSeconds <= 0) errors.push('DayNight: DaySeconds and NightSeconds must be > 0');
+    if (!this.tuning.Evolution) errors.push('Evolution: section missing');
     for (const a of this.tuning.StartingAbilities) if (!this.abilities.has(a)) errors.push(`StartingAbilities: unknown ${a}`);
     return errors;
   }

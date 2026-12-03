@@ -5,6 +5,7 @@ import type { DataStore } from '../data/dataStore';
 import { evaluateActions, type ActionView, type TreeContext } from '../game/actionEvaluator';
 import type { Interactable } from '../game/interactable';
 import { UE_TO_M } from '../wasm/coreBridge';
+import { formatPoints, killPoints, remainsPoints } from '../game/creatureStats';
 import { el, onTap, setText } from './dom';
 import { createIcon, setIcon } from './icons';
 
@@ -31,13 +32,21 @@ export function buildBodyText(data: DataStore, target: Interactable, tree: TreeC
       const holds = (def.Holds ?? [])
         .map((h) => `${data.resource(h.Resource).DisplayName} ${Math.floor(target.amount(h.Resource))}/${Math.round(target.capacity(h.Resource))}`)
         .join(', ');
-      body += `\nHolds: ${holds || 'nothing you can use'}`;
-      if (target.maxHealth() > 0) body += `  |  Health ${Math.ceil(target.getHealth())}/${Math.round(target.maxHealth())}`;
+      const st = target.stats();
+      if (!st) body += `\nHolds: ${holds || 'nothing you can use'}`;
+      const levelDef = target.levelDef();
+      if (st && levelDef) {
+        body += `\nHealth ${target.getHealth().toFixed(1)}/${st.maxHealth.toFixed(1)}  |  Defense ${Math.round(st.defense * 100)}%  |  Speed x${st.speed.toFixed(2)}`;
+        body += `\nWorth ${formatPoints(killPoints(levelDef, st.level))} Evolution, +${formatPoints(remainsPoints(levelDef, st.level, 1))} from its remains`;
+      } else if (target.maxHealth() > 0) body += `  |  Health ${Math.ceil(target.getHealth())}/${Math.round(target.maxHealth())}`;
+      else if (levelDef) body += `\nAbsorbing it all gives up to ${formatPoints(remainsPoints(levelDef, target.getLevel(), 1))} Evolution`;
     } else body += '\nHolds: unknown - Analyze to reveal';
   }
   const beyond = target.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) - data.tuning.Interaction.RootReach * UE_TO_M;
   if (beyond > 0) body += `\n${beyond.toFixed(1)} m beyond root reach`;
   if (target.isProtected()) body += '\nSheltered by your leaves';
+  const expires = target.expiresIn();
+  if (expires >= 0) body += `\nReturns to the soil in ${Math.floor(expires / 60)}:${String(Math.floor(expires % 60)).padStart(2, '0')}`;
   return body;
 }
 
@@ -100,7 +109,7 @@ export class InteractionPanel {
     const def = target.definition;
     if (!def) return;
     setIcon(this.categoryIcon, def.CategoryIcon);
-    setText(this.name, def.DisplayName);
+    setText(this.name, target.getLevel() > 0 ? `${def.DisplayName} · Lv ${target.getLevel()}` : def.DisplayName);
     setText(this.category, def.Category.toUpperCase());
     setText(this.body, buildBodyText(this.data, target, tree, details));
     const views = evaluateActions(this.data, target, tree);

@@ -53,6 +53,10 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 Run / test instructions: `TreeEvolution/README.md`. **Not yet compiled in Unreal** (no engine in the
 build container); the engine-independent core is compiled and unit-tested natively, and also runs in
 the browser build (`TreeEvolutionWeb`, below). `Effect: None` actions return before charging (fixed in both).
+Evolution / day-night / monster levels (web Step 1.1) added **data only** here: `FTreeDayNightTuning`,
+`FTreeEvolutionTuning`, `FTreeCreatureLevelDef` (`FTreeObjectDef.Level`), `FTreeObjectDef.RemainsTimeoutSeconds`
+in `TreeTuningTypes.h`; `validate_tuning.py` knows the new sections. No UE gameplay uses them yet
+(hare / moth keep `MaxHealth 2` as the UE fallback; the web build uses the level stats instead).
 
 ### Architecture (one system per file, all under `TreeEvolution/Source/TreeEvolution/`)
 | Folder | Contents |
@@ -101,15 +105,31 @@ cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
 | `core/` | TS ports of the tested C++ logic: gesture classifier, look math, time-scale stack, resource ledger, action rules, HUD layout. |
 | `data/` | `tuning.json` (byte-identical copy of `TreeEvolution/Content/Data/TreeTuning.json`, enforced by a test), types, `DataStore`. |
 | `config/webTuning.ts` | Browser-only numbers: quality presets + auto step-down, render look-dev values, save interval, UI timings. |
-| `render/` | Renderer (quality, auto step-down), materials (highlight / depletion / wind injected into three's shaders), mesh adapter, atmosphere (sun, fog, sky dome). |
-| `game/` | Clock (real vs world time), camera rig, touch input, selection (ray/sphere + sweep), interaction flow, interactable state, tree resources, progress, action evaluator/executor, save. |
+| `render/` | Renderer (quality, auto step-down), materials (highlight / depletion / wind injected into three's shaders), mesh adapter, atmosphere (sun, fog, sky dome), `dayNightLighting.ts` (sun/moon arc, sky light, fog + sky colours from the day clock). |
+| `game/` | Clock (real vs world time), camera rig, touch input, selection (ray/sphere + sweep), interaction flow, interactable state, tree resources, progress, action evaluator/executor, save. `dayNight.ts` (in-game day clock), `evolution.ts` (Evolution points ledger), `creatureStats.ts` (level roll, stats, rewards). |
 | `world/` | Forest director, interactable prop, creature (hare/moth), sapling, wisps, mote field (GPU points), highlight driver, seeded RNG. |
-| `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
+| `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, `clockPanel.ts` (day clock + Evolution under the resources), icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
 | `app.ts` / `main.ts` | Wiring + frame loop / boot. |
 
-Tests: `npm test` (38 vitest: core ports, WASM geometry, data parity, actions) and `npm run shots`
-(headless Galaxy Note 10 landscape run with real touch input: eye view, popup, action, canopy,
-settings, save + reload, portrait overlay; fails on any console error or warning).
+Tests: `npm test` (48 vitest: core ports, WASM geometry, data parity, actions, levels / rewards /
+remains / respawn, day clock) and `npm run shots` (headless Galaxy Note 10 landscape run with real
+touch input: eye view, popup, action, hare kill + absorb Evolution check, night, dawn payout, canopy,
+settings, save + reload incl. Evolution, portrait overlay; fails on any console error or warning).
+
+### Step 1.1 — Evolution points, day / night, monster levels (web gameplay)
+- **Day / night**: 10 min day + 10 min night of in-game time (`DayNight` in tuning). Runs on world
+  time, only while the game is open. New game starts 45 s after dawn of Day 1. Each dawn pays
+  `Evolution.PointsPerDay` (0.1); the first after one full day. HUD: "Day N · Day/Night m:ss left" + "Evolution x.xx".
+- **Monster levels**: each spawn rolls a level in the creature's `Level` range (hare 1–5, glowmoth 3–8).
+  Stats = Base + PerLevel × (Level − 1): health (hits needed), defense (fraction of damage ignored,
+  capped), speed (hop time / orbit speed). Popup title "Hare · Lv 4"; Analyze shows the numbers.
+- **Rewards**: kill = `KillPointsPerLevel` × Lv (0.05); absorbing the remains pays up to
+  `RemainsPointsPerLevel` × Lv more (0.05), in proportion to the share absorbed.
+- **Remains / respawn**: glowmoths can now be attacked (`remains_glowmoth`). Remains vanish when fully
+  absorbed or after `RemainsTimeoutSeconds` (300); the creature then respawns at home after its
+  `RespawnSeconds` (180) with a newly rolled level.
+- Saved: Evolution points, day clock seconds, per-object level and remains timer.
+- Not built yet (user's reference: tree status sheet + abilities with levels): spending Evolution points.
 
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
@@ -124,3 +144,8 @@ settings, save + reload, portrait overlay; fails on any console error or warning
 - The quality step-down runs before the frame is drawn (it resizes and clears the canvas).
 - "Reset save" needs two taps within 3 s; it keeps settings.
 - A harvest into a nearly full resource wastes the remainder (same as the Unreal executor).
+- Level data lives on the creature's *original* definition; remains keep the level (for rewards) but
+  have no stats. `Interactable.originalId` is what a creature respawns as.
+- Sun and moon share one directional light; its intensity is 0 at dawn and dusk so the swap never pops.
+- The e2e `debugAdvanceDay` jumps only the day clock (not world time), so remains don't time out in that test.
+- Evolution is earn-and-show only for now (user's choice); nothing spends it.

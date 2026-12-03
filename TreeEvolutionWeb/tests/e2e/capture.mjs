@@ -94,6 +94,52 @@ try {
   const after = await page.evaluate(() => [...document.querySelectorAll('.res-value')].map((e) => e.textContent).join('|'));
   console.log(`action "${label}": ${before} -> ${after}`);
 
+  // Monster levels + Evolution: bring one hare into root reach, attack it until it dies, absorb it.
+  await page.evaluate(() => window.__tree.interaction.deselect());
+  const kill = await page.evaluate(() => {
+    const g = window.__tree;
+    const i = g.forest.interactables.findIndex((it) => it.id === 'animal_hare');
+    const it = g.forest.interactables[i];
+    const prop = g.forest.props[i];
+    const trunk = g.forest.sapling.trunk;
+    prop.root.position.set(trunk[0] + 2.5, prop.root.position.y, trunk[2] + 1.5);
+    prop.root.updateMatrixWorld(true);
+    g.resources.ledger.setValue('NatureEnergy', g.resources.capacity('NatureEnergy'));
+    g.interaction.select(it);
+    const level = it.getLevel();
+    const before = g.evolution.points;
+    let hits = 0;
+    while (it.id === 'animal_hare' && hits < 20) {
+      g.interaction.execute('attack');
+      hits++;
+    }
+    const afterKill = g.evolution.points;
+    g.interaction.execute('absorb_nutrients');
+    return { level, hits, killGain: afterKill - before, absorbGain: g.evolution.points - afterKill, id: it.id };
+  });
+  console.log(`hare Lv ${kill.level}: ${kill.hits} hits, kill +${kill.killGain.toFixed(3)}, absorb +${kill.absorbGain.toFixed(3)} (${kill.id})`);
+  if (kill.id !== 'remains_hare') problems.push('hare did not die');
+  if (Math.abs(kill.killGain - 0.05 * kill.level) > 1e-6) problems.push(`kill paid ${kill.killGain}, expected ${0.05 * kill.level}`);
+  if (!(kill.absorbGain > 0)) problems.push('absorbing remains paid no Evolution');
+  await wait(1200);
+  await shot('3b-killed-hare');
+  await page.evaluate(() => window.__tree.interaction.deselect());
+
+  // Night, then the next dawn pays the daily Evolution point.
+  await page.evaluate(() => window.__tree.debugAdvanceDay(900 - window.__tree.dayClock.seconds));
+  await wait(1500);
+  await shot('3c-night');
+  const clockText = await page.locator('#clock').innerText();
+  if (!/Day 1 · Night 5:00 left|Day 1 · Night 4:5\d left/.test(clockText)) problems.push(`unexpected clock text: ${clockText}`);
+  const beforeDawn = await page.evaluate(() => window.__tree.evolution.points);
+  await page.evaluate(() => window.__tree.debugAdvanceDay(1230 - window.__tree.dayClock.seconds));
+  await wait(800);
+  await shot('3d-dawn');
+  const dawnGain = (await page.evaluate(() => window.__tree.evolution.points)) - beforeDawn;
+  if (Math.abs(dawnGain - 0.1) > 1e-6) problems.push(`dawn paid ${dawnGain}, expected 0.1`);
+  else console.log(`dawn paid +${dawnGain.toFixed(2)}; clock: ${(await page.locator('#clock').innerText()).replace(/\n/g, ' | ')}`);
+  await page.evaluate(() => window.__tree.debugAdvanceDay(1500 - window.__tree.dayClock.seconds)); // back to midday
+
   // Close the popup, switch to canopy view.
   await page.evaluate(() => window.__tree.interaction.deselect());
   const view = await page.locator('button[aria-label="Toggle canopy view"]').boundingBox();
@@ -110,6 +156,7 @@ try {
   await page.evaluate(() => window.__tree.saveNow());
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!saved || !saved.objects) problems.push('no save written');
+  else if (!(saved.evolution > 0) || !(saved.daySeconds > 1200)) problems.push(`evolution/day not saved: ${saved.evolution} ${saved.daySeconds}`);
   else console.log(`save: ${Object.keys(saved.objects).length} objects, resources ${JSON.stringify(saved.resources)}`);
 
   // Reload: progress comes back from the phone's storage.
@@ -117,6 +164,8 @@ try {
   await reloaded.goto(url);
   await reloaded.getByText('Tap to start').waitFor({ timeout: 60000 });
   const restored = await reloaded.evaluate(() => window.__tree.resources.get('Nutrients'));
+  const restoredEvo = await reloaded.evaluate(() => window.__tree.evolution.points);
+  if (Math.abs(restoredEvo - saved.evolution) > 1e-6) problems.push(`evolution not restored: ${restoredEvo} vs ${saved.evolution}`);
   if (Math.abs(restored - saved.resources.Nutrients) > 0.5) problems.push(`save not restored: Nutrients ${restored} vs ${saved.resources.Nutrients}`);
   else console.log(`reload restored Nutrients = ${restored.toFixed(1)}`);
   await reloaded.close();

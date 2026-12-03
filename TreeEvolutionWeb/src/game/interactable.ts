@@ -2,8 +2,9 @@
 // analyzed / protected / consumed state and respawn. Visual reactions subscribe to its events.
 import { ResourcePool, RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 import { HOLD_DEFAULT_START_FRACTION, type DataStore } from '../data/dataStore';
-import type { ObjectDef } from '../data/types';
+import type { CreatureLevelDef, ObjectDef } from '../data/types';
 import type { GameClock } from './clock';
+import { damageAfterDefense, hasLevels, rollLevel, statsFor, type CreatureStats } from './creatureStats';
 
 export interface InteractableEvents {
   consumed?: () => void;
@@ -25,6 +26,13 @@ export interface InteractableSave {
   analyzed: boolean;
   health: number;
   protectedFor: number; // world seconds
+  level?: number; // creatures with levels
+  expireIn?: number; // remains: world seconds until they disappear, -1 = never
+}
+
+export interface DamageResult {
+  dealt: number;
+  killed: boolean;
 }
 
 export class Interactable {
@@ -36,6 +44,9 @@ export class Interactable {
   private respawnAt = -1;
   private protectedUntil = -1;
   private health = 0;
+  private level = 0;
+  private expireAt = -1;
+  readonly originalId: string;
   selected = false;
   events: InteractableEvents = {};
 
@@ -50,10 +61,40 @@ export class Interactable {
     /** Live position of the object's origin (for reach checks). */
     readonly origin: () => [number, number, number],
     readonly footprintRadius: number,
+    /** Level rolls; [0, 1). */
+    private readonly rand: () => number = Math.random,
   ) {
     this.definitionId = definitionId;
+    this.originalId = definitionId;
     this.configurePool();
+    this.rollNewLevel();
     this.health = this.maxHealth();
+  }
+
+  private rollNewLevel(): void {
+    const def = this.levelDef();
+    this.level = def ? rollLevel(def, this.rand) : 0;
+  }
+
+  /** Level data of the creature this object is (also while it lies as remains). */
+  levelDef(): CreatureLevelDef | undefined {
+    const def = this.data.findObject(this.originalId)?.Level;
+    return hasLevels(def) ? def : undefined;
+  }
+
+  getLevel(): number {
+    return this.level;
+  }
+
+  /** True while this is a living creature with a level (not its remains). */
+  isCreatureForm(): boolean {
+    return this.definitionId === this.originalId && !!this.levelDef();
+  }
+
+  /** Stats of the living creature, or null for plants, rocks and remains. */
+  stats(): CreatureStats | null {
+    const def = this.levelDef();
+    return def && this.isCreatureForm() ? statsFor(def, this.level) : null;
   }
 
   get definition(): ObjectDef | undefined {
@@ -87,7 +128,8 @@ export class Interactable {
     return this.health;
   }
   maxHealth(): number {
-    return this.definition?.MaxHealth ?? 0;
+    const st = this.stats();
+    return st ? st.maxHealth : (this.definition?.MaxHealth ?? 0);
   }
   amount(id: ResourceId): number {
     return this.pool.getAmount(id);
@@ -125,11 +167,14 @@ export class Interactable {
     this.events.consumed?.();
   }
 
-  applyDamage(amount: number): void {
-    if (this.dead || amount <= 0) return;
-    this.health = Math.max(0, this.health - amount);
+  applyDamage(amount: number): DamageResult {
+    if (this.dead || amount <= 0 || this.health <= 0) return { dealt: 0, killed: false };
+    const dealt = Math.min(this.health, damageAfterDefense(amount, this.stats()?.defense ?? 0));
+    this.health = Math.max(0, this.health - dealt);
+    // Float dust (e.g. 4 - 0.68 * 6) must not leave a creature alive on 1e-15 health.
+    if (this.health < 1e-6) this.health = 0;
     this.events.damaged?.();
-    if (this.health > 0) return;
+    if (this.health > 0) return { dealt, killed: false };
     this.dead = true;
     const remains = this.definition?.RemainsId;
     this.events.died?.();
@@ -139,6 +184,7 @@ export class Interactable {
       this.changeDefinition(remains);
       this.health = 0;
     }
+    return { dealt, killed: true };
   }
 
   protect(seconds: number): void {
@@ -150,7 +196,34 @@ export class Interactable {
     this.definitionId = id;
     this.analyzed = false;
     this.configurePool();
+    const timeout = this.definition?.RemainsTimeoutSeconds ?? 0;
+    this.expireAt = timeout > 0 ? this.clock.worldTime + timeout : -1;
     this.events.definitionChanged?.();
+  }
+
+  /** Seconds until remains disappear (-1 = never). */
+  expiresIn(): number {
+    return this.expireAt > 0 ? Math.max(0, this.expireAt - this.clock.worldTime) : -1;
+  }
+
+  private isEmptyRemains(): boolean {
+    if (!(this.definition?.RemainsTimeoutSeconds ?? 0)) return false;
+    let capacity = 0;
+    let held = 0;
+    for (const id of RESOURCE_IDS) {
+      capacity += this.pool.getCapacity(id);
+      held += this.pool.getAmount(id);
+    }
+    return capacity > 0 && held <= 1e-6;
+  }
+
+  /** Remains fully absorbed or timed out: hide, then the creature respawns at home. */
+  private vanish(): void {
+    const respawn = this.data.findObject(this.originalId)?.RespawnSeconds ?? 0;
+    this.consumed = true;
+    this.expireAt = -1;
+    this.respawnAt = respawn > 0 ? this.clock.worldTime + respawn : -1;
+    this.events.consumed?.();
   }
 
   /** World time. Returns true when the object came back this frame. */
@@ -159,9 +232,21 @@ export class Interactable {
       if (this.respawnAt > 0 && this.clock.worldTime >= this.respawnAt) {
         this.consumed = false;
         this.respawnAt = -1;
+        if (this.definitionId !== this.originalId) {
+          // A new monster with a freshly rolled level.
+          this.changeDefinition(this.originalId);
+          this.dead = false;
+          this.analyzed = false;
+          this.rollNewLevel();
+          this.health = this.maxHealth();
+        }
         this.pool.refill();
         this.events.respawned?.();
       }
+      return;
+    }
+    if (this.isEmptyRemains() || (this.expireAt > 0 && this.clock.worldTime >= this.expireAt)) {
+      this.vanish();
       return;
     }
     this.pool.tick(worldDt);
@@ -179,6 +264,8 @@ export class Interactable {
       analyzed: this.analyzed,
       health: this.health,
       protectedFor: Math.max(0, this.protectedUntil - this.clock.worldTime),
+      level: this.level,
+      expireIn: this.expiresIn(),
     };
   }
 
@@ -193,8 +280,10 @@ export class Interactable {
       const v = s.amounts[id];
       if (typeof v === 'number') this.pool.setAmount(id, v);
     }
+    if (this.levelDef() && typeof s.level === 'number' && s.level >= 1) this.level = Math.round(s.level);
+    if (typeof s.expireIn === 'number') this.expireAt = s.expireIn >= 0 ? this.clock.worldTime + s.expireIn : -1;
     this.analyzed = !!s.analyzed;
-    this.health = typeof s.health === 'number' ? s.health : this.health;
+    this.health = typeof s.health === 'number' ? Math.min(s.health, this.maxHealth() || s.health) : this.maxHealth();
     this.dead = !!s.dead;
     if (s.protectedFor > 0) this.protect(s.protectedFor);
     if (s.consumed) {

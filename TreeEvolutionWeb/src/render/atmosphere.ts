@@ -3,8 +3,16 @@ import * as THREE from 'three';
 import { Render } from '../config/webTuning';
 import type { AtmosphereTuning } from '../data/types';
 
+export interface SkyUniforms {
+  top: { value: THREE.Color };
+  horizon: { value: THREE.Color };
+  fogColor: { value: THREE.Color };
+}
+
 export interface Atmosphere {
   sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  sky: SkyUniforms;
   setShadows(enabled: boolean, mapSize: number): void;
   setDrawDistance(metres: number): void;
 }
@@ -37,6 +45,11 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
   const fogColor = new THREE.Color(a.FogColor.R, a.FogColor.G, a.FogColor.B);
   scene.fog = new THREE.Fog(fogColor, a.FogStartDistance / 100, drawDistance);
 
+  const skyUniforms: SkyUniforms = {
+    top: { value: new THREE.Color(Render.skyTopColor) },
+    horizon: { value: new THREE.Color(Render.skyHorizonColor) },
+    fogColor: { value: fogColor },
+  };
   // Gradient sky dome: horizon blends into the fog colour so the forest wall fades out cleanly.
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 12),
@@ -44,11 +57,7 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: {
-        top: { value: new THREE.Color(Render.skyTopColor) },
-        horizon: { value: new THREE.Color(Render.skyHorizonColor) },
-        fogColor: { value: fogColor },
-      },
+      uniforms: skyUniforms as unknown as Record<string, THREE.IUniform>,
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
       fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 fogColor; varying vec3 vDir;
         void main(){ float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.6)); c = mix(fogColor, c, smoothstep(-0.02, 0.18, vDir.y));
@@ -63,6 +72,8 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
 
   return {
     sun,
+    hemi,
+    sky: skyUniforms,
     setShadows(enabled, mapSize) {
       sun.castShadow = enabled;
       if (sun.shadow.mapSize.x !== mapSize) {

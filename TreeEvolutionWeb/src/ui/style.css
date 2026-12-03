@@ -54,6 +54,16 @@ html, body {
 .res-delta { position: absolute; left: calc(100% + 30px); top: 50%; transform: translateY(-50%); font-size: 27px; font-weight: 700;
   opacity: 0; font-variant-numeric: tabular-nums; text-shadow: var(--shadow); white-space: nowrap; }
 
+/* Day clock + Evolution */
+#clock { padding: 14px 18px; }
+.clk-line { display: flex; align-items: center; gap: 12px; height: 44px; }
+.clk-phase { width: 22px; height: 22px; border-radius: 50%; flex: none; background: #ffd66b; box-shadow: 0 0 10px #ffd66b; }
+.clk-phase.night { background: #cfdcff; box-shadow: 0 0 10px #8fa8ff; }
+.clk-text { font-size: 24px; font-weight: 700; color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clk-label { flex: 1; font-size: 24px; font-weight: 700; color: var(--text-dim); padding-left: 34px; }
+.clk-points { font-size: 32px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
+#clock .res-delta { top: 72%; }
+
 /* Toast */
 #toast { position: absolute; padding: 14px 32px; font-size: 32px; font-weight: 700; text-align: center;
   text-shadow: var(--shadow); opacity: 0; transform: translateX(-50%); white-space: nowrap;
@@ -67,7 +77,7 @@ html, body {
 .p-titles { flex: 1; min-width: 0; }
 .p-name { font-size: 40px; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-category { font-size: 24px; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
-.p-body { height: 104px; margin: 14px 0; overflow: hidden; font-size: 29px; line-height: 1.2; color: var(--text-dim); white-space: pre-line; }
+.p-body { min-height: 104px; max-height: 174px; margin: 14px 0; overflow: hidden; font-size: 29px; line-height: 1.2; color: var(--text-dim); white-space: pre-line; }
 .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .action { height: 132px; border-radius: 16px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline);
   display: flex; align-items: center; padding: 10px 18px; text-align: left; color: var(--text); font: inherit; cursor: pointer;
