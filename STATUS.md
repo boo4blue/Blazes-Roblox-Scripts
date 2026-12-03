@@ -378,3 +378,9 @@ so the **last definition wins**. Search for the function name and check for late
 - Case File: new tabs DRUGS (PARTY, HARD STUFF) and RACKETS (ARMORY — requires Iron Ike's `hardware`; DARKNET; FENCE). Each row tier1 → tier2 → [tier3].
 - New suppliers (appear when their tier-1 node is bought): Doc Rave 🧪 (`doc`, party1), El Primo 🐍 (`primo`, hard1), Ghost_404 👾 (`g404`, dark1). Fence items go to Sal, smuggled goods to the Seamstress, weapons to Ike.
 - Wrappers (all in that block): `ecPools`, `cfBuy` (restock on new unlock), `finishSale` (heat), `spawn` (whales), `cfRender` (scrolls active tab into view — the tab strip scrolls horizontally on phones).
+
+## Upgrades only at night + tutorial/menu overlap fixes
+- INTENTIONAL: upgrades/unlocks can only be bought on the end-of-night card. `cfNight()` (= `#dayrec.show`) gates `cfOpen`, `cfBuy` and `buyUp`. The Case File button was removed from the counter tools, and the old UPGRADES list was removed from ☰ → Progress & settings (all 5 old upgrades already live in the Case File). Tutorial step 15 text no longer mentions the Case File in the tools.
+- Tutorial card placement (`tutPlace` in the tutorial block): every 150 ms it slides the card vertically to the height that covers the least UI. Weights: spotlit element 40, world arrow 25, replies/speech/deal card/counter tools 6, buttons 3, rows/panels 1; slight bias to the top. Elements larger than half the screen are ignored.
+- MENU CLEANUP block (last script): while `view==='mg'`, the first-person prompt and the `#uc` USE caption are cleared so they don't sit over menus.
+- Removed stale startup messages "Welcome to The Alley" / "Swipe up on the Alley to enter your stall".

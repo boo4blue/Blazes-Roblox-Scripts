@@ -275,7 +275,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const tm=now/
  requestAnimationFrame(loop)}
 function setPrompt(h){if(h!==lastP){lastP=h;$('#prompt').innerHTML=h}}
 document.querySelector('nav button[data-v=iso]').classList.add('on');updHUD();
-toast('Welcome to The Alley');requestAnimationFrame(loop);
+requestAnimationFrame(loop);
 </script>
 <style>
 html{font-size:16px}*{-webkit-tap-highlight-color:transparent}
@@ -333,7 +333,7 @@ function place(i,id){const s=S.shelf[i];if(s.id!==id){if(!S.inv[id])return;setSl
 function tapShelf(i){if(sel)place(i,sel);else if(S.shelf[i].id)note('Drag a product here to restock')}
 function setPrice(i,v){const s=S.shelf[i];s.price=+v;const e=document.getElementById('pl'+i);if(e)e.textContent=plabel(i)}
 function plabel(i){const s=S.shelf[i],r=s.price/mkt(s.id);return '$'+s.price+' · '+(r<.9?'Bargain':r<1.15?'Fair':'Greedy')+' · margin $'+(s.price-item(s.id).c)}
-function buyUp(id){const u=UPS.find(x=>x.id===id);if(S.ups[id])return;if(S.money<u.c)return note('Not enough cash','r');S.money-=u.c;S.exp+=u.c;S.dExp+=u.c;S.ups[id]=1;note(u.ic+' '+u.n+' installed','g');log('Upgrade: '+u.n);refresh()}
+function buyUp(id){if(!document.querySelector('#dayrec.show'))return;const u=UPS.find(x=>x.id===id);if(S.ups[id])return;if(S.money<u.c)return note('Not enough cash','r');S.money-=u.c;S.exp+=u.c;S.dExp+=u.c;S.ups[id]=1;note(u.ic+' '+u.n+' installed','g');log('Upgrade: '+u.n);refresh()}
 function closeDay(){S.open=false;if(OFF)closeOffer();custs.forEach(c=>{if(c.st!=='out'){c.st='out';outTo(c)}});const rent=25;S.money-=rent;S.exp+=rent;S.dExp+=rent;S.hist.push({d:S.day,rev:S.dRev,exp:S.dExp,sold:S.dServed,lost:S.dLost});if(S.hist.length>7)S.hist.shift();log('Day '+S.day+': revenue $'+S.dRev+', costs $'+S.dExp+' (incl. rent $25), served '+S.dServed+', lost '+S.dLost);S.day++;S.dRev=S.dExp=S.dServed=S.dLost=0;S.mult=rollMult();drift();restock();S.t=0;note('Day closed · rent $25','r')}
 function resetSave(){if(!rc){rc=1;refresh();return}rc=0;S=fresh();mig();shownM=S.money;custs.length=0;closeOffer();refresh();note('New game')}
 /* customers */
@@ -390,7 +390,7 @@ function tBooks(){const pr=S.dRev-S.dExp,mx=Math.max(50,...S.hist.map(x=>Math.ma
  h+='<h3>LAST DAYS</h3><div class="bars">'+(S.hist.length?S.hist.map(x=>'<div class="bc"><div class="b1" style="height:'+x.rev/mx*100+'%"></div><div class="b2" style="height:'+x.exp/mx*100+'%"></div><small>D'+x.d+'</small></div>').join(''):'<div class="dim">Close a day to see history.</div>')+'</div><div class="dim" style="margin-top:18px">green revenue · red expenses</div>';
  h+='<h3>REGULARS</h3>'+(S.regs.length?S.regs.map(r=>'<div class="row"><div class="ci">'+ICON[r.fav]+'</div><div class="n"><b>'+r.n+'</b><div class="dim">'+r.vis+' visits · $'+r.spent+' spent</div></div><span class="r">'+'♥'.repeat(Math.min(5,Math.ceil(r.vis/2)))+'</span></div>').join(''):'<div class="dim">No regulars yet. Fair prices make friends.</div>');
  h+='<h3>LEDGER</h3>'+S.log.slice(0,8).map(l=>'<div class="dim" style="padding:4px 0;border-bottom:1px solid #222">'+l+'</div>').join('')+'<div style="margin-top:14px"><button onclick="resetSave()">'+(rc?'Tap again to erase save':'New game')+'</button></div>';return h}
-function tGrow(){let h='<h3>UPGRADES</h3>'+UPS.map(u=>'<div class="row"><div class="ci">'+u.ic+'</div><div class="n"><b>'+u.n+'</b><div class="dim">'+u.d+'</div></div>'+(S.ups[u.id]?'<span class="g">Owned</span>':'<button onclick="buyUp(\''+u.id+'\')">$'+u.c+'</button>')+'</div>').join('')+'<h3>MILESTONES</h3>'+MS.map(m=>'<div class="row'+(S.ms[m.id]?'':' off')+'"><div class="ci">'+(S.ms[m.id]?'🏆':'🔒')+'</div><div class="n"><b>'+m.n+'</b><div class="dim">'+m.d+'</div></div><span class="g">+$'+m.r+'</span></div>').join('');return h}
+function tGrow(){let h='<h3>MILESTONES</h3>'+MS.map(m=>'<div class="row'+(S.ms[m.id]?'':' off')+'"><div class="ci">'+(S.ms[m.id]?'🏆':'🔒')+'</div><div class="n"><b>'+m.n+'</b><div class="dim">'+m.d+'</div></div><span class="g">+$'+m.r+'</span></div>').join('');return h}
 function render2D(){if(view!=='mg')return;const el=$('#mgi'),sc=el.scrollTop;el.innerHTML='<div class="tabs">'+TABS.map(t=>'<button class="'+(mtab===t[0]?'on':'')+'" onclick="setTab(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div><div class="fade">'+(mtab==='sup'?tSup():mtab==='shop'?tShop():mtab==='led'?tBooks():tGrow())+'</div>';el.scrollTop=sc}
 /* drag & drop + swipes */
 let drag=null;
@@ -402,7 +402,7 @@ addEventListener('pointerup',e=>endDrag(e,1));addEventListener('pointercancel',e
 let tx0=null;const mgi=$('#mgi');mgi.addEventListener('touchstart',e=>{tx0=e.target.closest('.card,input')?null:[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
 mgi.addEventListener('touchend',e=>{if(!tx0)return;const t=e.changedTouches[0],dx=t.clientX-tx0[0],dy=t.clientY-tx0[1];tx0=null;if(Math.abs(dx)>80&&Math.abs(dy)<50){const i=TABS.findIndex(x=>x[0]===mtab)+(dx<0?1:-1);if(TABS[i])setTab(TABS[i][0])}},{passive:true});
 let sw0=null;cv.addEventListener('pointerdown',e=>sw0=[e.clientX,e.clientY]);cv.addEventListener('pointerup',e=>{if(!sw0)return;const dx=e.clientX-sw0[0],dy=e.clientY-sw0[1];sw0=null;if(view==='iso'&&dy<-90&&Math.abs(dx)<70)go('fp');else if(view==='fp'&&dy>110&&Math.abs(dx)<70)go('iso')});
-updHUD();note('Swipe up on the Alley to enter your stall');
+updHUD();
 </script>
 <style>
 .ic{display:block;width:100%;height:100%}.ci{width:42px;height:42px;flex:none}.card .ci{width:48px;height:48px;margin:0 auto 2px}.oh svg,.note svg{width:22px;height:22px;vertical-align:-5px}.ghost{width:64px;height:64px}
@@ -3652,7 +3652,8 @@ const _ec_out=crOutT;crOutT=function(){const t=_ec_out();if(t||S.hold)return t;
  const n=ONP.find(ecLiftable);if(n)return {k:'lift',lbl:'LIFT',t:'Pick their pocket (⚡'+eCost('lift')+')',fn:()=>ecLiftStart(n)};return null};
 /* ---------- Case File (end of night unlock tree) ---------- */
 let CFT=0,CFS=null;
-function cfOpen(){CFS=null;$('#cfile').classList.add('show');cfRender()}
+const cfNight=()=>!!document.querySelector('#dayrec.show');
+function cfOpen(){if(!cfNight()){note('📁 The Case File opens at the end of the night','r');return}CFS=null;$('#cfile').classList.add('show');cfRender()}
 function cfClose(){$('#cfile').classList.remove('show')}
 function cfState(n){if(hasU(n.id))return 'own';if(n.req&&!hasU(n.req))return 'lock';return 'buy'}
 function cfRender(){$('#cft').textContent='CASE FILE · N'+S.day;$('#cfs').textContent='Last night +$'+(S.lastRev||0)+' · spend it before Vex does';
@@ -3668,10 +3669,10 @@ function cfRender(){$('#cft').textContent='CASE FILE · N'+S.day;$('#cfs').textC
   (nodes[2]||[]).forEach((n,k,arr)=>{const mw=66,mph=Math.min(32,ph*.7),c=card(n,W-mw-14,y0+20+(arr.length>1?k*(rh/2-8):12),mw,mph,rot(2+k));line(b,c,b.own)})});
  const n=CFS&&CFN[CFS],det=$('#cfdet');if(!n){det.innerHTML='<b>Tap a photo</b><br>Owned ✓ · price tag = buy · 🔒 = buy the one before it first.';return}
  const st=cfState(n);det.innerHTML='<b>'+(st==='lock'?'??? — locked':n.ic+' '+n.n)+'</b><br>'+(st==='lock'?'Unlock '+CFN[n.req].n+' first.':n.d)+(st==='buy'?'<button class="buy" '+(S.money<n.c?'disabled':'')+' onclick="cfBuy(\''+n.id+'\')">BUY $'+n.c+'</button>':st==='own'?'<button class="buy" disabled>OWNED</button>':'')}
-function cfBuy(id){const n=CFN[id];if(!n||cfState(n)!=='buy'||S.money<n.c)return;S.money-=n.c;S.dExp=(S.dExp||0)+n.c;S.unl[id]=1;if(n.ups)S.ups[id]=true;log('Unlocked: '+n.n+' ($'+n.c+')');note('📁 '+n.n+' unlocked','g');ecPools();if(id==='hardware'||id==='heavy'||id==='pharma'||id==='paper'||id==='crypto')restock();updHUD();save();cfRender()}
+function cfBuy(id){const n=CFN[id];if(!cfNight())return;if(!n||cfState(n)!=='buy'||S.money<n.c)return;S.money-=n.c;S.dExp=(S.dExp||0)+n.c;S.unl[id]=1;if(n.ups)S.ups[id]=true;log('Unlocked: '+n.n+' ($'+n.c+')');note('📁 '+n.n+' unlocked','g');ecPools();if(id==='hardware'||id==='heavy'||id==='pharma'||id==='paper'||id==='crypto')restock();updHUD();save();cfRender()}
 /* Case File button on the night card + in the counter tools */
 setInterval(()=>{const d=document.querySelector('#dayrec.show');if(d&&!d.querySelector('.cfbtn')){const b=document.createElement('button');b.className='cfbtn';b.textContent='📁 Case File — unlocks';b.onclick=cfOpen;const box=d.querySelector('.dr,.box,div')||d;box.appendChild(b)}},300);
-const _ec_tools=crToolsUI;crToolsUI=function(){_ec_tools();const d=CE.querySelector('.c4tools');if(d&&!d.querySelector('.cfb')){const b=document.createElement('button');b.className='cfb';b.innerHTML='📁 CASE FILE<small>unlocks</small>';b.onclick=cfOpen;d.appendChild(b)}};
+/* (no Case File button in the counter tools: unlocks are bought only on the end-of-night card) */
 </script>
 <style>
 body.cine>*:not(#cv):not(#title):not(#cine):not(#comic):not(#tiset):not(#ticonf){visibility:hidden!important}
@@ -3856,7 +3857,7 @@ const _ti_held=crHeld;crHeld=function(tm){if(TT.mode)return;return _ti_held(tm)}
 if(!navigator.webdriver)tiOpen();/* automated tests (webdriver) start straight in the game; they open the title themselves */
 </script>
 <style>
-#tut{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:96;display:none;pointer-events:none}#tut.show{display:block}
+#tut{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:96;display:none;pointer-events:none}#tut{transition:top .25s ease-out}#tut.show{display:block}
 #tut .card{pointer-events:auto;max-width:440px;margin:0 auto;background:#0f1412f2;border:1px solid #3f6a4a;border-radius:14px;box-shadow:0 6px 20px #000c;padding:9px 11px 9px;color:#e8f0e4;font:14.5px/1.35 Georgia,serif;animation:tutIn .35s ease-out}
 @keyframes tutIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
 #tut .hd{display:flex;align-items:center;gap:7px;font:bold 11px ui-monospace,Menlo,monospace;color:#8fd0a0;letter-spacing:1px}#tut .hd i{font-style:normal;margin-left:auto;color:#6a8a72}
@@ -3895,7 +3896,7 @@ const TSTEPS=[
  {t:'Money in. <b>Tap a customer</b> any time to see their file — name, mood, what they like, if they\'ve been back.',spot:()=>$q('.c4cust'),next:1},
  {t:'<b>Prices</b> live here. Too greedy, they walk. Too cheap, you starve. Market price is your guide.',spot:()=>$qt('#ctr button','Prices')||$qt('button','Prices'),next:1},
  {t:'Watch your <b>⚡ energy</b> (top bar). Serving costs 6, digging trash 8, lifting a wallet 10. At zero the night ends. About 12 customers a night.',spot:()=>{const h=$q('#hud');h&&h.classList.add('hf');return $q('#hud .hd')},next:1},
- {t:'Counter tools: <b>CAMS</b> to watch the floor and the street (tap a shoplifter to stop them), the <b>SHOTGUN</b> under the counter, shells, and the <b>CASE FILE</b>.',spot:()=>$q('.c4tools'),next:1},
+ {t:'Counter tools: <b>CAMS</b> to watch the floor and the street (tap a shoplifter to stop them), the <b>SHOTGUN</b> under the counter, and shells.',spot:()=>$q('.c4tools'),next:1},
  {t:'Slow night? Go outside and <b>SEARCH</b> trash cans and dumpsters, or sneak up behind someone and <b>LIFT</b> their wallet. Get caught and the heat goes up.',next:1},
  {t:'When the night ends you get the <b>Case File</b>. Spend cash on unlocks — pharma, iron, paper, better hustles, more energy. The good stuff is locked till you pay.',next:1},
  {t:'Bodies, blood, cops… you\'ll figure that part out. Keep your head down. Keep the lights on. <b>Don\'t miss a week.</b>',next:1}];
@@ -3911,20 +3912,32 @@ setInterval(()=>{if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)){$(
  if(st.done&&!st.next){let d=false;try{d=st.done()}catch(e){}if(d){tutNext();return}}
  if(st.next&&st.done){let d=false;try{d=st.done()}catch(e){}if(d){tutNext();return}}
  const el=st.spot?(()=>{try{return st.spot()}catch(e){return null}})():null,R=$('#tutRing');
- if(el&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.width>0){R.style.display='block';R.style.left=(r.left-5)+'px';R.style.top=(r.top-5)+'px';R.style.width=(r.width+10)+'px';R.style.height=(r.height+10)+'px';
-  /* keep the card from covering the highlighted thing */const tc=$('#tut');tc.style.top=(r.top<innerHeight*.42&&r.bottom>60)?'auto':'';tc.style.bottom=(r.top<innerHeight*.42&&r.bottom>60)?'calc(env(safe-area-inset-bottom,0px) + 150px)':''}}else R.style.display='none'},150);
+ let sr=null;if(el&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.width>0){sr=r;R.style.display='block';R.style.left=(r.left-5)+'px';R.style.top=(r.top-5)+'px';R.style.width=(r.width+10)+'px';R.style.height=(r.height+10)+'px'}else R.style.display='none'}else R.style.display='none';
+ tutPlace(sr)},150);
+/* card placement: slide the card to the height where it covers the least of what's on screen —
+ the spotlit element counts most, then buttons/replies/speech/deal card, then rows and panels */
+const TUTAV='button,input,select,[onclick],.shelf,.card,.row,.c4say,.c4talk,.c4reps,.c4ticket,.c4tools,.c4tray,.c4cust,.c4hint,#hud .hd,#hud>*,#stick,#use';
+function tutPlace(sr){const tc=$('#tut'),c=$('#tutc'),ch=c.offsetHeight||120,vh=innerHeight,cw=c.offsetWidth||Math.min(440,innerWidth-20),cl=(innerWidth-cw)/2;
+ const av=[];if(sr)av.push([sr.left-6,sr.top-6,sr.right+6,sr.bottom+6,40]);
+ if(TUTU.arrow)av.push([TUTU.arrow[0]-40,TUTU.arrow[1]-70,TUTU.arrow[0]+40,TUTU.arrow[1]+20,25]);
+ document.querySelectorAll(TUTAV).forEach(e=>{if(e.closest('#tut')||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')return;const r=e.getBoundingClientRect();if(r.width<4||r.height<4||r.width*r.height>innerWidth*vh*.5||r.bottom<0||r.top>vh)return;
+  const w=e.matches('.c4say,.c4talk,.c4reps,.c4ticket,.c4tools')?6:e.matches('button,input,select,[onclick]')?3:1;av.push([r.left,r.top,r.right,r.bottom,w])});
+ const top0=56,bot=vh-ch-10;let best=top0,bs=1e18;
+ for(let y=top0;y<=Math.max(top0,bot);y+=6){let sc=y*.02;av.forEach(([l,t,r,b,w])=>{const ox=Math.max(0,Math.min(r,cl+cw)-Math.max(l,cl)),oy=Math.max(0,Math.min(b,y+ch)-Math.max(t,y));sc+=ox*oy*w});if(sc<bs-1){bs=sc;best=y}}
+ const cur=parseFloat(tc.style.top)||top0;if(Math.abs(cur-best)>4){tc.style.top=best+'px';tc.style.bottom='auto'}TUTU.cardTop=best}
 /* tutorial hooks: replies + first sale; no shoplifting and a quick first customer while it runs */
 (function(){const r0=window.ctrRep;if(typeof r0==='function')window.ctrRep=function(){TUTF.replied=1;return r0.apply(this,arguments)};
  const fs=finishSale;finishSale=function(c){const had=!!(c&&c.deal);const r=fs(c);if(had)TUTF.sold=1;return r};
  const ev=eval1;eval1=function(c){if(S.tut>=0&&S.tut!=null){const k=CRIME.theftBase,h=CRIME.theftShady;CRIME.theftBase=-1;CRIME.theftShady=0;try{return ev(c)}finally{CRIME.theftBase=k;CRIME.theftShady=h}}return ev(c)};
  const to=toggleOpen;toggleOpen=function(){const r=to.apply(this,arguments);if(S.open&&S.tut>=0&&S.tut!=null&&typeof spawnT!=='undefined')spawnT=1.2;return r}})();
 /* world arrow: bouncing chevron over the target, or an edge arrow when it's off screen */
-function tutWorld(tm){if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)||(typeof CAM!=='undefined'&&CAM.on))return;const st=TSTEPS[S.tut];if(!st||!st.world)return;let w;try{w=st.world()}catch(e){return}if(!w)return;
+function tutWorld(tm){TUTU.arrow=null;if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)||(typeof CAM!=='undefined'&&CAM.on))return;const st=TSTEPS[S.tut];if(!st||!st.world)return;let w;try{w=st.world()}catch(e){return}if(!w)return;
  if((w.sp==='out')!==(view==='out')||(view!=='out'&&view!=='fp'))return;const c=ctx;let sx,sy,ty,ok;
  if(view==='out'){if(!OC)return;const p=oPt(w.x,w.y,w.z);sx=p[0];sy=p[1];ty=p[2]}
  else{const dx=Math.cos(Cm.a),dy=Math.sin(Cm.a),f=.66*Math.min(1.4,(W/H)/1.2+.3),px=-dy*f,py=dx*f,inv=1/(px*dy-dx*py),rx=w.x-Cm.x,ry=w.y-Cm.y,tx=inv*(dy*rx-dx*ry);ty=inv*(-py*rx+px*ry);sx=W/2*(1+tx/ty);sy=H/2+Cm.b*H*.5+(H*.95/ty)*(EYEH-w.z)}
  ok=ty>.25&&sx>20&&sx<W-20&&sy>40&&sy<H-40;const now=performance.now()/1000,b=Math.sin(now*5)*8;c.save();c.setTransform(1,0,0,1,0,0);
- if(ok){const cr=$('#tutc').getBoundingClientRect(),cb=$('#tut').style.bottom?0:(cr.bottom+12)*(H/innerHeight);sy=Math.max(sy,cb+Math.max(14,Math.min(40,H*.6/ty*.06))*1.6+10);const s=Math.max(14,Math.min(40,H*.6/ty*.06));c.translate(sx,sy-s*1.6+b);c.shadowColor='#ffb24a';c.shadowBlur=18;c.fillStyle='#ffd27a';c.beginPath();c.moveTo(-s*.7,-s*.5);c.lineTo(s*.7,-s*.5);c.lineTo(0,s*.55);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle='#5a3a12';c.lineWidth=2;c.stroke()}
+ TUTU.arrow=ok?[sx*innerWidth/W,sy*innerHeight/H]:null;
+ if(ok){const cr=$('#tutc').getBoundingClientRect(),cb=cr.top>innerHeight*.45?0:(cr.bottom+12)*(H/innerHeight);sy=Math.max(sy,cb+Math.max(14,Math.min(40,H*.6/ty*.06))*1.6+10);const s=Math.max(14,Math.min(40,H*.6/ty*.06));c.translate(sx,sy-s*1.6+b);c.shadowColor='#ffb24a';c.shadowBlur=18;c.fillStyle='#ffd27a';c.beginPath();c.moveTo(-s*.7,-s*.5);c.lineTo(s*.7,-s*.5);c.lineTo(0,s*.55);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle='#5a3a12';c.lineWidth=2;c.stroke()}
  else{const right=ty<.25?!(sx>W/2):sx>W/2,x=right?W-28:28,y=H*.45;c.translate(x+(right?-1:1)*Math.abs(b)*.5,y);c.rotate(right?0:Math.PI);c.shadowColor='#ffb24a';c.shadowBlur=16;c.fillStyle='#ffd27a';c.beginPath();c.moveTo(14,0);c.lineTo(-10,-14);c.lineTo(-4,0);c.lineTo(-10,14);c.closePath();c.fill()}
  c.restore()}
 const _tu_fp=drawFP;drawFP=function(tm){_tu_fp(tm);tutWorld(tm)};
@@ -4063,5 +4076,9 @@ const _u3_sp=spawn;spawn=function(){const n=custs.length,r=_u3_sp.apply(this,arg
 /* keep the active Case File tab visible when the tab strip scrolls on phones */
 const _u3_cfr=cfRender;cfRender=function(){_u3_cfr.apply(this,arguments);const t=document.querySelector('#cftabs b.on');if(t)t.scrollIntoView({block:'nearest',inline:'nearest'})};
 ecPools();if(typeof ecInit==='function')ecInit();
+</script>
+<script>
+/* ===================== MENU CLEANUP: world prompts never sit on top of menus ===================== */
+setInterval(()=>{if(view!=='mg')return;if(typeof setPrompt==='function')setPrompt('');const u=document.getElementById('uc');if(u&&u.classList.contains('on')){u.classList.remove('on');u.textContent='';if(typeof lastUC!=='undefined')lastUC=''}},120);
 </script>
 </body></html>
