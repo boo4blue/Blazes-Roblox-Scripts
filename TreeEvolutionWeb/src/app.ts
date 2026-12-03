@@ -1,0 +1,312 @@
+// Wires the systems together and runs the frame loop (the web counterpart of ATreeGameMode +
+// ATreePlayerController + ATreePawn). Each system lives in its own file; this one only connects them.
+import * as THREE from 'three';
+import { DEFAULT_QUALITY, QUALITY_PRESETS, Render, Save as SaveTuning, type QualityLevel } from './config/webTuning';
+import { RESOURCE_IDS } from './core/resourceLedger';
+import type { DataStore } from './data/dataStore';
+import type { TreeContext } from './game/actionEvaluator';
+import { CameraRig } from './game/cameraRig';
+import { GameClock } from './game/clock';
+import { InteractionController } from './game/interaction';
+import { TreeProgress } from './game/progress';
+import { clearGame, loadGame, loadSettings, writeGame, writeSettings, type GameSave, type SettingsSave } from './game/save';
+import { pickAtScreen } from './game/selection';
+import { TouchInput } from './game/touchInput';
+import { TreeResources } from './game/treeResources';
+import { createAtmosphere } from './render/atmosphere';
+import { sharedUniforms } from './render/materials';
+import { GameRenderer } from './render/renderer';
+import { HudRoot } from './ui/hud';
+import { InteractionPanel } from './ui/interactionPanel';
+import { ResourcePanel } from './ui/resourcePanel';
+import { SettingsPanel } from './ui/settingsPanel';
+import { Toast } from './ui/toast';
+import { Ui } from './config/webTuning';
+import type { TreeCoreWasm } from './wasm/coreBridge';
+import { Creature } from './world/creature';
+import { Forest } from './world/forestDirector';
+import { WispSystem } from './world/wisp';
+
+export function resolveSettings(data: DataStore): SettingsSave {
+  const s = loadSettings();
+  const cam = data.tuning.Camera;
+  const quality: QualityLevel = s.quality && s.quality in QUALITY_PRESETS ? s.quality : DEFAULT_QUALITY;
+  const sens = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : cam.DefaultSensitivity;
+  return { quality, invertY: !!s.invertY, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity) };
+}
+
+export class TreeGame {
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly clock: GameClock;
+  readonly forest: Forest;
+  readonly rig: CameraRig;
+  readonly interaction: InteractionController;
+  readonly resources = new TreeResources();
+  readonly progress = new TreeProgress();
+  private readonly gfx: GameRenderer;
+  private readonly hud: HudRoot;
+  private readonly resourcePanel: ResourcePanel;
+  private readonly panel: InteractionPanel;
+  private readonly settingsPanel: SettingsPanel;
+  private readonly toast: Toast;
+  private readonly wisps: WispSystem;
+  private readonly touch: TouchInput;
+  private settings: SettingsSave;
+  private settingsSlow = -1;
+  private panelAlpha = 0;
+  private panelRefresh = 0;
+  private saveTimer = 0;
+  private saveDisabled = false;
+  private lastFrame = 0;
+  private running = false;
+
+  constructor(private canvas: HTMLCanvasElement, uiParent: HTMLElement, core: TreeCoreWasm, private data: DataStore) {
+    const t = data.tuning;
+    this.settings = resolveSettings(data);
+    const preset = QUALITY_PRESETS[this.settings.quality];
+    this.clock = new GameClock(t.Time.RestoreEaseSeconds);
+
+    this.gfx = new GameRenderer(canvas, this.settings.quality);
+    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
+    const atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance);
+    atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
+    this.gfx.onShadowsChanged = (enabled, size) => {
+      atmosphere.setShadows(enabled, size);
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+      });
+    };
+
+    this.forest = new Forest(core, data, this.clock, preset);
+    this.scene.add(this.forest.root);
+
+    this.resources.configure(t.Resources);
+    this.progress.setUnlocked(t.StartingAbilities);
+    const sapling = this.forest.sapling;
+    this.resources.onChange((id, _v, delta) => {
+      const c = data.resource(id).Color;
+      if (delta > 0) sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
+    });
+
+    this.rig = new CameraRig(this.camera, t.Camera, sapling.group.position.clone(), sapling.crownTop.clone());
+    this.rig.setSensitivity(this.settings.sensitivity);
+    this.rig.invertY = this.settings.invertY;
+
+    this.wisps = new WispSystem(this.scene, () => sapling.crownWorld());
+
+    // ---- HUD
+    this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings());
+    this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
+    this.toast = new Toast(this.hud.element);
+    this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
+    this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
+      sensitivity: (v) => {
+        this.rig.setSensitivity(v);
+        this.settings.sensitivity = this.rig.sensitivity;
+      },
+      invertY: (v) => {
+        this.rig.invertY = v;
+        this.settings.invertY = v;
+      },
+      quality: (q) => {
+        this.settings.quality = q;
+        writeSettings(this.settings);
+        this.saveNow();
+        location.reload(); // antialiasing and grass density are fixed when the world is built
+      },
+      resetSave: () => {
+        this.saveDisabled = true;
+        clearGame();
+        location.reload();
+      },
+      closed: () => this.closeSettings(),
+    });
+
+    this.interaction = new InteractionController(data, this.clock, this.rig, () => this.treeContext(), {
+      selectionChanged: (target) => {
+        this.panel.element.classList.toggle('open', !!target);
+        this.panelAlpha = 0;
+        this.panelRefresh = 0;
+        if (target) this.refreshPanel();
+      },
+      refresh: () => this.refreshPanel(),
+      message: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      launchWisp: (from, amount, delay) => {
+        const c = data.resource(amount.Resource).Color;
+        this.wisps.launch(from, new THREE.Color(c.R, c.G, c.B), t.Interaction.WispFlightSeconds, delay);
+      },
+    });
+
+    this.touch = new TouchInput(canvas, t.Input, {
+      look: (dx, dy, h) => !this.settingsPanel.isOpen && this.rig.addLookDrag(dx, dy, h),
+      tap: (x, y) => !this.settingsPanel.isOpen && this.tapAt(x, y),
+    });
+
+    this.loadSave();
+    window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        this.touch.reset();
+        this.saveNow();
+      } else this.lastFrame = performance.now();
+    });
+    window.addEventListener('pagehide', () => this.saveNow());
+    this.resize();
+  }
+
+  treeContext(): TreeContext {
+    return { resources: this.resources, progress: this.progress, trunk: this.forest.sapling.trunk };
+  }
+
+  private tapAt(x: number, y: number): void {
+    const r = this.canvas.getBoundingClientRect();
+    const input = this.data.tuning.Input;
+    const hit = pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
+    if (hit) this.interaction.select(hit);
+    else this.interaction.deselect();
+  }
+
+  private toggleView(): void {
+    this.rig.toggleMode();
+    this.hud.viewButton.classList.toggle('on', this.rig.mode === 'canopy');
+  }
+
+  private openSettings(): void {
+    if (this.settingsPanel.isOpen) return;
+    this.touch.reset();
+    const t = this.data.tuning.Time;
+    this.settingsSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
+    this.settingsPanel.open(this.settings);
+  }
+
+  private closeSettings(): void {
+    if (this.settingsSlow >= 0) this.clock.timeScale.release(this.settingsSlow);
+    this.settingsSlow = -1;
+    writeSettings(this.settings);
+  }
+
+  private refreshPanel(): void {
+    const target = this.interaction.selection;
+    if (target) this.panel.refresh(target, this.treeContext(), this.interaction.showDetails);
+  }
+
+  private resize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.gfx.resize(w, h);
+    this.camera.aspect = w / Math.max(h, 1);
+    this.camera.updateProjectionMatrix();
+    this.hud.resize(w, h);
+    this.hud.placeStatic(this.resourcePanel.element, this.toast);
+  }
+
+  // ---- Save
+  private buildSave(): GameSave {
+    const objects: GameSave['objects'] = {};
+    const creatures: GameSave['creatures'] = {};
+    this.forest.interactables.forEach((it, i) => {
+      objects[it.index] = it.toSave();
+      const prop = this.forest.props[i];
+      if (prop instanceof Creature) creatures[it.index] = prop.toCreatureSave();
+    });
+    const resources: GameSave['resources'] = {};
+    for (const id of RESOURCE_IDS) resources[id] = this.resources.get(id);
+    return {
+      version: 1,
+      layout: this.forest.layoutSignature,
+      savedAt: Date.now(),
+      resources,
+      abilities: this.progress.list(),
+      objects,
+      creatures,
+      camera: this.rig.state,
+    };
+  }
+
+  saveNow(): void {
+    if (this.saveDisabled || !this.running) return;
+    writeGame(this.buildSave());
+  }
+
+  private loadSave(): void {
+    const s = loadGame(this.forest.layoutSignature);
+    if (!s) return;
+    this.resources.restore(s.resources ?? {});
+    if (Array.isArray(s.abilities)) this.progress.setUnlocked(s.abilities);
+    this.forest.interactables.forEach((it, i) => {
+      const o = s.objects[it.index];
+      if (o) it.restore(o);
+      const prop = this.forest.props[i];
+      const c = s.creatures?.[it.index];
+      if (c && prop instanceof Creature) prop.restoreCreature(c);
+    });
+    if (s.camera) this.rig.restore(s.camera);
+    this.hud.viewButton.classList.toggle('on', this.rig.mode === 'canopy');
+    this.resourcePanel.snap();
+  }
+
+  // ---- Loop
+  start(): void {
+    this.running = true;
+    this.lastFrame = performance.now();
+    this.gfx.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  private frame(now: number): void {
+    const raw = (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    this.clock.advance(raw);
+    const c = this.clock;
+
+    this.resources.tick(c.worldDt);
+    this.interaction.update();
+    this.rig.update(c.realDt);
+    this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
+    this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
+    this.wisps.update(c.realDt);
+    sharedUniforms.uTime.value = c.realTime;
+
+    // HUD (real time)
+    this.resourcePanel.update(c.realDt);
+    this.toast.update(c.realDt);
+    this.settingsPanel.update(c.realDt);
+    const target = this.interaction.selection;
+    if (target) {
+      this.panelRefresh += c.realDt;
+      if (this.panelRefresh >= Ui.panelRefreshSeconds) {
+        this.panelRefresh = 0;
+        this.refreshPanel();
+      }
+      this.panelAlpha = Math.min(1, this.panelAlpha + c.realDt / Ui.fadeSeconds);
+      this.camera.updateMatrixWorld();
+      this.hud.placePanel(this.panel.element, this.panel.visibleActions, this.camera, new THREE.Vector3(...target.focusPoint()), target.selectRadius, this.panelAlpha);
+    }
+
+    this.saveTimer += c.realDt;
+    if (this.saveTimer >= SaveTuning.intervalSeconds) {
+      this.saveTimer = 0;
+      this.saveNow();
+    }
+
+    // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
+    this.gfx.monitor(raw);
+    this.gfx.renderer.render(this.scene, this.camera);
+  }
+
+  /** Read-only hooks for the automated screenshot test (tests/e2e). */
+  debugScreenPoint(definitionPrefix: string): { x: number; y: number } | null {
+    this.camera.updateMatrixWorld();
+    let best: { x: number; y: number; d: number } | null = null;
+    for (const it of this.forest.interactables) {
+      if (!it.isAvailable() || !it.id.startsWith(definitionPrefix)) continue;
+      const p = new THREE.Vector3(...it.focusPoint());
+      const d = p.distanceTo(this.camera.position);
+      const s = p.project(this.camera);
+      if (s.z >= 1 || Math.abs(s.x) > 0.6 || Math.abs(s.y) > 0.7) continue;
+      if (!best || d < best.d) best = { x: (s.x * 0.5 + 0.5) * window.innerWidth, y: (-s.y * 0.5 + 0.5) * window.innerHeight, d };
+    }
+    return best && { x: best.x, y: best.y };
+  }
+}

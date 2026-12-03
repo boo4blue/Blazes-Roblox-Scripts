@@ -1,0 +1,78 @@
+// Sun, sky light, fog and sky dome built from Atmosphere tuning (same values as AForestAtmosphere).
+import * as THREE from 'three';
+import { Render } from '../config/webTuning';
+import type { AtmosphereTuning } from '../data/types';
+
+export interface Atmosphere {
+  sun: THREE.DirectionalLight;
+  setShadows(enabled: boolean, mapSize: number): void;
+  setDrawDistance(metres: number): void;
+}
+
+const DEG = Math.PI / 180;
+
+export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDistance: number): Atmosphere {
+  const sunColor = new THREE.Color(a.SunColor.R, a.SunColor.G, a.SunColor.B);
+  const sun = new THREE.DirectionalLight(sunColor, a.SunIntensityLux * Render.luxToIntensity);
+  // Unreal rotator (pitch, yaw) -> light travel direction; three.js wants the light's position.
+  const pitch = a.SunPitch * DEG;
+  const yaw = a.SunYaw * DEG;
+  const travel = new THREE.Vector3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
+  sun.position.copy(travel.clone().multiplyScalar(-Render.sunDistanceM));
+  sun.target.position.set(0, 0, 0);
+  const cam = sun.shadow.camera;
+  cam.left = -Render.shadowRadiusM;
+  cam.right = Render.shadowRadiusM;
+  cam.top = Render.shadowRadiusM;
+  cam.bottom = -Render.shadowRadiusM;
+  cam.near = 1;
+  cam.far = Render.sunDistanceM * 2;
+  sun.shadow.bias = Render.shadowBias;
+  sun.shadow.normalBias = Render.shadowNormalBias;
+  scene.add(sun, sun.target);
+
+  const hemi = new THREE.HemisphereLight(Render.skyTopColor, Render.groundBounceColor, a.SkyLightIntensity * Render.skyLightToHemisphere);
+  scene.add(hemi);
+
+  const fogColor = new THREE.Color(a.FogColor.R, a.FogColor.G, a.FogColor.B);
+  scene.fog = new THREE.Fog(fogColor, a.FogStartDistance / 100, drawDistance);
+
+  // Gradient sky dome: horizon blends into the fog colour so the forest wall fades out cleanly.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 24, 12),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        top: { value: new THREE.Color(Render.skyTopColor) },
+        horizon: { value: new THREE.Color(Render.skyHorizonColor) },
+        fogColor: { value: fogColor },
+      },
+      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 fogColor; varying vec3 vDir;
+        void main(){ float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.6)); c = mix(fogColor, c, smoothstep(-0.02, 0.18, vDir.y));
+        gl_FragColor = vec4(c, 1.0); }`,
+    }),
+  );
+  sky.frustumCulled = false;
+  sky.renderOrder = -1;
+  sky.onBeforeRender = (_r, _s, camera) => sky.position.copy(camera.position);
+  scene.add(sky);
+  scene.background = fogColor;
+
+  return {
+    sun,
+    setShadows(enabled, mapSize) {
+      sun.castShadow = enabled;
+      if (sun.shadow.mapSize.x !== mapSize) {
+        sun.shadow.mapSize.set(mapSize, mapSize);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+    },
+    setDrawDistance(metres) {
+      (scene.fog as THREE.Fog).far = metres;
+    },
+  };
+}

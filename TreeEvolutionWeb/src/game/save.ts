@@ -1,0 +1,79 @@
+// Phone-local save (localStorage): resources, every object's state (keyed by its layout index),
+// creature positions, settings and camera. Versioned; a save made for a different world layout is
+// ignored rather than applied to the wrong objects.
+import type { ResourceId } from '../core/resourceLedger';
+import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
+import type { CameraMode } from './cameraRig';
+import type { InteractableSave } from './interactable';
+import type { CreatureSave } from '../world/creature';
+
+export const SAVE_VERSION = 1;
+
+export interface SettingsSave {
+  sensitivity: number;
+  invertY: boolean;
+  quality: QualityLevel;
+}
+
+export interface GameSave {
+  version: number;
+  layout: string; // seed + prop count; objects are keyed by layout index
+  savedAt: number; // ms since epoch
+  resources: Partial<Record<ResourceId, number>>;
+  abilities: string[];
+  objects: Record<string, InteractableSave>;
+  creatures: Record<string, CreatureSave>;
+  camera: { yaw: number; pitch: number; mode: CameraMode };
+}
+
+const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null; // private mode / disabled storage: the game still runs, it just does not save
+  }
+}
+
+export function loadGame(layout: string): GameSave | null {
+  const raw = storage()?.getItem(SaveTuning.storageKey);
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw) as GameSave;
+    if (s.version !== SAVE_VERSION || s.layout !== layout || typeof s.objects !== 'object') return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export function writeGame(s: GameSave): boolean {
+  try {
+    storage()?.setItem(SaveTuning.storageKey, JSON.stringify(s));
+    return true;
+  } catch {
+    return false; // quota exceeded etc.
+  }
+}
+
+export function loadSettings(): Partial<SettingsSave> {
+  try {
+    return JSON.parse(storage()?.getItem(SETTINGS_KEY) ?? '{}') as Partial<SettingsSave>;
+  } catch {
+    return {};
+  }
+}
+
+export function writeSettings(s: SettingsSave): void {
+  try {
+    storage()?.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Deletes progress; settings are kept. */
+export function clearGame(): void {
+  storage()?.removeItem(SaveTuning.storageKey);
+}

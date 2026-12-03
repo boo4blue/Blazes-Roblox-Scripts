@@ -1,0 +1,230 @@
+// Hares and glowmoths (port of AAmbientCreature). Behaviour runs on world time, so creatures slow
+// down with everything else while something is selected. Distances in tuning are cm -> metres.
+import * as THREE from 'three';
+import type { CreatureTuning } from '../data/types';
+import { smoothingAlpha } from '../core/lookMath';
+import { SLOT, UE_TO_M, type Placement, type PropMeshes } from '../wasm/coreBridge';
+import { InteractableProp } from './interactableProp';
+import { SeededRandom } from './random';
+
+const TREE_KEEP_OUT = 1.5; // m, never hop into the sapling
+const SHELTER_DISTANCE = 1.9; // m, protected hares rest this far from the trunk
+const POND_KEEP_OUT = 0.4;
+const CLEARING_FRACTION = 0.92;
+const FLEE_HOP_SCALE = 1.3;
+const FLEE_HOP_TIME = 0.7;
+const CHAINED_HOP_PAUSE = 0.05;
+const MOTH_FOLLOW = 0.08; // s, smoothing toward the orbit point
+const MOTH_SHELTER_HEIGHT = 1.7; // m above the trunk base
+const WANDER_ATTEMPTS = 8;
+const FLEE_FAN = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
+const MOTH_BOB_FREQ = 2.3;
+const DEG = Math.PI / 180;
+
+export interface CreatureWorld {
+  ground(x: number, z: number): number;
+  clearingRadius: number; // m
+  ponds: { x: number; z: number; radius: number }[];
+  tree: THREE.Vector3;
+}
+
+type HareState = 'rest' | 'hop' | 'dead';
+
+export interface CreatureSave {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
+export class Creature extends InteractableProp {
+  private readonly rng: SeededRandom;
+  private readonly home: THREE.Vector3;
+  private readonly isMoth: boolean;
+  private state: HareState = 'rest';
+  private timer: number;
+  private fleeHopsLeft = 0;
+  private hopFrom = new THREE.Vector2();
+  private hopTo = new THREE.Vector2();
+  private hopDuration = 0.3;
+  private heading: number; // radians, Unreal-style yaw in the (x, z) plane: atan2(z, x)
+  private orbitAngle: number;
+  private flapTime = 0;
+
+  constructor(placement: Placement, meshes: PropMeshes, private t: CreatureTuning, private world: CreatureWorld, cullDistance: number) {
+    super(placement, meshes, 0, cullDistance);
+    this.rng = new SeededRandom(placement.seed);
+    this.home = new THREE.Vector3(...placement.position);
+    this.isMoth = placement.kind === 'Glowmoth';
+    this.heading = -placement.rotationY;
+    this.orbitAngle = this.rng.range(0, Math.PI * 2);
+    this.timer = this.rng.range(t.HareRestMin, t.HareRestMax);
+    this.root.rotation.order = 'YXZ'; // yaw, then roll (dead hare lies on its side)
+    for (const slot of [SLOT.wingLeft, SLOT.wingRight]) {
+      const wing = this.slotMeshes[slot];
+      if (wing) wing.castShadow = false;
+    }
+  }
+
+  override bind(...args: Parameters<InteractableProp['bind']>): void {
+    super.bind(...args);
+    const it = this.interactable!;
+    it.events.damaged = () => {
+      if (this.state === 'dead') return;
+      this.fleeHopsLeft = Math.round(this.t.HareFleeHops);
+      if (this.state === 'rest') this.timer = 0;
+    };
+    it.events.died = () => this.die();
+    it.events.protected = () => {
+      this.fleeHopsLeft = 0;
+      if (this.state === 'rest') this.timer = 0;
+    };
+  }
+
+  toCreatureSave(): CreatureSave {
+    const p = this.root.position;
+    return { x: p.x, y: p.y, z: p.z, heading: this.heading };
+  }
+
+  restoreCreature(s: CreatureSave): void {
+    if (![s.x, s.y, s.z, s.heading].every(Number.isFinite)) return;
+    this.heading = s.heading;
+    this.root.position.set(s.x, s.y, s.z);
+    if (this.state === 'dead') this.die();
+    else this.applyTransform();
+  }
+
+  private die(): void {
+    this.state = 'dead';
+    this.fleeHopsLeft = 0;
+    const p = this.root.position;
+    p.y = this.world.ground(p.x, p.z);
+    this.root.rotation.set(Math.PI / 2, -this.heading, 0); // lies on its side where it fell
+    this.root.updateMatrixWorld(true);
+  }
+
+  private applyTransform(): void {
+    this.root.rotation.set(0, -this.heading, 0);
+    this.root.updateMatrixWorld(true);
+  }
+
+  private walkable(x: number, z: number): boolean {
+    if (Math.hypot(x, z) > this.world.clearingRadius * CLEARING_FRACTION) return false;
+    if (Math.hypot(x - this.world.tree.x, z - this.world.tree.z) < TREE_KEEP_OUT) return false;
+    return this.world.ponds.every((p) => Math.hypot(x - p.x, z - p.z) >= p.radius + POND_KEEP_OUT);
+  }
+
+  private pickWander(): THREE.Vector2 {
+    const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+    const toHome = new THREE.Vector2(this.home.x - cur.x, this.home.z - cur.y);
+    const far = toHome.length() > this.t.HareWanderRadius * UE_TO_M;
+    const hop = this.t.HareHopDistance * UE_TO_M;
+    for (let i = 0; i < WANDER_ATTEMPTS; i++) {
+      const angle = far ? Math.atan2(toHome.y, toHome.x) + this.rng.range(-1, 1) : this.rng.range(-Math.PI, Math.PI);
+      const c = new THREE.Vector2(cur.x + Math.cos(angle) * hop, cur.y + Math.sin(angle) * hop);
+      if (this.walkable(c.x, c.y)) return c;
+    }
+    return cur;
+  }
+
+  private pickFlee(): THREE.Vector2 {
+    const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+    const base = Math.atan2(cur.y - this.world.tree.z, cur.x - this.world.tree.x);
+    const hop = this.t.HareHopDistance * UE_TO_M * FLEE_HOP_SCALE;
+    for (const off of FLEE_FAN) {
+      const c = new THREE.Vector2(cur.x + Math.cos(base + off) * hop, cur.y + Math.sin(base + off) * hop);
+      if (this.walkable(c.x, c.y)) return c;
+    }
+    return cur;
+  }
+
+  private pickShelter(): THREE.Vector2 {
+    const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+    const to = new THREE.Vector2(this.world.tree.x - cur.x, this.world.tree.z - cur.y);
+    const dist = to.length();
+    const step = Math.min(this.t.HareHopDistance * UE_TO_M, dist - SHELTER_DISTANCE);
+    if (step <= 0.01) return cur;
+    const c = cur.clone().add(to.normalize().multiplyScalar(step));
+    return this.walkable(c.x, c.y) ? c : cur;
+  }
+
+  private startHop(target: THREE.Vector2, seconds: number): void {
+    this.hopFrom.set(this.root.position.x, this.root.position.z);
+    this.hopTo.copy(target);
+    this.hopDuration = Math.max(seconds, 0.05);
+    this.timer = 0;
+    this.state = 'hop';
+    const d = this.hopTo.clone().sub(this.hopFrom);
+    if (d.lengthSq() > 1e-8) this.heading = Math.atan2(d.y, d.x);
+  }
+
+  private tickHare(dt: number): void {
+    const it = this.interactable!;
+    if (this.state === 'dead') return;
+    if (this.state === 'rest') {
+      this.timer -= dt;
+      if (this.timer > 0) return;
+      const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+      let target: THREE.Vector2;
+      let seconds = this.t.HareHopSeconds;
+      if (this.fleeHopsLeft > 0) {
+        target = this.pickFlee();
+        seconds *= FLEE_HOP_TIME;
+      } else if (it.isProtected()) target = this.pickShelter();
+      else target = this.pickWander();
+      if (target.distanceTo(cur) < 0.01) {
+        this.fleeHopsLeft = 0;
+        this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+        return;
+      }
+      this.startHop(target, seconds);
+      return;
+    }
+    this.timer += dt;
+    const k = Math.min(Math.max(this.timer / this.hopDuration, 0), 1);
+    const x = this.hopFrom.x + (this.hopTo.x - this.hopFrom.x) * k;
+    const z = this.hopFrom.y + (this.hopTo.y - this.hopFrom.y) * k;
+    this.root.position.set(x, this.world.ground(x, z) + this.t.HareHopHeight * UE_TO_M * Math.sin(Math.PI * k), z);
+    this.applyTransform();
+    if (k >= 1) {
+      this.state = 'rest';
+      if (this.fleeHopsLeft > 0) {
+        this.fleeHopsLeft--;
+        this.timer = CHAINED_HOP_PAUSE;
+      } else {
+        this.timer = it.isProtected() ? CHAINED_HOP_PAUSE : this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+      }
+    }
+  }
+
+  private tickMoth(dt: number): void {
+    const shelter = this.interactable!.isProtected();
+    const centre = shelter ? this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0)) : this.home;
+    this.orbitAngle += this.t.MothOrbitSpeed * dt;
+    this.flapTime += dt;
+    const r = this.t.MothOrbitRadius * UE_TO_M;
+    const desired = new THREE.Vector3(
+      centre.x + Math.cos(this.orbitAngle) * r,
+      centre.y + this.t.MothBobHeight * UE_TO_M * Math.sin(this.orbitAngle * MOTH_BOB_FREQ),
+      centre.z + Math.sin(this.orbitAngle) * r,
+    );
+    const cur = this.root.position;
+    const next = cur.clone().lerp(desired, smoothingAlpha(dt, MOTH_FOLLOW));
+    const vx = next.x - cur.x;
+    const vz = next.z - cur.z;
+    if (vx * vx + vz * vz > 1e-8) this.heading = Math.atan2(vz, vx);
+    cur.copy(next);
+    this.applyTransform();
+    const flap = this.t.MothWingFlapDegrees * DEG * Math.sin(2 * Math.PI * this.t.MothWingFlapHz * this.flapTime);
+    const left = this.slotMeshes[SLOT.wingLeft];
+    const right = this.slotMeshes[SLOT.wingRight];
+    if (left) left.rotation.x = flap;
+    if (right) right.rotation.x = -flap;
+  }
+
+  override update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
+    super.update(worldDt, worldTime, realDt, realTime);
+    if (this.isMoth) this.tickMoth(worldDt);
+    else this.tickHare(worldDt);
+  }
+}

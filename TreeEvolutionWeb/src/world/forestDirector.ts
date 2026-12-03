@@ -1,0 +1,134 @@
+// Builds the clearing (port of AForestDirector): terrain, merged decor chunks, interactable props,
+// creatures, the sapling and magic motes. Geometry comes from the C++ core via WebAssembly.
+import * as THREE from 'three';
+import type { QualityPreset } from '../config/webTuning';
+import { Render } from '../config/webTuning';
+import type { DataStore } from '../data/dataStore';
+import type { GameClock } from '../game/clock';
+import { Interactable } from '../game/interactable';
+import { staticMesh } from '../render/meshAdapter';
+import { isCreature, PROP_DEFINITION_IDS, UE_TO_M, type LayoutKey, type Placement, type TreeCoreWasm } from '../wasm/coreBridge';
+import { Creature } from './creature';
+import { InteractableProp } from './interactableProp';
+import { createMoteField } from './moteField';
+import { Sapling } from './sapling';
+
+/** Decor kinds thinned out on weaker quality presets (they never affect prop positions). */
+const THINNED_DECOR: LayoutKey[] = ['GrassClumps', 'SmallFerns', 'TinyFlowerPatches'];
+
+interface CulledChunk {
+  object: THREE.Object3D;
+  centre: THREE.Vector3;
+  cull: number; // m
+}
+
+export class Forest {
+  readonly root = new THREE.Group();
+  readonly sapling: Sapling;
+  readonly props: InteractableProp[] = [];
+  readonly interactables: Interactable[] = [];
+  readonly layoutSignature: string;
+  private culled: CulledChunk[] = [];
+  private motes: ReturnType<typeof createMoteField>;
+
+  constructor(core: TreeCoreWasm, private data: DataStore, clock: GameClock, quality: QualityPreset) {
+    const w = data.tuning.World;
+    const values = {} as Record<LayoutKey, number>;
+    for (const key of Object.keys(w) as (keyof typeof w)[]) (values as Record<string, number>)[key] = w[key];
+    for (const key of THINNED_DECOR) values[key] = Math.round(w[key] * quality.grassFraction);
+    const placements = core.generateLayout(values);
+    this.layoutSignature = `${w.Seed}:${placements.length}`;
+    const ground = (x: number, z: number) => core.groundHeight(x, z);
+
+    // Terrain (receives shadows, casts none).
+    const terrainMesh = core.buildTerrain();
+    if (terrainMesh) {
+      const terrain = staticMesh(terrainMesh, 'surface');
+      terrain.receiveShadow = true;
+      this.root.add(terrain);
+    }
+
+    // Decor chunks: small decor is distance-culled, the forest wall casts shadows.
+    const chunkCount = core.buildChunks(w.SmallChunkSize, w.SmallCullDistance, w.TreeSectors, w.TreeLowDetailDistance);
+    for (let i = 0; i < chunkCount; i++) {
+      const c = core.readChunk(i);
+      const group = new THREE.Group();
+      group.position.set(...c.origin);
+      const small = c.cullDistance > 0;
+      for (const [m, kind] of [[c.surface, 'surface'], [c.foliage, 'foliage']] as const) {
+        if (!m) continue;
+        const mesh = staticMesh(m, kind);
+        mesh.castShadow = !small;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      this.root.add(group);
+      if (small) this.culled.push({ object: group, centre: new THREE.Vector3(...c.origin), cull: c.cullDistance });
+    }
+    core.freeChunks();
+
+    // Sapling at the clearing centre.
+    const interaction = data.tuning.Interaction;
+    this.sapling = new Sapling(core, w, ground(0, 0), interaction.GainPulseSeconds);
+    this.root.add(this.sapling.group);
+
+    // Props and creatures.
+    const highlight = new THREE.Color(interaction.HighlightColor.R, interaction.HighlightColor.G, interaction.HighlightColor.B);
+    const creatureWorld = {
+      ground,
+      clearingRadius: w.ClearingRadius * UE_TO_M,
+      ponds: core.ponds(),
+      tree: this.sapling.group.position.clone(),
+    };
+    const propCull = w.PropCullDistance * UE_TO_M;
+    for (const p of placements) {
+      const meshes = core.buildProp(p.index, interaction.MinSelectRadius);
+      const prop = isCreature(p.kind)
+        ? new Creature(p, meshes, data.tuning.Creatures, creatureWorld, propCull)
+        : new InteractableProp(p, meshes, interaction.RegrowSeconds, propCull);
+      const it = this.makeInteractable(p, prop, clock);
+      prop.bind(it, highlight, interaction.HighlightPulseSpeed);
+      this.root.add(prop.root);
+      this.props.push(prop);
+      this.interactables.push(it);
+    }
+
+    this.motes = createMoteField(w.MagicMotes, w.MagicMoteRadius, w.Seed, ground);
+    this.root.add(this.motes.points);
+  }
+
+  private makeInteractable(p: Placement, prop: InteractableProp, clock: GameClock): Interactable {
+    return new Interactable(
+      p.index,
+      PROP_DEFINITION_IDS[p.kind],
+      this.data,
+      clock,
+      () => prop.focusPoint(),
+      prop.selectRadius,
+      () => {
+        const o = prop.root.position;
+        return [o.x, o.y, o.z];
+      },
+      p.radius,
+    );
+  }
+
+  /** Point size for motes depends on the projection (call on resize / FOV change). */
+  setViewport(heightPx: number, fovDeg: number): void {
+    const focalPx = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
+    this.motes.uniforms.uScale.value = Render.moteGlowScale * 2 * UE_TO_M * focalPx;
+  }
+
+  update(camera: THREE.Camera, worldDt: number, worldTime: number, realDt: number, realTime: number): void {
+    const cam = camera.position;
+    for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
+    for (let i = 0; i < this.props.length; i++) {
+      const prop = this.props[i];
+      this.interactables[i].tick(worldDt);
+      prop.update(worldDt, worldTime, realDt, realTime);
+      prop.root.visible = prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
+    }
+    this.sapling.update(realDt);
+    this.motes.uniforms.uTime.value = worldTime;
+  }
+}

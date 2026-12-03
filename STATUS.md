@@ -51,7 +51,8 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 ## TreeEvolution (Unreal Engine 5.5, C++) — Step 1: Mobile 3D Foundation
 
 Run / test instructions: `TreeEvolution/README.md`. **Not yet compiled in Unreal** (no engine in the
-build container); the engine-independent core is compiled and unit-tested natively.
+build container); the engine-independent core is compiled and unit-tested natively, and also runs in
+the browser build (`TreeEvolutionWeb`, below). `Effect: None` actions return before charging (fixed in both).
 
 ### Architecture (one system per file, all under `TreeEvolution/Source/TreeEvolution/`)
 | Folder | Contents |
@@ -87,3 +88,39 @@ Other: `Content/Data/TreeTuning.json` (all balance/feel numbers + object/action/
 - Named internal namespaces instead of anonymous ones (unity-build safety).
 - No collision on any procedural mesh; selection uses one sphere per object on the Interact channel.
 - UE ignores unknown JSON keys: run `Tests/Data/validate_tuning.py` after editing the tuning file.
+
+## TreeEvolutionWeb (browser build of Step 1: TypeScript + three.js + WebAssembly)
+
+Playable on a phone from a private Claude artifact link (the owner has no PC, so the Unreal build
+cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
+
+### Architecture (one system per file, under `TreeEvolutionWeb/src/`)
+| Folder | Contents |
+|---|---|
+| `wasm/` | `tree_core.wasm` = the **same** C++ `Core/` as the Unreal project, compiled with zig (`wasm/build.sh`, `wasm/web_api.cpp` C API). `coreBridge.ts` converts Unreal space (cm, Z up) to three.js (m, Y up). All geometry (terrain, decor chunks, props, creatures, sapling, icons) comes from here. |
+| `core/` | TS ports of the tested C++ logic: gesture classifier, look math, time-scale stack, resource ledger, action rules, HUD layout. |
+| `data/` | `tuning.json` (byte-identical copy of `TreeEvolution/Content/Data/TreeTuning.json`, enforced by a test), types, `DataStore`. |
+| `config/webTuning.ts` | Browser-only numbers: quality presets + auto step-down, render look-dev values, save interval, UI timings. |
+| `render/` | Renderer (quality, auto step-down), materials (highlight / depletion / wind injected into three's shaders), mesh adapter, atmosphere (sun, fog, sky dome). |
+| `game/` | Clock (real vs world time), camera rig, touch input, selection (ray/sphere + sweep), interaction flow, interactable state, tree resources, progress, action evaluator/executor, save. |
+| `world/` | Forest director, interactable prop, creature (hare/moth), sapling, wisps, mote field (GPU points), highlight driver, seeded RNG. |
+| `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
+| `app.ts` / `main.ts` | Wiring + frame loop / boot. |
+
+Tests: `npm test` (38 vitest: core ports, WASM geometry, data parity, actions) and `npm run shots`
+(headless Galaxy Note 10 landscape run with real touch input: eye view, popup, action, canopy,
+settings, save + reload, portrait overlay; fails on any console error or warning).
+
+### Intentional quirks — do not "fix"
+- Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
+  regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
+- Unreal FOVs are horizontal at 16:9; they are converted once to three's vertical FOV
+  (`Render.referenceAspect`), so wider phones see more to the sides, like UE's MaintainYFOV.
+- The Unreal -> three axis swap (x, z, y) mirrors handedness; UE's clockwise triangles therefore
+  come out counter-clockwise and indices are used unchanged (tested). Prop yaw = `-ueYaw`.
+- Save objects are keyed by layout index. Decor is generated after props, so changing grass density
+  (quality preset) never moves props or breaks a save. A save from a different seed / prop count is ignored.
+- Changing graphics quality saves and reloads the page (antialiasing and grass density are fixed when the world is built).
+- The quality step-down runs before the frame is drawn (it resizes and clears the canvas).
+- "Reset save" needs two taps within 3 s; it keeps settings.
+- A harvest into a nearly full resource wastes the remainder (same as the Unreal executor).
