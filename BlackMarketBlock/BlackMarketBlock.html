@@ -3104,6 +3104,7 @@ function iFloor(hz,dx,dy,px,py,N,tm){const G=ILOOK,fp=3,rT=Math.ceil(H/fp);if(!I
     ar=86+tone*30+gr*14;ag=60+tone*22+gr*10;ab=40+tone*14+gr*6;sp=.22;const f=(wy*5)-b;if(f<.07){ar*=.4;ag*=.4;ab*=.4;sp=0}else if(jx-ji<.012){ar*=.5;ag*=.5;ab*=.5}
     const wear=ovn(wx*.8,wy*.8);if(wear>.6){const e=(wear-.6)*2;ar+=e*20;ag+=e*16;ab+=e*12;sp*=1-e}}
    if(!ceil&&S.blood&&S.blood.length&&typeof crBlood==='function'){const ba=crBlood(wx,wy);if(ba){const e=Math.min(1,ba*1.2);ar=ar*(1-e)+58*e;ag=ag*(1-e)+4*e;ab=ab*(1-e)+6*e;sp=sp*(1-e)+.9*e}}
+   if(!ceil&&typeof bsHatch==='function'){const hc=bsHatch(wx,wy);if(hc){ar=hc[0];ag=hc[1];ab=hc[2];sp=hc[3]}}
    const lx=Math.max(0,Math.min(LW-1,((wx+1)*R)|0)),ly=Math.max(0,Math.min(LH-1,((wy+1)*R)|0)),li=ly*LW+lx,b2=bu[li]*fl*(ceil?1.35:1),s2=sg[li],c2=sr[li];
    let Lr=st[li*3]+b2*bc[0]+s2*sgc[0]+c2*scc[0],Lg=st[li*3+1]+b2*bc[1]+s2*sgc[1]+c2*scc[1],Lb=st[li*3+2]+b2*bc[2]+s2*sgc[2]+c2*scc[2];Lr=Lr/(1+Lr*tn);Lg=Lg/(1+Lg*tn);Lb=Lb/(1+Lb*tn);const a=ao[li];
    let R2=(ar*(am[0]*kd+Lr)+sp*(Lr*60))*a,G2=(ag*(am[1]*kd+Lg)+sp*(Lg*60))*a,B2=(ab*(am[2]*kd+Lb)+sp*(Lb*60))*a;
@@ -4076,6 +4077,171 @@ const _u3_sp=spawn;spawn=function(){const n=custs.length,r=_u3_sp.apply(this,arg
 /* keep the active Case File tab visible when the tab strip scrolls on phones */
 const _u3_cfr=cfRender;cfRender=function(){_u3_cfr.apply(this,arguments);const t=document.querySelector('#cftabs b.on');if(t)t.scrollIntoView({block:'nearest',inline:'nearest'})};
 ecPools();if(typeof ecInit==='function')ecInit();
+</script>
+<style>
+#bsmt{position:fixed;inset:0;z-index:120;display:none;overflow-y:auto;color:#e8dcc0;font:14px/1.35 Georgia,serif;
+ background:radial-gradient(ellipse 60% 38% at 50% 0%,#ffcf7a2e,transparent 70%),repeating-linear-gradient(90deg,#0000 0 118px,#00000040 118px 121px),repeating-linear-gradient(0deg,#0000 0 58px,#0000002a 58px 60px),linear-gradient(#1d1a17,#121010 55%,#0b0a09)}
+#bsmt.show{display:block}
+#bsmt .pipe{position:absolute;left:0;right:0;top:46px;height:9px;background:linear-gradient(#5a5248,#2a2520 70%,#1a1612);box-shadow:0 3px 6px #000a;pointer-events:none}
+#bsmt .bulb{position:absolute;left:50%;top:0;width:2px;height:30px;background:#222;pointer-events:none}#bsmt .bulb:after{content:'';position:absolute;left:-7px;top:28px;width:16px;height:20px;border-radius:50% 50% 45% 45%;background:radial-gradient(#fff6d0,#ffc860 60%,#c08020);box-shadow:0 0 40px 14px #ffc86055}
+#bsmt .wrap{position:relative;max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 66px) 10px 24px}
+#bsmt .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}#bsmt h2{margin:0;font:bold 22px Georgia;letter-spacing:3px;color:#e9c98a;text-shadow:0 2px 0 #000}
+#bsmt .stats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#bsmt .stats span{background:#0d0b09cc;border:1px solid #4a3c2c;border-radius:8px;padding:4px 8px;font-size:13px}
+#bsmt .cols{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:900px){#bsmt .cols{grid-template-columns:1.25fr 1fr 1fr}}
+#bsmt .st{background:#16120fe8;border:1px solid #4a3c2c;border-radius:12px;padding:10px;box-shadow:0 6px 18px #000a}
+#bsmt .st h3{margin:0 0 2px;font:bold 15px Georgia;letter-spacing:2px;color:#e9c98a}#bsmt .dim{color:#9a8a72;font-size:12.5px}
+#bsmt .tent{background:radial-gradient(ellipse at 50% 0%,#c060ff30,transparent 70%),#120e14;border:1px solid #5a3a6a;border-radius:10px;padding:8px;margin-top:8px}
+#bsmt .pots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#bsmt .pot{background:#0c0a0bcc;border:1px solid #3a2e3a;border-radius:8px;padding:4px 3px 5px;text-align:center;font-size:11px;min-width:0}
+#bsmt .pot svg{width:100%;height:auto;max-height:84px;display:block}#bsmt .pot .lb{min-height:28px;line-height:1.2}
+#bsmt button{border:1px solid #8a6a3a;background:#2a1e12;color:#f0dcb0;border-radius:7px;padding:6px 9px;font:bold 12.5px Georgia;cursor:pointer}
+#bsmt button:disabled{opacity:.4;cursor:default}#bsmt .pot button{width:100%;padding:5px 2px;font-size:11.5px;margin-top:3px}
+#bsmt .row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #2e261e}#bsmt .row:last-child{border-bottom:0}
+#bsmt .row .ci{width:38px;height:38px;flex:0 0 38px}#bsmt .row .ci svg{width:38px;height:38px}#bsmt .row .n{flex:1;min-width:0}
+#bsmt .g{color:#8fd08f}#bsmt .r{color:#ff8a70}#bsmt .y{color:#ffd27a}
+#bsmt .exit{margin-left:auto;padding:9px 14px;font-size:14px;border-radius:20px}
+#bsCook{position:fixed;inset:0;z-index:130;display:none;align-items:center;justify-content:center;background:#000b}#bsCook.show{display:flex}
+#bsCook .box{width:min(360px,92vw);background:#16120f;border:1px solid #8a6a3a;border-radius:14px;padding:14px;color:#e8dcc0;font:14px Georgia;text-align:center;box-shadow:0 10px 30px #000}
+#bsCook .gauge{position:relative;height:34px;margin:12px 0 6px;border-radius:8px;background:linear-gradient(90deg,#3060a0,#507040 40%,#a08030 75%,#c03020);overflow:hidden;border:1px solid #000}
+#bsCook .band{position:absolute;top:0;bottom:0;background:#80ff8055;border-left:2px solid #b0ffb0;border-right:2px solid #b0ffb0}
+#bsCook .red{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(45deg,#ff303060 0 6px,#0000 6px 12px)}
+#bsCook .nd{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 8px #fff}
+#bsCook .fl{width:100%;margin-top:10px;padding:16px;font:bold 17px Georgia;border-radius:12px;border:1px solid #c07030;background:#5a2410;color:#ffd8a0;touch-action:none;user-select:none;-webkit-user-select:none}
+#bsCook .fl.on{background:#c05018;color:#fff;box-shadow:0 0 20px #ff8030}
+#bsCook .nums{display:flex;justify-content:space-between;font-size:13px}
+</style>
+<div id="bsmt"><div class="pipe"></div><div class="bulb"></div><div class="wrap" id="bsw"></div></div>
+<div id="bsCook"><div class="box" id="bscb"></div></div>
+<script>
+/* ===================== BASEMENT: grow tent, lab bench, packing table =====================
+ Reached by the trapdoor in the back room (tile 11,1) once 'Basement Lease' is bought in the Case File (DRUGS tab).
+ Plants and drying move on at night (closeDay). Smell + cooking fumes add heat at night; high heat can bring a raid.
+ State lives in S.bsmt (saved with S). All numbers in BASE. */
+const BASE={
+ hatch:{x:11.5,y:1.5,reach:1.5},
+ pots:4,proPots:8,seed:25,bag:1,
+ e:{plant:2,water:1,harvest:3,cook:10},
+ grow:{nights:3,q0:50,qWater:15,qLight:5,qMiss:-20,yield:[2,6],proYield:1},  /* 3 watered nights seedling→ready; yield of dried buds by quality */
+ smell:{flower:2,ready:3,filter:.5},                                          /* heat per flowering / ready plant per night */
+ raid:{heat:55,per:90,hatch:.35,fine:200,fineItem:15,cool:25},                /* chance=(heat-55)/90, ×.35 with Hidden Hatch */
+ cook:{secs:9,rise:.34,fall:.24,gust:.09,gustPro:.045,red:.88,redSecs:.8,fire:120,fireHeat:12,fireEn:8,smoke:-.15},
+ brick:{n:8,out:'kilo',from:'coke'},
+ R:{coke:{n:'Cocaine',ic:'❄️',out:'coke',cost:150,y:[2,6],band:[.55,.72],risk:.5,fume:3},
+    crack:{n:'Crack (cook down 1 coke)',ic:'🪨',out:'crack',cost:5,need:'coke',y:[3,4],band:[.45,.7],risk:.35,fume:2},
+    meth:{n:'Meth',ic:'💎',out:'meth',cost:120,y:[2,6],band:[.62,.74],risk:.7,fume:5,pro:1}}};
+const BST=['Seedling','Vegging','Flowering','Ready'];
+function bsS(){const n=hasU('bsmt4')?BASE.proPots:BASE.pots;if(!S.bsmt)S.bsmt={pots:[],wet:0,dry:0,raw:{},fumes:0,scorch:0,rep:'',repD:0};const b=S.bsmt;while(b.pots.length<n)b.pots.push({st:-1});return b}
+function bsSpend(n){if(S.en<n){note('😴 Not enough energy ('+n+' ⚡ needed)','r');return false}S.en-=n;updHUD();if(S.en<=0)setTimeout(()=>{if(S.en<=0){bsClose();note('😴 Out of energy. Night over.','r');ecEndNight()}},400);return true}
+function bsPay(n){if(S.money<n){note('Not enough cash ($'+n+')','r');return false}S.money-=n;S.dExp=(S.dExp||0)+n;return true}
+const bsLive=p=>p.st>=0&&!p.dead;
+function bsSmell(){const b=bsS();let s=0;b.pots.forEach(p=>{if(bsLive(p)&&p.st>=2)s+=p.st>=3?BASE.smell.ready:BASE.smell.flower});return Math.round((s+b.fumes)*(hasU('bsmt2')?BASE.smell.filter:1))}
+function bsHas(){const b=bsS();return b.pots.some(bsLive)||b.wet>0||b.dry>0||Object.values(b.raw).some(v=>v>0)}
+function bsRaidChance(){return hasU('bsmt1')&&bsHas()?Math.max(0,Math.min(.9,(S.hot-BASE.raid.heat)/BASE.raid.per))*(hasU('bsmt3')?BASE.raid.hatch:1):0}
+/* ---------- actions ---------- */
+function bsPlant(i){const p=bsS().pots[i];if(!p||p.st>=0&&!p.dead)return;if(S.money<BASE.seed)return note('Not enough cash ($'+BASE.seed+')','r');if(!bsSpend(BASE.e.plant))return;bsPay(BASE.seed);
+ Object.assign(p,{st:0,w:1,miss:0,q:BASE.grow.q0,dead:0});note('🌱 Seed planted — watered in','g');bsDone()}
+function bsWater(i){const p=bsS().pots[i];if(!p||!bsLive(p)||p.w)return;if(!bsSpend(BASE.e.water))return;p.w=1;if(window.SND&&SND.click)SND.click();bsDone()}
+function bsWaterAll(){const ps=bsS().pots.filter(p=>bsLive(p)&&!p.w);if(!ps.length)return;if(S.en<ps.length*BASE.e.water)return note('😴 Need '+ps.length*BASE.e.water+' ⚡ to water them all','r');ps.forEach(p=>{S.en-=BASE.e.water;p.w=1});updHUD();note('💧 Watered '+ps.length+' plant'+(ps.length>1?'s':''),'g');bsDone()}
+function bsHarvest(i){const p=bsS().pots[i];if(!p||!bsLive(p)||p.st<3)return;if(!bsSpend(BASE.e.harvest))return;const g=BASE.grow,y=g.yield[0]+Math.round(p.q/100*(g.yield[1]-g.yield[0]))+(hasU('bsmt4')?g.proYield:0);
+ bsS().wet+=y;bsS().pots[i]={st:-1};note('✂️ Harvested '+y+' wet buds (quality '+p.q+'%) — on the drying rack','g');bsDone()}
+function bsClear(i){bsS().pots[i]={st:-1};bsDone()}
+function bsBag(id,n){const b=bsS(),src=id==='weed'?'dry':'raw';let have=src==='dry'?b.dry:(b.raw[id]||0);n=Math.min(n,have,cap()-used());if(n<=0)return note(have?'Storage full ('+used()+'/'+cap()+')':'Nothing to bag','r');
+ if(S.money<n*BASE.bag)return note('Need $'+n*BASE.bag+' for baggies','r');bsPay(n*BASE.bag);if(src==='dry')b.dry-=n;else b.raw[id]-=n;S.inv[id]=(S.inv[id]||0)+n;note('🛍️ Bagged '+n+' × '+item(id).n+' → storage','g');bsDone()}
+function bsBrick(){const b=bsS(),k=BASE.brick;if((b.raw[k.from]||0)<k.n)return;if(used()>=cap())return note('Storage full','r');b.raw[k.from]-=k.n;S.inv[k.out]=(S.inv[k.out]||0)+1;note('🧱 Pressed a '+item(k.out).n,'g');bsDone()}
+function bsDone(){save();updHUD();bsRender()}
+/* ---------- cook minigame: hold the flame, keep the needle in the green ---------- */
+const BC={on:0};
+function bsCook(k){const r=BASE.R[k],b=bsS();if(!r||BC.on)return;if(b.scorch)return note('🔥 The lab is scorched. Air it out overnight.','r');if(r.pro&&!hasU('bsmt4'))return;
+ if(r.need&&!(S.inv[r.need]>0))return note('Need 1 '+item(r.need).n+' in storage','r');if(S.money<r.cost)return note('Not enough cash ($'+r.cost+')','r');if(!bsSpend(BASE.e.cook))return;
+ bsPay(r.cost);if(r.need)S.inv[r.need]--;Object.assign(BC,{on:1,k,r,T:.3,t:0,inB:0,red:0,hot:0,gT:0,smoked:0,last:performance.now(),res:null});save();
+ $('#bscb').innerHTML='<b style="font-size:17px;color:#e9c98a">'+r.ic+' COOKING · '+r.n+'</b><div class="dim" style="color:#9a8a72;font-size:12.5px;margin-top:4px">Hold the flame to heat, let go to cool. Keep the needle in the <b class="g" style="color:#8fd08f">green</b>. Red = fire risk.</div>'+
+  '<div class="gauge"><div class="band" style="left:'+r.band[0]*100+'%;width:'+(r.band[1]-r.band[0])*100+'%"></div><div class="red" style="left:'+BASE.cook.red*100+'%"></div><div class="nd" id="bsnd"></div></div>'+
+  '<div class="nums"><span>⏱ <b id="bstm">'+BASE.cook.secs.toFixed(1)+'</b>s</span><span>🌡️ <b id="bstp">0</b>°</span><span>✅ Quality <b id="bsq">0</b>%</span></div>'+
+  '<button class="fl" id="bsfl">🔥 HOLD FOR FLAME</button>';
+ const fl=$('#bsfl'),on=e=>{e.preventDefault();BC.hot=1;fl.classList.add('on')},off=()=>{BC.hot=0;fl.classList.remove('on')};
+ fl.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>fl.addEventListener(ev,off));
+ $('#bsCook').classList.add('show');requestAnimationFrame(bsCookTick)}
+function bsCookTick(now){if(!BC.on)return;const c=BASE.cook,r=BC.r,dt=Math.min(.05,(now-BC.last)/1000);BC.last=now;BC.t+=dt;
+ BC.T+=(BC.hot?c.rise:-c.fall)*dt;BC.gT-=dt;if(BC.gT<=0){BC.gT=.6+Math.random()*.9;BC.T+=(Math.random()-.4)*(hasU('bsmt4')?c.gustPro:c.gust)*2}BC.T=Math.max(0,Math.min(1,BC.T));
+ if(BC.T>=r.band[0]&&BC.T<=r.band[1])BC.inB+=dt;
+ if(BC.T>=c.red){BC.red+=dt;if(BC.red>=c.redSecs){BC.red=0;if(Math.random()<r.risk*(hasU('bsmt4')?.6:1))return bsCookEnd(1);BC.smoked++;BC.T=.6;note('💨 Smoke! Pulled it back just in time','r')}}
+ const q=Math.max(0,Math.min(1,BC.inB/c.secs+BC.smoked*c.smoke)),nd=$('#bsnd');if(nd)nd.style.left=(BC.T*100)+'%';$('#bstm').textContent=Math.max(0,c.secs-BC.t).toFixed(1);$('#bstp').textContent=Math.round(60+BC.T*240);$('#bsq').textContent=Math.round(q*100);
+ if(BC.t>=c.secs)return bsCookEnd(0,q);requestAnimationFrame(bsCookTick)}
+function bsCookEnd(fire,q){const c=BASE.cook,r=BC.r,b=bsS();BC.on=0;BC.hot=0;let h;
+ if(fire){const loss=Math.min(S.money,c.fire);S.money-=loss;S.dExp=(S.dExp||0)+loss;S.hot=Math.min(100,S.hot+c.fireHeat);S.en=Math.max(0,S.en-c.fireEn);b.scorch=1;b.fumes+=r.fume*2;
+  h='<b style="font-size:20px" class="r">🔥 FIRE!</b><p>The batch went up. Extinguisher, burns, ruined glass.</p><p class="r">−$'+loss+' damage · 🔥 heat +'+c.fireHeat+' · ⚡ −'+c.fireEn+'</p><p class="dim">Lab is scorched until tomorrow night.</p>';if(window.SND&&SND.shot)SND.shot()}
+ else{const y=q<.2?1:r.y[0]+Math.round(q*(r.y[1]-r.y[0]))+(hasU('bsmt4')?1:0);b.raw[r.out]=(b.raw[r.out]||0)+y;b.fumes+=r.fume;
+  h='<b style="font-size:19px" class="g">'+r.ic+' Batch done</b><p>Quality <b class="y">'+Math.round(q*100)+'%</b> → <b>'+y+'</b> × '+item(r.out).n+' ready to bag.</p><p class="dim">Fumes tonight +'+r.fume+(hasU('bsmt2')?' (filtered ½)':'')+'</p>'}
+ $('#bscb').innerHTML=h+'<button class="fl" onclick="$(\'#bsCook\').classList.remove(\'show\');bsRender()" style="background:#2a1e12">OK</button>';updHUD();save()}
+addEventListener('keydown',e=>{if(BC.on&&e.code==='Space'){BC.hot=1;e.preventDefault()}else if(e.code==='Escape'&&BS.on&&!BC.on)bsClose()});addEventListener('keyup',e=>{if(e.code==='Space')BC.hot=0});
+/* ---------- plant art ---------- */
+function bsLeaf(x,y,s,rot,col){let g='<g transform="translate('+x+' '+y+') rotate('+rot+') scale('+s+')">';[-60,-30,0,30,60].forEach((a,i)=>{const l=i===2?13:i%2?11:7;g+='<ellipse cx="0" cy="'+(-l/2)+'" rx="1.7" ry="'+(l/2)+'" fill="'+col+'" transform="rotate('+a+')"/>'});return g+'</g>'}
+function bsPlantSVG(p){let g='<svg viewBox="0 0 60 70"><ellipse cx="30" cy="66" rx="17" ry="3" fill="#0008"/><path d="M15 50h30l-3 15H18z" fill="#6a3e22"/><rect x="13" y="47" width="34" height="5" rx="1.5" fill="#86522e"/><ellipse cx="30" cy="48.5" rx="14" ry="1.8" fill="#2a1a10"/>';
+ if(p.st<0)return g+'</svg>';
+ if(p.dead)return g+'<path d="M30 48 L29 30 M29 36 l-6 -4 M29.5 40 l6 -3" stroke="#6a6050" stroke-width="1.6" fill="none"/></svg>';
+ const wil=p.miss>0,c1=wil?'#9a8a3a':'#3a9a40',c2=wil?'#7a6a2a':'#2a7a30',dr=wil?25:0,s=p.st;
+ if(s===0)return g+'<path d="M30 48v-8" stroke="'+c2+'" stroke-width="1.5"/>'+bsLeaf(30,40,.45,-40+dr,c1)+bsLeaf(30,40,.45,40+dr,c1)+'</svg>';
+ const h=s===1?22:s===2?32:36;g+='<path d="M30 48 V'+(48-h)+'" stroke="'+c2+'" stroke-width="2"/>';
+ const lv=s===1?2:4;for(let i=0;i<lv;i++){const y=48-h*(.3+i*.55/lv),sc=(s===1?.8:1)*(1-i*.12);g+=bsLeaf(30,y,sc,-70+dr*1.4,i%2?c1:c2)+bsLeaf(30,y,sc,70+dr*1.4,i%2?c2:c1)}
+ g+=bsLeaf(30,48-h,s===1?.7:.8,dr,c1);
+ if(s>=2){const n=s===3?7:4;for(let i=0;i<n;i++){const y=48-h+4+i*(h*.6/n),x=30+(i%2?6:-6)*(i/n+.3);g+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(s===3?3.2:2.2)+'" ry="'+(s===3?4.4:3)+'" fill="'+(s===3?'#b8c890':'#8ab070')+'"/>'+(s===3?'<path d="M'+(x-1.5)+' '+(y-2)+'l1 1M'+(x+1)+' '+y+'l1 -1" stroke="#e08a40" stroke-width=".7"/>':'')}}
+ return g+'</svg>'}
+/* ---------- screen ---------- */
+const BS={on:0};
+function bsOpen(){if(!hasU('bsmt1'))return note('🔒 Basement locked — lease it in the Case File (DRUGS)','r');BS.on=1;bsS();$('#bsmt').classList.add('show');document.body.classList.add('bsOn');if(window.SND&&SND.door)SND.door();bsRender()}
+function bsClose(){if(BC.on)return;BS.on=0;$('#bsmt').classList.remove('show');document.body.classList.remove('bsOn');updHUD()}
+function bsRender(){if(!BS.on)return;const b=bsS(),w=$('#bsw'),sc=$('#bsmt').scrollTop,live=b.pots.filter(bsLive),thirsty=live.filter(p=>!p.w).length,rc=bsRaidChance(),fp=hasU('bsmt2');
+ let h='<div class="top"><h2>THE BASEMENT</h2><button class="exit" onclick="bsClose()">⬆ Upstairs</button></div><div class="stats"><span>💵 $'+S.money+'</span><span style="color:#ffb25a">⚡ '+Math.round(S.en)+'/'+enMax()+'</span><span>🔥 Heat '+(S.hot|0)+'</span><span>👃 Smell tonight +'+bsSmell()+'</span><span>🚔 Raid risk '+Math.round(rc*100)+'%</span><span>📦 Storage '+used()+'/'+cap()+'</span></div>';
+ /* grow tent */
+ h+='<div class="cols"><div class="st"><h3>🌿 GROW TENT</h3><div class="dim">Seed $'+BASE.seed+' · '+BASE.e.plant+'⚡ plant · '+BASE.e.water+'⚡ water · water every day or they wilt, two dry nights and they die. '+BASE.grow.nights+' watered nights to harvest.</div>';
+ h+='<div class="tent"><div class="pots" style="grid-template-columns:repeat('+Math.min(4,b.pots.length)+',1fr)">'+b.pots.map((p,i)=>{let lb,bt;
+  if(p.st<0){lb='<span class="dim">Empty pot</span>';bt='<button onclick="bsPlant('+i+')">🌱 Plant $'+BASE.seed+'</button>'}
+  else if(p.dead){lb='<span class="r">🥀 Dead</span>';bt='<button onclick="bsClear('+i+')">Clear</button>'}
+  else{lb='<b>'+BST[p.st]+'</b>'+(p.st<3?' · '+(BASE.grow.nights-p.st)+'n':'')+'<br>'+(p.miss?'<span class="r">⚠ wilting</span>':p.w?'<span class="g">💧 watered</span>':'<span class="y">💧 thirsty</span>')+' · Q'+p.q+'%';
+   bt=p.st>=3?'<button onclick="bsHarvest('+i+')">✂️ Harvest</button>':'<button '+(p.w?'disabled':'')+' onclick="bsWater('+i+')">💧 Water</button>'}
+  return '<div class="pot">'+bsPlantSVG(p)+'<div class="lb">'+lb+'</div>'+bt+'</div>'}).join('')+'</div></div>';
+ h+='<div class="row"><div class="n"><b>Drying rack</b><div class="dim">Wet '+b.wet+' (dry by tomorrow) · Dry <b class="g">'+b.dry+'</b> ready to bag</div></div><button '+(thirsty?'':'disabled')+' onclick="bsWaterAll()">💧 Water all ('+thirsty+')</button></div></div>';
+ /* lab */
+ h+='<div class="st"><h3>⚗️ LAB BENCH</h3><div class="dim">'+BASE.e.cook+'⚡ per cook. Hold the flame, keep it in the green. Overheat and it can catch fire.'+(hasU('bsmt4')?' <span class="g">Pro Lab: steadier heat, safer, +1 yield.</span>':'')+'</div>'+(b.scorch?'<div class="r" style="margin:6px 0">🔥 Scorched — usable again tomorrow.</div>':'');
+ Object.entries(BASE.R).forEach(([k,r])=>{const lock=r.pro&&!hasU('bsmt4'),ok=!lock&&!b.scorch&&S.money>=r.cost&&(!r.need||S.inv[r.need]>0);
+  h+='<div class="row"><div class="ci">'+ICON[r.out]+'</div><div class="n"><b>'+r.n+'</b><div class="dim">$'+r.cost+' supplies · makes '+r.y[0]+'–'+r.y[1]+' · fire risk '+(r.risk>=.6?'<span class="r">high</span>':r.risk>=.45?'<span class="y">medium</span>':'<span class="g">low</span>')+' · fumes +'+r.fume+(lock?' · <span class="r">needs Pro Lab</span>':'')+(r.need?' · have '+(S.inv[r.need]||0):'')+'</div></div><button '+(ok?'':'disabled')+' onclick="bsCook(\''+k+'\')">Cook</button></div>'});
+ h+='</div>';
+ /* packing */
+ const rows=[['weed',b.dry]].concat(Object.keys(BASE.R).map(k=>[BASE.R[k].out,b.raw[BASE.R[k].out]||0])).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
+ h+='<div class="st"><h3>📦 PACKING TABLE</h3><div class="dim">Baggies $'+BASE.bag+' each. Bagged product goes to your storage to sell upstairs.</div>'+rows.map(([id,n])=>'<div class="row"><div class="ci">'+ICON[id]+'</div><div class="n"><b>'+item(id).n+'</b><div class="dim">'+n+' loose · market $'+mkt(id)+' · '+(S.inv[id]||0)+' in storage</div></div><button '+(n?'':'disabled')+' onclick="bsBag(\''+id+'\',1)">Bag 1</button><button '+(n?'':'disabled')+' onclick="bsBag(\''+id+'\','+n+')">All</button></div>').join('');
+ const bk=BASE.brick;h+='<div class="row"><div class="ci">'+ICON[bk.out]+'</div><div class="n"><b>Brick press</b><div class="dim">'+bk.n+' loose '+item(bk.from).n+' → 1 '+item(bk.out).n+' ($'+mkt(bk.out)+')</div></div><button '+((b.raw[bk.from]||0)>=bk.n?'':'disabled')+' onclick="bsBrick()">Press</button></div>';
+ h+=(b.rep&&b.repD===S.day?'<div class="dim" style="margin-top:8px;border-top:1px solid #3a2e24;padding-top:6px">Last night: '+b.rep+'</div>':'')+'</div></div>';
+ w.innerHTML=h;$('#bsmt').scrollTop=sc}
+/* ---------- nightly: growth, drying, smell/fumes heat, raids ---------- */
+const _bs_cd=closeDay;closeDay=function(){if(BC.on){BC.on=0;BC.hot=0}$('#bsCook').classList.remove('show');BS.on&&(BS.on=0,$('#bsmt').classList.remove('show'),document.body.classList.remove('bsOn'));const r=_bs_cd.apply(this,arguments);try{bsNight()}catch(e){console.error('BSERR '+e.message)}return r};
+function bsNight(){if(!S.bsmt||!hasU('bsmt1'))return;const b=bsS(),g=BASE.grow,out=[];let grown=0,wilt=0,died=0;
+ if(b.wet){b.dry+=b.wet;out.push(b.wet+' buds dried');b.wet=0}
+ b.pots.forEach(p=>{if(!bsLive(p))return;if(p.w){p.miss=0;if(p.st<3){p.st++;grown++}p.q=Math.min(100,p.q+g.qWater+(hasU('bsmt4')?g.qLight:0))}else{p.miss=(p.miss||0)+1;p.q=Math.max(0,p.q+g.qMiss);if(p.miss>=2){p.dead=1;died++}else wilt++}p.w=0});
+ if(grown)out.push(grown+' plant'+(grown>1?'s':'')+' grew');if(wilt)out.push('<span class="r">'+wilt+' wilting</span>');if(died)out.push('<span class="r">'+died+' died</span>');
+ const sm=bsSmell();if(sm){S.hot=Math.min(100,S.hot+sm);out.push('smell/fumes 🔥+'+sm)}b.fumes=0;b.scorch=0;
+ const rc=bsRaidChance();if(rc>0&&Math.random()<rc){const n=b.pots.filter(bsLive).length+b.dry+Object.values(b.raw).reduce((a,v)=>a+v,0),fine=Math.min(S.money,BASE.raid.fine+n*BASE.raid.fineItem);
+  b.pots=b.pots.map(()=>({st:-1}));b.wet=0;b.dry=0;b.raw={};S.money-=fine;S.hot=Math.max(0,S.hot-BASE.raid.cool);out.push('<span class="r">🚔 RAIDED — everything seized, −$'+fine+'</span>');note('🚔 The basement got raided. −$'+fine,'r')}
+ b.rep=out.join(' · ')||'quiet';b.repD=S.day;save()}
+/* end-of-night card: basement line */
+setInterval(()=>{const d=document.querySelector('#dayrec.show');if(!d||!S.bsmt||!hasU('bsmt1')||S.bsmt.repD!==S.day)return;if(!d.querySelector('.bsrep')){const e=document.createElement('div');e.className='bsrep';e.style.cssText='margin:8px 0 2px;font:13px Georgia;color:#c8b89a';const box=d.querySelector('.dr,.box,div')||d;box.appendChild(e)}const e=d.querySelector('.bsrep'),t='🪜 Basement: '+S.bsmt.rep;if(e.dataset.t!==t){e.dataset.t=t;e.innerHTML=t}},300);
+/* ---------- Case File: BASEMENT line in the DRUGS tab ---------- */
+(function(){const t=CF.find(x=>x[0]==='DRUGS');if(!t||t[1].some(r=>r[0]==='BASEMENT'))return;
+ const row=['BASEMENT',[{id:'bsmt1',ic:'🪜',n:'Basement Lease',c:600,d:'Opens the trapdoor in the back room: grow tent (4 pots), lab bench (coke, crack), packing table.'},{id:'bsmt2',ic:'🌬️',n:'Carbon Filter',c:350,d:'Halves the smell and fumes heat from the basement.',req:'bsmt1'},
+  [{id:'bsmt3',ic:'🚪',n:'Hidden Hatch',c:500,d:'Raids are about a third as likely.',req:'bsmt2'},{id:'bsmt4',ic:'⚗️',n:'Pro Lab',c:900,d:'8 pots, grow lights (better buds), meth recipe, steadier and safer cooks, +1 yield.',req:'bsmt2'}]]];
+ t[1].push(row);row[1].forEach(x=>(Array.isArray(x)?x:[x]).forEach(n=>CFN[n.id]=n))})();
+/* ---------- the trapdoor: floor decal in first person + USE target ---------- */
+function bsHatch(wx,wy){const H=BASE.hatch,dx=wx-H.x,dy=wy-H.y;if(Math.abs(dx)>.36||Math.abs(dy)>.36)return null;const ax=Math.abs(dx),ay=Math.abs(dy);
+ if(ax>.33||ay>.33)return [16,14,12,0];                                          /* dark gap around it */
+ if(ax>.29||ay>.29)return [112,108,100,.7];                                       /* iron frame */
+ const rg=Math.hypot(dx-.14,dy);if(rg<.075&&rg>.048)return [190,150,70,1];          /* brass ring pull */
+ if(Math.abs(dx+.19)<.035||Math.abs(dx-.02)<.035)return [96,92,86,.55];            /* iron straps */
+ const pl=((dy+.29)/.116)%1;if(pl<.1)return [14,10,8,0];                          /* plank seams */
+ const t=hasU('bsmt1')?1:.85;return [56*t,36*t,22*t,.1]}
+const _bs_ft=fpTarget;fpTarget=function(){const t=_bs_ft();if(t||(typeof ctrOn!=='undefined'&&ctrOn))return t;const H=BASE.hatch,dx=H.x-Pl.x,dy=H.y-Pl.y,d=Math.hypot(dx,dy);
+ if(d<BASE.hatch.reach&&(d<.5||(dx*Math.cos(Pl.a)+dy*Math.sin(Pl.a))/d>.35))return {k:'hatch',t:hasU('bsmt1')?'🪜 Go down to the basement':'🔒 Trapdoor — lease the basement in the Case File',lbl:hasU('bsmt1')?'DOWN':'USE'};return null};
+const _bs_it=interact;interact=function(){if(view==='fp'&&!(typeof ctrOn!=='undefined'&&ctrOn)&&!BS.on){const t=fpTarget();if(t&&t.k==='hatch'){bsOpen();return}}return _bs_it.apply(this,arguments)};
+/* no walking around upstairs while you're down here */
+const _bs_mv=moveFP;moveFP=function(){if(BS.on)return;return _bs_mv.apply(this,arguments)};
 </script>
 <script>
 /* ===================== MENU CLEANUP: world prompts never sit on top of menus ===================== */
