@@ -398,3 +398,28 @@ so the **last definition wins**. Search for the function name and check for late
 - INTENTIONAL: in first person and on the street the only on-screen control is the joystick (+ the top bar and ☰). USE/DOWN/TALK/ENTER button, `#uc` caption, `#prompt`/`#oprompt` chips, `#hold2` STASH button and 🔊 are hidden via `body.wt` (Sound is in Settings). Don't bring them back.
 - WORLD TAGS block: each frame it reads `fpTarget()` / `crOutT()` and pins a tappable `#wtag` pill on that object (projection copied from the tutorial arrow; anchor per target kind in `wtWorld`, slid down the object if it would land under the top bar). Tap = `interact()`. Holding gun/mop/bag shows a green `#wtagh` tag on the item in hand → `crHold2()`. Keyboard E/Enter still interact.
 - Tutorial steps 2, 3 and 8 now say "tap the tag"; the tutorial card avoids tags.
+
+## Pike Street cast (9 street characters)
+- Block `PIKE STREET CAST` in BlackMarketBlock.html, inserted just before MENU CLEANUP. Tuning: `CAST_T`. State: `S.cast` (created lazily by `castS()`). Character list: `CAST` (id, name, role, emoji, spot, look).
+- **Schedule (`castHere`)**: Mama Grits, Lil' Dime, Sgt. Kowalski, Gus, Nadia and Doc Stitches are out every night. Twitch is out on odd nights, Rook every 3rd night from night 4 (unless paid off, snitched on, robbed tonight, or tagged out), and Spray every 7th night. Spots are fixed; `cWalk` nudges each one onto a walkable tile.
+- **Drawing**: the street sprite pass calls `castSP(SP)` (sprite kind 7) and draws it with `castDraw`. People use `drawPerson` with a `mkLook` base plus overrides; Biscuit is a hand-drawn dog. Delivery patrol cops are kind-7 sprites too.
+- **Talking**: `crOutT` wrapper returns `{k:'cast',lbl:'TALK'}` within `CAST_T.reach` (1.7 tiles) while you face them, and the world tag sits over their head. Tapping it opens `#talk`, a bottom sheet with an avatar, a line, and choice buttons with cost and effect. The header shows cash, energy and heat. `moveOut` is frozen and the world tag is hidden while the sheet is open. It closes when you leave the street or the night ends.
+- **Deals (`TALK[id]`)**:
+  - **Mama Grits** — loans of $500/$1k/$2k at ×1.25, due in 5 nights. Late: each night 20% of your cash and 30⚡, and the debt grows ×1.1.
+  - **Lil' Dime** — holds up to 10 units overnight and sells about 70% at `mkt`, keeping 25%. Bust chance is 15%, plus (heat−40)/200, capped at 80%; a bust loses the stash and adds +8 heat.
+  - **Sgt. Kowalski**:
+    - Bribe of $100 + 2×heat for −15 heat, once a night.
+    - Tip-off for $100: `bsRaidChance` is multiplied by 0.5 tonight via `S.cast.tip`.
+    - Snitch on Rook: Rook is gone 5 nights and heat −5; there's a 25% chance he finds out, which costs −$100 and 3 customers on his next visit.
+    - Two refusals in a row add +10 heat.
+  - **Twitch** — $30 rumor. Price spike: `S.dem` ×1.4 after the next `closeDay`. Supplier stock: +2 of the item, added after restock. Raid odds: answered right away. Three of his nights in a row ignored while heat is over 40 → +10 heat.
+  - **Gus** — 3 common items (rarity ≤1) for a random rarity ≥2 item costing ≤$320. The Biscuit job: the dog hides at one of `DOGSPOTS`; tap him, then bring him back. Reward is a rarity ≥3 item, and trades become 2-for-1 afterward.
+  - **Nadia** — delivery run: `DEL`, `delStart`, `delTick`, `delEnd`. One of `DROPS` more than 8 tiles away, 60 s, pay $80–200 scaled by distance, 6⚡, 2 a night.
+    - Two patrol cops pace between you and the drop. Within 1.8 tiles they take the package (+6 heat); the HUD warns at 3.5.
+    - A green beacon marks the drop, with an edge arrow when it's off-screen. `#delhud` shows the numeric timer. The GIVE tag appears at the drop.
+  - **Rook** — while he's out, a `spawn` wrapper multiplies new customers' `bud` by 0.8. Pay $250 and he's gone 3 nights. Rob costs 15⚡ at 50/50: $150–400 plus 2–4 random drugs, or −25⚡ and +8 heat.
+  - **Doc Stitches** — $40 for +30⚡, once a night. $20 patch-up for +20⚡ when `S.bsmt.scorch` is set.
+  - **Spray** — mural $300: +2 customers a night for 7 nights, added to `S.custLeft` right away and after each `closeDay`. Tag Rook's turf $150: he skips his next visit.
+- **Night card**: the `closeDay` wrapper does Dime, Twitch's snitch check and the loan-late check *before* the inner closeDay, and penalties, rumors, Rook and the mural *after* it (by then the day has rolled over). It writes `S.cast.rep`, which shows as a `.castrep` line on `#dayrec`.
+- WORLD TAGS `blocked` list now includes `TK.on`.
+- Test: scratchpad `items/cast_t.js` (every dialogue on phone and desktop, a loan default, a Dime bust, Rook robbed and snitched, the mural, rumors, Biscuit, a delivery caught and a delivery completed, the night card).

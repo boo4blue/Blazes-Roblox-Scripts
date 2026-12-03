@@ -1402,7 +1402,7 @@ function drawOut(tm){const c=ctx;c.setTransform(1,0,0,1,0,0);const hz=H/2+OB*H*.
  TRN+=.12;if(TRN>OW_+60)TRN=-120;
  /* sprites: lamps, pedestrians, customers on the street; people inside the shop show only through the glass */
  OGQ.length=0;oGlowEM(zb,N,cw);
- const SP=[];oProps().forEach(p=>SP.push({x:p.x,y:p.y,k:4,p}));if(S.bodies)S.bodies.forEach(b=>{if(b.loc==='out'&&!b.carried)SP.push({x:b.x,y:b.y,k:5,b})});ONP.forEach(n=>SP.push({x:n.x,y:n.y,k:1,n}));
+ const SP=[];oProps().forEach(p=>SP.push({x:p.x,y:p.y,k:4,p}));if(S.bodies)S.bodies.forEach(b=>{if(b.loc==='out'&&!b.carried)SP.push({x:b.x,y:b.y,k:5,b})});ONP.forEach(n=>SP.push({x:n.x,y:n.y,k:1,n}));if(typeof castSP==='function')castSP(SP);
  custs.forEach(q=>{const X=SX0+q.x,Yy=SY0-10+q.y;SP.push({x:X,y:Yy,k:2,q,inside:q.y<10})});SP.push({x:SX0+Vex.x,y:SY0-10+Vex.y,k:3,inside:1});
  SP.forEach(s=>s.d=(s.x-OP.x)**2+(s.y-OP.y)**2);SP.sort((a,b)=>b.d-a.d);const inv=1/(px*dy-dx*py);
  SP.forEach(s=>{const rx=s.x-OP.x,ry=s.y-OP.y,tx=inv*(dy*rx-dx*ry),ty=inv*(-py*rx+px*ry);if(ty<(s.k===4?.25:.45)||ty>(s.k===4?20:34)||Math.abs(tx/ty)>1.7)return;const sx=W/2*(1+tx/ty),z=H*.95/ty,bot=hz+z*EYEH;
@@ -1413,6 +1413,7 @@ function drawOut(tm){const c=ctx;c.setTransform(1,0,0,1,0,0);const hz=H/2+OB*H*.
   if(s.k===4){oDrawProp(s.p,ty,tm);c.restore();return}
   if(s.k===5){crOutDraw(s.b,sx,bot,z);c.restore();return}
   if(!s.inside){c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(sx,bot,z*.2,Math.max(1,z*.2*EYEH/ty),0,0,7);c.fill()}
+  if(s.k===7){castDraw(s.o,sx,bot,z,tm);c.restore();return}
   if(s.k===0){c.fillStyle='#16130f';c.fillRect(sx-Math.max(1.5,z*.02),bot-z*1.6,Math.max(3,z*.04),z*1.6);c.save();c.globalCompositeOperation='lighter';g=c.createRadialGradient(sx,bot-z*1.62,1,sx,bot-z*1.62,z*.7);g.addColorStop(0,'rgba(255,200,120,.9)');g.addColorStop(.2,'rgba(255,170,80,.3)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(sx-z*.75,bot-z*2.35,z*1.5,z*1.5);c.restore();return}
   if(typeof CAM!=='undefined'&&CAM.on&&CAMREC&&s.q)CAMREC.push([s.q,sx-z*.3,bot-z*.9,sx+z*.3,bot]);
   const n=s.n,q=s.q,k=Math.min(1,1.3/(1+ty*.25));let L;if(s.k===3)L=LK.vex;else{const o=n||q;L=o.look||(o.look=mkLook(n?2000+Math.round(n.ph*100):(q.x*977+q.col.length*131|0),n?['drifter','slummer','collector','thug'][Math.round(n.ph/1.7)%4]:q.t.k))}
@@ -4285,7 +4286,7 @@ function wtScreen(w){const r=cv.getBoundingClientRect(),cw=cv.width||W,ch=cv.hei
  return [r.left+sx*r.width/cw,r.top+sy*r.height/ch]}
 function wtHide(e){if(e.classList.contains('on'))e.classList.remove('on')}
 function wtTick(){requestAnimationFrame(wtTick);const a=WT.el,h=WT.hd;
- const blocked=(view!=='fp'&&view!=='out')||(typeof ctrOn!=='undefined'&&ctrOn)||(typeof CAM!=='undefined'&&CAM.on)||(typeof BS!=='undefined'&&BS.on)||(typeof TT!=='undefined'&&TT.mode)||busy||!!document.querySelector('#dayrec.show,#cfile.show,#tiset.show');
+ const blocked=(view!=='fp'&&view!=='out')||(typeof ctrOn!=='undefined'&&ctrOn)||(typeof CAM!=='undefined'&&CAM.on)||(typeof BS!=='undefined'&&BS.on)||(typeof TK!=='undefined'&&TK.on)||(typeof TT!=='undefined'&&TT.mode)||busy||!!document.querySelector('#dayrec.show,#cfile.show,#tiset.show');
  if(blocked){wtHide(a);wtHide(h);WT.on=0;return}
  let t=null;try{t=view==='out'?(typeof crOutT==='function'?crOutT():(outTarget()?{k:'door',t:'Enter the shop',lbl:'ENTER'}:null)):fpTarget()}catch(e){}
  const hold=S.hold&&S.hold!=='body';
@@ -4306,6 +4307,200 @@ requestAnimationFrame(wtTick);
  fix(7,'walk to the counter, press <b>USE</b>.','walk to the counter and <b>tap its tag</b>.');
  if(s[1])s[1].spot=()=>document.querySelector('#wtag.on');})();
 </script>
+<style>
+#talk{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);width:min(560px,calc(100vw - 16px));z-index:110;display:none;
+ background:#140f0bf2;border:1px solid #8a6a3a;border-radius:16px;box-shadow:0 10px 30px #000d;color:#efe0c0;font:14.5px/1.38 Georgia,serif;padding:12px 12px 10px}
+#talk.show{display:block;animation:tutIn .3s ease-out}
+#talk .hd{display:flex;align-items:center;gap:10px}#talk .av{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;background:#2a1d12;border:2px solid #d29a4a}
+#talk .nm{font:bold 16px Georgia;color:#e9c98a;letter-spacing:1px}#talk .rl{font:12px Georgia;color:#9a8a72}
+#talk .ln{margin:9px 2px 8px;font-style:italic}
+#talk .op{display:flex;flex-direction:column;gap:6px}#talk .op button{text-align:left;border:1px solid #8a6a3a;background:#2a1e12;color:#f6e6c4;border-radius:9px;padding:9px 11px;font:bold 13.5px Georgia;cursor:pointer}
+#talk .op button small{display:block;font:12px Georgia;color:#c8b48e;margin-top:2px}#talk .op button:disabled{opacity:.4;cursor:default}
+#talk .op button.lv{background:transparent;border-color:#4a3c2c;color:#a89a80;font-weight:normal}
+#delhud{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:41;display:none;background:#10140fe8;border:1px solid #8fbf7a;border-radius:12px;padding:6px 12px;color:#e8f0e4;font:bold 14px Georgia;white-space:nowrap;pointer-events:none}
+#delhud.show{display:block}#delhud .w{color:#ff8a70}
+</style>
+<div id="talk"></div><div id="delhud"></div>
+<script>
+/* ===================== PIKE STREET CAST =====================
+ Nine regulars with fixed hangout spots on the street. Six are out every night; Twitch (odd nights), Rook (every 3rd night from
+ night 4) and Spray (every 7th night) only some nights. Walk up, tap the tag over them → dialogue with choices.
+ All numbers in CAST_T. State in S.cast. Night results go on the end-of-night card. */
+const CAST_T={
+ grits:{loans:[500,1000,2000],rate:1.25,nights:5,lateCash:.2,lateEn:30,lateGrow:1.1},
+ dime:{max:10,sell:.7,cut:.25,bust:.15,bustHeatFrom:40,bustHeatPer:200,bustHeat:8},
+ kow:{bribeBase:100,bribePer:2,bribeHeat:15,tip:100,tipMul:.5,refuse:2,refuseHeat:10,snitchHeat:5},
+ twitch:{price:30,spike:1.4,ignore:3,ignoreHeat:40,snitch:10},
+ gus:{give:3,giveFriend:2,maxCost:320},
+ nadia:{secs:60,pay:[80,200],perNight:2,en:6,copCatch:1.8,copWarn:3.5,heat:6},
+ rook:{from:4,every:3,budget:.8,pay:250,payNights:3,robEn:15,robWin:.5,robCash:[150,400],robItems:[2,4],hurtEn:25,hurtHeat:8,snitchNights:5,findOut:.25,angryCash:100,angryCust:3},
+ doc:{price:40,en:30,patch:20,patchEn:20},
+ spray:{every:7,mural:300,muralNights:7,muralCust:2,tag:150},
+ reach:1.7};
+const DRUGS=['weed','bars','oxy','powder','edibles','poppers','nitrous','carts','molly','ecstasy','shrooms','acid','ket','dmt','crack','lean','roids','pcp','coke','meth','heroin','tar'];
+let CLBn=0;const CLB=(o)=>Object.assign(mkLook(4100+(CLBn++)*37,'drifter'),{acc:[],hunch:0},o);
+const CAST=[
+ {id:'grits',n:'Mama Grits',r:'loan shark',ic:'💰',spot:[16.8,23.4],L:CLB({sk:'#8a5a3c',hair:'bun',hc:'#c8c0b8',cl:'coat',c1:'#5a1a2a',c2:'#d8b060',pc:'#1a1a1a',bw:1.45,h:.96,hs:1.05,eyes:'narrow',mouth:'smirk',brow:'raised',pers:'smug',acc:['necklace','earring','glasses']})},
+ {id:'dime',n:"Lil' Dime",r:'corner kid',ic:'🧢',spot:[33.6,23.5],L:CLB({sk:'#6a4a34',hair:'cap',hc:'#111',cl:'hoodie',c1:'#c04a1a',c2:'#f0f0f0',pc:'#2a3040',bw:.8,h:.84,eyes:'wide',mouth:'grin',brow:'raised',pers:'jittery',acc:['phones']})},
+ {id:'kow',n:'Sgt. Kowalski',r:'crooked cop',ic:'👮',spot:[44.4,24.4],L:CLB({sk:'#d8a888',hair:'cap',hc:'#1a2440',cl:'jacket',c1:'#1c2a4a',c2:'#d8c060',pc:'#1a2030',bw:1.3,h:1.02,eyes:'tired',mouth:'flat',brow:'flat',pers:'calm',acc:['stache','tie']})},
+ {id:'twitch',n:'Twitch',r:'informant',ic:'👀',spot:[39.5,20.6],L:CLB({sk:'#b89070',hair:'long',hc:'#3a3020',cl:'hoodie',c1:'#4a5a3a',c2:'#8a7a5a',pc:'#2a2a2a',bw:.78,h:1,hunch:1,eyes:'wide',mouth:'small',brow:'worried',pers:'jittery',acc:['bandage','cig']})},
+ {id:'gus',n:'Gus',r:'junk trader',ic:'🛒',spot:[27.5,27.6],L:CLB({sk:'#a07858',hair:'beanie',hc:'#7a7a7a',cl:'poncho',c1:'#5a4a30',c2:'#a08050',pc:'#3a3226',bw:1.1,h:.95,hunch:1,eyes:'tired',mouth:'flat',brow:'worried',pers:'tired',acc:['beard','scarf']})},
+ {id:'nadia',n:'Nadia',r:'bartender, the BAR',ic:'🍸',spot:[32.5,25.5],L:CLB({sk:'#c08868',hair:'bob',hc:'#1a0e10',cl:'vest',c1:'#1a1a1a',c2:'#c02040',pc:'#1a1a1a',bw:.9,h:1.04,eyes:'narrow',mouth:'smirk',brow:'flat',pers:'calm',acc:['earring','cig']})},
+ {id:'rook',n:'Rook',r:'rival dealer',ic:'♜',spot:[24.6,25.5],L:CLB({sk:'#5a3a28',hair:'braids',hc:'#111',cl:'suit',c1:'#2a2a30',c2:'#c0c0c8',pc:'#18181c',bw:1.2,h:1.1,eyes:'narrow',mouth:'smirk',brow:'angry',pers:'aggressive',acc:['shades','necklace','scar']})},
+ {id:'doc',n:'Doc Stitches',r:'back-alley medic',ic:'🩹',spot:[21.5,21.4],L:CLB({sk:'#d0b090',hair:'bald',hc:'#888',cl:'coat',c1:'#d8d8d0',c2:'#a03030',pc:'#303038',bw:1,h:1.06,eyes:'tired',mouth:'frown',brow:'flat',pers:'tired',acc:['glasses','stache']})},
+ {id:'spray',n:'Spray',r:'graffiti artist',ic:'🎨',spot:[19.5,25.5],L:CLB({sk:'#9a6a4a',hair:'mohawk',hc:'#30d070',cl:'jacket',c1:'#3040a0',c2:'#f0d030',pc:'#202020',bw:.9,h:1,eyes:'dot',mouth:'grin',brow:'raised',pers:'jittery',acc:['mask','goggles']})}];
+const COPL=CLB({sk:'#c89878',hair:'cap',hc:'#1a2440',cl:'jacket',c1:'#1c2a4a',c2:'#d8c060',pc:'#1a2030',bw:1.2,h:1.04,eyes:'narrow',mouth:'frown',brow:'angry',pers:'aggressive',acc:['shades']});
+const DOGSPOTS=[[7.5,14.5],[51.5,16.5],[51.5,29.5],[27.5,31.5],[39.5,13.5],[21.5,12.5],[4.5,35.5],[56.5,35.5]];
+const DROPS=[['the laundromat, west end',9.5,23.4],['a stoop on the east block',48.5,23.4],['the alley behind the diner',7.5,18.5],['the church steps',21.5,25.6],['the pier gate',22.5,36],['the parking garage ramp',35.5,9.6],['the far east corner',56.5,25.6],['the alley off 39th',39.5,14.5]];
+/* walkable spot near (x,y) */
+function cWalk(x,y){if(fo(x,y))return [x,y];for(let r=.25;r<3;r+=.25)for(let a=0;a<6.28;a+=.5){const q=x+Math.cos(a)*r,w=y+Math.sin(a)*r;if(fo(q,w))return [q,w]}return [x,y]}
+CAST.forEach(c=>{c.spot=cWalk(c.spot[0],c.spot[1])});
+function castS(){if(!S.cast)S.cast={loan:null,dime:null,kow:{bribeD:0,ref:0},twitch:{ign:0,buyD:0,rum:[]},gus:{job:0,dog:null,has:0,friend:0},nadia:{n:0,d:0},rook:{away:0,leftD:0,angry:0,skip:0,skipD:0},doc:{d:0},spray:{mural:0},rel:{},rep:'',repD:0,tip:0};return S.cast}
+/* who's out tonight */
+const rookSched=d=>d>=CAST_T.rook.from&&(d-CAST_T.rook.from)%CAST_T.rook.every===0;
+function castHere(id,d){d=d==null?S.day:d;const s=castS();
+ if(id==='twitch')return d%2===1;if(id==='spray')return d%CAST_T.spray.every===0;
+ if(id==='rook')return rookSched(d)&&d>=s.rook.away&&s.rook.leftD!==d&&s.rook.skipD!==d;return true}
+const castBy=id=>CAST.find(c=>c.id===id);
+function castSpend(n){if(S.en<n){note('😴 Not enough energy ('+n+' ⚡ needed)','r');return false}S.en-=n;updHUD();if(S.en<=0)setTimeout(()=>{if(S.en<=0){talkClose();note('😴 Out of energy. Night over.','r');ecEndNight()}},400);return true}
+function castPay(n){if(S.money<n){note('Not enough cash ($'+n+')','r');return false}S.money-=n;S.dExp=(S.dExp||0)+n;updHUD();return true}
+function castGain(n){S.money+=n;S.dRev=(S.dRev||0)+n;updHUD()}
+function invAdd(id,n){const k=Math.max(0,Math.min(n,cap()-used()));if(k)S.inv[id]=(S.inv[id]||0)+k;return k}
+const rnd=(a,b)=>a+Math.random()*(b-a),rint=(a,b)=>Math.round(rnd(a,b));
+
+/* ---------- the dialogue box ---------- */
+const TK={on:0,id:null};
+function talkOpen(id){const c=castBy(id);if(!c)return;TK.on=1;TK.id=id;TK.say=null;talkRender();$('#talk').classList.add('show')}
+function talkClose(){TK.on=0;TK.id=null;$('#talk').classList.remove('show')}
+function talkSay(t){TK.say=t;talkRender();save()}
+function talkRender(){if(!TK.on)return;const c=castBy(TK.id),d=TALK[TK.id]();TK.opts=d.o;
+ $('#talk').innerHTML='<div class="hd"><div class="av">'+c.ic+'</div><div><div class="nm">'+c.n+'</div><div class="rl">'+c.r+' · 💵 $'+S.money+' · ⚡ '+Math.round(S.en)+' · 🔥 '+(S.hot|0)+'</div></div></div><div class="ln">“'+(TK.say||d.l)+'”</div><div class="op">'+
+  d.o.map((o,i)=>'<button '+(o.dis?'disabled':'')+' onclick="talkPick('+i+')">'+o.t+(o.s?'<small>'+o.s+'</small>':'')+'</button>').join('')+'<button class="lv" onclick="talkClose()">Walk away</button></div>'}
+function talkPick(i){const o=TK.opts&&TK.opts[i];if(!o||o.dis)return;const r=o.f();if(typeof r==='string')talkSay(r);else talkRender();updHUD();save()}
+addEventListener('keydown',e=>{if(TK.on&&e.key==='Escape')talkClose()});
+
+/* ---------- what each of them says and does ---------- */
+const TALK={
+ grits(){const s=castS(),T=CAST_T.grits,L=s.loan;
+  if(!L)return {l:(s.rel.grits>0?'My favourite customer. Pays on time. Mama remembers.':'Sugar, you look like somebody with a cash problem. Mama fixes cash problems.'),
+   o:T.loans.map(a=>({t:'Borrow $'+a,s:'Pay back $'+Math.round(a*T.rate)+' by the end of night '+(S.day+T.nights)+'. Late: her boys take 20% of your cash and 30⚡ every night, and the debt grows 10%.',
+    f:()=>{s.loan={amt:a,owe:Math.round(a*T.rate),due:S.day+T.nights};castGain(a);S.dRev-=a;log('Borrowed $'+a+' from Mama Grits');return 'There. Don\'t make me come looking, baby.'}}))};
+  const late=S.day>=L.due;
+  return {l:late?'You\'re late. My boys don\'t like late. $'+L.owe+'. Now.':'Clock\'s ticking. $'+L.owe+' by the end of night '+L.due+'.',
+   o:[{t:'Pay back $'+L.owe,dis:S.money<L.owe,s:S.money<L.owe?'You\'re $'+(L.owe-S.money)+' short.':'',f:()=>{castPay(L.owe);s.loan=null;s.rel.grits=(s.rel.grits||0)+1;log('Paid Mama Grits back');return late?'Mm. Next time it costs you a finger.':'Pleasure doing business. Come back any time.'}}]}},
+ dime(){const s=castS(),T=CAST_T.dime;
+  if(s.dime)return {l:'I got your '+s.dime.n+' × '+item(s.dime.id).n+'. Corner\'s warm tonight, boss.',o:[{t:'Take it back',s:'Returns to storage.',f:()=>{const k=invAdd(s.dime.id,s.dime.n);s.dime=null;return k?'Aight, aight. Your loss.':'Your storage is full, boss. I\'ll hold it.'}}]};
+  const have=Object.keys(S.inv).filter(id=>S.inv[id]>0).sort((a,b)=>S.inv[b]-S.inv[a]).slice(0,3);
+  return {l:(s.rel.dime<0?'Last time was bad, boss. Won\'t happen again. Probably.':'Yo! Gimme something to move. Gone by sunrise. Quarter\'s mine.'),
+   o:have.length?have.map(id=>{const n=Math.min(T.max,S.inv[id]);return {t:'Give him '+n+' × '+item(id).n,s:'He sells ~'+Math.round(T.sell*100)+'% overnight at ~$'+mkt(id)+', keeps 25%. Bust risk '+Math.round(dimeBust()*100)+'% (higher with heat).',f:()=>{S.inv[id]-=n;s.dime={id,n};return 'Say less. I got you.'}}}):[{t:'(Nothing in storage to give him)',dis:1}]}},
+ kow(){const s=castS(),T=CAST_T.kow,br=Math.round(T.bribeBase+S.hot*T.bribePer),rook=S.day>=CAST_T.rook.from&&s.rook.away<=S.day+1;
+  const o=[{t:'Slip him $'+br,s:'−'+T.bribeHeat+' heat. Once a night.',dis:s.kow.bribeD===S.day||S.money<br,f:()=>{castPay(br);S.hot=Math.max(0,S.hot-T.bribeHeat);s.kow.bribeD=S.day;s.kow.ref=0;return 'Didn\'t see a thing. Never do.'}},
+   {t:'Pay $'+T.tip+' for a tip-off',s:'Hear tonight\'s raid odds and halve them.',dis:s.tip||S.money<T.tip,f:()=>{castPay(T.tip);s.tip=1;s.kow.ref=0;const rc=typeof bsRaidChance==='function'?Math.round(bsRaidChance()*100):0;return typeof bsS==='function'&&hasU('bsmt1')?'Between us? Odds on your basement tonight: '+rc+'%. I\'ll lose some paperwork.':'Nobody\'s looking at your place tonight. Heat\'s '+(S.hot|0)+'. I\'ll keep it that way.'}}];
+  if(rook)o.push({t:'Tell him about Rook',s:'Rook is gone for '+CAST_T.rook.snitchNights+' nights, heat −'+T.snitchHeat+'. '+Math.round(CAST_T.rook.findOut*100)+'% chance he finds out.',f:()=>{s.rook.away=S.day+CAST_T.rook.snitchNights+1;s.rook.leftD=S.day;s.rook.angry=Math.random()<CAST_T.rook.findOut?1:0;S.hot=Math.max(0,S.hot-T.snitchHeat);return 'Rook, huh. We\'ll have a word. A long one.'}});
+  o.push({t:'Not tonight, Sergeant',s:'Turn him down twice and heat goes up '+T.refuseHeat+'.',f:()=>{s.kow.ref++;if(s.kow.ref>=T.refuse){s.kow.ref=0;S.hot=Math.min(100,S.hot+T.refuseHeat);return 'That\'s twice. Funny how the heat finds people who say no.'}return 'Sure. Sure. I\'ll remember that.'}});
+  return {l:S.hot>50?'Evening. Hot night. Real hot. People are asking about your place.':'Evening, citizen. Quiet night. Let\'s keep it quiet.',o}},
+ twitch(){const s=castS(),T=CAST_T.twitch;
+  return {l:s.twitch.buyD===S.day?'That\'s all I got, man. That\'s all. I swear.':'Psst. Psst! Hot news, man. Thirty bucks. Hot hot.',o:[{t:'Buy a rumor — $'+T.price,s:'Comes true tomorrow (or tells you the raid odds now).',dis:s.twitch.buyD===S.day||S.money<T.price,f:()=>{castPay(T.price);s.twitch.buyD=S.day;s.twitch.ign=0;return twitchRumor()}}]}},
+ gus(){const s=castS(),T=CAST_T.gus,g=s.gus,need=g.friend?T.giveFriend:T.give,com=Object.keys(S.inv).filter(id=>S.inv[id]>0&&rar(id)<=1).sort((a,b)=>S.inv[b]-S.inv[a]),tot=com.reduce((a,id)=>a+S.inv[id],0);
+  const o=[{t:'Trade '+need+' common items for a mystery item',s:'You have '+tot+' common items. He takes your most plentiful.',dis:tot<need||used()>=cap()+need-1,f:()=>{let k=need;for(const id of com){const t=Math.min(k,S.inv[id]);S.inv[id]-=t;k-=t;if(!k)break}const pool=ITEMS.filter(i=>rar(i.id)>=2&&i.c<=T.maxCost),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);return 'Found this in a dumpster on 39th. '+it.n+'. Don\'t ask.'}}];
+  if(!g.job)o.push({t:'"I\'ll find Biscuit."',s:'His dog is hiding somewhere on the block. Find him, tap him, bring him back.',f:()=>{g.job=1;g.dog=DOGSPOTS[Math.random()*DOGSPOTS.length|0].map(Number);g.dog=cWalk(g.dog[0],g.dog[1]);return 'You would? He likes alleys. And trash. Like me.'}});
+  else if(g.has)o.push({t:'Give Biscuit back',s:'Reward + better trades from now on.',f:()=>{g.has=0;g.job=2;g.friend=1;const pool=ITEMS.filter(i=>rar(i.id)>=3&&i.c<=600),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);s.rel.gus=(s.rel.gus||0)+2;return 'BISCUIT! Oh, buddy. Here — '+it.n+'. And from now on, two for one. Friends price.'}});
+  return {l:g.job===1&&!g.has?'Any sign of Biscuit? Little guy, ears like this.':g.friend?'My friend! Got junk? I got treasure.':'Got junk? I got treasure. Mostly.',o}},
+ nadia(){const s=castS(),T=CAST_T.nadia,n=s.nadia.d===S.day?s.nadia.n:0;
+  if(DEL.on)return {l:'Why are you still here? Move.',o:[]};
+  if(n>=T.perNight)return {l:'That\'s all I got tonight, hon. Come back tomorrow.',o:[]};
+  const drop=nadiaPick();TK.drop=drop;
+  return {l:'Package. Address. Sixty seconds. Don\'t open it, don\'t get stopped.',o:[{t:'Take the job — $'+drop.pay,s:'Deliver to '+drop.n+' within '+T.secs+'s. '+T.en+'⚡. A cop that gets close takes it (+'+T.heat+' heat).',f:()=>{if(!castSpend(T.en))return;s.nadia.d=S.day;s.nadia.n=n+1;delStart(TK.drop);talkClose()}}]}},
+ rook(){const s=castS(),T=CAST_T.rook;
+  return {l:'Look who it is. Your prices are cute. Mine are cuter. Your customers noticed.',o:[
+   {t:'Pay him off — $'+T.pay,s:'He leaves now and stays off the block for '+T.payNights+' nights.',dis:S.money<T.pay,f:()=>{castPay(T.pay);s.rook.away=S.day+T.payNights+1;s.rook.leftD=S.day;return 'Smart. I\'ll take my business somewhere else. For now.'}},
+   {t:'Rob him',s:T.robEn+'⚡. 50/50: his cash and some product, or you get hurt (−'+T.hurtEn+'⚡, +'+T.hurtHeat+' heat).',f:()=>{if(!castSpend(T.robEn))return;s.rook.leftD=S.day;if(Math.random()<T.robWin){const cash=rint(T.robCash[0],T.robCash[1]);castGain(cash);let got=[];const k=rint(T.robItems[0],T.robItems[1]);for(let i=0;i<k;i++){const id=DRUGS[Math.random()*DRUGS.length|0];if(item(id)&&invAdd(id,1))got.push(item(id).n)}if(window.SND&&SND.thud)SND.thud();talkClose();note('💥 Robbed Rook: +$'+cash+(got.length?' + '+got.join(', '):''),'g');return}
+     S.en=Math.max(0,S.en-T.hurtEn);S.hot=Math.min(100,S.hot+T.hurtHeat);talkClose();note('🩸 Rook\'s boys jumped you. −'+T.hurtEn+'⚡, heat +'+T.hurtHeat,'r');updHUD()}}]}},
+ doc(){const s=castS(),T=CAST_T.doc,o=[{t:'Something for the nerves — $'+T.price,s:'+'+T.en+'⚡. Once a night.',dis:s.doc.d===S.day||S.money<T.price,f:()=>{castPay(T.price);s.doc.d=S.day;S.en=Math.min(enMax(),S.en+T.en);return 'Don\'t drive. Don\'t operate heavy anything.'}}];
+  if(S.bsmt&&S.bsmt.scorch)o.push({t:'Patch up the burns — $'+T.patch,s:'+'+T.patchEn+'⚡ after a lab fire.',dis:S.money<T.patch||s.doc.pd===S.day,f:()=>{castPay(T.patch);s.doc.pd=S.day;S.en=Math.min(enMax(),S.en+T.patchEn);return 'Chemistry, huh? Hold still.'}});
+  return {l:S.bsmt&&S.bsmt.scorch?'You smell like a burnt mattress. Sit.':'Sit. Don\'t bleed on the good chair.',o}},
+ spray(){const s=castS(),T=CAST_T.spray,mur=s.spray.mural>S.day;
+  return {l:'Blank wall\'s a crime, man. I fix crimes.',o:[
+   {t:mur?'Mural up — '+(s.spray.mural-S.day)+' nights left':'Paint a mural on your shop — $'+T.mural,s:'+'+T.muralCust+' customers a night for '+T.muralNights+' nights.',dis:mur||S.money<T.mural,f:()=>{castPay(T.mural);s.spray.mural=S.day+T.muralNights;S.custLeft=(S.custLeft||0)+T.muralCust;return 'Gonna be beautiful. People gonna stop and stare. Then shop.'}},
+   {t:'Tag over Rook\'s turf — $'+T.tag,s:'Rook skips his next visit.',dis:S.money<T.tag,f:()=>{castPay(T.tag);s.rook.skip=(s.rook.skip||0)+1;return 'Crossed him out. He\'ll be mad. Elsewhere.'}}]}}};
+function dimeBust(){const T=CAST_T.dime;return Math.min(.8,T.bust+Math.max(0,S.hot-T.bustHeatFrom)/T.bustHeatPer)}
+function twitchRumor(){const s=castS(),T=CAST_T.twitch,k=Math.random();
+ if(k<.4){const ids=[...new Set(SUP.flatMap(x=>x.pool).concat(Object.keys(S.inv).filter(i=>S.inv[i]>0)))].filter(i=>item(i)),id=ids[Math.random()*ids.length|0];s.twitch.rum.push({k:'spike',id});return 'Word is '+item(id).n+' is gonna be BIG tomorrow. Like, big big. Price way up.'}
+ if(k<.75){const sp=SUP[Math.random()*SUP.length|0],rares=sp.pool.filter(i=>rar(i)>=3),id=(rares.length?rares:sp.pool)[Math.random()*(rares.length||sp.pool.length)|0];if(id){s.twitch.rum.push({k:'sup',sup:sp.id,id});return sp.n+' got a shipment coming tomorrow. '+item(id).n+'. Don\'t say I said.'}}
+ const rc=typeof bsRaidChance==='function'&&hasU('bsmt1')?Math.round(bsRaidChance()*100):0;return 'Cops been asking around. Heat on you is '+(S.hot|0)+'.'+(hasU('bsmt1')?' Basement raid odds tonight: '+rc+'%.':' Nobody\'s kicking doors yet.')}
+/* raid tip-off: halves tonight's basement raid odds */
+if(typeof bsRaidChance==='function'){const _c_rc=bsRaidChance;bsRaidChance=function(){const r=_c_rc();return S.cast&&S.cast.tip?r*CAST_T.kow.tipMul:r}}
+/* Rook undercuts: customers expect 20% less while he's out */
+const _c_sp=spawn;spawn=function(){const n=custs.length,r=_c_sp.apply(this,arguments);if(custs.length>n&&castHere('rook')){const c=custs[custs.length-1];if(c.bud)c.bud*=CAST_T.rook.budget}return r};
+
+/* ---------- Nadia's delivery: package, destination beacon, timer, patrol cops ---------- */
+const DEL={on:0,cops:[]};
+function nadiaPick(){const T=CAST_T.nadia,ds=DROPS.map(d=>{const p=cWalk(d[1],d[2]);return {n:d[0],x:p[0],y:p[1],dist:Math.hypot(p[0]-OP.x,p[1]-OP.y)}}).filter(d=>d.dist>8).sort(()=>Math.random()-.5),d=ds[0]||{n:'the church steps',x:21.5,y:25.6,dist:12};
+ d.pay=Math.round(Math.min(T.pay[1],T.pay[0]+d.dist*4.5)/5)*5;return d}
+function delStart(d){Object.assign(DEL,{on:1,to:d,t:CAST_T.nadia.secs,cops:[]});const mx=(OP.x+d.x)/2,my=(OP.y+d.y)/2;
+ for(let i=0;i<2;i++){const p=cWalk(mx+rnd(-4,4),Math.max(23.4,Math.min(25.6,my+rnd(-1,1)))),hor=Math.random()<.7;DEL.cops.push({x:p[0],y:p[1],ax:p[0]-(hor?4:0),ay:p[1]-(hor?0:3),bx:p[0]+(hor?4:0),by:p[1]+(hor?0:3),dir:1,sp:.8+Math.random()*.3,L:COPL})}
+ note('📦 Deliver to '+d.n+' — '+CAST_T.nadia.secs+'s','g')}
+function delEnd(ok,why){const T=CAST_T.nadia,d=DEL.to;DEL.on=0;DEL.cops=[];$('#delhud').classList.remove('show');
+ if(ok){castGain(d.pay);note('📦 Delivered. Nadia pays $'+d.pay,'g');log('Delivery for Nadia: +$'+d.pay)}
+ else if(why==='cop'){S.hot=Math.min(100,S.hot+T.heat);note('🚔 A cop took the package. Heat +'+T.heat,'r')}else note('⏱ Too slow. The client walked. No pay.','r');save()}
+function delTick(dt){if(!DEL.on)return;const T=CAST_T.nadia;DEL.t-=dt;let warn=0;
+ DEL.cops.forEach(c=>{const tx=c.dir>0?c.bx:c.ax,ty=c.dir>0?c.by:c.ay,ex=tx-c.x,ey=ty-c.y,d=Math.hypot(ex,ey);if(d<.1)c.dir*=-1;else if(fo(c.x+ex/d*c.sp*dt,c.y+ey/d*c.sp*dt)){c.x+=ex/d*c.sp*dt;c.y+=ey/d*c.sp*dt}else c.dir*=-1;
+  const pd=view==='out'?Math.hypot(c.x-OP.x,c.y-OP.y):99;if(pd<T.copCatch)DEL.caught=1;else if(pd<T.copWarn)warn=1});
+ if(DEL.caught){DEL.caught=0;return delEnd(0,'cop')}if(DEL.t<=0)return delEnd(0,'time');
+ const h=$('#delhud');h.classList.add('show');h.innerHTML='📦 '+DEL.to.n+' · ⏱ '+Math.ceil(DEL.t)+'s'+(warn?' · <span class="w">🚔 cop close!</span>':'')}
+/* tick: deliveries also run while you duck inside */
+(function(){let last=performance.now();const f=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;try{if(!(typeof TT!=='undefined'&&TT.mode))delTick(dt)}catch(e){console.error('DELERR '+e.message)}requestAnimationFrame(f)};requestAnimationFrame(f)})();
+
+/* ---------- on the street: sprites, beacon, targets ---------- */
+function castSP(SP){const s=castS();CAST.forEach(c=>{if(castHere(c.id))SP.push({x:c.spot[0],y:c.spot[1],k:7,o:c})});
+ DEL.cops.forEach(c=>SP.push({x:c.x,y:c.y,k:7,o:{L:c.L,mv:1}}));
+ if(s.gus.job===1&&!s.gus.has&&s.gus.dog)SP.push({x:s.gus.dog[0],y:s.gus.dog[1],k:7,o:{dog:1}})}
+function castDraw(o,sx,bot,z,tm){const c=ctx;
+ if(o.dog){const w=z*.34,h=z*.2,b=Math.sin(tm*14)*.35;c.fillStyle='#b8864e';c.beginPath();c.ellipse(sx,bot-h*.55,w*.5,h*.32,0,0,7);c.fill();
+  c.fillRect(sx-w*.38,bot-h*.4,w*.09,h*.4);c.fillRect(sx+w*.25,bot-h*.4,w*.09,h*.4);c.beginPath();c.arc(sx+w*.5,bot-h*.85,h*.28,0,7);c.fill();
+  c.fillStyle='#7a5430';c.beginPath();c.ellipse(sx+w*.38,bot-h*.95,h*.1,h*.22,-.5,0,7);c.fill();c.fillStyle='#111';c.beginPath();c.arc(sx+w*.6,bot-h*.9,h*.04,0,7);c.arc(sx+w*.76,bot-h*.8,h*.05,0,7);c.fill();
+  c.strokeStyle='#b8864e';c.lineWidth=Math.max(1,h*.08);c.beginPath();c.moveTo(sx-w*.48,bot-h*.65);c.lineTo(sx-w*.7,bot-h*(1+b));c.stroke();return}
+ c.save();c.translate(sx,bot);c.scale(z*.82/34,z*.82/34);drawPerson(o.L,{mv:o.mv?1:0,st:'',tm,fp:1});c.restore()}
+const _c_do=drawOut;drawOut=function(tm){_c_do(tm);if(!DEL.on||view!=='out')return;const p=oPt(DEL.to.x,DEL.to.y,0),c=ctx;c.save();c.setTransform(1,0,0,1,0,0);
+ if(p[2]>.3&&p[0]>10&&p[0]<W-10){const z=H*.95/p[2],top=oPt(DEL.to.x,DEL.to.y,2.2)[1],g=c.createLinearGradient(0,top,0,p[1]);g.addColorStop(0,'rgba(120,255,140,0)');g.addColorStop(1,'rgba(120,255,140,.55)');c.fillStyle=g;c.fillRect(p[0]-z*.12,top,z*.24,p[1]-top);
+  const b=Math.sin(tm*5)*6,s=Math.max(10,Math.min(34,z*.12));c.fillStyle='#9cff9c';c.shadowColor='#4f4';c.shadowBlur=14;c.beginPath();c.moveTo(p[0]-s*.7,top-s+b);c.lineTo(p[0]+s*.7,top-s+b);c.lineTo(p[0],top+b);c.closePath();c.fill()}
+ else{const right=p[2]<.3?!(p[0]>W/2):p[0]>W/2,x=right?W-28:28,y=H*.42;c.translate(x,y);c.rotate(right?0:Math.PI);c.fillStyle='#9cff9c';c.shadowColor='#4f4';c.shadowBlur=14;c.beginPath();c.moveTo(14,0);c.lineTo(-10,-14);c.lineTo(-4,0);c.lineTo(-10,14);c.closePath();c.fill()}
+ c.restore()};
+const _c_ot=crOutT;crOutT=function(){const s=castS(),R=CAST_T.reach,fx=Math.cos(OP.a),fy=Math.sin(OP.a),face=(x,y,lim)=>{const dx=x-OP.x,dy=y-OP.y,d=Math.hypot(dx,dy);return d<R&&(d<.45||(dx*fx+dy*fy)/d>lim)};
+ if(DEL.on&&Math.hypot(DEL.to.x-OP.x,DEL.to.y-OP.y)<1.5)return {k:'deliver',lbl:'GIVE',t:'📦 Hand over the package',x:DEL.to.x,y:DEL.to.y,z:1.1,fn:()=>delEnd(1)};
+ if(s.gus.job===1&&!s.gus.has&&s.gus.dog&&face(s.gus.dog[0],s.gus.dog[1],.4))return {k:'dog',lbl:'GRAB',t:'🐕 Pick up Biscuit',x:s.gus.dog[0],y:s.gus.dog[1],z:.5,fn:()=>{s.gus.has=1;note('🐕 Got Biscuit! Take him back to Gus.','g');save()}};
+ const near=CAST.filter(c=>castHere(c.id)&&face(c.spot[0],c.spot[1],.55)).sort((a,b)=>Math.hypot(a.spot[0]-OP.x,a.spot[1]-OP.y)-Math.hypot(b.spot[0]-OP.x,b.spot[1]-OP.y))[0];
+ if(near&&!S.hold)return {k:'cast',id:near.id,lbl:'TALK',t:'💬 '+near.n,x:near.spot[0],y:near.spot[1],z:1.75,fn:()=>talkOpen(near.id)};
+ return _c_ot()};
+/* no walking while talking */
+const _c_mo=moveOut;moveOut=function(dt){if(TK.on)return;return _c_mo(dt)};
+/* leaving the street closes the conversation */
+setInterval(()=>{if(TK.on&&view!=='out')talkClose()},300);
+
+/* ---------- nightly: loans, Dime's corner, Twitch, Rook, mural ---------- */
+const _c_cd=closeDay;closeDay=function(){const s=castS(),d0=S.day,out=[],T=CAST_T;if(TK.on)talkClose();if(DEL.on){DEL.on=0;DEL.cops=[];$('#delhud').classList.remove('show')}
+ /* Dime sells overnight */
+ if(s.dime){const dm=s.dime;if(Math.random()<dimeBust()){S.hot=Math.min(100,S.hot+T.dime.bustHeat);out.push('<span class="r">🧢 Dime got picked up — '+dm.n+' × '+item(dm.id).n+' gone, heat +'+T.dime.bustHeat+'</span>');s.rel.dime=-1}
+  else{const sold=Math.round(dm.n*T.dime.sell*rnd(.85,1.15)),k=Math.min(dm.n,sold),gross=k*mkt(dm.id),net=Math.round(gross*(1-T.dime.cut)),left=dm.n-k;S.money+=net;S.dRev=(S.dRev||0)+net;if(left)invAdd(dm.id,left);out.push('🧢 Dime sold '+k+' × '+item(dm.id).n+': +$'+net+(left?' ('+left+' back)':''));s.rel.dime=1}s.dime=null}
+ /* Twitch: ignored three of his nights while hot → snitch */
+ if(castHere('twitch',d0)){if(s.twitch.buyD===d0)s.twitch.ign=0;else{s.twitch.ign++;if(s.twitch.ign>=T.twitch.ignore&&S.hot>T.twitch.ignoreHeat){S.hot=Math.min(100,S.hot+T.twitch.snitch);s.twitch.ign=0;out.push('<span class="r">👀 Twitch snitched — heat +'+T.twitch.snitch+'</span>')}}}
+ const loanLate=s.loan&&d0>=s.loan.due;
+ const r=_c_cd.apply(this,arguments);  /* ← the day rolls over here (S.day+1, energy refilled) */
+ s.tip=0;
+ if(loanLate){const take=Math.round(S.money*T.grits.lateCash);S.money-=take;S.en=Math.max(0,S.en-T.grits.lateEn);s.loan.owe=Math.round(s.loan.owe*T.grits.lateGrow);s.rel.grits=-1;out.push('<span class="r">💰 Mama Grits\' boys came by: −$'+take+', −'+T.grits.lateEn+'⚡. You still owe $'+s.loan.owe+'</span>')}
+ else if(s.loan&&S.day>=s.loan.due)out.push('<span class="y">💰 Mama Grits wants $'+s.loan.owe+' tonight</span>');
+ /* rumors come true */
+ (s.twitch.rum||[]).forEach(u=>{if(u.k==='spike'&&S.dem[u.id]!=null){S.dem[u.id]=Math.min(2.2,S.dem[u.id]*T.twitch.spike);out.push('👀 Twitch was right: '+item(u.id).n+' is up')}if(u.k==='sup'&&S.sup[u.sup]){S.sup[u.sup][u.id]=(S.sup[u.sup][u.id]||0)+2;out.push('👀 '+castSupName(u.sup)+' has '+item(u.id).n+' in stock')}});s.twitch.rum=[];
+ /* Rook */
+ if(rookSched(S.day)&&s.rook.skip>0&&S.day>=s.rook.away){s.rook.skip--;s.rook.skipD=S.day}
+ if(castHere('rook')){if(s.rook.angry){s.rook.angry=0;const cash=Math.min(S.money,T.rook.angryCash);S.money-=cash;S.custLeft=Math.max(0,(S.custLeft||0)-T.rook.angryCust);out.push('<span class="r">♜ Rook found out you snitched: −$'+cash+', −'+T.rook.angryCust+' customers tonight</span>')}else out.push('<span class="y">♜ Rook is on the block tonight — customers expect 20% less</span>')}
+ if(s.spray.mural>S.day){S.custLeft=(S.custLeft||0)+T.spray.muralCust;out.push('🎨 Mural: +'+T.spray.muralCust+' customers')}
+ if(castHere('spray'))out.push('🎨 Spray is out tonight');
+ s.rep=out.join(' · ');s.repD=S.day;updHUD();save();return r};
+const castSupName=id=>{const x=SUP.find(s=>s.id===id);return x?x.n:id};
+setInterval(()=>{const d=document.querySelector('#dayrec.show');if(!d||!S.cast||!S.cast.rep||S.cast.repD!==S.day)return;if(!d.querySelector('.castrep')){const e=document.createElement('div');e.className='castrep';e.style.cssText='margin:6px 0 2px;font:13px Georgia;color:#c8b89a';const box=d.querySelector('.dr,.box,div')||d;box.appendChild(e)}const e=d.querySelector('.castrep'),t='🏙️ Street: '+S.cast.rep;if(e.dataset.t!==t){e.dataset.t=t;e.innerHTML=t}},300);
+</script>
+
 <script>
 /* ===================== MENU CLEANUP: world prompts never sit on top of menus ===================== */
 setInterval(()=>{if(view!=='mg')return;if(typeof setPrompt==='function')setPrompt('');const u=document.getElementById('uc');if(u&&u.classList.contains('on')){u.classList.remove('on');u.textContent='';if(typeof lastUC!=='undefined')lastUC=''}},120);
