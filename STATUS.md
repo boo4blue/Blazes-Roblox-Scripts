@@ -278,6 +278,14 @@ so the **last definition wins**. Search for the function name and check for late
   - `talkV()` is a per-word open/close envelope built from `L.w` word times, with a syllable ripple, low-passed (`VB.mouthK`). Measured maximum jaw change is about 0.11 per frame; before, it jumped 0↔1.
   - `vexFull` passes `say` (0..1) to `drawVex`. `drawVex` uses `a.say` when present (cutscene only); gameplay keeps its old flap. The open-mouth threshold was lowered (.04) so the switch from the smirk is invisible.
   - Intentional: the finger overlaps the right end of the fur collar (it is in front of him). Do not move the hand further right; x ≈ 737 is the edge of the phone frame.
+- **Cutscene polish v4:**
+  - `hoodSil()` (door kick, cop car, walk-off) now uses `silDraw()`: the real Vex renderer drawn off-screen, filled black, rim-lit, with glowing eyes. It walks when `o.sw` is set.
+  - `youBack()` is a smooth hand-cut over-the-shoulder silhouette (beanie with cuff, ears, collar, shoulders, rim light). It is also used for the seated player in beat 4. Using the person renderer for the player looked lumpy; do not switch back.
+  - Beat 12 shows Vex's real legs, coat hem and cane at the top of the frame. He walks off at t≈3.4.
+  - Beat 11 reframed as a two-shot: Vex silhouette at (640,1005), you at (330,1040).
+  - `shopIn` shelf goods are painted: labelled boxes, clocks with hands, glass bottles, framed pictures/TVs and lamps, all edge-lit.
+  - The beat 14 title has a dark radial backing, so the PIKE ST. GOODS sign no longer shows through MARKET.
+  - drawVex now has an eased blink (`bo`) and an eased talk pose (`a.tw`, fed by `talkW()` at rate `VB.poseK`), so the cigar arm no longer snaps when a line starts or ends. Gameplay is unchanged: without `tw` it falls back to the `talk` flag.
 - **Legs fix:** `ug` used to skip legs for `robe`/`poncho` outfits, but those end above the knee, so the customers floated over their shoes. Legs are now always drawn under the garment. The old `_old` fallback renderer (error path only) still skips legs for robes.
 - **CUTSCENE VOICE v2** — block at the end of the HTML overrides `ciSpeak` again: voice lines play as Web Audio
   buffers through `SND.ctx` (decoded once on the first tap; a tap also resumes the context and plays a silent sample
