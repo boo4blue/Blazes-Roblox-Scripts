@@ -356,3 +356,11 @@ so the **last definition wins**. Search for the function name and check for late
 ### Verification
 - Headless Chromium (phone 430×860 and desktop 1280×800): no console errors or warnings; all 14 items
   rendered in hand / 2.5D / first-person; 29 characters rendered incl. haggle/pay/carry; 15 s open-shop run.
+
+
+## Vex look v2 (dedicated renderer)
+- Block `VEX LOOK` (right after the CUSTOMERS/`ug` IIFE) wraps `drawPerson`: when `L===LK.vex` it calls `drawVex`, else falls through to `ug`. On error it logs `VEXERR` and falls back.
+- Same frame as `ug` (feet at 0,0; hood peak about -43), so all callers (iso SP list, fig2, fp sprite, `tiVex`, comic panel 3) need no changes.
+- Design (intentional, keep): deep hood with gold-embroidered rim, fur collar, open black overcoat with gold trim + burgundy lining, burgundy waistcoat with gold buttons + watch chain, gold tie, gold clasp chain, leather gloves + signet ring, gold-headed cane in his left hand (viewer's right), scar through his right eye, pointed goatee, gold tooth, cigar with drifting smoke, glowing amber eyes.
+- Animation: `a.talk` drops the jaw (teeth + gold tooth) and moves the cigar from his mouth to his gesturing hand; `a.mv` strides, swings the coat hem and plants the cane.
+- Palette lives in `VX` at the top of the block.
