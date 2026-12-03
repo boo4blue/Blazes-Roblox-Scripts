@@ -8,11 +8,13 @@ import type { Interactable } from './interactable';
 import type { TreeProgress } from './progress';
 import type { TreeResources } from './treeResources';
 import type { Evolution } from './evolution';
+import type { TreeUpgrades } from './upgrades';
 
 export interface TreeContext {
   resources: TreeResources;
   progress: TreeProgress;
   evolution: Evolution;
+  upgrades: TreeUpgrades;
   trunk: [number, number, number];
 }
 
@@ -32,8 +34,13 @@ export function collectedResources(action: ActionDef, target: Interactable): Res
   });
 }
 
+/** Root reach in metres, including the Deep Roots upgrade. */
+export function rootReachM(data: DataStore, tree: TreeContext): number {
+  return data.tuning.Interaction.RootReach * UE_TO_M * (1 + tree.upgrades.bonus('RootReach'));
+}
+
 export function isInReach(data: DataStore, target: Interactable, tree: TreeContext): boolean {
-  return target.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) <= data.tuning.Interaction.RootReach * UE_TO_M;
+  return target.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) <= rootReachM(data, tree);
 }
 
 export function formatAmounts(data: DataStore, amounts: ResourceAmount[] | undefined, signed: boolean): string {

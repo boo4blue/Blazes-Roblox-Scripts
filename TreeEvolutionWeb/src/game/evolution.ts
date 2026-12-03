@@ -1,5 +1,5 @@
-// Evolution points ledger: earned from each dawn, kills and absorbing remains. Spending comes in a
-// later step, so for now it only grows. Listeners get the amount and why it was gained.
+// Evolution points ledger: earned from each dawn, kills and absorbing remains; spent on tree
+// upgrades. Gain listeners get the amount and why it was gained.
 export type EvolutionReason = 'dawn' | 'kill' | 'absorb';
 
 export class Evolution {
@@ -14,6 +14,13 @@ export class Evolution {
     if (!(amount > 0)) return;
     this.value += amount;
     for (const l of this.listeners) l(amount, reason);
+  }
+
+  /** Spends if there are enough points (with a tiny tolerance for float dust). */
+  spend(amount: number): boolean {
+    if (!(amount > 0) || this.value + 1e-9 < amount) return false;
+    this.value = Math.max(0, this.value - amount);
+    return true;
   }
 
   onGain(listener: (amount: number, reason: EvolutionReason) => void): void {

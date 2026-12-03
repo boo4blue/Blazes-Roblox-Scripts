@@ -11,6 +11,7 @@ import { TreeResources } from '../../src/game/treeResources';
 import { evaluateActions, type TreeContext } from '../../src/game/actionEvaluator';
 import { executeAction } from '../../src/game/actionExecutor';
 import { Evolution } from '../../src/game/evolution';
+import { TreeUpgrades } from '../../src/game/upgrades';
 
 const data = new DataStore(tuningJson as unknown as Tuning);
 
@@ -20,9 +21,11 @@ function setup(defId: string, distanceM = 3, rand: () => number = () => 0) {
   resources.configure(data.tuning.Resources);
   const progress = new TreeProgress();
   const evolution = new Evolution();
-  const tree: TreeContext = { resources, progress, evolution, trunk: [0, 0, 0] };
+  const upgrades = new TreeUpgrades(data.tuning.Upgrades);
+  upgrades.onChange(() => resources.applyBonuses(upgrades.bonus('Capacity'), 1 + upgrades.bonus('EnergyRegen')));
+  const tree: TreeContext = { resources, progress, evolution, upgrades, trunk: [0, 0, 0] };
   const obj = new Interactable(0, defId, data, clock, () => [distanceM, 0.3, 0], 0.5, () => [distanceM, 0, 0], 0.3, rand);
-  return { clock, resources, progress, tree, obj, evolution };
+  return { clock, resources, progress, tree, obj, evolution, upgrades };
 }
 
 describe('actions', () => {
@@ -83,15 +86,15 @@ describe('actions', () => {
     expect(obj.getLevel()).toBe(1);
     expect(executeAction(data, 'attack', obj, tree).message).toContain('flees');
     const kill = executeAction(data, 'attack', obj, tree);
-    expect(kill.message).toBe('Killed Hare Lv 1 · Evolution +0.05');
-    expect(evolution.points).toBeCloseTo(0.05, 6);
+    expect(kill.message).toBe('Killed Hare Lv 1 · Evolution +0.10');
+    expect(evolution.points).toBeCloseTo(0.1, 6);
     expect(obj.id).toBe('remains_hare');
     expect(obj.isAvailable()).toBe(true);
     expect(obj.getLevel()).toBe(1); // remains remember the level
     const absorb = executeAction(data, 'absorb_nutrients', obj, tree);
     expect(absorb.succeeded).toBe(true);
-    expect(absorb.evolution).toBeCloseTo(0.05 * 0.35, 6);
-    expect(evolution.points).toBeCloseTo(0.05 + 0.05 * 0.35, 6);
+    expect(absorb.evolution).toBeCloseTo(0.1 * 0.35, 6);
+    expect(evolution.points).toBeCloseTo(0.1 + 0.1 * 0.35, 6);
   });
 
   it('higher levels have more health and defense and pay more', () => {
@@ -177,5 +180,50 @@ describe('actions', () => {
     b.obj.restore(saved);
     expect(b.obj.isAvailable()).toBe(false);
     expect(b.obj.toSave().respawnIn).toBeCloseTo(saved.respawnIn, 4);
+  });
+
+  it('upgrades cost Evolution, grow in price and stop at max level', () => {
+    const { evolution, upgrades } = setup('plant_sunpetal');
+    expect(upgrades.level('deep_roots')).toBe(0);
+    expect(upgrades.buy('deep_roots', evolution)).toBe(false); // no points yet
+    evolution.add(10, 'dawn');
+    expect(upgrades.nextCost('deep_roots')).toBeCloseTo(0.3, 6);
+    expect(upgrades.buy('deep_roots', evolution)).toBe(true);
+    expect(evolution.points).toBeCloseTo(9.7, 6);
+    expect(upgrades.nextCost('deep_roots')).toBeCloseTo(0.48, 6);
+    for (let i = 0; i < 10; i++) upgrades.buy('deep_roots', evolution);
+    expect(upgrades.level('deep_roots')).toBe(5);
+    expect(upgrades.isMaxed('deep_roots')).toBe(true);
+    expect(upgrades.nextCost('deep_roots')).toBe(0);
+  });
+
+  it('Deep Roots extends reach, Thorned Roots hits harder, Heartwood stores more', () => {
+    const far = setup('plant_sunpetal', 17.5);
+    const absorbState = () => evaluateActions(data, far.obj, far.tree).find((v) => v.actionId === 'absorb')!.state;
+    expect(absorbState()).toBe('unavailable');
+    far.evolution.add(10, 'dawn');
+    far.upgrades.buy('deep_roots', far.evolution);
+    expect(absorbState()).toBe('available');
+
+    const hare = setup('animal_hare'); // Lv 1: 2 health, no defense
+    hare.evolution.add(10, 'dawn');
+    for (let i = 0; i < 4; i++) hare.upgrades.buy('thorned_roots', hare.evolution); // +1.0 damage
+    executeAction(data, 'attack', hare.obj, hare.tree);
+    expect(hare.obj.id).toBe('remains_hare'); // one hit of 2.0
+
+    hare.upgrades.buy('heartwood', hare.evolution);
+    expect(hare.resources.capacity('Water')).toBe(120);
+  });
+
+  it('upgrade levels survive save / restore and are clamped', () => {
+    const a = setup('plant_sunpetal');
+    a.evolution.add(10, 'dawn');
+    a.upgrades.buy('broad_leaves', a.evolution);
+    a.upgrades.buy('broad_leaves', a.evolution);
+    const b = setup('plant_sunpetal');
+    b.upgrades.restore({ ...a.upgrades.toSave(), heartwood: 99 });
+    expect(b.upgrades.level('broad_leaves')).toBe(2);
+    expect(b.upgrades.level('heartwood')).toBe(5);
+    expect(b.resources.regenPerSecond('NatureEnergy')).toBeCloseTo(data.resource('NatureEnergy').RegenPerSecond * 1.5, 6);
   });
 });

@@ -65,6 +65,15 @@ enum class ETreeActionEffect : uint8
 };
 
 UENUM(BlueprintType)
+enum class ETreeUpgradeEffect : uint8
+{
+	RootReach,     // +ValuePerLevel x RootReach per level (fraction)
+	AttackDamage,  // +ValuePerLevel damage per Attack per level
+	EnergyRegen,   // +ValuePerLevel x Nature Energy regeneration per level (fraction)
+	Capacity       // +ValuePerLevel capacity of every resource per level
+};
+
+UENUM(BlueprintType)
 enum class ETreeActionState : uint8
 {
 	Hidden,

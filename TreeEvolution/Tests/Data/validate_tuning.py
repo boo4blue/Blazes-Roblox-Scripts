@@ -115,6 +115,10 @@ def check_references(data, errors):
     abilities = ids(data.get("Abilities", []), "Abilities")
     actions = ids(data.get("Actions", []), "Actions")
     objects = ids(data.get("Objects", []), "Objects")
+    ids(data.get("Upgrades", []), "Upgrades")
+    for up in data.get("Upgrades", []):
+        if up.get("MaxLevel", 0) < 1 or up.get("BaseCost", 0) <= 0 or up.get("CostGrowth", 0) < 1:
+            errors.append(f"Upgrades.{up.get('Id')}: needs MaxLevel >= 1, BaseCost > 0, CostGrowth >= 1")
     for a in data.get("StartingAbilities", []):
         if a not in abilities:
             errors.append(f"StartingAbilities: unknown ability '{a}'")

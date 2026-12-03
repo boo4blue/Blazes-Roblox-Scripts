@@ -83,7 +83,7 @@ export function executeAction(data: DataStore, actionId: string, target: Interac
     case 'Attack': {
       const level = target.getLevel();
       const levelDef = target.levelDef();
-      const hit = target.applyDamage(action.Damage ?? 0);
+      const hit = target.applyDamage((action.Damage ?? 0) + tree.upgrades.bonus('AttackDamage'));
       const tag = level > 0 ? `${name} Lv ${level}` : name;
       if (!hit.killed) {
         out.message = `Your roots lash the ${tag} (-${hit.dealt.toFixed(1)} health) - it flees!`;

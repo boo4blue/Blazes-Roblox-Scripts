@@ -26,6 +26,7 @@ export interface GameSave {
   camera: { yaw: number; pitch: number; mode: CameraMode };
   evolution?: number; // Evolution points
   daySeconds?: number; // in-game seconds since dawn of day 1
+  upgrades?: Record<string, number>; // upgrade id -> level
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

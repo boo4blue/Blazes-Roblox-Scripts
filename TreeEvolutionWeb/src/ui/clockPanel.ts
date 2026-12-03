@@ -1,10 +1,11 @@
 // Day clock and Evolution points, under the resource column: "Day 3 · Night 4:12 left" and
-// "Evolution 0.35", with a "+0.05" label that flashes beside it on every gain.
+// "Evolution 0.35", with a "+0.05" label that flashes beside it on every gain. Tapping it opens
+// the tree status / upgrades sheet.
 import { Ui } from '../config/webTuning';
 import { formatPoints } from '../game/creatureStats';
 import { formatClock, type DayNightClock } from '../game/dayNight';
 import type { Evolution } from '../game/evolution';
-import { el, setText } from './dom';
+import { el, onTap, setText } from './dom';
 
 export class ClockPanel {
   readonly element: HTMLElement;
@@ -14,8 +15,10 @@ export class ClockPanel {
   private delta: HTMLElement;
   private deltaRemaining = 0;
 
-  constructor(parent: HTMLElement, private clock: DayNightClock, private evolution: Evolution) {
-    this.element = el('div', 'panel', parent);
+  constructor(parent: HTMLElement, private clock: DayNightClock, private evolution: Evolution, onOpen: () => void) {
+    this.element = el('button', 'panel hit', parent);
+    this.element.setAttribute('aria-label', 'Tree status and upgrades');
+    onTap(this.element, onOpen);
     this.element.id = 'clock';
     const top = el('div', 'clk-line', this.element);
     this.phase = el('div', 'clk-phase', top);
@@ -23,6 +26,7 @@ export class ClockPanel {
     const bottom = el('div', 'clk-line', this.element);
     el('div', 'clk-label', bottom, 'Evolution');
     this.points = el('div', 'clk-points', bottom);
+    el('div', 'clk-more', bottom, '›');
     this.delta = el('div', 'res-delta', this.element);
     evolution.onGain((amount) => {
       this.delta.textContent = `+${formatPoints(amount)}`;

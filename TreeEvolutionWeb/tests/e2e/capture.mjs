@@ -119,7 +119,7 @@ try {
   });
   console.log(`hare Lv ${kill.level}: ${kill.hits} hits, kill +${kill.killGain.toFixed(3)}, absorb +${kill.absorbGain.toFixed(3)} (${kill.id})`);
   if (kill.id !== 'remains_hare') problems.push('hare did not die');
-  if (Math.abs(kill.killGain - 0.05 * kill.level) > 1e-6) problems.push(`kill paid ${kill.killGain}, expected ${0.05 * kill.level}`);
+  if (Math.abs(kill.killGain - 0.1 * kill.level) > 1e-6) problems.push(`kill paid ${kill.killGain}, expected ${0.1 * kill.level}`);
   if (!(kill.absorbGain > 0)) problems.push('absorbing remains paid no Evolution');
   await wait(1200);
   await shot('3b-killed-hare');
@@ -139,6 +139,28 @@ try {
   if (Math.abs(dawnGain - 0.1) > 1e-6) problems.push(`dawn paid ${dawnGain}, expected 0.1`);
   else console.log(`dawn paid +${dawnGain.toFixed(2)}; clock: ${(await page.locator('#clock').innerText()).replace(/\n/g, ' | ')}`);
   await page.evaluate(() => window.__tree.debugAdvanceDay(1500 - window.__tree.dayClock.seconds)); // back to midday
+  await wait(3500); // let the dawn toast fade
+
+  // Tree status: tap the clock box, buy Deep Roots with a real tap, check points and level.
+  // Kill rewards depend on the hare's random level, so top up to a fixed 1.00 for a deterministic purchase.
+  await page.evaluate(() => window.__tree.evolution.add(Math.max(0, 1 - window.__tree.evolution.points), 'dawn'));
+  await wait(3500);
+  const clockBox = await page.locator('#clock').boundingBox();
+  await page.touchscreen.tap(clockBox.x + clockBox.width / 2, clockBox.y + clockBox.height / 2);
+  await wait(600);
+  if (!(await page.evaluate(() => document.getElementById('status').classList.contains('open')))) problems.push('status sheet did not open');
+  await shot('3e-status');
+  const evoBefore = await page.evaluate(() => window.__tree.evolution.points);
+  const buy = await page.locator('.st-buy').first().boundingBox();
+  await page.touchscreen.tap(buy.x + buy.width / 2, buy.y + buy.height / 2);
+  await wait(500);
+  const bought = await page.evaluate(() => ({ lv: window.__tree.upgrades.level('deep_roots'), pts: window.__tree.evolution.points }));
+  if (bought.lv !== 1 || Math.abs(evoBefore - bought.pts - 0.3) > 1e-6) problems.push(`upgrade not bought: ${JSON.stringify(bought)} from ${evoBefore}`);
+  else console.log(`bought Deep Roots Lv 1: Evolution ${evoBefore.toFixed(2)} -> ${bought.pts.toFixed(2)}`);
+  await shot('3f-status-bought');
+  const closeStatus = await page.locator('button[aria-label="Close status"]').boundingBox();
+  await page.touchscreen.tap(closeStatus.x + closeStatus.width / 2, closeStatus.y + closeStatus.height / 2);
+  await wait(500);
 
   // Close the popup, switch to canopy view.
   await page.evaluate(() => window.__tree.interaction.deselect());
@@ -157,6 +179,7 @@ try {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!saved || !saved.objects) problems.push('no save written');
   else if (!(saved.evolution > 0) || !(saved.daySeconds > 1200)) problems.push(`evolution/day not saved: ${saved.evolution} ${saved.daySeconds}`);
+  else if (saved.upgrades?.deep_roots !== 1) problems.push(`upgrade not saved: ${JSON.stringify(saved.upgrades)}`);
   else console.log(`save: ${Object.keys(saved.objects).length} objects, resources ${JSON.stringify(saved.resources)}`);
 
   // Reload: progress comes back from the phone's storage.

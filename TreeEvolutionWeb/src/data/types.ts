@@ -58,6 +58,11 @@ export interface CreatureLevelDef {
   DefenseBase: number; DefensePerLevel: number; MaxDefense: number; SpeedBase: number; SpeedPerLevel: number;
   KillPointsPerLevel: number; RemainsPointsPerLevel: number;
 }
+export type UpgradeEffect = 'RootReach' | 'AttackDamage' | 'EnergyRegen' | 'Capacity';
+export interface UpgradeDef {
+  Id: string; DisplayName: string; Description: string; Icon: IconName; Effect: UpgradeEffect;
+  MaxLevel: number; BaseCost: number; CostGrowth: number; ValuePerLevel: number;
+}
 export interface ResourceDef { Resource: ResourceId; DisplayName: string; Description: string; Color: LinearColor; Capacity: number; Start: number; RegenPerSecond: number }
 export interface ResourceAmount { Resource: ResourceId; Amount: number }
 export interface ResourceHold { Resource: ResourceId; Capacity: number; StartFraction?: number; RegenPerSecond?: number }
@@ -75,5 +80,5 @@ export interface ObjectDef {
 export interface Tuning {
   Camera: CameraTuning; Input: InputTuning; Time: TimeTuning; Interaction: InteractionTuning; Creatures: CreatureTuning;
   World: WorldTuning; Atmosphere: AtmosphereTuning; DayNight: DayNightTuning; Evolution: EvolutionTuning; Resources: ResourceDef[]; Abilities: AbilityDef[];
-  StartingAbilities: string[]; Actions: ActionDef[]; Objects: ObjectDef[];
+  StartingAbilities: string[]; Actions: ActionDef[]; Objects: ObjectDef[]; Upgrades: UpgradeDef[];
 }

@@ -64,6 +64,28 @@ html, body {
 .clk-points { font-size: 32px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
 #clock .res-delta { top: 72%; }
 
+/* Tree status */
+#status { position: absolute; inset: 0; display: none; }
+#status.open { display: block; }
+#status .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#status .panel { width: 940px; padding: 24px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.st-info { padding: 0 4px 6px; }
+.st-line { display: flex; height: 42px; align-items: center; font-size: 27px; font-weight: 700; }
+.st-key { width: 200px; color: var(--text-dim); }
+.st-val { color: var(--accent); font-variant-numeric: tabular-nums; }
+.st-section { font-size: 24px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase;
+  margin: 12px 4px 4px; }
+.st-row { height: 100px; display: flex; align-items: center; gap: 18px; padding: 0 4px; border-top: 1.5px solid var(--panel-outline); }
+.st-mid { flex: 1; min-width: 0; }
+.st-title { font-size: 29px; font-weight: 700; display: flex; gap: 14px; align-items: baseline; }
+.st-level { font-size: 24px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.st-effect { font-size: 24px; color: var(--text-dim); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.st-buy { min-width: 230px; font-variant-numeric: tabular-nums; }
+.pill.disabled { color: var(--text-disabled); opacity: 0.7; }
+#clock { cursor: pointer; font: inherit; color: var(--text); text-align: left; display: block; }
+#clock:active, #clock.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+.clk-more { color: var(--text-dim); font-size: 24px; font-weight: 700; }
+
 /* Toast */
 #toast { position: absolute; padding: 14px 32px; font-size: 32px; font-weight: 700; text-align: center;
   text-shadow: var(--shadow); opacity: 0; transform: translateX(-50%); white-space: nowrap;

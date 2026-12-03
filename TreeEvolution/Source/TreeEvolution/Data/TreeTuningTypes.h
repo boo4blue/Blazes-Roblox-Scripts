@@ -348,6 +348,23 @@ struct FTreeEvolutionTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float NoticeSeconds = 3.2f;
 };
 
+// Permanent tree upgrade bought with Evolution points. Level n costs BaseCost * CostGrowth^(n-1).
+USTRUCT(BlueprintType)
+struct FTreeUpgradeDef
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString DisplayName;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FString Description;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) ETreeIcon Icon = ETreeIcon::None;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) ETreeUpgradeEffect Effect = ETreeUpgradeEffect::RootReach;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxLevel = 5;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float BaseCost = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CostGrowth = 1.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float ValuePerLevel = 0.0f;
+};
+
 USTRUCT(BlueprintType)
 struct FTreeTuning
 {
@@ -367,4 +384,5 @@ struct FTreeTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FString> StartingAbilities;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FTreeActionDef> Actions;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FTreeObjectDef> Objects;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) TArray<FTreeUpgradeDef> Upgrades;
 };

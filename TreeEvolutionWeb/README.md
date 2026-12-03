@@ -19,8 +19,11 @@ where the browser allows it).
 
 A day lasts 20 minutes of play (10 day, 10 night). Every sunrise gives +0.1 **Evolution**. Hares
 (Lv 1–5) and glowmoths (Lv 3–8) have levels: stronger ones take more hits and are worth more
-Evolution when killed (0.05 × level) and when their remains are absorbed (up to 0.05 × level more).
+Evolution when killed (0.1 × level) and when their remains are absorbed (up to 0.1 × level more).
 Analyze a creature to see its health, defense, speed and worth.
+
+Tap the day / Evolution box to open **Tree Status** and spend Evolution on upgrades: Deep Roots
+(reach), Thorned Roots (attack), Broad Leaves (energy regen), Heartwood (storage).
 
 Progress saves on the phone every 5 s and when the app goes to the background.
 

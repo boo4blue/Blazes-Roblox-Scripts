@@ -2,9 +2,8 @@
 // name, category, description or Inspect / Analyze details, close button and a 2-column grid of
 // the actions that apply. Greyed buttons stay tappable and say why they cannot run.
 import type { DataStore } from '../data/dataStore';
-import { evaluateActions, type ActionView, type TreeContext } from '../game/actionEvaluator';
+import { evaluateActions, rootReachM, type ActionView, type TreeContext } from '../game/actionEvaluator';
 import type { Interactable } from '../game/interactable';
-import { UE_TO_M } from '../wasm/coreBridge';
 import { formatPoints, killPoints, remainsPoints } from '../game/creatureStats';
 import { el, onTap, setText } from './dom';
 import { createIcon, setIcon } from './icons';
@@ -42,7 +41,7 @@ export function buildBodyText(data: DataStore, target: Interactable, tree: TreeC
       else if (levelDef) body += `\nAbsorbing it all gives up to ${formatPoints(remainsPoints(levelDef, target.getLevel(), 1))} Evolution`;
     } else body += '\nHolds: unknown - Analyze to reveal';
   }
-  const beyond = target.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) - data.tuning.Interaction.RootReach * UE_TO_M;
+  const beyond = target.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) - rootReachM(data, tree);
   if (beyond > 0) body += `\n${beyond.toFixed(1)} m beyond root reach`;
   if (target.isProtected()) body += '\nSheltered by your leaves';
   const expires = target.expiresIn();

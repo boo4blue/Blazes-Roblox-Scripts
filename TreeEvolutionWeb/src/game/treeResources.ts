@@ -11,16 +11,31 @@ const REGEN_NOTIFY_STEP = 1; // regen is reported to listeners in whole units
 export class TreeResources {
   readonly ledger = new ResourceLedger();
   private regen = zeroAmounts();
+  private defs: ResourceDef[] = [];
   private regenAccumulator = zeroAmounts();
   private sinceTick = 0;
   private listeners: ResourceListener[] = [];
 
   configure(defs: ResourceDef[]): void {
+    this.defs = defs;
     for (const d of defs) {
       this.ledger.setCapacity(d.Resource, d.Capacity);
       this.ledger.setValue(d.Resource, d.Start);
       this.regen[d.Resource] = d.RegenPerSecond;
     }
+  }
+
+  /** Upgrade effects: extra capacity on every resource and a Nature Energy regen multiplier. */
+  applyBonuses(capacityBonus: number, energyRegenScale: number): void {
+    for (const d of this.defs) {
+      this.ledger.setCapacity(d.Resource, d.Capacity + capacityBonus);
+      this.regen[d.Resource] = d.RegenPerSecond * (d.Resource === 'NatureEnergy' ? energyRegenScale : 1);
+      this.notify(d.Resource, 0);
+    }
+  }
+
+  regenPerSecond(id: ResourceId): number {
+    return this.regen[id];
   }
 
   onChange(listener: ResourceListener): void {

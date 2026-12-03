@@ -791,8 +791,8 @@
 				"MaxDefense": 0.6,
 				"SpeedBase": 1.0,
 				"SpeedPerLevel": 0.06,
-				"KillPointsPerLevel": 0.05,
-				"RemainsPointsPerLevel": 0.05
+				"KillPointsPerLevel": 0.1,
+				"RemainsPointsPerLevel": 0.1
 			}
 		},
 		{
@@ -822,8 +822,8 @@
 				"MaxDefense": 0.6,
 				"SpeedBase": 1.0,
 				"SpeedPerLevel": 0.05,
-				"KillPointsPerLevel": 0.05,
-				"RemainsPointsPerLevel": 0.05
+				"KillPointsPerLevel": 0.1,
+				"RemainsPointsPerLevel": 0.1
 			}
 		},
 		{
@@ -867,6 +867,52 @@
 				}
 			],
 			"RemainsTimeoutSeconds": 300.0
+		}
+	],
+	"Upgrades": [
+		{
+			"Id": "deep_roots",
+			"DisplayName": "Deep Roots",
+			"Description": "Your roots reach farther across the clearing.",
+			"Icon": "ConnectRoot",
+			"Effect": "RootReach",
+			"MaxLevel": 5,
+			"BaseCost": 0.3,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.15
+		},
+		{
+			"Id": "thorned_roots",
+			"DisplayName": "Thorned Roots",
+			"Description": "Root attacks hit harder.",
+			"Icon": "Attack",
+			"Effect": "AttackDamage",
+			"MaxLevel": 5,
+			"BaseCost": 0.4,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.25
+		},
+		{
+			"Id": "broad_leaves",
+			"DisplayName": "Broad Leaves",
+			"Description": "Wider leaves catch more sunlight for Nature Energy.",
+			"Icon": "NatureEnergy",
+			"Effect": "EnergyRegen",
+			"MaxLevel": 5,
+			"BaseCost": 0.3,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.25
+		},
+		{
+			"Id": "heartwood",
+			"DisplayName": "Heartwood",
+			"Description": "A denser core stores more of every resource.",
+			"Icon": "Nutrients",
+			"Effect": "Capacity",
+			"MaxLevel": 5,
+			"BaseCost": 0.5,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 20
 		}
 	]
 }

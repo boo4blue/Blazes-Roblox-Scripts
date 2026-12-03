@@ -11,6 +11,7 @@ import { InteractionController } from './game/interaction';
 import { formatPoints } from './game/creatureStats';
 import { DayNightClock } from './game/dayNight';
 import { Evolution } from './game/evolution';
+import { TreeUpgrades } from './game/upgrades';
 import { TreeProgress } from './game/progress';
 import { clearGame, loadGame, loadSettings, writeGame, writeSettings, type GameSave, type SettingsSave } from './game/save';
 import { pickAtScreen } from './game/selection';
@@ -19,6 +20,7 @@ import { TreeResources } from './game/treeResources';
 import { createAtmosphere } from './render/atmosphere';
 import { DayNightLighting } from './render/dayNightLighting';
 import { ClockPanel } from './ui/clockPanel';
+import { StatusPanel } from './ui/statusPanel';
 import { sharedUniforms } from './render/materials';
 import { GameRenderer } from './render/renderer';
 import { HudRoot } from './ui/hud';
@@ -51,6 +53,9 @@ export class TreeGame {
   readonly resources = new TreeResources();
   readonly progress = new TreeProgress();
   readonly evolution = new Evolution();
+  readonly upgrades: TreeUpgrades;
+  private readonly statusPanel: StatusPanel;
+  private statusSlow = -1;
   readonly dayClock: DayNightClock;
   private readonly lighting: DayNightLighting;
   private readonly clockPanel: ClockPanel;
@@ -95,6 +100,8 @@ export class TreeGame {
     this.scene.add(this.forest.root);
 
     this.resources.configure(t.Resources);
+    this.upgrades = new TreeUpgrades(t.Upgrades ?? []);
+    this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
     this.resources.onChange((id, _v, delta) => {
@@ -113,7 +120,7 @@ export class TreeGame {
     // ---- HUD
     this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings());
     this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
-    this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution);
+    this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution, () => this.openStatus());
     this.toast = new Toast(this.hud.element);
     this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
@@ -154,9 +161,26 @@ export class TreeGame {
       },
     });
 
+    this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, () => this.treeContext(), {
+      buy: (id) => {
+        const def = (t.Upgrades ?? []).find((u) => u.Id === id);
+        if (!def) return;
+        const cost = this.upgrades.nextCost(id);
+        if (this.upgrades.buy(id, this.evolution)) {
+          this.toast.show(`${def.DisplayName} Lv ${this.upgrades.level(id)} · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds);
+          sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+          this.saveNow();
+        } else if (this.upgrades.isMaxed(id)) this.toast.show(`${def.DisplayName} is at max level`, t.Interaction.ToastSeconds);
+        else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
+        this.statusPanel.refresh();
+      },
+      closed: () => this.closeStatus(),
+    });
+
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
-      look: (dx, dy, h) => !this.settingsPanel.isOpen && this.rig.addLookDrag(dx, dy, h),
-      tap: (x, y) => !this.settingsPanel.isOpen && this.tapAt(x, y),
+      look: (dx, dy, h) => !blocked() && this.rig.addLookDrag(dx, dy, h),
+      tap: (x, y) => !blocked() && this.tapAt(x, y),
     });
 
     this.loadSave();
@@ -173,7 +197,7 @@ export class TreeGame {
   }
 
   treeContext(): TreeContext {
-    return { resources: this.resources, progress: this.progress, evolution: this.evolution, trunk: this.forest.sapling.trunk };
+    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk };
   }
 
   private tapAt(x: number, y: number): void {
@@ -195,6 +219,20 @@ export class TreeGame {
     const t = this.data.tuning.Time;
     this.settingsSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
     this.settingsPanel.open(this.settings);
+  }
+
+  private openStatus(): void {
+    if (this.statusPanel.isOpen || this.settingsPanel.isOpen) return;
+    this.touch.reset();
+    this.interaction.deselect();
+    const t = this.data.tuning.Time;
+    this.statusSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
+    this.statusPanel.open();
+  }
+
+  private closeStatus(): void {
+    if (this.statusSlow >= 0) this.clock.timeScale.release(this.statusSlow);
+    this.statusSlow = -1;
   }
 
   private closeSettings(): void {
@@ -242,6 +280,7 @@ export class TreeGame {
       camera: this.rig.state,
       evolution: this.evolution.points,
       daySeconds: this.dayClock.seconds,
+      upgrades: this.upgrades.toSave(),
     };
   }
 
@@ -253,6 +292,7 @@ export class TreeGame {
   private loadSave(): void {
     const s = loadGame(this.forest.layoutSignature);
     if (!s) return;
+    this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
     if (Array.isArray(s.abilities)) this.progress.setUnlocked(s.abilities);
     this.forest.interactables.forEach((it, i) => {
@@ -311,6 +351,7 @@ export class TreeGame {
     // HUD (real time)
     this.resourcePanel.update(c.realDt);
     this.clockPanel.update(c.realDt);
+    if (this.statusPanel.isOpen) this.statusPanel.refresh();
     this.toast.update(c.realDt);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
