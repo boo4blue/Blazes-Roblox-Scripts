@@ -370,3 +370,11 @@ so the **last definition wins**. Search for the function name and check for late
 - `ur` is the left-to-right position along the facade computed from the hit point and wall normal (`hx*ny-hy*nx`), so text is never mirrored whatever way `u` runs on that face.
 - Signs are boards with a real world size (`oSign(text,rgb,vert,aw,ah)`), rendered at ~72 px/unit and nearest-sampled so they match the 64 px/storey street textures; text is fitted to fill the board.
 - Words live in `SIGNW`: our shop = "PIKE ST. GOODS" (address from the intro) on a 3.2-wide board centred on the entrance (SX0+6), z .89–1.15 so it sits under the upstairs sills; drawn after `seeThrough` so it crosses the window/door tiles; other shops pick a seeded word; vertical blade signs stack letters. Replaces the old random on/off bars that read as flat pink rectangles.
+
+## Items v3 + Underworld (60 new items)
+- Block: last `<script>` in BlackMarketBlock.html, "ITEMS v3 + UNDERWORLD". Data table `NEWI3` rows = `[id,name,cost,market,col,icon,rarity,shape,heat,supplier,unlockId]`; icon SVGs in `ART3`.
+- Tuning: `ECON3={heat:[0,1,2,4],whaleP:.18,whaleBud:[300,1600]}` — heat added to `S.hot` per completed sale by the item's heat tier (0–3); tier 3 shows a red note.
+- High rollers: once any tier-2 underworld unlock (party2/hard2/arm2/dark2/fence2) is owned, ~18% of spawns get a $300–1,600 budget (`c.whale=1`). Intentional: base budgets cap ~$280, so expensive items would never sell otherwise.
+- Case File: new tabs DRUGS (PARTY, HARD STUFF) and RACKETS (ARMORY — requires Iron Ike's `hardware`; DARKNET; FENCE). Each row tier1 → tier2 → [tier3].
+- New suppliers (appear when their tier-1 node is bought): Doc Rave 🧪 (`doc`, party1), El Primo 🐍 (`primo`, hard1), Ghost_404 👾 (`g404`, dark1). Fence items go to Sal, smuggled goods to the Seamstress, weapons to Ike.
+- Wrappers (all in that block): `ecPools`, `cfBuy` (restock on new unlock), `finishSale` (heat), `spawn` (whales), `cfRender` (scrolls active tab into view — the tab strip scrolls horizontally on phones).
