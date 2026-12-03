@@ -2021,11 +2021,13 @@ function drawVex(L,a){
  const rH=[hX,hY+1.1],ra=arm(1,sw-.6,shY+1.7,sw+2.3,shY+8.3,rH[0],rH[1]);glove(c,rH[0],rH[1]-.9,ra,1);goldBall(c,hX,hY-.25,1.05);
  c.fillStyle=VX.goldD;EL(hX,hY+.75,.75,.3);c.fill();
  let lH,lE;
- if(talk){lE=[-sw-1.6,shY+8.6];lH=[-sw+1.2+Math.sin(T*3.1)*.9,shY+3.8+Math.sin(T*5.3)*.8]}
+ /* tw (0..1, cutscene) eases the left arm between the resting and the cigar-gesture pose instead of snapping */
+ const tw=mv?0:a.tw!=null?Math.max(0,Math.min(1,a.tw)):talk?1:0,tp=tw>.5,te=tw*tw*(3-2*tw);
+ if(tw>0){const tE=[-sw-1.6,shY+8.6],tH=[-sw+1.2+Math.sin(T*3.1)*.9,shY+3.8+Math.sin(T*5.3)*.8],iE=[-sw-1.4,shY+8.2],iH=[-3.3,shY+8.9];lE=[iE[0]+(tE[0]-iE[0])*te,iE[1]+(tE[1]-iE[1])*te];lH=[iH[0]+(tH[0]-iH[0])*te,iH[1]+(tH[1]-iH[1])*te]}
  else if(mv){lE=[-sw-.9,shY+8.2-lg*.8];lH=[-sw+.2+lg*2.2,hipY+2.4-Math.abs(lg)*.6]}
  else{lE=[-sw-1.4,shY+8.2];lH=[-3.3,shY+8.9]}
  const la=arm(-1,-sw+.6,shY+1.7,lE[0],lE[1],lH[0],lH[1]);
- if(talk){ember=cigar(c,lH[0]+.3,lH[1]+.4,-2.2+Math.sin(T*3.1)*.25,3.4);glove(c,lH[0],lH[1],la,0)}else glove(c,lH[0],lH[1],la,0);
+ if(tp){ember=cigar(c,lH[0]+.3,lH[1]+.4,-2.2+Math.sin(T*3.1)*.25,3.4);glove(c,lH[0],lH[1],la,0)}else glove(c,lH[0],lH[1],la,0);
  /* neck + head */
  c.fillStyle=LG(0,chinY-1,0,shY+.4,[[0,'#2a1810'],[1,'#5a3a2a']]);poly([[hcx*.5-1.5,chinY-1.2],[hcx*.5+1.5,chinY-1.2],[1.9,shY+.4],[-1.9,shY+.4]]);c.closePath();c.fill();
  const jaw=say*.55,hp=()=>{c.beginPath();c.moveTo(hcx,hcy-ry);c.bezierCurveTo(hcx+rx*1.05,hcy-ry,hcx+rx*1.1,hcy-ry*.2,hcx+rx*1.0,hcy+ry*.2);c.lineTo(hcx+rx*.93,hcy+ry*.56);
@@ -2069,7 +2071,7 @@ function drawVex(L,a){
  gb();c.fillStyle=LG(hcx-mw,0,hcx+mw,0,[[0,'#2a2420'],[.5,VX.beard],[1,'#050404']]);c.fill();
  c.save();gb();c.clip();c.lineWidth=.1;for(let i=0;i<9;i++){c.strokeStyle=i===2||i===6?'rgba(200,200,205,.3)':'rgba(255,255,255,.06)';const x=hcx-mw*.6+i*mw*.15;c.beginPath();c.moveTo(x,my+.8+jaw);c.quadraticCurveTo(x+.1,hcy+ry*1.15+jaw,hcx+(x-hcx)*.2,hcy+ry*1.45+jaw);c.stroke()}c.restore();
  /* cigar clenched in the mouth corner when not gesturing */
- if(!talk)ember=cigar(c,hcx-mw*.55,my+.15,Math.PI*.9,3.3);
+ if(!tp)ember=cigar(c,hcx-mw*.55,my+.15,Math.PI*.9,3.3);
  /* hood rim with embroidered gold edge */
  const rim=()=>{c.beginPath();hoodOut();c.lineTo(hcx+rx*1.2,shY+.6);c.bezierCurveTo(hcx+rx*1.48,hcy-ry*.2,hcx+rx*1.22,hcy-ry*1.24,hcx,hcy-ry*1.3);c.bezierCurveTo(hcx-rx*1.22,hcy-ry*1.24,hcx-rx*1.48,hcy-ry*.2,hcx-rx*1.2,shY+.6);c.closePath()};
  rim();c.fillStyle=LG(hcx-rx*2.2,hcy-ry,hcx+rx*2.2,hcy+ry,[[0,'#4a4450'],[.35,VX.coat],[1,'#030204']]);c.fill();
@@ -3939,7 +3941,7 @@ window.VOICE_ADD=["data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5Lj
 (function(){
 const IA={wide:1400,lead:.9,gap:.55,pre:3.2,wipe:.8,grain:.07,rainN:170,vig:.8,grade:.3,shake:14};
 /* Vex/prop motion tuning (cutscene): breath/sway/nod of the bust, finger wag, speech envelope, crate + mat layout */
-const VB={bustK:22,wagHz:2.1,wag:.17,hand:[126,122],handS:1.45,mouthHz:4.2,mouthK:18,mouthAtk:.04,item:1.15,b9crate:405,b9vex:640,fold:122,keyAt:[664,690,.62]};
+const VB={bustK:22,poseK:5,wagHz:2.1,wag:.17,hand:[126,122],handS:1.45,mouthHz:4.2,mouthK:18,mouthAtk:.04,item:1.15,b9crate:405,b9vex:640,fold:122,keyAt:[664,690,.62]};
 const TM={bolt:.15,bolt2:3.4,cash:1.3,flips:[.35,.95,1.55,2.5],opp:3.1,sweep:3.7,kick:.15,lid:.5,keys:.55,walk:1.6,carGo:1.9,hotel:[.5,.75],sign:[.35,.8,1.3,1.7],titleIn:2};
 /* ---- the 3 new lines (same voices), spliced in story order: 0 old0 · 1 NEW · 2 old1 · 3 NEW · 4 NEW · 5.. old2.. ---- */
 const NL=[{s:'V',t:"Eight grand. Ninety days. Don't make me come looking.",d:5.04,w:[.16,.56,1.84,2.32,3.52,3.76,4,4.16,4.4]},
@@ -3988,7 +3990,7 @@ function gold(path,w){path();g.strokeStyle=VC.goldD;g.lineWidth=w*1.8;g.stroke()
 /* Vex close-up. Uses the same full-body renderer as the street/crate shots (drawVex via drawPerson), scaled up by VB.bustK
    and cropped by the frame, so hood, fur collar and suit match his locked design. Origin = neck base. o: t, talk (0..1 jaw), key, pt (0..1 warning finger) */
 function vexBust(x,y,s,o){const T=o.t||0,key=o.key||'#ff5a3a',tk=cl(o.talk||0,0,1),pt=cl(o.pt||0,0,1);g.save();g.translate(x,y);g.scale(s,s);g.lineCap='round';g.lineJoin='round';
- g.save();g.scale(VB.bustK,VB.bustK);g.translate(0,32.4);drawPerson(LK.vex,{mv:0,st:'',tm:performance.now()/1000,fp:1,talk:talkOn(),say:tk});g.restore();
+ g.save();g.scale(VB.bustK,VB.bustK);g.translate(0,32.4);drawPerson(LK.vex,{mv:0,st:'',tm:performance.now()/1000,fp:1,talk:talkOn(),tw:talkW(),say:tk});g.restore();
  /* warning finger (beat 10): a sleeve rises from below frame on screen-right to a gold cuff and a gloved hand, index raised, wagging from the wrist */
  if(pt>0){const wx=lerp(VB.hand[0]+60,VB.hand[0],pt),wy=lerp(560,VB.hand[1],pt),ex=wx+95,ey=520,wg=Math.sin(T*VB.wagHz*P*2)*VB.wag*cl((pt-.7)/.3,0,1),sc=VB.handS;
   const slv=()=>{g.beginPath();g.moveTo(ex-78,ey+60);g.quadraticCurveTo(wx-46*sc,(wy+ey)/2+30,wx-27*sc,wy+12*sc);g.lineTo(wx+27*sc,wy+16*sc);g.quadraticCurveTo(wx+64,(wy+ey)/2+20,ex+78,ey+60);g.closePath()};
@@ -4032,18 +4034,39 @@ function goon(x,y,s,rim,cig,t){g.save();g.translate(x,y);g.scale(s,s);g.beginPat
  if(cig){const f=.6+.4*Math.sin(t*3.1);glow(20,-212,18,'#ff6a20',.5*f);g.fillStyle='#ffb050';g.beginPath();g.arc(20,-212,2.5,0,7);g.fill()}
  g.restore()}
 /* Vex as a hooded silhouette (doorway, window, walking off). Origin = feet, height 420 at s=1 */
-function hoodSil(x,y,s,o){o=o||{};g.save();g.translate(x,y);g.scale(s,s);const sw=o.sw||0;g.beginPath();
- g.moveTo(0,-420);g.bezierCurveTo(-52,-418,-74,-372,-68,-326);g.bezierCurveTo(-100,-318,-122,-300,-126,-270);g.lineTo(-140,-70);g.quadraticCurveTo(-148,-20,-160+sw,0);g.lineTo(150+sw,0);g.quadraticCurveTo(140,-20,134,-70);g.lineTo(126,-270);g.bezierCurveTo(122,-300,100,-318,68,-326);g.bezierCurveTo(74,-372,52,-418,0,-420);g.closePath();
- g.fillStyle='#060508';g.fill();if(o.rim){g.strokeStyle=o.rim;g.lineWidth=3;g.stroke()}
- g.strokeStyle='rgba(216,168,78,.55)';g.lineWidth=3;g.beginPath();g.moveTo(-150+sw,-6);g.lineTo(140+sw,-6);g.stroke();
- g.strokeStyle='#0a0808';g.lineWidth=6;g.beginPath();g.moveTo(150,-230);g.lineTo(178,0);g.stroke();g.fillStyle=VC.gold;g.beginPath();g.arc(150,-236,9,0,7);g.fill();
- if(o.eyes)[-15,15].forEach(ex=>{g.fillStyle=VC.eye;g.beginPath();g.ellipse(ex,-352,7,2.6,0,0,7);g.fill();glow(ex,-352,22,VC.eye,.6)});
- g.restore()}
-/* you, seen from behind (over-the-shoulder). Origin = bottom centre */
-function youBack(x,y,s,rim){g.save();g.translate(x,y);g.scale(s,s);
- g.fillStyle='#0b0d11';g.beginPath();g.moveTo(-60,-150);g.bezierCurveTo(-150,-140,-200,-100,-215,0);g.lineTo(215,0);g.bezierCurveTo(200,-100,150,-140,60,-150);g.closePath();g.fill();
- g.fillStyle='#0a0909';g.beginPath();g.ellipse(0,-222,60,76,0,0,7);g.fill();g.fillStyle='#050404';g.beginPath();g.ellipse(0,-250,64,54,0,P,P*2);g.fill();
- if(rim){g.save();g.globalCompositeOperation='lighter';g.strokeStyle=rim;g.lineWidth=3;g.beginPath();g.ellipse(0,-222,60,76,0,-1.3,.6);g.stroke();g.beginPath();g.moveTo(60,-150);g.bezierCurveTo(150,-140,200,-100,215,0);g.stroke();g.restore()}
+/* rim-lit silhouette of any look, drawn with the real person renderer off-screen (same redirect trick as drawPersonDark), filled black,
+   edged with o.rim, then copied back. (x,y) = feet, K = person units -> stage, box = [X0,X1,Y0,Y1] in person units */
+function silDraw(L,a,x,y,K,box,o){const m0=g.getTransform();g.save();g.translate(x,y);g.scale(K,K);const m=g.getTransform();g.restore();
+ const [X0,X1,Y0,Y1]=box,P=[[X0,Y0],[X1,Y0],[X0,Y1],[X1,Y1]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]),cv0=g.canvas,rp=3;
+ let rx0=Math.floor(Math.min(...P.map(q=>q[0])))-rp,ry0=Math.floor(Math.min(...P.map(q=>q[1])))-rp,rx1=Math.ceil(Math.max(...P.map(q=>q[0])))+rp,ry1=Math.ceil(Math.max(...P.map(q=>q[1])))+rp;
+ rx0=Math.max(0,rx0);ry0=Math.max(0,ry0);rx1=Math.min(cv0.width,rx1);ry1=Math.min(cv0.height,ry1);const w=rx1-rx0,h=ry1-ry0;if(w<2||h<2)return;
+ if(!SILC){SILC=document.createElement('canvas');SILP=Object.getOwnPropertyNames(CanvasRenderingContext2D.prototype).filter(k=>k!=='constructor'&&k!=='canvas')}
+ if(SILC.width<w)SILC.width=w;if(SILC.height<h)SILC.height=h;const q=SILC.getContext('2d');q.setTransform(1,0,0,1,0,0);q.globalCompositeOperation='source-over';q.globalAlpha=1;q.filter='none';q.clearRect(0,0,SILC.width,SILC.height);
+ q.setTransform(m.a,m.b,m.c,m.d,m.e-rx0,m.f-ry0);
+ const PR=CanvasRenderingContext2D.prototype;for(const k of SILP){const d=Object.getOwnPropertyDescriptor(PR,k);if(!d)continue;
+  if(typeof d.value==='function')Object.defineProperty(ctx,k,{value:d.value.bind(q),configurable:true,writable:true});else if(d.get)Object.defineProperty(ctx,k,{get:()=>q[k],set:v=>{q[k]=v},configurable:true})}
+ try{drawPerson(L,a)}finally{for(const k of SILP)delete ctx[k]}
+ const alpha=g.globalAlpha;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=alpha;q.setTransform(1,0,0,1,0,0);q.globalAlpha=1;
+ if(o.rim){q.globalCompositeOperation='source-atop';q.fillStyle=o.rim.replace(/,[\d.]+\)$/,',1)');q.fillRect(0,0,w,h);const ra=+((o.rim.match(/,([\d.]+)\)$/)||[0,.6])[1]);
+  g.globalAlpha=alpha*Math.min(1,ra);for(const [ox,oy] of [[-2,0],[2,0],[0,-2],[-1.5,-1.5],[1.5,-1.5]])g.drawImage(SILC,0,0,w,h,rx0+ox,ry0+oy,w,h);g.globalAlpha=alpha}
+ q.globalCompositeOperation='source-atop';q.fillStyle=o.fill||'#060508';q.fillRect(0,0,w,h);q.globalCompositeOperation='source-over';g.drawImage(SILC,0,0,w,h,rx0,ry0,w,h);g.restore()}
+/* Vex as a backlit silhouette. Origin = feet, ~420*s tall. o: rim, eyes, sw (non-zero = walking) */
+function hoodSil(x,y,s,o){o=o||{};const K=9.5*s;silDraw(LK.vex,{mv:o.sw?1:0,st:'',tm:performance.now()/1000,fp:1},x,y,K,[-17,17,-48,3],o);
+ if(o.eyes){g.save();g.translate(x,y);g.scale(K,K);[-1.25,1.25].forEach(ex=>{g.fillStyle=VC.eye;g.beginPath();g.ellipse(ex,-37.1,.75,.3,0,0,7);g.fill();glow(ex,-37.1,2.4,VC.eye,.6)});g.restore()}}
+let SILC=null,SILP=null;
+/* you, seen from behind (over-the-shoulder): smooth hand-cut silhouette (beanie with cuff, head, ears, jacket collar, shoulders),
+   rim light on the right edges. Origin = bottom centre */
+function youBack(x,y,s,rim){g.save();g.translate(x,y);g.scale(s,s);g.lineJoin='round';
+ const body=()=>{g.beginPath();g.moveTo(-230,0);g.bezierCurveTo(-222,-70,-200,-118,-150,-136);g.bezierCurveTo(-110,-150,-72,-156,-50,-170);g.lineTo(50,-170);g.bezierCurveTo(72,-156,110,-150,150,-136);g.bezierCurveTo(200,-118,222,-70,230,0);g.closePath()};
+ const col=()=>{g.beginPath();g.moveTo(-62,-150);g.quadraticCurveTo(-60,-188,-36,-196);g.lineTo(36,-196);g.quadraticCurveTo(60,-188,62,-150);g.quadraticCurveTo(0,-140,-62,-150);g.closePath()};
+ const head=()=>{g.beginPath();g.ellipse(0,-236,52,64,0,0,7)},ears=()=>{g.beginPath();g.ellipse(-52,-230,10,17,-.15,0,7);g.moveTo(62,-230);g.ellipse(52,-230,10,17,.15,0,7)};
+ const hat=()=>{g.beginPath();g.moveTo(-56,-250);g.bezierCurveTo(-60,-300,-34,-322,0,-322);g.bezierCurveTo(34,-322,60,-300,56,-250);g.closePath()},cuff=()=>{g.beginPath();g.roundRect(-58,-266,116,24,10)};
+ g.fillStyle='#0b0c10';body();g.fill();g.fillStyle='#090a0d';col();g.fill();ears();g.fill();head();g.fill();g.fillStyle='#0d0e12';hat();g.fill();g.fillStyle='#111217';cuff();g.fill();
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=2;for(let k=-40;k<=40;k+=10){g.beginPath();g.moveTo(k,-264);g.lineTo(k,-244);g.stroke()}
+ g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=3;g.beginPath();g.moveTo(0,-140);g.lineTo(0,0);g.stroke();
+ if(rim){g.save();g.globalCompositeOperation='lighter';g.strokeStyle=rim;g.lineWidth=3;
+  g.beginPath();g.ellipse(0,-236,52,64,0,-1.1,.55);g.stroke();g.beginPath();g.moveTo(40,-312);g.bezierCurveTo(56,-300,60,-280,57,-266);g.stroke();
+  g.beginPath();g.moveTo(58,-160);g.bezierCurveTo(110,-150,150,-140,180,-122);g.bezierCurveTo(212,-98,224,-60,230,0);g.stroke();g.globalAlpha=.5;g.beginPath();g.ellipse(52,-230,10,17,.15,-1.2,1.2);g.stroke();g.restore()}
  g.restore()}
 /* ---------- props ---------- */
 /* a banded bundle of bills in 3/4 view: top bill (h tall) over a paper-edge front (d thick). Origin = centre of the top bill */
@@ -4152,8 +4175,10 @@ function talkRaw(){const L=LINES[TT.i];if(!L||L.s!=='V'||!TT.spoke)return 0;cons
   const ph=(lt-st)/(en-st);v=Math.max(v,Math.pow(Math.sin(P*ph),.6)*(.62+.38*(.5-.5*Math.cos((lt-st)*VB.mouthHz*P*2))))}
  return v}
 function talkOn(){const L=LINES[TT.i];if(!L||L.s!=='V'||!TT.spoke)return false;const lt=performance.now()/1000-TT.lineT;return lt>=0&&lt<=L.d}
+/* talk-pose weight: eases toward 1 while Vex speaks a line, back to 0 after (rate VB.poseK) */
+const TW={v:0,t:0};function talkW(){const now=performance.now()/1000,dt=cl(now-TW.t,0,.1);TW.t=now;TW.v+=((talkOn()?1:0)-TW.v)*(1-Math.exp(-dt*VB.poseK));return TW.v}
 function talkV(){const now=performance.now()/1000,dt=cl(now-TV.t,0,.1);TV.t=now;TV.v+=(talkRaw()-TV.v)*(1-Math.exp(-dt*VB.mouthK));return TV.v<.01?0:TV.v}
-function vexFull(x,y,s,now,mv){g.save();g.translate(x,y);g.scale(s,s);const v=talkV();drawPerson(LK.vex,{mv:mv?1:0,st:'',tm:now,fp:1,talk:talkOn(),say:v});g.restore()}
+function vexFull(x,y,s,now,mv){g.save();g.translate(x,y);g.scale(s,s);const v=talkV();drawPerson(LK.vex,{mv:mv?1:0,st:'',tm:now,fp:1,talk:talkOn(),tw:talkW(),say:v});g.restore()}
 const ART={
  1(t,u){cam(lerp(450,550,ez(u)),lerp(520,480,u),lerp(1,1.08,ez(u)));
   lay(0);g.fillStyle=LGr(0,0,0,820,[[0,'#07060f'],[.45,'#1c1030'],[.8,'#4a2236'],[1,'#7a3a3a']]);g.fillRect(-500,-500,2000,2000);
@@ -4272,10 +4297,8 @@ const ART={
    g.save();flap();g.clip();g.fillStyle='#2c2218';for(let yy=By;yy<730;yy+=11)for(let xx=Ax;xx<710;xx+=11){g.beginPath();g.arc(xx+5,yy+5,2,0,7);g.fill()}
    g.strokeStyle='#2a1e12';g.lineWidth=28;g.beginPath();g.moveTo(Ax,730);g.lineTo(Ax,By);g.lineTo(710,By);g.stroke();g.restore();
    g.strokeStyle='#6a5038';g.lineWidth=4;g.beginPath();g.moveTo(Ax,730);g.lineTo(710,By);g.stroke();g.strokeStyle='rgba(255,220,170,.3)';g.lineWidth=1.5;g.stroke()}
-  const st=ez((t-3.4)/.8);g.save();g.translate(0,-st*520);g.fillStyle=VC.coat;g.beginPath();g.moveTo(410,180);g.quadraticCurveTo(520,160,630,180);g.lineTo(610,300);g.quadraticCurveTo(520,320,430,300);g.closePath();g.fill();
-  gold(()=>{g.beginPath();g.moveTo(430,300);g.quadraticCurveTo(520,320,610,300)},3);
-  [475,565].forEach(sx=>{g.fillStyle='#050405';g.beginPath();g.ellipse(sx,360,26,52,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.ellipse(sx-8,374,6,14,0,0,7);g.fill()});
-  g.strokeStyle='#0a0808';g.lineWidth=10;g.beginPath();g.moveTo(650,170);g.lineTo(668,380);g.stroke();g.fillStyle=VC.gold;g.beginPath();g.arc(668,384,8,0,7);g.fill();g.restore()},
+  /* Vex's real legs, coat hem and cane at the top of frame; he turns and walks off up the hall */
+  const st=ez((t-3.4)/.8);g.save();g.translate(520,425-st*560);const kk=20*(1-st*.25);g.scale(kk,kk);drawPerson(LK.vex,{mv:t>3.3&&st<1?1:0,st:'',tm:performance.now()/1000,fp:1});g.restore()},
  13(t,u){cam(lerp(520,560,u),500,1.02);
   facade(t,{sign:0});lay(1);const go=Math.max(0,t-TM.carGo),cx=700+go*go*420;
   const wk=cl(t/TM.walk,0,1),vis=1-cl((t-TM.walk)/.2,0,1);if(vis>0){g.save();g.globalAlpha=vis;hoodSil(lerp(500,610,wk),lerp(768,880,wk)+Math.abs(Math.sin(t*6))*-4,lerp(.75,.7,wk),{rim:'rgba(160,180,230,.5)',sw:Math.sin(t*6)*8});g.restore()}
