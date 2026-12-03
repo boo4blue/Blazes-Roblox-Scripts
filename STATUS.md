@@ -266,6 +266,26 @@ so the **last definition wins**. Search for the function name and check for late
   final shot turns from the shop door to the neon street. During the cutscene passers-by within 3.2 of the camera
   or 2.2 of Vex are hidden (`tiStreet`), and Vex lip-flaps while his line plays (`drawPerson` `a.talk`).
   Subtitle / caption fonts scale with the screen (`clamp`).
+- **PAINTED-NOIR REDO (current intro)** — block "INTRO ART" (own `<script>` right after INTRO, preceded by a small
+  "INTRO VOICES (painted-noir additions)" tag with `window.VOICE_ADD`). It overrides `ciStart`, `tiCine`, `ciSpeak`;
+  the comic panels (`ciPanelArt`/`ciComic`) and street `SHOTS` above are now UNUSED (kept, not deleted). Title, SKIP,
+  `ciEnd`, tutorial hand-off and the start outside the shop are unchanged.
+  - 15 lines: 3 new recorded lines spliced into `LINES`/`VOICE` in place (1 Vex "Eight grand. Ninety days…",
+    3 you "Ninety days went by like nothing.", 4 Vex "Knock knock."). `LB` maps line → beat (14 beats, ~80 s).
+  - Beats: 1 rainy skyline + lightning + "THREE MONTHS AGO", 2 back room (lamp, goons, $8K slides over), 3 card flips /
+    three aces / chips swept, 4 apartment + calendar X'd to 90, 5 door kicked in (flashlight, hooded Vex), 6 Vex red
+    close-up, 7 car back seat (neon streaks, drops on glass), 8 Pike St facade (boarded "47", dead sign) with Vex +
+    you over-shoulder, 9 shop interior + crate (pills/papers/iron pop on their words), 10 Vex leans in and points,
+    11 squad car past the window (red/blue wash), 12 keys dropped on WELCOME mat, 13 (silent 3.2 s lead-in to the last
+    line) Vex walks to a car that drives off, 14 "PIKE ST. GOODS" sign flickers on → BLACK / MARKET / BLOCK title.
+  - Stage 1000×1000, scale `max(W/IA.wide, H/1000)` (IA.wide 1400 keeps the full height on landscape); key art inside
+    x 280–720, y 270–730. Parallax `lay(p)`, ink-blot wipe between beats, post = rain / flash / soft-light grade /
+    vignette / grain, shake on thunder + door kick. Vex bust `vexBust` is painted in the VEX LOOK palette (hood,
+    gold trim, fur collar, amber eyes that blink, scar, goatee, talking jaw + gold tooth, cigar + smoke); full-body
+    shots reuse `drawPerson(LK.vex)`.
+  - Voice = recordings only (no speech-synthesis fallback). Synth SFX (`sfx`: thunder, flip, chips, cash, kick, car,
+    siren, buzz, hum, keys) obey Settings → Sound. All timings in `IA` / `TM`; `FX` uses the same `TM` times.
+  - `window.IART` exposes `BS/LB/span/ART` for tests.
 - **Robustness**: voice is best-effort (no `speechSynthesis` in Android/in-app web views used to throw and kill the
   loop → frozen intro, and a frozen game after Skip). The title/cutscene loop schedules its next frame before
   drawing and catches errors; `ciEnd` restarts the loop if it stalled (`TT.lf` watchdog). `roundRect` polyfilled.
