@@ -5214,4 +5214,32 @@ drawPerson=function(L,a){const X=PLX;if(!X||!a||a.tm!==X.tm)return _dp(L,a);PLX=
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.filter=fl;c.imageSmoothingQuality='high';c.drawImage(CV[0],0,0,wr,hr,x0,y0,w,h);c.restore()};
 })();
 </script>
+<script>
+/* ===================== CUTSCENE VOICE v2 ===================== */
+/* Lines used to play through a new <audio> element each, started from a timer. iPhone/iPad Safari (and many in-app
+   web views) only let an <audio> element start from a tap, so only line 1 (still inside the tap's grace window) was
+   heard. Now the recordings are decoded once into Web Audio buffers on the first tap and played through SND.ctx,
+   which a tap unlocks for the rest of the visit (the music already relies on it). Fallback: the old <audio> path. */
+(function(){
+const VB=[],VWAIT=1500;let dec=false;
+function ac(){try{SND.init()}catch(e){}return SND.ctx||null}
+function decodeAll(){const A=ac();if(!A||dec)return;dec=true;
+ VOICE.forEach((u,i)=>{if(!u||VB[i])return;try{const bin=atob(u.slice(u.indexOf(',')+1)),buf=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)buf[k]=bin.charCodeAt(k);
+  const r=A.decodeAudioData(buf.buffer,d=>{VB[i]=d},()=>{});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}
+/* unlock on any tap/key: resume the context, play one silent sample (needed on older iOS), start decoding */
+function unlock(){const A=ac();if(!A)return;try{if(A.state!=='running')A.resume();const s=A.createBufferSource();s.buffer=A.createBuffer(1,1,22050);s.connect(A.destination);s.start(0)}catch(e){}decodeAll()}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true,passive:true}));
+function htmlPlay(i,h){try{const a=new Audio(VOICE[i]);a.volume=1;a.play().catch(()=>{});h.src={stop(){a.pause()}}}catch(e){}}
+function playLine(i){const A=ac(),h={src:null,off:0,pause(){this.off=1;try{this.src&&this.src.stop()}catch(e){}}};TT.audio=h;
+ if(!A){htmlPlay(i,h);return}
+ try{if(A.state!=='running')A.resume()}catch(e){}
+ const go=()=>{if(h.off||TT.audio!==h)return;const s=A.createBufferSource();s.buffer=VB[i];s.connect(A.destination);s.start(0);h.src=s};
+ if(VB[i]){go();return}
+ decodeAll();const t0=performance.now(),w=setInterval(()=>{if(h.off||TT.audio!==h){clearInterval(w);return}
+  if(VB[i]){clearInterval(w);go()}else if(performance.now()-t0>VWAIT){clearInterval(w);htmlPlay(i,h)}},40)}
+ciSpeak=function(i){const L=LINES[i];TT.lineT=performance.now()/1000;if(TT.audio){try{TT.audio.pause()}catch(e){}TT.audio=null}musDuck(true);
+ if(VOICE[i]&&S.opt.snd!==0)playLine(i);
+ clearTimeout(TT.dk);TT.dk=setTimeout(()=>musDuck(false),L.d*1000+200)};
+})();
+</script>
 </body></html>

@@ -266,6 +266,12 @@ so the **last definition wins**. Search for the function name and check for late
   final shot turns from the shop door to the neon street. During the cutscene passers-by within 3.2 of the camera
   or 2.2 of Vex are hidden (`tiStreet`), and Vex lip-flaps while his line plays (`drawPerson` `a.talk`).
   Subtitle / caption fonts scale with the screen (`clamp`).
+- **CUTSCENE VOICE v2** — block at the end of the HTML overrides `ciSpeak` again: voice lines play as Web Audio
+  buffers through `SND.ctx` (decoded once on the first tap; a tap also resumes the context and plays a silent sample
+  for older iOS). Reason: a new `<audio>` per line started from a timer is blocked on iPhone/iPad Safari and many
+  in-app browsers, so only line 1 was heard. Fallback after 1.5 s without a decoded buffer: the old `<audio>` path.
+  Do not go back to `new Audio()` per line. Test: `voice/gesture.js` (Chromium with the user-gesture autoplay rule;
+  WebKit is not available in this environment, so iOS itself is not tested). Web Audio follows the iPhone silent switch.
 - **PAINTED-NOIR REDO (current intro)** — block "INTRO ART" (own `<script>` right after INTRO, preceded by a small
   "INTRO VOICES (painted-noir additions)" tag with `window.VOICE_ADD`). It overrides `ciStart`, `tiCine`, `ciSpeak`;
   the comic panels (`ciPanelArt`/`ciComic`) and street `SHOTS` above are now UNUSED (kept, not deleted). Title, SKIP,
