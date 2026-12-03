@@ -4307,6 +4307,87 @@ requestAnimationFrame(wtTick);
  fix(7,'walk to the counter, press <b>USE</b>.','walk to the counter and <b>tap its tag</b>.');
  if(s[1])s[1].spot=()=>document.querySelector('#wtag.on');})();
 </script>
+<script>
+/* ===================== CAST LINES =====================
+ All Pike Street dialogue text. CLINES[id][situation] = list of variants; {x} fills in numbers/names.
+ cl(): line picked once per conversation (stable while the box is open). cr(): random reply, never the same one twice in a row.
+ 'chat' lists feed the free "Small talk" choice, played in order so you hear all of them. */
+const CLINES={
+ grits:{
+  greet:['Sugar, you look like somebody with a cash problem. Mama fixes cash problems.','Come here, baby. Let Mama look at you. Mm. Broke. I can tell from here.','Every dollar on this street passes through my hands eventually. Might as well be yours.','You need money, I got money. You need patience? That costs extra.','Pull up a crate. Mama\'s lending tonight, and Mama\'s in a generous mood.'],
+  friend:['My favourite customer. Pays on time. Mama remembers.','There\'s my good one. You want a little something? Mama trusts you.','Look who it is. My most reliable debtor. That\'s a compliment, baby.','You pay like a gentleman. Rare on this street. Need more?'],
+  burned:['You. Last time my boys had to come visit. Don\'t make it a habit.','Mama forgives. Mama doesn\'t forget. What do you want?','I\'ll lend again. The interest on my trust is very high, sugar.'],
+  give:['There. Don\'t make me come looking, baby.','Count it in front of me. Good. Now go make it grow.','Five nights, sugar. Mama keeps a calendar.','Spend it smart. Or spend it fast and pay me back anyway.','Pleasure. My boys will be watching, in a supportive way.'],
+  due:['Clock\'s ticking. ${owe} by the end of night {due}.','You owe Mama ${owe}. Night {due}. Write it on your hand.','Just a reminder, baby: ${owe}, night {due}. I like reminders. My boys like them less.','How\'s business? Good, I hope. For ${owe} worth of reasons.'],
+  late:['You\'re late. My boys don\'t like late. ${owe}. Now.','Night {due} came and went, sugar. ${owe}. The number only goes up.','Mama is disappointed. Mama\'s boys are something else. ${owe}.','You know what late means on Pike Street? It means ${owe} and a limp.'],
+  paid:['Pleasure doing business. Come back any time.','Every cent. Mama\'s proud of you, baby.','Clean. Quick. You\'d make a good banker, if banks were honest.','That\'s how it\'s done. Mama remembers who pays.'],
+  paidLate:['Mm. Next time it costs you a finger.','Finally. My boys were starting to enjoy visiting you.','Paid. Late, but paid. Mama\'ll let it slide. Once.'],
+  chat:['I used to run numbers for the old Pike Street crew. Now the old crew borrows from me.','Rook? That boy borrowed two grand from me once. Paid it back in a week. I don\'t trust anyone that punctual.','The church lets me sit on the steps on Sundays. Father Moss owes me four hundred.','Dime is a good kid. Fast hands, fast mouth. One of them is gonna get him in trouble.','Kowalski? I fed that man when he was a rookie. Now he wants envelopes. Everybody grows up.','Never lend to a man in a nice suit. The suit is where the money went.','My husband ran this block for twenty years. Then he ran from it. I stayed.','You want advice for free? Keep your stash where your mother wouldn\'t look.']},
+ dime:{
+  greet:['Yo! Gimme something to move. Gone by sunrise. Quarter\'s mine.','Boss! Corner\'s hungry tonight. Feed me something.','I got people asking. You got product. Let\'s be friends.','Ayo, look at this foot traffic. I could sell a brick to a priest tonight.','I\'m on the clock, boss. My clock. Give me something.'],
+  good:['Boss! Last night was crazy. I got customers asking for you by name. Well, by my name.','My guy! We ate last night. Let\'s eat again.','Told you I was good. Gimme more.'],
+  bad:['Last time was bad, boss. Won\'t happen again. Probably.','Cops snatched me up last time. I didn\'t say nothing though. Swear.','I know, I know. That bust. Hot night. Unlucky. Gimme another shot.'],
+  holding:['I got your {n} × {item}. Corner\'s warm tonight, boss.','Still sitting on {n} × {item}. Patience. Sunrise crowd\'s the real money.','{item}? Yeah, moving it. Slowly. Like a pro.'],
+  give:['Say less. I got you.','Easy money. Watch.','Bet. I\'ll have it gone before the milk truck.','You won\'t regret this. Probably.','Aight, aight. Corner\'s mine tonight.'],
+  back:['Aight, aight. Your loss.','Fine. Take it. My customers are gonna be sad.','Wow. Trust issues. Okay.'],
+  full:['Your storage is full, boss. I\'ll hold it.'],
+  chat:['I\'m gonna own this whole corner one day. Then the next corner. Then a boat.','My mom thinks I work at the diner. Don\'t tell Mama Grits, she knows my mom.','Rook tried to recruit me. I said I already got a boss. That\'s you. Don\'t make it weird.','You ever notice cops never walk the alley off 39th? Something about the smell.','Nadia\'s scary. Like, nice scary. Like a tiger that makes drinks.','I can tell what somebody wants from how they walk. Fast walk? Pills. Slow walk? Weed. Limping? Doc.','Twitch owes me ten bucks from last year. Says he\'s good for it. He\'s never been good for anything.','When I get rich I\'m getting a jacket with my name on the back. LIL\' DIME. In gold.']},
+ kow:{
+  greet:['Evening, citizen. Quiet night. Let\'s keep it quiet.','Nice night for minding your own business. You minding yours?','Pike Street. My favourite beat. Everybody here is so generous.','Evening. Just doing my rounds. Rounds are expensive these days.','Don\'t mind me. I\'m just a public servant. Very public. Very servant.'],
+  hot:['Evening. Hot night. Real hot. People are asking about your place.','Your name came across my desk today. Twice. That\'s not good, friend.','Somebody downtown has a little folder with your face in it. Folders can get lost.','You\'re running warm, citizen. I can smell it from the precinct.'],
+  bribe:['Didn\'t see a thing. Never do.','Pleasure, citizen. Your file just got thinner.','I\'ll mention to the lieutenant what a fine, upstanding shop you run.','That\'s the spirit. Community policing.','My eyes are suddenly very tired.'],
+  tipBase:['Between us? Odds on your basement tonight: {rc}%. I\'ll lose some paperwork.','Raid sheet says {rc}% for your place. I\'ll spill coffee on it.','Basement odds tonight, {rc}%. And now a little less. You\'re welcome.'],
+  tipNone:['Nobody\'s looking at your place tonight. Heat\'s {heat}. I\'ll keep it that way.','Clean sheet tonight. Heat\'s {heat}. Keep it boring, citizen.','No warrants with your name. Heat\'s at {heat}. Let\'s not change that.'],
+  snitch:['Rook, huh. We\'ll have a word. A long one.','Rook. I\'ve been looking for an excuse. Thanks for the excuse.','We\'ll take him for a drive. A long, scenic drive.'],
+  refuse:['Sure. Sure. I\'ll remember that.','Not tonight. Okay. I\'m a patient man. My patience is not.','No problem, citizen. No problem at all. Yet.'],
+  refuse2:['That\'s twice. Funny how the heat finds people who say no.','Twice. Okay. Hope your paperwork\'s in order. All of it.','You know, I always liked this block. Shame what\'s gonna happen to it.'],
+  chat:['Twenty-two years on the force. Nineteen of them on the take. The other three I was learning.','My wife thinks I\'m a hero. My kids think I\'m a hero. My bank thinks I\'m a genius.','The captain golfs with the mayor. I golf with nobody. I have a mustache to maintain.','Gus\'s dog bit my partner once. Best day of my career.','Don\'t tell Twitch anything you don\'t want me to hear. That boy is a radio.','Spray painted my squad car once. Honestly? Improvement.','Mama Grits fed me when I was a rookie. Now she\'s the only person on this street I don\'t shake down.','Crime\'s like weather, citizen. Can\'t stop it. Can sell umbrellas.']},
+ twitch:{
+  greet:['Psst. Psst! Hot news, man. Thirty bucks. Hot hot.','Hey. Hey hey. You. I know things. Things cost money.','I got ears everywhere, man. Like, too many ears. Thirty bucks.','Don\'t look at me. Look at the wall. Okay now listen: thirty bucks.','You want to know tomorrow today? Thirty bucks. That\'s a bargain. Time travel.'],
+  done:['That\'s all I got, man. That\'s all. I swear.','Brain\'s empty, man. Come back tomorrow, I\'ll fill it up.','I already told you everything. Everything everything.'],
+  spike:['Word is {item} is gonna be BIG tomorrow. Like, big big. Price way up.','{item}. Tomorrow. Everybody\'s gonna want it. Trust me. Don\'t trust me. Trust the money.','A guy told a guy who told me: {item} goes up tomorrow. Way up.','Stock up on {item}, man. Tomorrow people go crazy for it.'],
+  sup:['{sup} got a shipment coming tomorrow. {item}. Don\'t say I said.','{sup}\'s getting {item} in tomorrow. I saw the truck. Okay, I heard about the truck.','Tomorrow, {sup}. {item}. You didn\'t hear it from me. You heard it from a wall.'],
+  heat:['Cops been asking around. Heat on you is {heat}.','Your name is in some mouths, man. Heat\'s {heat}.','I hear radios. Radios say {heat}. That\'s your heat. That\'s a number.'],
+  raid:[' Basement raid odds tonight: {rc}%.',' They might kick your basement door tonight. {rc}%.'],
+  noraid:[' Nobody\'s kicking doors yet.',' No doors getting kicked. Tonight.'],
+  chat:['I haven\'t slept since Tuesday. Which Tuesday? Good question.','The pigeons on 39th work for somebody. I just don\'t know who.','I sold a rumor to Rook once. It was about you. Relax, it was a good one.','Kowalski pays me in sandwiches sometimes. The sandwiches are wiretapped. Probably.','Gus\'s dog knows things. Watch his eyes.','I used to be an accountant. Now I count other things. Footsteps, mostly.','Spray painted me on a wall once. I looked great. Very mysterious.','If anybody asks, I was never here. Also, who\'s asking? Tell me who\'s asking.']},
+ gus:{
+  greet:['Got junk? I got treasure. Mostly.','Step into my office. It\'s a dumpster. Business is business.','Everything has value, friend. Some of it has smell too.','You bring me three things nobody wants, I give you one thing somebody wants. Simple.'],
+  friend:['My friend! Got junk? I got treasure.','Biscuit, look who it is! Our favourite. Friends price, always.','Ah, the hero of the alley! Biscuit still talks about you. Barks about you.'],
+  search:['Any sign of Biscuit? Little guy, ears like this.','He loves alleys. And bins. And anything that smells like a sandwich.','Still looking? Thank you. Check behind the dumpsters. He hides when it\'s cold.','I put his bowl out every night. Haven\'t had to refill it.'],
+  trade:['Found this in a dumpster on 39th. {item}. Don\'t ask.','Ooh, good trade. Here: {item}. Was wrapped in a newspaper from 1987.','{item}. Previous owner doesn\'t need it. Previous owner doesn\'t need anything anymore.','{item}! A classic. A little sticky. Character.','Take this {item}. I was saving it for a special occasion. You\'re the occasion.'],
+  job:['You would? He likes alleys. And trash. Like me.','Bless you. He\'s brown, about this big, terrible at listening.','He answers to Biscuit. And "sandwich". Mostly "sandwich".'],
+  back:['BISCUIT! Oh, buddy. Here — {item}. And from now on, two for one. Friends price.'],
+  chat:['I had a house once. Then I had a smaller house. Then I had a shopping cart. Then I had freedom.','Biscuit found a diamond ring in a gutter once. Ate it. We waited three days.','People throw away the strangest things. Last week, a whole trombone. Still works. Mostly.','Mama Grits gives me soup on Sundays. Don\'t tell her I said she was nice.','Rook\'s boys kicked my cart once. Biscuit bit one. We are a team.','Every dumpster on this street has a personality. The one on 39th is a liar.','I keep the good stuff under the blue tarp. No, the other blue tarp.','Don\'t eat anything from the bin behind the diner. Even I have standards.']},
+ nadia:{
+  greet:['Package. Address. Sixty seconds. Don\'t open it, don\'t get stopped.','Got a run for you. Same rules: fast, quiet, unopened.','You look like someone who can walk briskly. I have a job for brisk people.','Bar\'s slow. My side business isn\'t. Want a run?'],
+  busy:['Why are you still here? Move.','The clock doesn\'t stop because you\'re chatting. Go.','Package. Address. Feet. Use them.'],
+  done:['That\'s all I got tonight, hon. Come back tomorrow.','No more runs tonight. Have a drink. On you.','I\'m tapped out. Come back tomorrow, I\'ll have more.'],
+  chat:['I\'ve been pouring drinks on Pike Street for eleven years. I\'ve heard every lie twice.','The package? Don\'t ask what\'s in it. I don\'t. That\'s why I\'m still alive.','Kowalski drinks here. Never pays. I water his whiskey. We\'re even.','Spray did the mural inside the bar. Lost a bet. Best bet I ever won.','Rook tips well. That\'s how you know he\'s trouble.','Dime wanted a job here. I told him come back when he\'s old enough to see over the bar.','Twitch is banned from my bar. He knows why. I don\'t, actually. He just looks like he did something.','Rule one of this bar: nobody talks business before midnight. Rule two: it\'s always midnight.']},
+ rook:{
+  greet:['Look who it is. Your prices are cute. Mine are cuter. Your customers noticed.','Corner\'s crowded tonight. One of us should leave. Not me.','Nice little shop. Be a shame if your customers found a better one. Like mine.','Evening, competition. That\'s a generous word for you.'],
+  pay:['Smart. I\'ll take my business somewhere else. For now.','Pleasure. I\'ll go undercut somebody else for a few nights.','Money talks. Yours just said "please leave". Fine.'],
+  chat:['I run three corners across town. This one\'s just a hobby.','Mama Grits thinks I\'m too punctual. I think she\'s too sentimental.','Snitch on me and I\'ll know. I always know. Mostly.','That kid Dime has talent. Wasting it on you.','I don\'t rob people. I compete aggressively.','The suit\'s Italian. The braids are Brooklyn. The attitude is all mine.']},
+ doc:{
+  greet:['Sit. Don\'t bleed on the good chair.','Name, symptoms, cash. In reverse order.','I\'m not a real doctor. Real doctors ask questions. I ask for forty dollars.','You look tired. Everybody on this street looks tired. I sell un-tired.'],
+  scorch:['You smell like a burnt mattress. Sit.','Lab fire? Your eyebrows tell me lab fire.','Let me guess: chemistry. Chemistry always wins.'],
+  nerves:['Don\'t drive. Don\'t operate heavy anything.','Two of these and you\'ll feel like a new person. Not a better one. A new one.','That should wake you up. Possibly forever. Kidding. Mostly.','Take it with water. Or whiskey. I\'m not your mother.'],
+  patch:['Chemistry, huh? Hold still.','This will sting. That\'s how you know it\'s working. Or infected.','There. Good as new. New-ish.'],
+  chat:['I had a license once. Then I had a hearing. Then I had an alley.','The church gives me their old first-aid kits. Father Moss thinks I\'m a missionary.','Rook\'s boys come to me after his "business meetings". I charge them double.','Never trust a medic with steady hands on this street. Means he\'s not sampling the product.','Biscuit has better health insurance than you. He has me, for free.','Gus brings me bandages from the dumpster. I boil them. Twice.']},
+ spray:{
+  greet:['Blank wall\'s a crime, man. I fix crimes.','Look at this wall, man. Look at it. It\'s crying for color.','Every wall on Pike Street is a canvas. Every cop is a critic.','You got a shop. I got paint. This is destiny.'],
+  mural:['Gonna be beautiful. People gonna stop and stare. Then shop.','Masterpiece incoming. Your customers won\'t know what hit \'em. Color hit \'em.','Give me one night. Your shop\'s gonna be the prettiest crime scene on the block.'],
+  tag:['Crossed him out. He\'ll be mad. Elsewhere.','His turf? Not anymore. Now it\'s a giant duck. With your name.','Rook\'s gonna see that and take the long way around. Art is power.'],
+  chat:['Kowalski chased me for six blocks once. He stopped to admire my work. I got away.','My first piece was on a church wall. Father Moss called it a miracle. Then he called the cops.','Spray paint is two parts color, one part running.','I painted Nadia\'s bar inside. She bet me I couldn\'t do it in one night. I did it in four. She still paid.','Dime wants his name on a jacket. I\'m doing it. In fire letters.','Someday this whole street\'s gonna be my gallery. Free admission. Pay on the way out.']}};
+const clFill=(s,v)=>s.replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:m);
+const clHash=s=>{let h=0;for(let i=0;i<s.length;i++)h=h*31+s.charCodeAt(i)|0;return Math.abs(h)};
+const clLast={},clOpen={};
+function cl(id,key,v,fb){const a=CLINES[id]&&CLINES[id][key];if(!a||!a.length)return fb||'';const seed=typeof TK!=='undefined'?TK.seed||0:0,c=clOpen[id+key];let i;
+ if(c&&c.seed===seed)i=c.i;else{i=clHash(key+seed)%a.length;if(a.length>1&&c&&i===c.i)i=(i+1)%a.length;clOpen[id+key]={seed,i}}return clFill(a[i],v)}
+function cr(id,key,v,fb){const a=CLINES[id]&&CLINES[id][key];if(!a||!a.length)return fb||'';let i=Math.random()*a.length|0;if(a.length>1&&i===clLast[id+key])i=(i+1)%a.length;clLast[id+key]=i;return clFill(a[i],v)}
+function clChat(id){const s=castS(),a=CLINES[id]&&CLINES[id].chat;if(!a)return null;s.chat=s.chat||{};const i=(s.chat[id]||0)%a.length;s.chat[id]=i+1;return a[i]}
+</script>
+
 <style>
 #talk{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);width:min(560px,calc(100vw - 16px));z-index:110;display:none;
  background:#140f0bf2;border:1px solid #8a6a3a;border-radius:16px;box-shadow:0 10px 30px #000d;color:#efe0c0;font:14.5px/1.38 Georgia,serif;padding:12px 12px 10px}
@@ -4370,10 +4451,10 @@ const rnd=(a,b)=>a+Math.random()*(b-a),rint=(a,b)=>Math.round(rnd(a,b));
 
 /* ---------- the dialogue box ---------- */
 const TK={on:0,id:null};
-function talkOpen(id){const c=castBy(id);if(!c)return;TK.on=1;TK.id=id;TK.say=null;talkRender();$('#talk').classList.add('show')}
+function talkOpen(id){const c=castBy(id);if(!c)return;TK.on=1;TK.id=id;TK.say=null;TK.seed=Math.random()*1e9|0;talkRender();$('#talk').classList.add('show')}
 function talkClose(){TK.on=0;TK.id=null;$('#talk').classList.remove('show')}
 function talkSay(t){TK.say=t;talkRender();save()}
-function talkRender(){if(!TK.on)return;const c=castBy(TK.id),d=TALK[TK.id]();TK.opts=d.o;
+function talkRender(){if(!TK.on)return;const c=castBy(TK.id),d=TALK[TK.id]();if(typeof clChat==='function'&&CLINES[TK.id]&&CLINES[TK.id].chat)d.o=d.o.concat([{t:'💬 Small talk',f:()=>clChat(TK.id)}]);TK.opts=d.o;
  $('#talk').innerHTML='<div class="hd"><div class="av">'+c.ic+'</div><div><div class="nm">'+c.n+'</div><div class="rl">'+c.r+' · 💵 $'+S.money+' · ⚡ '+Math.round(S.en)+' · 🔥 '+(S.hot|0)+'</div></div></div><div class="ln">“'+(TK.say||d.l)+'”</div><div class="op">'+
   d.o.map((o,i)=>'<button '+(o.dis?'disabled':'')+' onclick="talkPick('+i+')">'+o.t+(o.s?'<small>'+o.s+'</small>':'')+'</button>').join('')+'<button class="lv" onclick="talkClose()">Walk away</button></div>'}
 function talkPick(i){const o=TK.opts&&TK.opts[i];if(!o||o.dis)return;const r=o.f();if(typeof r==='string')talkSay(r);else talkRender();updHUD();save()}
@@ -4382,52 +4463,52 @@ addEventListener('keydown',e=>{if(TK.on&&e.key==='Escape')talkClose()});
 /* ---------- what each of them says and does ---------- */
 const TALK={
  grits(){const s=castS(),T=CAST_T.grits,L=s.loan;
-  if(!L)return {l:(s.rel.grits>0?'My favourite customer. Pays on time. Mama remembers.':'Sugar, you look like somebody with a cash problem. Mama fixes cash problems.'),
+  if(!L)return {l:cl('grits',s.rel.grits>0?'friend':s.rel.grits<0?'burned':'greet'),
    o:T.loans.map(a=>({t:'Borrow $'+a,s:'Pay back $'+Math.round(a*T.rate)+' by the end of night '+(S.day+T.nights)+'. Late: her boys take 20% of your cash and 30⚡ every night, and the debt grows 10%.',
-    f:()=>{s.loan={amt:a,owe:Math.round(a*T.rate),due:S.day+T.nights};castGain(a);S.dRev-=a;log('Borrowed $'+a+' from Mama Grits');return 'There. Don\'t make me come looking, baby.'}}))};
+    f:()=>{s.loan={amt:a,owe:Math.round(a*T.rate),due:S.day+T.nights};castGain(a);S.dRev-=a;log('Borrowed $'+a+' from Mama Grits');return cr('grits','give')}}))};
   const late=S.day>=L.due;
-  return {l:late?'You\'re late. My boys don\'t like late. $'+L.owe+'. Now.':'Clock\'s ticking. $'+L.owe+' by the end of night '+L.due+'.',
-   o:[{t:'Pay back $'+L.owe,dis:S.money<L.owe,s:S.money<L.owe?'You\'re $'+(L.owe-S.money)+' short.':'',f:()=>{castPay(L.owe);s.loan=null;s.rel.grits=(s.rel.grits||0)+1;log('Paid Mama Grits back');return late?'Mm. Next time it costs you a finger.':'Pleasure doing business. Come back any time.'}}]}},
+  return {l:cl('grits',late?'late':'due',{owe:L.owe,due:L.due}),
+   o:[{t:'Pay back $'+L.owe,dis:S.money<L.owe,s:S.money<L.owe?'You\'re $'+(L.owe-S.money)+' short.':'',f:()=>{castPay(L.owe);s.loan=null;s.rel.grits=(s.rel.grits||0)+1;log('Paid Mama Grits back');return cr('grits',late?'paidLate':'paid')}}]}},
  dime(){const s=castS(),T=CAST_T.dime;
-  if(s.dime)return {l:'I got your '+s.dime.n+' × '+item(s.dime.id).n+'. Corner\'s warm tonight, boss.',o:[{t:'Take it back',s:'Returns to storage.',f:()=>{const k=invAdd(s.dime.id,s.dime.n);s.dime=null;return k?'Aight, aight. Your loss.':'Your storage is full, boss. I\'ll hold it.'}}]};
+  if(s.dime)return {l:cl('dime','holding',{n:s.dime.n,item:item(s.dime.id).n}),o:[{t:'Take it back',s:'Returns to storage.',f:()=>{const k=invAdd(s.dime.id,s.dime.n);s.dime=null;return cr('dime',k?'back':'full')}}]};
   const have=Object.keys(S.inv).filter(id=>S.inv[id]>0).sort((a,b)=>S.inv[b]-S.inv[a]).slice(0,3);
-  return {l:(s.rel.dime<0?'Last time was bad, boss. Won\'t happen again. Probably.':'Yo! Gimme something to move. Gone by sunrise. Quarter\'s mine.'),
-   o:have.length?have.map(id=>{const n=Math.min(T.max,S.inv[id]);return {t:'Give him '+n+' × '+item(id).n,s:'He sells ~'+Math.round(T.sell*100)+'% overnight at ~$'+mkt(id)+', keeps 25%. Bust risk '+Math.round(dimeBust()*100)+'% (higher with heat).',f:()=>{S.inv[id]-=n;s.dime={id,n};return 'Say less. I got you.'}}}):[{t:'(Nothing in storage to give him)',dis:1}]}},
+  return {l:cl('dime',s.rel.dime<0?'bad':s.rel.dime>0?'good':'greet'),
+   o:have.length?have.map(id=>{const n=Math.min(T.max,S.inv[id]);return {t:'Give him '+n+' × '+item(id).n,s:'He sells ~'+Math.round(T.sell*100)+'% overnight at ~$'+mkt(id)+', keeps 25%. Bust risk '+Math.round(dimeBust()*100)+'% (higher with heat).',f:()=>{S.inv[id]-=n;s.dime={id,n};return cr('dime','give')}}}):[{t:'(Nothing in storage to give him)',dis:1}]}},
  kow(){const s=castS(),T=CAST_T.kow,br=Math.round(T.bribeBase+S.hot*T.bribePer),rook=S.day>=CAST_T.rook.from&&s.rook.away<=S.day+1;
-  const o=[{t:'Slip him $'+br,s:'−'+T.bribeHeat+' heat. Once a night.',dis:s.kow.bribeD===S.day||S.money<br,f:()=>{castPay(br);S.hot=Math.max(0,S.hot-T.bribeHeat);s.kow.bribeD=S.day;s.kow.ref=0;return 'Didn\'t see a thing. Never do.'}},
-   {t:'Pay $'+T.tip+' for a tip-off',s:'Hear tonight\'s raid odds and halve them.',dis:s.tip||S.money<T.tip,f:()=>{castPay(T.tip);s.tip=1;s.kow.ref=0;const rc=typeof bsRaidChance==='function'?Math.round(bsRaidChance()*100):0;return typeof bsS==='function'&&hasU('bsmt1')?'Between us? Odds on your basement tonight: '+rc+'%. I\'ll lose some paperwork.':'Nobody\'s looking at your place tonight. Heat\'s '+(S.hot|0)+'. I\'ll keep it that way.'}}];
-  if(rook)o.push({t:'Tell him about Rook',s:'Rook is gone for '+CAST_T.rook.snitchNights+' nights, heat −'+T.snitchHeat+'. '+Math.round(CAST_T.rook.findOut*100)+'% chance he finds out.',f:()=>{s.rook.away=S.day+CAST_T.rook.snitchNights+1;s.rook.leftD=S.day;s.rook.angry=Math.random()<CAST_T.rook.findOut?1:0;S.hot=Math.max(0,S.hot-T.snitchHeat);return 'Rook, huh. We\'ll have a word. A long one.'}});
-  o.push({t:'Not tonight, Sergeant',s:'Turn him down twice and heat goes up '+T.refuseHeat+'.',f:()=>{s.kow.ref++;if(s.kow.ref>=T.refuse){s.kow.ref=0;S.hot=Math.min(100,S.hot+T.refuseHeat);return 'That\'s twice. Funny how the heat finds people who say no.'}return 'Sure. Sure. I\'ll remember that.'}});
-  return {l:S.hot>50?'Evening. Hot night. Real hot. People are asking about your place.':'Evening, citizen. Quiet night. Let\'s keep it quiet.',o}},
+  const o=[{t:'Slip him $'+br,s:'−'+T.bribeHeat+' heat. Once a night.',dis:s.kow.bribeD===S.day||S.money<br,f:()=>{castPay(br);S.hot=Math.max(0,S.hot-T.bribeHeat);s.kow.bribeD=S.day;s.kow.ref=0;return cr('kow','bribe')}},
+   {t:'Pay $'+T.tip+' for a tip-off',s:'Hear tonight\'s raid odds and halve them.',dis:s.tip||S.money<T.tip,f:()=>{castPay(T.tip);s.tip=1;s.kow.ref=0;const rc=typeof bsRaidChance==='function'?Math.round(bsRaidChance()*100):0;return cr('kow',typeof bsS==='function'&&hasU('bsmt1')?'tipBase':'tipNone',{rc,heat:S.hot|0})}}];
+  if(rook)o.push({t:'Tell him about Rook',s:'Rook is gone for '+CAST_T.rook.snitchNights+' nights, heat −'+T.snitchHeat+'. '+Math.round(CAST_T.rook.findOut*100)+'% chance he finds out.',f:()=>{s.rook.away=S.day+CAST_T.rook.snitchNights+1;s.rook.leftD=S.day;s.rook.angry=Math.random()<CAST_T.rook.findOut?1:0;S.hot=Math.max(0,S.hot-T.snitchHeat);return cr('kow','snitch')}});
+  o.push({t:'Not tonight, Sergeant',s:'Turn him down twice and heat goes up '+T.refuseHeat+'.',f:()=>{s.kow.ref++;if(s.kow.ref>=T.refuse){s.kow.ref=0;S.hot=Math.min(100,S.hot+T.refuseHeat);return cr('kow','refuse2')}return cr('kow','refuse')}});
+  return {l:cl('kow',S.hot>50?'hot':'greet'),o}},
  twitch(){const s=castS(),T=CAST_T.twitch;
-  return {l:s.twitch.buyD===S.day?'That\'s all I got, man. That\'s all. I swear.':'Psst. Psst! Hot news, man. Thirty bucks. Hot hot.',o:[{t:'Buy a rumor — $'+T.price,s:'Comes true tomorrow (or tells you the raid odds now).',dis:s.twitch.buyD===S.day||S.money<T.price,f:()=>{castPay(T.price);s.twitch.buyD=S.day;s.twitch.ign=0;return twitchRumor()}}]}},
+  return {l:cl('twitch',s.twitch.buyD===S.day?'done':'greet'),o:[{t:'Buy a rumor — $'+T.price,s:'Comes true tomorrow (or tells you the raid odds now).',dis:s.twitch.buyD===S.day||S.money<T.price,f:()=>{castPay(T.price);s.twitch.buyD=S.day;s.twitch.ign=0;return twitchRumor()}}]}},
  gus(){const s=castS(),T=CAST_T.gus,g=s.gus,need=g.friend?T.giveFriend:T.give,com=Object.keys(S.inv).filter(id=>S.inv[id]>0&&rar(id)<=1).sort((a,b)=>S.inv[b]-S.inv[a]),tot=com.reduce((a,id)=>a+S.inv[id],0);
-  const o=[{t:'Trade '+need+' common items for a mystery item',s:'You have '+tot+' common items. He takes your most plentiful.',dis:tot<need||used()>=cap()+need-1,f:()=>{let k=need;for(const id of com){const t=Math.min(k,S.inv[id]);S.inv[id]-=t;k-=t;if(!k)break}const pool=ITEMS.filter(i=>rar(i.id)>=2&&i.c<=T.maxCost),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);return 'Found this in a dumpster on 39th. '+it.n+'. Don\'t ask.'}}];
-  if(!g.job)o.push({t:'"I\'ll find Biscuit."',s:'His dog is hiding somewhere on the block. Find him, tap him, bring him back.',f:()=>{g.job=1;g.dog=DOGSPOTS[Math.random()*DOGSPOTS.length|0].map(Number);g.dog=cWalk(g.dog[0],g.dog[1]);return 'You would? He likes alleys. And trash. Like me.'}});
-  else if(g.has)o.push({t:'Give Biscuit back',s:'Reward + better trades from now on.',f:()=>{g.has=0;g.job=2;g.friend=1;const pool=ITEMS.filter(i=>rar(i.id)>=3&&i.c<=600),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);s.rel.gus=(s.rel.gus||0)+2;return 'BISCUIT! Oh, buddy. Here — '+it.n+'. And from now on, two for one. Friends price.'}});
-  return {l:g.job===1&&!g.has?'Any sign of Biscuit? Little guy, ears like this.':g.friend?'My friend! Got junk? I got treasure.':'Got junk? I got treasure. Mostly.',o}},
+  const o=[{t:'Trade '+need+' common items for a mystery item',s:'You have '+tot+' common items. He takes your most plentiful.',dis:tot<need||used()>=cap()+need-1,f:()=>{let k=need;for(const id of com){const t=Math.min(k,S.inv[id]);S.inv[id]-=t;k-=t;if(!k)break}const pool=ITEMS.filter(i=>rar(i.id)>=2&&i.c<=T.maxCost),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);return cr('gus','trade',{item:it.n})}}];
+  if(!g.job)o.push({t:'"I\'ll find Biscuit."',s:'His dog is hiding somewhere on the block. Find him, tap him, bring him back.',f:()=>{g.job=1;g.dog=DOGSPOTS[Math.random()*DOGSPOTS.length|0].map(Number);g.dog=cWalk(g.dog[0],g.dog[1]);return cr('gus','job')}});
+  else if(g.has)o.push({t:'Give Biscuit back',s:'Reward + better trades from now on.',f:()=>{g.has=0;g.job=2;g.friend=1;const pool=ITEMS.filter(i=>rar(i.id)>=3&&i.c<=600),it=pool[Math.random()*pool.length|0];invAdd(it.id,1);s.rel.gus=(s.rel.gus||0)+2;return cr('gus','back',{item:it.n})}});
+  return {l:cl('gus',g.job===1&&!g.has?'search':g.friend?'friend':'greet'),o}},
  nadia(){const s=castS(),T=CAST_T.nadia,n=s.nadia.d===S.day?s.nadia.n:0;
-  if(DEL.on)return {l:'Why are you still here? Move.',o:[]};
-  if(n>=T.perNight)return {l:'That\'s all I got tonight, hon. Come back tomorrow.',o:[]};
+  if(DEL.on)return {l:cl('nadia','busy'),o:[]};
+  if(n>=T.perNight)return {l:cl('nadia','done'),o:[]};
   const drop=nadiaPick();TK.drop=drop;
-  return {l:'Package. Address. Sixty seconds. Don\'t open it, don\'t get stopped.',o:[{t:'Take the job — $'+drop.pay,s:'Deliver to '+drop.n+' within '+T.secs+'s. '+T.en+'⚡. A cop that gets close takes it (+'+T.heat+' heat).',f:()=>{if(!castSpend(T.en))return;s.nadia.d=S.day;s.nadia.n=n+1;delStart(TK.drop);talkClose()}}]}},
+  return {l:cl('nadia','greet'),o:[{t:'Take the job — $'+drop.pay,s:'Deliver to '+drop.n+' within '+T.secs+'s. '+T.en+'⚡. A cop that gets close takes it (+'+T.heat+' heat).',f:()=>{if(!castSpend(T.en))return;s.nadia.d=S.day;s.nadia.n=n+1;delStart(TK.drop);talkClose()}}]}},
  rook(){const s=castS(),T=CAST_T.rook;
-  return {l:'Look who it is. Your prices are cute. Mine are cuter. Your customers noticed.',o:[
-   {t:'Pay him off — $'+T.pay,s:'He leaves now and stays off the block for '+T.payNights+' nights.',dis:S.money<T.pay,f:()=>{castPay(T.pay);s.rook.away=S.day+T.payNights+1;s.rook.leftD=S.day;return 'Smart. I\'ll take my business somewhere else. For now.'}},
+  return {l:cl('rook','greet'),o:[
+   {t:'Pay him off — $'+T.pay,s:'He leaves now and stays off the block for '+T.payNights+' nights.',dis:S.money<T.pay,f:()=>{castPay(T.pay);s.rook.away=S.day+T.payNights+1;s.rook.leftD=S.day;return cr('rook','pay')}},
    {t:'Rob him',s:T.robEn+'⚡. 50/50: his cash and some product, or you get hurt (−'+T.hurtEn+'⚡, +'+T.hurtHeat+' heat).',f:()=>{if(!castSpend(T.robEn))return;s.rook.leftD=S.day;if(Math.random()<T.robWin){const cash=rint(T.robCash[0],T.robCash[1]);castGain(cash);let got=[];const k=rint(T.robItems[0],T.robItems[1]);for(let i=0;i<k;i++){const id=DRUGS[Math.random()*DRUGS.length|0];if(item(id)&&invAdd(id,1))got.push(item(id).n)}if(window.SND&&SND.thud)SND.thud();talkClose();note('💥 Robbed Rook: +$'+cash+(got.length?' + '+got.join(', '):''),'g');return}
      S.en=Math.max(0,S.en-T.hurtEn);S.hot=Math.min(100,S.hot+T.hurtHeat);talkClose();note('🩸 Rook\'s boys jumped you. −'+T.hurtEn+'⚡, heat +'+T.hurtHeat,'r');updHUD()}}]}},
- doc(){const s=castS(),T=CAST_T.doc,o=[{t:'Something for the nerves — $'+T.price,s:'+'+T.en+'⚡. Once a night.',dis:s.doc.d===S.day||S.money<T.price,f:()=>{castPay(T.price);s.doc.d=S.day;S.en=Math.min(enMax(),S.en+T.en);return 'Don\'t drive. Don\'t operate heavy anything.'}}];
-  if(S.bsmt&&S.bsmt.scorch)o.push({t:'Patch up the burns — $'+T.patch,s:'+'+T.patchEn+'⚡ after a lab fire.',dis:S.money<T.patch||s.doc.pd===S.day,f:()=>{castPay(T.patch);s.doc.pd=S.day;S.en=Math.min(enMax(),S.en+T.patchEn);return 'Chemistry, huh? Hold still.'}});
-  return {l:S.bsmt&&S.bsmt.scorch?'You smell like a burnt mattress. Sit.':'Sit. Don\'t bleed on the good chair.',o}},
+ doc(){const s=castS(),T=CAST_T.doc,o=[{t:'Something for the nerves — $'+T.price,s:'+'+T.en+'⚡. Once a night.',dis:s.doc.d===S.day||S.money<T.price,f:()=>{castPay(T.price);s.doc.d=S.day;S.en=Math.min(enMax(),S.en+T.en);return cr('doc','nerves')}}];
+  if(S.bsmt&&S.bsmt.scorch)o.push({t:'Patch up the burns — $'+T.patch,s:'+'+T.patchEn+'⚡ after a lab fire.',dis:S.money<T.patch||s.doc.pd===S.day,f:()=>{castPay(T.patch);s.doc.pd=S.day;S.en=Math.min(enMax(),S.en+T.patchEn);return cr('doc','patch')}});
+  return {l:cl('doc',S.bsmt&&S.bsmt.scorch?'scorch':'greet'),o}},
  spray(){const s=castS(),T=CAST_T.spray,mur=s.spray.mural>S.day;
-  return {l:'Blank wall\'s a crime, man. I fix crimes.',o:[
-   {t:mur?'Mural up — '+(s.spray.mural-S.day)+' nights left':'Paint a mural on your shop — $'+T.mural,s:'+'+T.muralCust+' customers a night for '+T.muralNights+' nights.',dis:mur||S.money<T.mural,f:()=>{castPay(T.mural);s.spray.mural=S.day+T.muralNights;S.custLeft=(S.custLeft||0)+T.muralCust;return 'Gonna be beautiful. People gonna stop and stare. Then shop.'}},
-   {t:'Tag over Rook\'s turf — $'+T.tag,s:'Rook skips his next visit.',dis:S.money<T.tag,f:()=>{castPay(T.tag);s.rook.skip=(s.rook.skip||0)+1;return 'Crossed him out. He\'ll be mad. Elsewhere.'}}]}}};
+  return {l:cl('spray','greet'),o:[
+   {t:mur?'Mural up — '+(s.spray.mural-S.day)+' nights left':'Paint a mural on your shop — $'+T.mural,s:'+'+T.muralCust+' customers a night for '+T.muralNights+' nights.',dis:mur||S.money<T.mural,f:()=>{castPay(T.mural);s.spray.mural=S.day+T.muralNights;S.custLeft=(S.custLeft||0)+T.muralCust;return cr('spray','mural')}},
+   {t:'Tag over Rook\'s turf — $'+T.tag,s:'Rook skips his next visit.',dis:S.money<T.tag,f:()=>{castPay(T.tag);s.rook.skip=(s.rook.skip||0)+1;return cr('spray','tag')}}]}}};
 function dimeBust(){const T=CAST_T.dime;return Math.min(.8,T.bust+Math.max(0,S.hot-T.bustHeatFrom)/T.bustHeatPer)}
 function twitchRumor(){const s=castS(),T=CAST_T.twitch,k=Math.random();
- if(k<.4){const ids=[...new Set(SUP.flatMap(x=>x.pool).concat(Object.keys(S.inv).filter(i=>S.inv[i]>0)))].filter(i=>item(i)),id=ids[Math.random()*ids.length|0];s.twitch.rum.push({k:'spike',id});return 'Word is '+item(id).n+' is gonna be BIG tomorrow. Like, big big. Price way up.'}
- if(k<.75){const sp=SUP[Math.random()*SUP.length|0],rares=sp.pool.filter(i=>rar(i)>=3),id=(rares.length?rares:sp.pool)[Math.random()*(rares.length||sp.pool.length)|0];if(id){s.twitch.rum.push({k:'sup',sup:sp.id,id});return sp.n+' got a shipment coming tomorrow. '+item(id).n+'. Don\'t say I said.'}}
- const rc=typeof bsRaidChance==='function'&&hasU('bsmt1')?Math.round(bsRaidChance()*100):0;return 'Cops been asking around. Heat on you is '+(S.hot|0)+'.'+(hasU('bsmt1')?' Basement raid odds tonight: '+rc+'%.':' Nobody\'s kicking doors yet.')}
+ if(k<.4){const ids=[...new Set(SUP.flatMap(x=>x.pool).concat(Object.keys(S.inv).filter(i=>S.inv[i]>0)))].filter(i=>item(i)),id=ids[Math.random()*ids.length|0];s.twitch.rum.push({k:'spike',id});return cr('twitch','spike',{item:item(id).n})}
+ if(k<.75){const sp=SUP[Math.random()*SUP.length|0],rares=sp.pool.filter(i=>rar(i)>=3),id=(rares.length?rares:sp.pool)[Math.random()*(rares.length||sp.pool.length)|0];if(id){s.twitch.rum.push({k:'sup',sup:sp.id,id});return cr('twitch','sup',{sup:sp.n,item:item(id).n})}}
+ const rc=typeof bsRaidChance==='function'&&hasU('bsmt1')?Math.round(bsRaidChance()*100):0;return cr('twitch','heat',{heat:S.hot|0})+(hasU('bsmt1')?cr('twitch','raid',{rc}):cr('twitch','noraid'))}
 /* raid tip-off: halves tonight's basement raid odds */
 if(typeof bsRaidChance==='function'){const _c_rc=bsRaidChance;bsRaidChance=function(){const r=_c_rc();return S.cast&&S.cast.tip?r*CAST_T.kow.tipMul:r}}
 /* Rook undercuts: customers expect 20% less while he's out */

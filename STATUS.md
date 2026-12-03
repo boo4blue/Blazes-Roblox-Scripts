@@ -423,3 +423,10 @@ so the **last definition wins**. Search for the function name and check for late
 - **Night card**: the `closeDay` wrapper does Dime, Twitch's snitch check and the loan-late check *before* the inner closeDay, and penalties, rumors, Rook and the mural *after* it (by then the day has rolled over). It writes `S.cast.rep`, which shows as a `.castrep` line on `#dayrec`.
 - WORLD TAGS `blocked` list now includes `TK.on`.
 - Test: scratchpad `items/cast_t.js` (every dialogue on phone and desktop, a loan default, a Dime bust, Rook robbed and snitched, the mural, rumors, Biscuit, a delivery caught and a delivery completed, the night card).
+
+## Cast dialogue lines
+- Block `CAST LINES` (its own `<script>`, just before PIKE STREET CAST) holds every cast line: `CLINES[id][situation]` = list of variants, with `{owe}`, `{due}`, `{item}`, `{n}`, `{heat}`, `{rc}`, `{sup}` placeholders.
+- `cl(id,key,vars)` = line shown when a conversation opens. It stays the same while the box is open (keyed on `TK.seed`, which is set in `talkOpen`) and never repeats the previous visit's line. `cr(id,key,vars)` = random reply after a choice, never the same twice in a row.
+- Situations per character, for example: Grits greet/friend/burned/give/due/late/paid/paidLate; Dime greet/good/bad/holding/give/back/full; Kowalski greet/hot/bribe/tipBase/tipNone/snitch/refuse/refuse2; Twitch greet/done/spike/sup/heat/raid/noraid.
+- Every character has a free **💬 Small talk** choice (added in `talkRender`). It plays their `chat` lines in order (`S.cast.chat[id]` saves where you are), so the street's backstory unfolds over visits.
+- Add lines by appending strings to the lists. No logic changes needed.
