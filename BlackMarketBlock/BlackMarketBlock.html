@@ -3917,12 +3917,12 @@ setInterval(()=>{if(S.tut==null||S.tut<0||(typeof TT!=='undefined'&&TT.mode)){$(
  tutPlace(sr)},150);
 /* card placement: slide the card to the height where it covers the least of what's on screen —
  the spotlit element counts most, then buttons/replies/speech/deal card, then rows and panels */
-const TUTAV='button,input,select,[onclick],.shelf,.card,.row,.c4say,.c4talk,.c4reps,.c4ticket,.c4tools,.c4tray,.c4cust,.c4hint,#hud .hd,#hud>*,#stick,#use';
+const TUTAV='.wtag.on,button,input,select,[onclick],.shelf,.card,.row,.c4say,.c4talk,.c4reps,.c4ticket,.c4tools,.c4tray,.c4cust,.c4hint,#hud .hd,#hud>*,#stick,#use';
 function tutPlace(sr){const tc=$('#tut'),c=$('#tutc'),ch=c.offsetHeight||120,vh=innerHeight,cw=c.offsetWidth||Math.min(440,innerWidth-20),cl=(innerWidth-cw)/2;
  const av=[];if(sr)av.push([sr.left-6,sr.top-6,sr.right+6,sr.bottom+6,40]);
  if(TUTU.arrow)av.push([TUTU.arrow[0]-40,TUTU.arrow[1]-70,TUTU.arrow[0]+40,TUTU.arrow[1]+20,25]);
  document.querySelectorAll(TUTAV).forEach(e=>{if(e.closest('#tut')||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')return;const r=e.getBoundingClientRect();if(r.width<4||r.height<4||r.width*r.height>innerWidth*vh*.5||r.bottom<0||r.top>vh)return;
-  const w=e.matches('.c4say,.c4talk,.c4reps,.c4ticket,.c4tools')?6:e.matches('button,input,select,[onclick]')?3:1;av.push([r.left,r.top,r.right,r.bottom,w])});
+  const w=e.matches('.wtag,.c4say,.c4talk,.c4reps,.c4ticket,.c4tools')?6:e.matches('button,input,select,[onclick]')?3:1;av.push([r.left,r.top,r.right,r.bottom,w])});
  const top0=56,bot=vh-ch-10;let best=top0,bs=1e18;
  for(let y=top0;y<=Math.max(top0,bot);y+=6){let sc=y*.02;av.forEach(([l,t,r,b,w])=>{const ox=Math.max(0,Math.min(r,cl+cw)-Math.max(l,cl)),oy=Math.max(0,Math.min(b,y+ch)-Math.max(t,y));sc+=ox*oy*w});if(sc<bs-1){bs=sc;best=y}}
  const cur=parseFloat(tc.style.top)||top0;if(Math.abs(cur-best)>4){tc.style.top=best+'px';tc.style.bottom='auto'}TUTU.cardTop=best}
@@ -4242,6 +4242,69 @@ const _bs_ft=fpTarget;fpTarget=function(){const t=_bs_ft();if(t||(typeof ctrOn!=
 const _bs_it=interact;interact=function(){if(view==='fp'&&!(typeof ctrOn!=='undefined'&&ctrOn)&&!BS.on){const t=fpTarget();if(t&&t.k==='hatch'){bsOpen();return}}return _bs_it.apply(this,arguments)};
 /* no walking around upstairs while you're down here */
 const _bs_mv=moveFP;moveFP=function(){if(BS.on)return;return _bs_mv.apply(this,arguments)};
+</script>
+<style>
+/* WORLD TAGS: no USE button — the action sits on the thing you look at */
+body.wt #use,body.wt #uc,body.wt #prompt,body.wt #oprompt,body.wt #hold2,body.wt #sndb{display:none!important}
+.wtag{position:fixed;left:0;top:0;z-index:40;display:none;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+ padding:9px 14px 9px 11px;border-radius:22px;background:#140f0be8;border:2px solid #d29a4a;color:#f6e6c4;font:bold 14.5px Georgia,serif;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;
+ box-shadow:0 4px 14px #000c,0 0 14px #d29a4a66}
+.wtag.on{display:block}.wtag i{font-style:normal;margin-right:6px}
+.wtag:after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#d29a4a}
+.wtag.hold{background:#10140fe8;border-color:#8fbf7a;box-shadow:0 4px 14px #000c,0 0 12px #8fbf7a55}.wtag.hold:after{border-top-color:#8fbf7a}
+.wtag:active{transform:translate(-50%,-100%) scale(.96)}
+</style>
+<script>
+/* ===================== WORLD TAGS =====================
+ Replaces the on-screen USE button, prompt chips, the second "STASH/PUT BACK" button and the sound button (Sound lives in Settings).
+ Whatever fpTarget()/crOutT() returns gets a tappable tag pinned to that object on screen; tapping it = interact().
+ Held items (shotgun, mop, bag) get their own tag on the item in your hand. Keyboard E / Enter still work. Only the joystick and the top bar stay. */
+const WT={el:null,hd:null,x:0,y:0,on:0};
+(function(){const a=document.createElement('div');a.className='wtag';a.id='wtag';const h=document.createElement('div');h.className='wtag hold';h.id='wtagh';
+ a.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();interact()});h.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(typeof crHold2==='function')crHold2()});
+ ['touchstart','mousedown'].forEach(ev=>{a.addEventListener(ev,e=>e.stopPropagation());h.addEventListener(ev,e=>e.stopPropagation())});
+ document.body.appendChild(a);document.body.appendChild(h);WT.el=a;WT.hd=h;document.body.classList.add('wt')})();
+const WTI={TALK:'💬',ENTER:'🚪',LEAVE:'🚪',SIGN:'🪧',OPEN:'🔓',CLOSE:'🔒',STORAGE:'📦',MANAGE:'🛒',DOWN:'🪜',SEARCH:'🗑️',EMPTY:'🗑️',LIFT:'✋',DUMP:'🗑️',DROP:'⬇️',PUMP:'🔫',FIRE:'🔫',SHOOT:'🔫',MOP:'🧽',GRAB:'✋'};
+/* where on the map a target is (x,y in tiles, z in storeys of the camera's eye scale) */
+function wtWorld(t){if(!t)return null;
+ const P=o=>o&&typeof o.x==='number'&&typeof o.y==='number';
+ if(view==='out'){if(t.k==='door')return {x:SX0+6,y:SY0+1.05,z:.95};
+  if(t.k==='search'||t.k==='searched'||t.k==='dump'){const b=oProps().filter(p=>p.k==='can'||p.k==='cans2'||p.k==='dump'||p.k==='bags').sort((a,b)=>Math.hypot(a.x-OP.x,a.y-OP.y)-Math.hypot(b.x-OP.x,b.y-OP.y))[0];if(b)return {x:b.x,y:b.y,z:.75}}
+  if(t.k==='lift'){const n=typeof ONP!=='undefined'&&typeof ecLiftable==='function'&&ONP.find(ecLiftable);if(n)return {x:n.x,y:n.y,z:1.75};const b=S.bodies&&S.bodies.find(b=>b.loc==='out'&&!b.carried);if(b)return {x:b.x,y:b.y,z:.35}}
+  return {x:OP.x+Math.cos(OP.a)*1.1,y:OP.y+Math.sin(OP.a)*1.1,z:.8,ahead:1}}
+ if(t.k==='vex')return {x:Vex.x,y:Vex.y,z:1.7};if(t.k==='hatch'&&typeof BASE!=='undefined')return {x:BASE.hatch.x,y:BASE.hatch.y,z:.12};
+ if(t.f&&P(t.f))return {x:t.f.x+.5,y:t.f.y+.5,z:t.f.k==='counter'?.85:1.05};
+ for(const k of ['p','b','c','n','o','body','cust'])if(P(t[k]))return {x:t[k].x,y:t[k].y,z:k==='c'||k==='cust'||k==='n'?1.6:.3};
+ if(P(t))return {x:t.x,y:t.y,z:typeof t.z==='number'?t.z:.6};
+ /* doors/walls/signs: the point straight ahead, where fpTarget found it */
+ const dx=Math.cos(Cm.a),dy=Math.sin(Cm.a);let d=.6;for(;d<1.6;d+=.1){const c=cell(Cm.x+dx*d,Cm.y+dy*d);if(c&&c!=='0')break}return {x:Cm.x+dx*(d-.05),y:Cm.y+dy*(d-.05),z:EYEH*.9,ahead:1}}
+/* world → CSS pixels */
+function wtScreen(w){const r=cv.getBoundingClientRect(),cw=cv.width||W,ch=cv.height||H;let sx,sy,ty;
+ if(view==='out'){if(typeof oPt!=='function')return null;const p=oPt(w.x,w.y,w.z);sx=p[0];sy=p[1];ty=p[2];if(!(ty>0))return null}
+ else{const dx=Math.cos(Cm.a),dy=Math.sin(Cm.a),f=.66*Math.min(1.4,(W/H)/1.2+.3),px=-dy*f,py=dx*f,inv=1/(px*dy-dx*py),rx=w.x-Cm.x,ry=w.y-Cm.y,tx=inv*(dy*rx-dx*ry);ty=inv*(-py*rx+px*ry);if(ty<.15)return null;sx=W/2*(1+tx/ty);sy=H/2+Cm.b*H*.5+(H*.95/ty)*(EYEH-w.z)}
+ return [r.left+sx*r.width/cw,r.top+sy*r.height/ch]}
+function wtHide(e){if(e.classList.contains('on'))e.classList.remove('on')}
+function wtTick(){requestAnimationFrame(wtTick);const a=WT.el,h=WT.hd;
+ const blocked=(view!=='fp'&&view!=='out')||(typeof ctrOn!=='undefined'&&ctrOn)||(typeof CAM!=='undefined'&&CAM.on)||(typeof BS!=='undefined'&&BS.on)||(typeof TT!=='undefined'&&TT.mode)||busy||!!document.querySelector('#dayrec.show,#cfile.show,#tiset.show');
+ if(blocked){wtHide(a);wtHide(h);WT.on=0;return}
+ let t=null;try{t=view==='out'?(typeof crOutT==='function'?crOutT():(outTarget()?{k:'door',t:'Enter the shop',lbl:'ENTER'}:null)):fpTarget()}catch(e){}
+ const hold=S.hold&&S.hold!=='body';
+ if(t&&t.t){let w=wtWorld(t),p=w&&wtScreen(w);/* too close/tall: slide the pin down the object until it's on screen */if(w&&p&&p[1]<130){for(let z=w.z-.15;z>=.1;z-=.15){const q=wtScreen({x:w.x,y:w.y,z});if(q&&q[1]>=130){p=q;break}}}if(!p)p=[innerWidth/2,innerHeight*.5];
+  const lb=t.lbl||(t.k==='vex'?'TALK':t.k==='door'?(view==='out'?'ENTER':'LEAVE'):t.k==='sign'?'SIGN':t.f&&t.f.k==='counter'?'OPEN':t.f&&t.f.k==='crate'?'STORAGE':'MANAGE'),
+   txt=String(t.t).replace(/<[^>]+>/g,''),ic=/^\p{Extended_Pictographic}/u.test(txt)?'':(WTI[lb]||'👆'),html=(ic?'<i>'+ic+'</i>':'')+txt;
+  if(a.dataset.h!==html){a.dataset.h=html;a.innerHTML=html}
+  const x=Math.max(90,Math.min(innerWidth-90,p[0])),y=Math.max(118,Math.min(innerHeight-210,p[1]-6));
+  if(!WT.on){WT.x=x;WT.y=y}else{WT.x+=(x-WT.x)*.35;WT.y+=(y-WT.y)*.35}a.style.left=WT.x+'px';a.style.top=WT.y+'px';if(!a.classList.contains('on'))a.classList.add('on');WT.on=1}
+ else{wtHide(a);WT.on=0}
+ if(hold){const lab={gun:'↩ Stash the shotgun',mop:'↩ Put the mop back',bag:'↩ Put the bag back'}[S.hold]||'↩ Put it down';if(h.textContent!==lab)h.textContent=lab;h.style.left=Math.round(innerWidth*.72)+'px';h.style.top=Math.round(innerHeight-150)+'px';if(!h.classList.contains('on'))h.classList.add('on')}else wtHide(h)}
+requestAnimationFrame(wtTick);
+/* tutorial wording + spotlight follow the tags instead of the old buttons */
+(function(){if(typeof TSTEPS==='undefined')return;const s=TSTEPS;
+ const fix=(i,from,to)=>{if(s[i]&&s[i].t.includes(from))s[i].t=s[i].t.replace(from,to)};
+ fix(1,'Door\'s unlocked. Hit <b>ENTER</b>.','Door\'s unlocked. Look at it and <b>tap the tag</b> on the door.');
+ fix(2,'Walk up and press <b>TALK</b>.','Walk up and <b>tap the tag</b> over my head.');
+ fix(7,'walk to the counter, press <b>USE</b>.','walk to the counter and <b>tap its tag</b>.');
+ if(s[1])s[1].spot=()=>document.querySelector('#wtag.on');})();
 </script>
 <script>
 /* ===================== MENU CLEANUP: world prompts never sit on top of menus ===================== */

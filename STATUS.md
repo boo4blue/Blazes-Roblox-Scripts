@@ -393,3 +393,8 @@ so the **last definition wins**. Search for the function name and check for late
 - Packing: baggies $1 each, product → `S.inv` (respects storage cap). Brick press: 8 loose coke → 1 Pure Uncut Kilo.
 - Night (`closeDay` wrapper → `bsNight`): drying, growth/wilt/death, smell (2 per flowering, 3 per ready plant) + today's fumes added to heat (×.5 with filter), raid if heat ≥55: chance (heat−55)/90 (×.35 hatch) → everything seized, fine $200 + $15/item, heat −25. Report line shown on the end-of-night card and in the basement.
 - If the night ends while downstairs, the cook is cancelled and the basement closes so the night card is visible. Player movement upstairs is frozen while the basement is open.
+
+## World tags (no action buttons on screen)
+- INTENTIONAL: in first person and on the street the only on-screen control is the joystick (+ the top bar and ☰). USE/DOWN/TALK/ENTER button, `#uc` caption, `#prompt`/`#oprompt` chips, `#hold2` STASH button and 🔊 are hidden via `body.wt` (Sound is in Settings). Don't bring them back.
+- WORLD TAGS block: each frame it reads `fpTarget()` / `crOutT()` and pins a tappable `#wtag` pill on that object (projection copied from the tutorial arrow; anchor per target kind in `wtWorld`, slid down the object if it would land under the top bar). Tap = `interact()`. Holding gun/mop/bag shows a green `#wtagh` tag on the item in hand → `crHold2()`. Keyboard E/Enter still interact.
+- Tutorial steps 2, 3 and 8 now say "tap the tag"; the tutorial card avoids tags.
