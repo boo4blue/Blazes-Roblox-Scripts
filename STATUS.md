@@ -303,6 +303,35 @@ so the **last definition wins**. Search for the function name and check for late
 - Variants are picked from the look's seed (`R(301..)`), so each person keeps the same style forever.
 - Backpacks and freckles were previously listed on looks but never drawn by `ug` — now drawn.
 
+### People look v3 (sharpness, lighting, body/pose, motion) — tuning `PLOOK` (defined just above `ug`)
+- Plan phases 1, 2, 3 and 5 done; phase 4 (faces/expressions) and phase 6 (identity) NOT done. Vex: lighting and
+  shadow only — his `drawVex` design is untouched.
+- Sharpness: the "pixel mosaic / see-through" look came from the `#grain` overlay (a 160px noise image stretched
+  full-screen with pixelated scaling). Now a 128px tile repeated 1:1 on device pixels (block "PEOPLE LOOK v3").
+  Near people are drawn opaque; distance fog is a colour tint (`OLOOK`/`ILOOK` fog colour), not alpha.
+- Glow ordering: `pPre` (one-line hook in the `drawOut` sprite loop, before each sprite's clip) flushes `OGQ`/`OCQ`
+  halos and lamp cones that are farther than that sprite, so lamp cones no longer paint over people standing in front.
+- Lighting (block "PEOPLE LOOK v3" at the end of the HTML): each near person (on-screen height ≥ `minPx`, at most
+  `maxLit` per frame) is drawn into a pooled offscreen canvas (ctx redirect, same trick as `drawPersonDark`), then:
+  ambient from the light map (`oLs` street / `iLs` shop) × a lit-side→shadow-side gradient × darker legs, a hard
+  coloured rim on the silhouette edge facing the strongest nearby emitter (`oLight().em` neon/windows/rail + street
+  lamps `OL`), plus a soft cast shadow on the ground away from that light. Shop: warm bulb key light (`shopKey`).
+  Unknown "???" customers still use `drawPersonDark` (not lit). Hook in the shop loop: `pPreIn`.
+- Body & pose (`ug`): tapered thigh + shin with a knee and knee crease, pant cuffs, feet planted while the body
+  shifts, front-view shoes (5 colours incl. white sneakers) with sole, laces and contact shadow; real hands (palm,
+  4 fingers with nails, thumb) or fists; leather gloves (`has('gloves')` or 30% of coats); elbow folds, sleeve cuffs,
+  shoulder highlight, armpit drape folds. Idle pose per personality: calm = hands in pockets, smug = arms crossed,
+  aggressive = fists on hips, jittery = hand on hip + toe tap, tired = leaning + one hand in pocket,
+  shy = holding own arm, nervous = hands clasped.
+- Motion (`ug`, `PLOOK.pose`): walk with body rising at the passing step, hip sway, foot lift + depth swing; idle
+  breathing (shoulders), slow weight shift; eye contact + slight head turn toward the player within `lookR`;
+  talk gestures (hand + nods) while the talk menu is open with that cast member (`TK.id`) or in cutscenes (`a.talk`).
+- Performance: offscreen canvases are pooled by size (copying a big canvas for a small person was the main cost);
+  close-ups taller than `maxRes` px render smaller and scale up. Headless (CPU) frame time at a talk-distance
+  close-up: ~70 ms vs ~40 ms before; not measured on a real phone GPU.
+- Known, pre-existing (not changed): in the shop some customers standing behind the back counter row lose their
+  legs to the low-wall redraw in `drawFP`.
+
 ### Night economy — script block "NIGHT ECONOMY" at the end of the HTML, tuning in `ECON`
 - **Energy** `S.en` / `enMax()` (100, +20 per stamina unlock). Serving a customer −6 (`finishSale`), searching trash −8,
   pickpocket attempt −10 (unlocks reduce). At 0 the night ends (`ecEndNight` → `closeDay`). The old 110 s timer no longer
