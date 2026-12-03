@@ -2799,23 +2799,28 @@ function oTex(){if(OTX)return OTX;const T=OLOOK.tex,NS=13,HH=T*NS,N=(a,b)=>hs(a*
 /* ---------- NEON SIGNS: real lettered signs, pre-rendered once per (text,colour,orientation) and sampled one column at a time by wallC ---------- */
 const SIGNW={shop:'PIKE ST. GOODS',words:['BAR','PAWN','LIQUOR','CASH','DINER','HOTEL','TATTOO','24 HRS','NOODLES','CHECKS'],K:'DINER',R:'BAR',blade:['HOTEL','BAR','OPEN','PAWN','ROOMS']};
 const SIGNC={};
-function oSign(txt,col,vert){const key=txt+col+(vert?'v':'h');if(SIGNC[key])return SIGNC[key];
- const cv=document.createElement('canvas'),g=cv.getContext('2d'),n=txt.length,u=64,rgb='rgb('+col+')',core='rgb('+col.map(v=>Math.min(255,v*.35+180|0))+')';
- if(vert){cv.width=u;cv.height=u*Math.max(4,n)*1.3}else{cv.width=Math.max(u*4,u*n*.82+u);cv.height=u}
- g.fillStyle='rgb(14,10,13)';g.fillRect(0,0,cv.width,cv.height);
- g.strokeStyle='rgba('+col+',.55)';g.lineWidth=3;g.shadowColor=rgb;g.shadowBlur=8;g.strokeRect(5,5,cv.width-10,cv.height-10);
- g.textAlign='center';g.textBaseline='middle';g.font='bold '+(vert?40:42)+'px Georgia, serif';
- const put=(ch,x,y)=>{g.shadowBlur=14;g.fillStyle=rgb;g.fillText(ch,x,y);g.shadowBlur=4;g.fillStyle=core;g.fillText(ch,x,y)};
- if(vert){const st=(cv.height-20)/n;for(let i=0;i<n;i++)put(txt[i],u/2,10+st*(i+.5))}
- else{const w=g.measureText(txt).width,k=Math.min(1,(cv.width-26)/w);g.save();g.translate(cv.width/2,u/2+2);g.scale(k,1);put(txt,0,0);g.restore()}
- g.shadowBlur=0;return SIGNC[key]=cv}
+/* low-res like the street textures (64 px per storey): a board of aw x ah world units becomes ~72 px per unit, nearest-sampled */
+function oSign(txt,col,vert,aw,ah){const key=txt+col+(vert?'v':'h')+aw+'x'+ah;if(SIGNC[key])return SIGNC[key];
+ const P=72,cv=document.createElement('canvas'),g=cv.getContext('2d'),n=txt.length,tube='rgb('+col+')',hot='rgb('+col.map(v=>Math.min(255,v*.75+90|0))+')';
+ cv.width=Math.max(6,Math.round(aw*P));cv.height=Math.max(6,Math.round(ah*P));const W=cv.width,H2=cv.height;
+ /* backing box: dark enamel, bevelled metal frame, corner bolts */
+ g.fillStyle='rgb(22,16,18)';g.fillRect(0,0,W,H2);g.fillStyle='rgb(70,62,60)';g.fillRect(0,0,W,1);g.fillRect(0,0,1,H2);g.fillStyle='rgb(8,6,7)';g.fillRect(0,H2-1,W,1);g.fillRect(W-1,0,1,H2);
+ g.fillStyle='rgb(40,32,32)';g.fillRect(1,1,W-2,1);g.fillStyle='rgb(110,100,92)';for(const [x,y] of [[2,2],[W-3,2],[2,H2-3],[W-3,H2-3]])g.fillRect(x,y,1,1);
+ g.fillStyle='rgba('+col+',.08)';g.fillRect(2,2,W-4,H2-4);
+ g.textAlign='center';g.textBaseline='middle';
+ const tubeTxt=(t2,x,y)=>{g.shadowColor=tube;g.shadowBlur=3;g.fillStyle=tube;g.fillText(t2,x,y);g.shadowBlur=0;g.fillStyle=hot;g.fillText(t2,x,y)};
+ if(vert){const st=(H2-6)/n,fs=Math.min(W*.8,st*.82)|0;g.font='bold '+fs+'px Georgia, serif';for(let k=0;k<n;k++)tubeTxt(txt[k],W/2,3+st*(k+.55))}
+ else{let fs=Math.floor(H2*.66);g.font='bold '+fs+'px Georgia, serif';const tw=g.measureText(txt).width,k=Math.min(1.6,(W*.86)/tw);
+  g.save();g.translate(W/2,H2/2+1);g.scale(k,1);tubeTxt(txt,0,0);g.restore();
+  g.strokeStyle='rgba('+col+',.55)';g.lineWidth=1;g.strokeRect(3.5,3.5,W-7,H2-7)}
+ return SIGNC[key]=cv}
 /* ---------- one screen column of a facade ---------- */
 function wallC(i,h,hz,cw,tm){const c=ctx,t=h.t,G=OLOOK,lh=H*.95/h.d,L=Math.min(12.9,BH(t,h.mx,h.my)),fy=hz+lh*EYEH,top=fy-lh*L,X=i*cw,W2=cw+1,u=h.u,seed=h.mx*31+h.my*17;
  const TX=oTex(),Ls=oLs(h.hx+h.nx*.35,h.hy+h.ny*.35),kd=Math.min(1,2/(1+h.d*.12))*(h.side?.8:1),am=G.amb;
  const lb=[am[0]*kd+Ls[0],am[1]*kd+Ls[1],am[2]*kd+Ls[2]],lt=[am[0]*kd+Ls[0]*.12,am[1]*kd+Ls[1]*.12,am[2]*kd+Ls[2]*.12];
  const fg=Math.min(G.fogMax,Math.max(0,(h.d-G.fogNear)/(G.fogFar-G.fogNear))),yT=Math.max(top,0),f2=window.NEONF?NEONF():1;
  const fr=(a,b,col)=>{const y0=fy-lh*b,y1=fy-lh*a;if(y1<0||y0>H)return;c.fillStyle=col;c.fillRect(X,y0,W2,Math.max(1,y1-y0))};
- const rr=h.hx*h.ny-h.hy*h.nx,ur=rr-Math.floor(rr),sg=(cv,U,a,b,al)=>{const y0=fy-lh*b,y1=fy-lh*a;if(y1<0||y0>H||!(U>=0&&U<1))return;c.globalAlpha=al;c.drawImage(cv,U*cv.width|0,0,1,cv.height,X,y0,W2,Math.max(1,y1-y0));c.globalAlpha=1};
+ const rr=h.hx*h.ny-h.hy*h.nx,ur=rr-Math.floor(rr),sg=(cv,U,a,b,al)=>{const y0=fy-lh*b,y1=fy-lh*a;if(y1<0||y0>H||!(U>=0&&U<1))return;c.globalAlpha=al;const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;c.drawImage(cv,Math.min(cv.width-1,U*cv.width|0),0,1,cv.height,X,y0,W2,Math.max(1,y1-y0));c.imageSmoothingEnabled=sm;c.globalAlpha=1};
  const sc=(col,z)=>{const q=Math.min(1,Math.max(0,z/G.wallLightH)),r=lb[0]+(lt[0]-lb[0])*q,g=lb[1]+(lt[1]-lb[1])*q,b=lb[2]+(lt[2]-lb[2])*q;return 'rgb('+Math.min(255,col[0]*r|0)+','+Math.min(255,col[1]*g|0)+','+Math.min(255,col[2]*b|0)+')'};
 let gr;const em=(r,g,b,a)=>'rgba('+(r|0)+','+(g|0)+','+(b|0)+','+a.toFixed(3)+')',mc=l=>'rgb('+Math.min(255,l[0]*255|0)+','+Math.min(255,l[1]*255|0)+','+Math.min(255,l[2]*255|0)+')';
  const T5=(x,y)=>{const q=OTY[y*OW_+x];return q===undefined||q===5};
@@ -2851,9 +2856,9 @@ let gr;const em=(r,g,b,a)=>'rgba('+(r|0)+','+(g|0)+','+(b|0)+','+a.toFixed(3)+')
    else if(ty===4){if(u>.3&&u<.7)win(.02,.8,.34,.66,.14,2,0,seed,[70,56,46])}
    else{win(.14,.8,.06,.94,.16,1,0,seed,[96,80,64]);fr(.06,.14,sc([64,50,42],.1))}
    if(ty!==4&&(t==='K'||t==='R'||hs(seed,6.6)>.45)){const nc=t==='K'?[255,180,60]:t==='R'?[255,60,90]:NEON[(hs(seed,7.7)*5)|0];
-    const wd=SIGNW[t]||SIGNW.words[(hs(seed,3.3)*SIGNW.words.length)|0];fr(.74,1.12,em(nc[0],nc[1],nc[2],.14*f2));if(ur>.04&&ur<.96)sg(oSign(wd,nc,0),(ur-.04)/.92,.83,1.03,Math.min(1,.35+.65*f2))}
+    const wd=SIGNW[t]||SIGNW.words[(hs(seed,3.3)*SIGNW.words.length)|0];if(ur>.04&&ur<.96){fr(.8,1.06,em(nc[0],nc[1],nc[2],.1*f2));sg(oSign(wd,nc,0,.92,.2),(ur-.04)/.92,.83,1.03,Math.min(1,.45+.55*f2))}}
    else if(ty!==4&&hs(seed,5.2)>.4){const ac=[[150,40,40],[40,90,60],[40,60,120],[150,120,40]][(hs(seed,5.9)*4)|0];fr(.74,.9,sc(((u*8)%1)<.5?ac:[200,190,170],.8));fr(.7,.74,sc([ac[0]*.4,ac[1]*.4,ac[2]*.4],.7));fr(.66,.7,'rgba(0,0,0,.25)')}
-   if(hs(seed,8.8)>.78&&u>.42&&u<.58){const nc=NEON[(hs(seed,1.3)*5)|0];fr(1.1,2.7,em(nc[0],nc[1],nc[2],.18*f2));if(ur>.44&&ur<.56)sg(oSign(SIGNW.blade[(hs(seed,2.7)*SIGNW.blade.length)|0],nc,1),(ur-.44)/.12,1.2,2.6,Math.min(1,.35+.65*f2))}}}
+   if(hs(seed,8.8)>.78&&u>.42&&u<.58){const nc=NEON[(hs(seed,1.3)*5)|0];fr(1.1,2.7,em(nc[0],nc[1],nc[2],.18*f2));if(ur>.44&&ur<.56)sg(oSign(SIGNW.blade[(hs(seed,2.7)*SIGNW.blade.length)|0],nc,1,.12,1.4),(ur-.44)/.12,1.2,2.6,Math.min(1,.45+.55*f2))}}}
  else if(t==='G'){const n=Math.floor(L),ci=Math.floor(u*3),cu=(u*3)%1;
   for(let s=s0;s<=Math.min(n-1,s1);s++){if(cu<.06||cu>.94)continue;if(hs(seed+ci,s)>.45){fr(s+.14,s+.84,em(214,226,255,.28+.32*hs(seed+ci,s+1)));fr(s+.76,s+.84,em(255,255,255,.22));if(hs(seed+ci,s+2)>.8)fr(s+.14,s+.5,'rgba(10,14,24,.6)')}else fr(s+.14,s+.84,'rgba(120,150,200,.06)')}
   fr(0,.92,em(190,215,255,.32));if(((u*4)%1)<.08)fr(0,.92,sc([30,36,46],.3));fr(.92,1.02,sc([40,46,56],1));fr(L-.3,L,em(255,255,255,.06));fr(L-.05,L,em(140,210,255,.6*f2));if(u<.03||u>.97)fr(0,L,sc([24,30,40],L/2))}
@@ -2869,7 +2874,7 @@ let gr;const em=(r,g,b,a)=>'rgba('+(r|0)+','+(g|0)+','+(b|0)+','+a.toFixed(3)+')
  if(t==='S'){fr(.05,.85,sc([46,40,40],.4));}
  if(t==='O'||t==='D')seeThrough(i,h,hz,cw,tm,lh,fy,Math.min(1.3,kd+Ls[0]*.6));
  /* our shop's neon name, spanning the wall, window and door tiles (drawn after the see-through window) */
- if('SOD'.includes(t)&&h.mx>=SX0+3&&h.mx<=SX0+8){const U=h.ny>=0?(rr-(SX0+3)*h.ny)/6:(rr+(SX0+9))/6;fr(.85,1.3,em(255,72,92,.14*f2));sg(oSign(SIGNW.shop,[255,72,92],0),U,.9,1.25,Math.min(1,.35+.65*f2))}
+ if('SOD'.includes(t)&&h.mx>=SX0+3&&h.mx<=SX0+8){const BW=3.2,x0=SX0+6-BW/2,U=h.ny>=0?(rr-x0)/BW:(rr+x0+BW)/BW;if(U>=0&&U<1){fr(.86,1.18,em(255,72,92,.1*f2));sg(oSign(SIGNW.shop,[255,72,92],0,BW,.26),U,.89,1.15,Math.min(1,.45+.55*f2))}}
  /* 4. ambient occlusion in inside corners, a highlight on outside corners, contact shadow, haze */
  const ex=h.side?1:0,ey=h.side?0:1;
  if(lh<8){}else if(u<.16){if(T5(h.mx-ex+h.nx,h.my-ey+h.ny)){c.fillStyle='rgba(0,0,0,'+(.5*(1-u/.16)).toFixed(3)+')';c.fillRect(X,yT,W2,fy-yT)}else if(u<.03&&!T5(h.mx-ex,h.my-ey))fr(0,L,'rgba(255,236,214,.09)')}
