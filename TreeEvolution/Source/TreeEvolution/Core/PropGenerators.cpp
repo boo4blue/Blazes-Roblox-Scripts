@@ -39,8 +39,11 @@ Color RockColor(const Vec3& Dir, const Vec3& P, uint32_t Seed, bool bVeined)
 
 void BuildBoulder(MeshData& M, Rng& R, uint32_t Seed, const Vec3& Radii, bool bVeined, const Vec3& Offset)
 {
+	// Detail scales with size: pebbles are tiny, boulders are seen up close.
+	const float Largest = Max(Radii.X, Max(Radii.Y, Radii.Z));
+	const int Subdivisions = Largest < 15.0f ? 1 : (Largest < 45.0f ? 2 : 3);
 	AppendIcosphere(
-		M, 3,
+		M, Subdivisions,
 		[&](const Vec3& D)
 		{
 			float Scale = 1.0f + 0.22f * Fbm3(D * 1.6f, 3, Seed) + 0.06f * Fbm3(D * 6.0f, 2, Seed + 1u);
@@ -531,7 +534,7 @@ void BuildPebble(PropMeshSet& Out, Rng& R, uint32_t Seed)
 	BuildBoulder(Out.Surface, R, Seed, Vec3(S, S * R.Range(0.7f, 1.0f), S * 0.6f), false, Vec3(0, 0, -S * 0.2f));
 }
 
-void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
+void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail)
 {
 	const float Height = R.Range(1300.0f, 2000.0f);
 	const float BaseR = R.Range(30.0f, 46.0f);
@@ -544,7 +547,7 @@ void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
 			BaseR * Lerp(1.0f, 0.4f, T) * Flare, LerpColor(kBark * 0.8f, kBark, T)});
 	}
 	TubeOptions Opts;
-	Opts.Sides = 9;
+	Opts.Sides = bLowDetail ? 6 : 9;
 	Opts.RadiusNoise = 0.12f;
 	Opts.NoiseFrequency = 0.02f;
 	Opts.NoiseSeed = Seed;
@@ -559,7 +562,7 @@ void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
 		const Vec3 C = Top + Vec3(std::cos(A) * D, std::sin(A) * D, R.Range(-150.0f, 250.0f) + (I == 0 ? 200.0f : 0.0f));
 		const float Rad = R.Range(240.0f, 380.0f);
 		const uint32_t BSeed = Seed + static_cast<uint32_t>(I) * 13u;
-		AppendEllipsoid(Out.Foliage, C, Vec3(Rad, Rad, Rad * 0.75f), 2, 0.22f, BSeed,
+		AppendEllipsoid(Out.Foliage, C, Vec3(Rad, Rad, Rad * 0.75f), bLowDetail ? 1 : 2, 0.22f, BSeed,
 			[BSeed](const Vec3& Dir, const Vec3& P)
 			{
 				const float N = Fbm3(P * 0.004f, 2, BSeed);
@@ -570,7 +573,7 @@ void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
 	}
 }
 
-void BuildConiferTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
+void BuildConiferTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail)
 {
 	const float Height = R.Range(1600.0f, 2500.0f);
 	const float BaseR = R.Range(24.0f, 36.0f);
@@ -595,7 +598,7 @@ void BuildConiferTree(PropMeshSet& Out, Rng& R, uint32_t Seed)
 		const Color Dark(0.04f, 0.12f, 0.08f, 0.2f);
 		const Color Lit(0.10f, 0.24f, 0.14f, 0.2f);
 		AppendLathe(Out.Foliage, {{TierR * 0.25f, -TierH * 0.05f}, {TierR, TierH * 0.05f}, {TierR * 0.55f, TierH * 0.5f}, {0.0f, TierH}},
-			{Dark, LerpColor(Dark, Lit, 0.5f), Lit, Lit}, 11, Xf);
+			{Dark, LerpColor(Dark, Lit, 0.5f), Lit, Lit}, bLowDetail ? 7 : 11, Xf);
 	}
 }
 } // namespace PropInternal
@@ -643,7 +646,7 @@ PropMeshSet BuildPropMeshes(PropKind Kind, const PropBuildContext& Context)
 	return Out;
 }
 
-PropMeshSet BuildDecorMeshes(DecorKind Kind, uint32_t Seed)
+PropMeshSet BuildDecorMeshes(DecorKind Kind, uint32_t Seed, bool bLowDetail)
 {
 	using namespace PropInternal;
 	PropMeshSet Out;
@@ -657,11 +660,11 @@ PropMeshSet BuildDecorMeshes(DecorKind Kind, uint32_t Seed)
 		for (int I = 0; I < 5; ++I)
 		{
 			BuildFrond(Out.Foliage, R, Vec3(0, 0, 0), kTwoPi * static_cast<float>(I) / 5.0f + R.Signed() * 0.3f, R.Range(22.0f, 34.0f),
-				LerpColor(kLeafDeep, kLeafMid, R.Next01()), 6);
+				LerpColor(kLeafDeep, kLeafMid, R.Next01()), 4);
 		}
 		break;
-	case DecorKind::BroadleafTree: BuildBroadleafTree(Out, R, Seed); break;
-	case DecorKind::ConiferTree: BuildConiferTree(Out, R, Seed); break;
+	case DecorKind::BroadleafTree: BuildBroadleafTree(Out, R, Seed, bLowDetail); break;
+	case DecorKind::ConiferTree: BuildConiferTree(Out, R, Seed, bLowDetail); break;
 	case DecorKind::Count: break;
 	}
 	Out.ComputeSelection(10.0f);

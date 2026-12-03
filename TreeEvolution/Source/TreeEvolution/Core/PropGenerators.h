@@ -7,5 +7,6 @@
 namespace TreeCore
 {
 PropMeshSet BuildPropMeshes(PropKind Kind, const PropBuildContext& Context);
-PropMeshSet BuildDecorMeshes(DecorKind Kind, uint32_t Seed);
+// bLowDetail = distant variant (static LOD chosen by distance from the sapling).
+PropMeshSet BuildDecorMeshes(DecorKind Kind, uint32_t Seed, bool bLowDetail = false);
 } // namespace TreeCore
