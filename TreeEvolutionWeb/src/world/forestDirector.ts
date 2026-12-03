@@ -8,7 +8,7 @@ import type { GameClock } from '../game/clock';
 import { Interactable } from '../game/interactable';
 import { staticMesh } from '../render/meshAdapter';
 import { isCreature, PROP_DEFINITION_IDS, UE_TO_M, type LayoutKey, type Placement, type TreeCoreWasm } from '../wasm/coreBridge';
-import { Creature } from './creature';
+import { Creature, type CreatureWorld } from './creature';
 import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
@@ -28,6 +28,10 @@ export class Forest {
   readonly props: InteractableProp[] = [];
   readonly interactables: Interactable[] = [];
   readonly layoutSignature: string;
+  /** Ground height (m) at x, z. */
+  readonly ground: (x: number, z: number) => number;
+  /** Shared with every creature (Step 2 sets its lure hook). */
+  readonly creatureWorld: CreatureWorld;
   private culled: CulledChunk[] = [];
   private motes: ReturnType<typeof createMoteField>;
 
@@ -39,6 +43,7 @@ export class Forest {
     const placements = core.generateLayout(values);
     this.layoutSignature = `${w.Seed}:${placements.length}`;
     const ground = (x: number, z: number) => core.groundHeight(x, z);
+    this.ground = ground;
 
     // Terrain (receives shadows, casts none).
     const terrainMesh = core.buildTerrain();
@@ -74,12 +79,12 @@ export class Forest {
 
     // Props and creatures.
     const highlight = new THREE.Color(interaction.HighlightColor.R, interaction.HighlightColor.G, interaction.HighlightColor.B);
-    const creatureWorld = {
+    const creatureWorld: CreatureWorld = (this.creatureWorld = {
       ground,
       clearingRadius: w.ClearingRadius * UE_TO_M,
       ponds: core.ponds(),
       tree: this.sapling.group.position.clone(),
-    };
+    });
     const propCull = w.PropCullDistance * UE_TO_M;
     for (const p of placements) {
       const meshes = core.buildProp(p.index, interaction.MinSelectRadius);
@@ -111,6 +116,20 @@ export class Forest {
       },
       p.radius,
     );
+  }
+
+  /** Magic motes whose resting spot is within r of p (they drift ~0.4 m around it). */
+  motesNear(p: THREE.Vector3, r: number): number {
+    const a = this.motes.points.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const r2 = r * r;
+    let n = 0;
+    for (let i = 0; i < a.count; i++) {
+      const dx = a.getX(i) - p.x;
+      const dy = a.getY(i) - p.y;
+      const dz = a.getZ(i) - p.z;
+      if (dx * dx + dy * dy + dz * dz <= r2) n++;
+    }
+    return n;
   }
 
   /** Point size for motes depends on the projection (call on resize / FOV change). */

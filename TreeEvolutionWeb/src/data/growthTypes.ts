@@ -1,0 +1,201 @@
+// Step 2 tuning (web only): physical roots and branches, the underground under the clearing, soil
+// creatures, branch types and the control camera. Distances are metres, times seconds. The
+// numbers live in growthTuning.json; the shared tuning.json / Unreal data are untouched.
+import raw from './growthTuning.json';
+
+export type Rgb = [number, number, number];
+
+export interface LimbKindTuning {
+  StartCount: number;
+  StartLength: number;
+  StartRadius: number;
+  MinRadius: number;
+  TipTaper: number; // radius at the tip = base * (1 - TipTaper)
+  MinLength: number; // cannot retract below this
+  SegmentLength: number; // a path point is added every this many metres
+  MaxPoints: number;
+  GrowSpeed: number; // m/s at full joystick
+  RetractSpeed: number;
+  TurnRateDeg: number; // deg/s
+  PitchRateDeg: number;
+  MaxPitchDeg: number;
+  EnergyPerMetre: number; // Nature Energy per metre at StartRadius
+  ThicknessCostExponent: number;
+  MaxLength: number;
+  MaxTips: number;
+  MaxHealth: number;
+  HealthRegenPerSecond: number;
+  HealPerRetractMetre: number;
+  DamagedSpeedFactor: number; // speed at 0 health (relative)
+  SplitCount: number;
+  SplitRadiusFactor: number;
+  SplitAngleDeg: number;
+  MinSplitLength: number;
+  MinSplitRadius: number;
+  SplitEnergy: number;
+  ChildStartLength: number;
+  AbsorbEfficiency: number;
+  ReachRadius: number; // tip reach for actions
+  DeliverRadius: number; // a held object is collected within this of the trunk
+}
+
+export interface RootTuning extends LimbKindTuning {
+  StartDepth: number;
+  StartPitchDeg: number;
+  FlareHeight: number;
+}
+
+export interface BranchTuning extends LimbKindTuning {
+  AttachHeights: number[];
+  StartPitchDeg: number;
+  MinGroundClearance: number;
+  MaxHeight: number; // above the ground
+  LeafSpacing: number;
+  LeafRegenPerLeaf: number;
+  LeafSize: number;
+  ThornSpacing: number;
+  ThornLength: number;
+}
+
+export interface UndergroundTuning {
+  Seed: number;
+  AreaHalfExtent: number;
+  MinDepth: number;
+  MaxDepth: number;
+  TrunkKeepOut: number;
+  GridCellSize: number;
+  Rocks: number;
+  RockRadiusMin: number;
+  RockRadiusMax: number;
+  CrackedFraction: number;
+  WaterPockets: number;
+  WaterRadiusMin: number;
+  WaterRadiusMax: number;
+  WaterAmount: number;
+  Minerals: number;
+  MineralRadius: number;
+  MineralAmount: number;
+  ManaCrystals: number;
+  CrystalRadius: number;
+  CrystalAmount: number;
+  DeadRoots: number;
+  DeadRootLength: number;
+  DeadRootRadius: number;
+  DeadRootNutrients: number;
+  BuriedSeeds: number;
+  SeedRadius: number;
+  SeedEvolution: number;
+  Bones: number;
+  BoneRadius: number;
+  BoneNutrients: number;
+  AbsorbChunk: number;
+  ConnectRatePerSecond: number;
+  BreakMinRadius: number;
+  BreakEnergy: number;
+  BreakNutrients: number;
+  SenseRadius: number;
+  SenseSeconds: number;
+  SenseManaCost: number;
+  DecorStones: number;
+  DustParticles: number;
+}
+
+export interface SoilCreatureTuning {
+  Grubs: number;
+  Beetles: number;
+  GrubHealth: number;
+  BeetleHealth: number;
+  GrubSpeed: number;
+  BeetleSpeed: number;
+  SenseRootRadius: number;
+  BiteRange: number;
+  BiteDamage: number;
+  BiteInterval: number;
+  RespawnSeconds: number;
+  ImpaleDamage: number;
+  ImpaleEnergy: number;
+  WrapDrainPerSecond: number;
+  WrapEnergy: number;
+  NutrientsPerHealth: number;
+  GrubEvolution: number;
+  BeetleEvolution: number;
+  CheckInterval: number;
+}
+
+export interface BranchTypeTuning {
+  Thorn: { UnlockUpgrade: string; StrikeRange: number; BarrierRadius: number; BarrierDamagePerSecond: number; BarrierEnergy: number; BarrierSeconds: number };
+  Fruit: { GrowSeconds: number; LureRadius: number; FruitNutrients: number; FruitEnergy: number; FruitRadius: number };
+  Mana: { MoteRadius: number; BaseManaPerSecond: number; ManaPerMote: number; TransferManaCost: number; TransferBoostSeconds: number; TransferSpeedFactor: number };
+  Sensory: { Range: number; NoticeCooldownSeconds: number };
+  GrabRange: number;
+}
+
+export interface ControlCameraTuning {
+  GlideSeconds: number;
+  FollowDistance: number;
+  FollowHeight: number;
+  BranchFollowDistance: number;
+  BranchFollowHeight: number;
+  LookYawRangeDeg: number;
+  LookPitchRangeDeg: number;
+  LookSmoothing: number;
+  FollowSmoothing: number;
+  ControlFieldOfView: number; // vertical, degrees
+  DiveFadePeak: number;
+  RootCameraBelowSurface: number; // root camera never rises above ground - this
+  BranchCameraAboveGround: number;
+  LookAhead: number; // m ahead of the tip the camera looks at
+}
+
+export interface UndergroundAtmosphereTuning {
+  FogColor: Rgb;
+  FogNear: number;
+  FogFar: number;
+  AmbientSky: Rgb;
+  AmbientGround: Rgb;
+  AmbientIntensity: number;
+  TipLightColor: Rgb;
+  TipLightIntensity: number;
+  TipLightDistance: number;
+  BlendDepth: number; // metres below the surface where the underground look is complete
+}
+
+export interface GrowthTuning {
+  Roots: RootTuning;
+  Branches: BranchTuning;
+  Underground: UndergroundTuning;
+  SoilCreatures: SoilCreatureTuning;
+  BranchTypes: BranchTypeTuning;
+  Camera: ControlCameraTuning;
+  Atmosphere: UndergroundAtmosphereTuning;
+  Input: { JoystickDeadzone: number; JoystickRadius: number };
+}
+
+/** Throws with the offending key if a number is missing or not finite / not positive where needed. */
+export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
+  const check = (section: string, obj: object, positive: string[]) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`growthTuning ${section}.${k} is not a number`);
+    }
+    for (const k of positive) {
+      const v = (obj as Record<string, unknown>)[k];
+      if (typeof v !== 'number' || !(v > 0)) throw new Error(`growthTuning ${section}.${k} must be > 0`);
+    }
+  };
+  const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
+  check('Roots', g.Roots, limbPositive);
+  check('Branches', g.Branches, limbPositive);
+  for (const kind of [g.Roots, g.Branches]) {
+    if (kind.MinLength > kind.StartLength) throw new Error('growthTuning MinLength must be <= StartLength');
+    if (kind.MaxLength / kind.SegmentLength + 4 > kind.MaxPoints) throw new Error('growthTuning MaxPoints too small for MaxLength');
+  }
+  if (g.Branches.AttachHeights.length < g.Branches.StartCount) throw new Error('growthTuning Branches.AttachHeights needs one height per branch');
+  check('Underground', g.Underground, ['AreaHalfExtent', 'MaxDepth', 'GridCellSize', 'AbsorbChunk']);
+  if (g.Underground.MinDepth >= g.Underground.MaxDepth) throw new Error('growthTuning Underground.MinDepth must be < MaxDepth');
+  check('SoilCreatures', g.SoilCreatures, ['GrubHealth', 'BeetleHealth', 'BiteInterval', 'CheckInterval']);
+  check('Camera', g.Camera, ['GlideSeconds', 'ControlFieldOfView']);
+  check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
+  return g;
+}
+
+export const GROWTH: GrowthTuning = validateGrowthTuning(raw as GrowthTuning);

@@ -157,3 +157,56 @@ html, body {
 @keyframes rot { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
 .bar { width: 18em; height: 0.5em; border-radius: 0.25em; background: var(--bar-track); overflow: hidden; margin-top: 1.2em; }
 .bar > div { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+
+/* ---- Step 2: roots & branches */
+#limbcard { width: 860px; padding: 28px; display: none; transform-origin: 50% 50%; }
+#limbcard.open { display: block; }
+#limbcard .p-body { max-height: 190px; }
+
+#net-open { display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 20px; color: var(--text); font: inherit;
+  font-size: 25px; font-weight: 700; cursor: pointer; }
+#net-open > .icon { color: var(--accent); }
+#net-open:active, #net-open.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+
+#network { position: absolute; inset: 0; display: none; }
+#network.open { display: block; }
+#network .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#network .panel { width: 1380px; max-width: calc(100% - 40px); padding: 22px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#network .s-header > .icon { margin-right: 16px; color: var(--accent); }
+.net-body { display: flex; gap: 26px; }
+.net-left { flex: none; width: 560px; }
+.net-map { display: block; border-radius: 50%; }
+.net-summary { margin-top: 10px; font-size: 23px; font-weight: 700; color: var(--text-dim); white-space: pre-line; font-variant-numeric: tabular-nums; }
+.net-list { flex: 1; min-width: 0; max-height: 700px; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+.net-row { height: 98px; display: flex; align-items: center; gap: 16px; padding: 0 10px; border-top: 1.5px solid var(--panel-outline); cursor: pointer; }
+.net-row.on { background: var(--cell-pressed); border-radius: 14px; }
+.net-row.pressed { background: var(--cell-pressed); }
+.net-title { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-effect.warn { color: var(--warning); }
+
+#control { position: absolute; inset: 0; display: none; }
+#control.open { display: block; }
+#ctl-status { padding: 12px 22px; min-width: 520px; }
+.ctl-title { font-size: 29px; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl-line { font-size: 24px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl-warn { font-size: 24px; font-weight: 700; color: var(--warning); min-height: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl-top { position: absolute; display: flex; gap: 20px; }
+.ctl-btn { font: inherit; font-size: 46px; font-weight: 700; line-height: 1; }
+.ctl-btn.ctl-pill { font-size: 27px; }
+.ctl-btn.disabled { color: var(--text-disabled); }
+.ctl-right { position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+#joystick { position: absolute; border-radius: 50%; background: rgba(6, 15, 11, 0.42); border: 2px solid var(--panel-outline); touch-action: none; }
+#joy-knob { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: rgba(46, 87, 56, 0.85); border: 2px solid var(--accent); box-shadow: 0 0 18px rgba(158, 255, 173, 0.35); }
+.joy-hint { position: absolute; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.06em; }
+.joy-up { top: 10px; }
+.joy-down { bottom: 10px; }
+.ctl-actions { position: absolute; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; gap: 16px; }
+.ctl-action { flex: none; }
+#dive-fade { position: absolute; inset: 0; background: #0a0603; display: none; pointer-events: none; }
+
+#markers { position: absolute; inset: 0; pointer-events: none; }
+.marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; }
+.mk-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+.mk-label { font-size: 22px; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; margin-top: -9px; }
+.marker.edge .mk-dot { opacity: 0.6; }

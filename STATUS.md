@@ -94,7 +94,7 @@ Other: `Content/Data/TreeTuning.json` (all balance/feel numbers + object/action/
 - No collision on any procedural mesh; selection uses one sphere per object on the Interact channel.
 - UE ignores unknown JSON keys: run `Tests/Data/validate_tuning.py` after editing the tuning file.
 
-## TreeEvolutionWeb (browser build of Step 1: TypeScript + three.js + WebAssembly)
+## TreeEvolutionWeb (browser build: Step 1 + Step 2, TypeScript + three.js + WebAssembly)
 
 Playable on a phone from a private Claude artifact link (the owner has no PC, so the Unreal build
 cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
@@ -112,7 +112,7 @@ cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
 | `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, `clockPanel.ts` (day clock + Evolution under the resources; tap = status), `statusPanel.ts` (tree status + upgrades), icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
 | `app.ts` / `main.ts` | Wiring + frame loop / boot. |
 
-Tests: `npm test` (51 vitest: core ports, WASM geometry, data parity, actions, levels / rewards /
+Tests: `npm test` (71 vitest: core ports, WASM geometry, data parity, actions, growth, levels / rewards /
 remains / respawn, day clock) and `npm run shots` (headless Galaxy Note 10 landscape run with real
 touch input: eye view, popup, action, hare kill + absorb Evolution check, night, dawn payout, status sheet + buying an upgrade by tap, canopy,
 settings, save + reload incl. Evolution, portrait overlay; fails on any console error or warning).
@@ -143,6 +143,47 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
   restored before resources so Heartwood capacity is in place first.
 - Not built: ascending to a new species / stage (the reference's "Ascension"), abilities beyond these 4.
 
+### Step 2 — Physical root & branch control (web only; Unreal not updated)
+- **Network**: 3 roots + 3 living branches start on the trunk (`game/growth/limbNetwork.ts`). Each limb
+  is a path of points (`limb.ts`) drawn as a tapered tube (`world/growth/limbMesh.ts`). Branches carry
+  leaves (each adds Nature Energy regen, `extraRegen` in `treeResources.ts`), thorns and fruit
+  (`limbDecor.ts`).
+- **Selecting**: tap a branch, or open **Roots & Branches** (button under the clock; map + list in
+  `ui/networkOverview.ts`). The card (`ui/limbCard.ts`) shows length / max, thickness, health, speed,
+  energy per metre, absorb, Deep Roots bonus; actions Control, Split, Retract / Stop, Inspect, and Type
+  for branches. Card open = world at the selection time scale.
+- **Control** (`game/limbControl.ts` = controller, `controlCamera.ts`, `limbInput.ts`, `ui/controlHud.ts`):
+  camera glides to just behind the tip (dark fade when it crosses the surface). Left joystick: up
+  grows, down pulls back (heals), left / right turns; ▲ / ▼ hold buttons climb / dig; Split, Stop,
+  ‹ › switch limb, network, Exit (glides back). Right-side drag looks around the tip. Keyboard: WASD /
+  arrows, R / F (or E / Q).
+- **Growth rules** (`growthSteering.ts`, `growthCosts.ts`): Nature Energy per metre (thicker = dearer),
+  max length (Deep Roots +15 % / Lv for roots), max tips, slides around rocks (head-on = "Blocked by a
+  rock"), roots stay under the soil and inside the 40 m area, branches stay 0.12–5 m above ground.
+  With no energy growth stops and only creeps at what regeneration pays (warning shown).
+- **Underground** (`world/underground/`): seeded field under the clearing: rocks (some cracked =
+  breakable), water pockets, mineral veins, mana crystals, dead roots, buried seeds, old bones, grubs
+  and beetles that bite roots. Fog, dust, tip glow and the soil ceiling when the camera is below ground
+  (`undergroundAtmosphere.ts`).
+- **Root actions** (`limbActions.ts`, contextual, only what is in reach): Absorb, Connect / Disconnect
+  (slow trickle), Grab / Drop (bring to the trunk: seeds → Evolution, bones → Nutrients), Impale, Wrap /
+  Release, Break (cracked rock / dead root), Sense (marks things within 11 m for 25 s; markers in
+  `ui/senseMarkers.ts`). Roots have health, wither at 0, heal while pulled back.
+- **Branches** (`branchTypes.ts`): grab seed pods / puffballs and bring them to the trunk. Types: Thorn
+  (needs Thorned Roots Lv 1: Strike, Thorn Barrier that hurts hares), Fruit (ripens in 90 s, lures hares
+  and moths, Pick Fruit), Mana (Mana from nearby motes, Send Mana boosts the last controlled root),
+  Sensory (markers + "approaching" notices for creatures within 14 m).
+- **Tuning**: `src/data/growthTuning.json` (validated in `growthTypes.ts`); visuals in `GrowthLook`
+  (`config/webTuning.ts`). The shared `tuning.json` is untouched.
+- **Save**: `GameSave.growth = { limbs, underground }` (paths, health, type, connection, held item,
+  fruit; object amounts / gone / moved). Soil creatures are not saved (they respawn).
+- Tests: 20 growth unit tests (`tests/unit/growth.test.ts`); e2e covers branch tap → card, overview →
+  root card, Control dive, joystick grow / turn, ▼ dig, Absorb, Grab seed → Evolution, no-energy stop,
+  Split, ‹ › switch, overview, Exit, branch control / grow / retract / grab pod → trunk, branch types
+  (Thorn locked, Fruit set), save + reload of the network.
+- Not built (deferred, agreed): Monster Tier / talents, tree rank / lifespan / quests, inventory and
+  spirit fruits, beast taming, tabbed status sheet.
+
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
   regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
@@ -161,3 +202,11 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
 - Sun and moon share one directional light; its intensity is 0 at dawn and dusk so the swap never pops.
 - The e2e `debugAdvanceDay` jumps only the day clock (not world time), so remains don't time out in that test.
 - Upgrade names / effects are original to this game (the user's reference comic is inspiration only).
+- Step 2: the sapling's own static roots / branches (from the C++ core mesh) stay as decoration; the
+  controllable limbs are separate meshes. Root flares sit right under the eye-view camera, so roots are
+  normally picked from Roots & Branches (tapping one still works when it is on screen).
+- Step 2: growth, soil creatures and branch effects run on world time (they slow with a card open);
+  the control camera, glides and HUD on real time. Controlling a limb does not slow the world.
+- Step 2: a split tip pulled fully back merges into its parent (the parent can grow again); held items
+  pass to the parent.
+- Step 2: `debugBringNear` (e2e only) moves an object next to the controlled tip; it is not reachable in play.

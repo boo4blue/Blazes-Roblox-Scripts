@@ -33,6 +33,7 @@ const server = createServer(async (req, res) => {
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 const problems = [];
+let growthBefore = '';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: NOTE10_LANDSCAPE, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await context.newPage();
@@ -162,6 +163,248 @@ try {
   await page.touchscreen.tap(closeStatus.x + closeStatus.width / 2, closeStatus.y + closeStatus.height / 2);
   await wait(500);
 
+  // ---------------- Step 2: roots & branches
+  const G = () => page.evaluate(() => window.__tree.debugGrowth());
+  const tapSel = async (sel) => {
+    const b = await page.locator(sel).first().boundingBox();
+    if (!b) throw new Error(`not visible: ${sel}`);
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const fill = () => page.evaluate(() => window.__tree.resources.ledger.setValue('NatureEnergy', window.__tree.resources.capacity('NatureEnergy')));
+  const hold = (sel, dx, dy, ms) =>
+    page.evaluate(
+      async ([sel, dx, dy, ms]) => {
+        const j = document.querySelector(sel);
+        const r = j.getBoundingClientRect();
+        const x = r.left + r.width / 2 + dx * r.width * 0.45;
+        const y = r.top + r.height / 2 + dy * r.height * 0.45;
+        const fire = (type) => j.dispatchEvent(new PointerEvent(type, { pointerId: 11 + sel.length, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+        fire('pointerdown');
+        await new Promise((res) => setTimeout(res, ms));
+        fire('pointerup');
+      },
+      [sel, dx, dy, ms],
+    );
+  const holdBoth = (sel, ms) =>
+    page.evaluate(
+      async ([sel, ms]) => {
+        const b = document.querySelector(sel);
+        const j = document.getElementById('joystick');
+        const r = j.getBoundingClientRect();
+        const fire = (el, type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+        const br = b.getBoundingClientRect();
+        fire(b, 'pointerdown', 31, br.left + 5, br.top + 5);
+        fire(j, 'pointerdown', 32, r.left + r.width / 2, r.top + r.height * 0.06);
+        await new Promise((res) => setTimeout(res, ms));
+        fire(j, 'pointerup', 32, r.left + r.width / 2, r.top + r.height * 0.06);
+        fire(b, 'pointerup', 31, br.left + 5, br.top + 5);
+      },
+      [sel, ms],
+    );
+  const limb = (g, id) => g.limbs.find((l) => l.id === id);
+  await fill();
+
+  // 1. Tap a branch in view: its card opens and the world slows. Roots are under the soil (their
+  //    flare is right below the eye-view camera), so a root is picked from the overview list.
+  let g0 = await G();
+  const root0 = g0.limbs.find((l) => l.kind === 'root');
+  let tapped = null;
+  for (const b of g0.limbs.filter((l) => l.kind === 'branch')) {
+    const p = await page.evaluate((id) => window.__tree.debugLimbScreenPoint(id, 'tip'), b.id);
+    if (p && p.x > 260 && p.x < 760 && p.y > 120 && p.y < 380) {
+      await page.touchscreen.tap(p.x, p.y);
+      await wait(900);
+      tapped = b;
+      break;
+    }
+  }
+  let gs = await G();
+  if (!tapped || !gs.card || gs.selected !== tapped.id) problems.push(`tapping a branch did not open its card (branch on screen: ${!!tapped}, selected ${gs.selected})`);
+  else console.log(`tapped ${tapped.name}: card open`);
+  const slowed = await page.evaluate(() => window.__tree.clock.timeScale.getCurrent());
+  if (slowed > 0.5) problems.push(`world not slowed with a limb card open (${slowed})`);
+  await shot('7-branch-card');
+  await tapSel('#limbcard button[aria-label="Close"]');
+  await wait(400);
+  await tapSel('#net-open');
+  await wait(800);
+  await tapSel(`#network .net-row[data-limb="${root0.id}"]`);
+  await wait(900);
+  gs = await G();
+  if (!gs.card || gs.selected !== root0.id) problems.push('picking a root in the overview did not open its card');
+  await shot('7-root-card');
+
+  // 2. Control: smooth dive under the soil.
+  await tapSel('#limbcard [data-action="control"]');
+  await wait(400);
+  await shot('7a-dive');
+  await wait(2200);
+  gs = await G();
+  if (gs.mode !== 'control' || gs.controlled !== root0.id) problems.push(`not controlling ${root0.name}: ${gs.mode} ${gs.controlled}`);
+  if (gs.blend < 0.9) problems.push(`camera not underground (blend ${gs.blend})`);
+  await shot('7b-root-control');
+
+  // 3. Joystick up grows (costs energy), left turns, ▼ digs deeper.
+  const e0 = gs.energy;
+  const len0 = limb(gs, root0.id).length;
+  await hold('#joystick', 0, -1, 2500);
+  gs = await G();
+  const len1 = limb(gs, root0.id).length;
+  if (!(len1 > len0 + 0.3)) problems.push(`joystick did not grow the root: ${len0.toFixed(2)} -> ${len1.toFixed(2)}`);
+  if (!(gs.energy < e0)) problems.push(`growing cost no energy: ${e0} -> ${gs.energy}`);
+  console.log(`grew ${root0.name} ${len0.toFixed(2)} -> ${len1.toFixed(2)} m, energy ${e0.toFixed(1)} -> ${gs.energy.toFixed(1)}`);
+  const tipA = limb(gs, root0.id).tip;
+  await hold('#joystick', -0.85, -0.5, 1500);
+  const y0 = limb(await G(), root0.id).tip[1];
+  await holdBoth('#ctl-down', 1800);
+  gs = await G();
+  const tipB = limb(gs, root0.id).tip;
+  if (!(tipB[1] < y0 - 0.05)) problems.push(`▼ did not dig deeper: ${y0.toFixed(2)} -> ${tipB[1].toFixed(2)}`);
+  console.log(`steered tip (${tipA.map((v) => v.toFixed(2))}) -> (${tipB.map((v) => v.toFixed(2))})`);
+  await shot('7c-root-steered');
+
+  // 4. Something in reach: contextual Absorb appears, tapping it adds Water.
+  await page.evaluate(() => window.__tree.debugBringNear('water'));
+  await wait(700);
+  const water0 = await page.evaluate(() => window.__tree.resources.get('Water'));
+  if ((await page.locator('#control .ctl-action[data-action="absorb"]:visible').count()) === 0) problems.push('no Absorb button next to a water pocket');
+  else {
+    await tapSel('#control .ctl-action[data-action="absorb"]');
+    await wait(500);
+    const water1 = await page.evaluate(() => window.__tree.resources.get('Water'));
+    if (!(water1 > water0)) problems.push(`absorb added no water: ${water0} -> ${water1}`);
+    else console.log(`absorbed water ${water0.toFixed(1)} -> ${water1.toFixed(1)}`);
+  }
+  await shot('7d-absorb');
+
+  // 5. Grab a buried seed and pull it back to the trunk for Evolution.
+  await page.evaluate(() => window.__tree.debugBringNear('seed'));
+  await wait(700);
+  const evo0 = await page.evaluate(() => window.__tree.evolution.points);
+  if ((await page.locator('#control .ctl-action[data-action="grab"]:visible').count()) === 0) problems.push('no Grab button next to a buried seed');
+  else {
+    await tapSel('#control .ctl-action[data-action="grab"]');
+    await wait(400);
+    if (!limb(await G(), root0.id).held) problems.push('seed not held after Grab');
+    await shot('7e-grab');
+    await fill();
+    await hold('#joystick', 0, 1, 6000);
+    const evo1 = await page.evaluate(() => window.__tree.evolution.points);
+    gs = await G();
+    if (limb(gs, root0.id).held || !(evo1 > evo0)) problems.push(`seed not delivered: held ${JSON.stringify(limb(gs, root0.id).held)}, Evolution ${evo0} -> ${evo1}`);
+    else console.log(`seed delivered: Evolution ${evo0.toFixed(2)} -> ${evo1.toFixed(2)}, root pulled back to ${limb(gs, root0.id).length.toFixed(2)} m`);
+  }
+
+  // 6. Out of energy: growth stops, then only creeps at what regeneration pays, with a warning.
+  await page.evaluate(() => window.__tree.resources.ledger.setValue('NatureEnergy', 0));
+  const lenE = limb(await G(), root0.id).length;
+  const holdMs = 1200;
+  const t0 = await page.evaluate(() => window.__tree.clock.worldTime);
+  await hold('#joystick', 0, -1, holdMs);
+  const t1 = await page.evaluate(() => window.__tree.clock.worldTime);
+  gs = await G();
+  const regen = await page.evaluate(() => window.__tree.resources.regenPerSecond('NatureEnergy'));
+  const perMetre = parseFloat((await page.locator('.ctl-line').innerText()).match(/([\d.]+) Energy\/m/)[1]);
+  const crept = limb(gs, root0.id).length - lenE;
+  const allowed = (regen * (t1 - t0)) / perMetre + 0.06;
+  if (crept > allowed) problems.push(`root grew ${crept.toFixed(2)} m without energy (regen pays ${allowed.toFixed(2)} m)`);
+  else console.log(`no energy: grew ${crept.toFixed(2)} m in ${(t1 - t0).toFixed(1)} s (regen ${regen.toFixed(2)}/s pays ${allowed.toFixed(2)} m)`);
+  const warnText = await page.locator('.ctl-warn').innerText();
+  if (!/energy/i.test(warnText)) problems.push(`no out-of-energy warning: "${warnText}"`);
+  await shot('7f-no-energy');
+  await fill();
+
+  // 7. Grow, then Split into two tips; › switches between them.
+  await hold('#joystick', 0, -1, 2200);
+  await tapSel('#ctl-split');
+  await wait(1800);
+  gs = await G();
+  const parent = limb(gs, root0.id);
+  if (!parent.sealed || gs.controlled === root0.id) problems.push(`split failed: sealed ${parent.sealed}, controlling ${gs.controlled}`);
+  await hold('#joystick', 0.6, -0.8, 1500);
+  await shot('7g-split');
+  const ctl0 = (await G()).controlled;
+  await tapSel('#control button[aria-label="Next"]');
+  await wait(1800);
+  const ctl1 = (await G()).controlled;
+  if (ctl0 === ctl1) problems.push('› did not switch limbs');
+  console.log(`split ${root0.name}; switched ${ctl0} -> ${ctl1}`);
+
+  // 8. Network overview.
+  await tapSel('#ctl-network');
+  await wait(900);
+  if (!(await G()).overview) problems.push('network overview did not open');
+  await shot('8-network');
+  await tapSel('#network .s-header button[aria-label="Close"]');
+  await wait(400);
+
+  // 9. Exit glides back above ground.
+  await tapSel('#ctl-exit');
+  await wait(2600);
+  gs = await G();
+  if (gs.mode !== 'tree' || gs.blend > 0.01) problems.push(`exit failed: ${gs.mode}, blend ${gs.blend}`);
+  await shot('8b-exit');
+
+  // 10. Branch: control from the overview, grow it, grab a seed pod.
+  const branch = gs.limbs.find((l) => l.kind === 'branch');
+  await tapSel('#net-open');
+  await wait(800);
+  await tapSel(`#network .net-row[data-limb="${branch.id}"] .pill`);
+  await wait(2600);
+  gs = await G();
+  if (gs.controlled !== branch.id || gs.blend > 0.01) problems.push(`branch control failed: ${gs.controlled} blend ${gs.blend}`);
+  const bl0 = limb(gs, branch.id).length;
+  await hold('#joystick', 0, -1, 2200);
+  const bl1 = limb(await G(), branch.id).length;
+  if (!(bl1 > bl0 + 0.2)) problems.push(`branch did not grow: ${bl0} -> ${bl1}`);
+  await shot('9-branch-control');
+  const pod = await page.evaluate(() => (window.__tree.debugBringNear('seed_windborne') && 'seed_windborne') || (window.__tree.debugBringNear('mushroom_puffball') && 'mushroom_puffball'));
+  if (pod) {
+    await wait(700);
+    if ((await page.locator('#control .ctl-action[data-action="grab"]:visible').count()) === 0) problems.push('no Grab button next to a seed pod');
+    else {
+      await tapSel('#control .ctl-action[data-action="grab"]');
+      await wait(500);
+      if (!limb(await G(), branch.id).held) problems.push(`branch did not grab the ${pod}`);
+      await shot('9b-branch-grab');
+    }
+  } else console.log('no seed pod or puffball available to grab (layout)');
+  const res0 = await page.evaluate(() => JSON.stringify(['Water', 'Nutrients', 'Mana', 'NatureEnergy'].map((id) => window.__tree.resources.get(id).toFixed(1))));
+  await hold('#joystick', 0, 1, 1500);
+  const bl2 = limb(await G(), branch.id).length;
+  if (!(bl2 < bl1)) problems.push(`branch did not pull back: ${bl1} -> ${bl2}`);
+  console.log(`branch ${branch.name}: ${bl0.toFixed(2)} -> ${bl1.toFixed(2)} -> ${bl2.toFixed(2)} m`);
+  if (pod) {
+    const held = limb(await G(), branch.id).held;
+    const res1 = await page.evaluate(() => JSON.stringify(['Water', 'Nutrients', 'Mana', 'NatureEnergy'].map((id) => window.__tree.resources.get(id).toFixed(1))));
+    if (held) problems.push(`${pod} not delivered to the trunk`);
+    else console.log(`branch brought the ${pod} to the trunk: ${res0} -> ${res1}`);
+  }
+  const nextBranch = await page.locator('#control button[aria-label="Next"]').count();
+  if (nextBranch) {
+    await tapSel('#control button[aria-label="Next"]');
+    await wait(1500);
+  }
+  await tapSel('#ctl-exit');
+  await wait(2400);
+
+  // 11. Branch card: Thorn is locked without Thorned Roots, Fruit can be chosen.
+  await tapSel('#net-open');
+  await wait(800);
+  await tapSel(`#network .net-row[data-limb="${branch.id}"]`);
+  await wait(900);
+  await tapSel('#limbcard [data-action="type"]');
+  await wait(300);
+  if ((await page.locator('#limbcard [data-action="type:thorn"].unavailable').count()) === 0) problems.push('Thorn type not locked without Thorned Roots');
+  await shot('9c-branch-types');
+  await tapSel('#limbcard [data-action="type:fruit"]');
+  await wait(400);
+  if (limb(await G(), branch.id).type !== 'fruit') problems.push('branch type not set to Fruit');
+  await shot('9d-branch-card');
+  await tapSel('#limbcard button[aria-label="Close"]');
+  await wait(400);
+  growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(',');
+
   // Close the popup, switch to canopy view.
   await page.evaluate(() => window.__tree.interaction.deselect());
   const view = await page.locator('button[aria-label="Toggle canopy view"]').boundingBox();
@@ -188,6 +431,9 @@ try {
   await reloaded.getByText('Tap to start').waitFor({ timeout: 60000 });
   const restored = await reloaded.evaluate(() => window.__tree.resources.get('Nutrients'));
   const restoredEvo = await reloaded.evaluate(() => window.__tree.evolution.points);
+  const growthAfter = await reloaded.evaluate(() => window.__tree.debugGrowth().limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(','));
+  if (!saved.growth || growthAfter !== growthBefore) problems.push(`roots / branches not restored:\n  ${growthBefore}\n  ${growthAfter}`);
+  else console.log(`reload restored ${saved.growth.limbs.length} roots / branches`);
   if (Math.abs(restoredEvo - saved.evolution) > 1e-6) problems.push(`evolution not restored: ${restoredEvo} vs ${saved.evolution}`);
   if (Math.abs(restored - saved.resources.Nutrients) > 0.5) problems.push(`save not restored: Nutrients ${restored} vs ${saved.resources.Nutrients}`);
   else console.log(`reload restored Nutrients = ${restored.toFixed(1)}`);

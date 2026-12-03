@@ -2,6 +2,8 @@
 // creature positions, settings and camera. Versioned; a save made for a different world layout is
 // ignored rather than applied to the wrong objects.
 import type { ResourceId } from '../core/resourceLedger';
+import type { LimbSave } from './growth/limb';
+import type { UndergroundSave } from '../world/underground/undergroundField';
 import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
 import type { CameraMode } from './cameraRig';
 import type { InteractableSave } from './interactable';
@@ -27,6 +29,7 @@ export interface GameSave {
   evolution?: number; // Evolution points
   daySeconds?: number; // in-game seconds since dawn of day 1
   upgrades?: Record<string, number>; // upgrade id -> level
+  growth?: { limbs: LimbSave[]; underground: UndergroundSave }; // Step 2: roots / branches + buried world
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

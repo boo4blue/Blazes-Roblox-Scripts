@@ -1,4 +1,4 @@
-# Tree Evolution — browser build (Step 1)
+# Tree Evolution — browser build (Steps 1–2)
 
 The Step 1 slice of Tree Evolution, playable in a phone browser (landscape). Same world, data and
 rules as the Unreal project in `../TreeEvolution`: the C++ core (terrain, forest layout, all meshes,
@@ -25,6 +25,27 @@ Analyze a creature to see its health, defense, speed and worth.
 Tap the day / Evolution box to open **Tree Status** and spend Evolution on upgrades: Deep Roots
 (reach), Thorned Roots (attack), Broad Leaves (energy regen), Heartwood (storage).
 
+### Roots & branches (Step 2)
+Tap a branch, or **Roots & Branches** under the clock, to open a limb's card (the world slows). **Control**
+dives the camera to its tip:
+
+| Control | Result |
+|---|---|
+| Left joystick up / down | Grow (costs Nature Energy per metre) / pull back (heals) |
+| Left joystick left / right | Turn |
+| ▲ / ▼ (hold) | Climb / dig |
+| Split | Split the tip into two thinner tips |
+| Stop | Stop pulling back |
+| ‹ › | Previous / next root or branch |
+| Drag on the right | Look around the tip |
+| Buttons above the joystick | Actions for what is in reach: Absorb, Connect, Grab, Impale, Wrap, Break, Sense, Strike, Pick Fruit, Send Mana… |
+| X | Back to the tree view |
+
+Under the clearing are water pockets, mineral veins, mana crystals, buried seeds (bring them to the
+trunk for Evolution), bones, dead roots, rocks (cracked ones can be broken) and grubs / beetles that bite
+roots. Branches grow leaves (more energy regen) and can become Thorn (needs Thorned Roots), Fruit, Mana or
+Sensory branches. Desktop: WASD / arrows + R / F.
+
 Progress saves on the phone every 5 s and when the app goes to the background.
 
 ## Develop
@@ -34,11 +55,12 @@ Needs Node 18+ and Python 3 (for zig, installed automatically into `.tools/` on 
 npm install
 npm run build:wasm   # only after changing ../TreeEvolution/Source/TreeEvolution/Core/*.cpp
 npm run dev          # local server
-npm test             # unit tests (core ports, WASM geometry, data parity, actions)
+npm test             # unit tests (core ports, WASM geometry, data parity, actions, growth)
 npm run build        # typecheck + dist/
 npm run shots        # headless phone run + screenshots in tests/e2e/shots/
 ```
 
 `src/wasm/tree_core.wasm` is committed so the web build works without a C++ toolchain.
 Gameplay numbers live only in `src/data/tuning.json` (identical to the Unreal tuning file; a test
-enforces it). Browser-only numbers live in `src/config/webTuning.ts`.
+enforces it). Browser-only numbers live in `src/config/webTuning.ts`; Step 2 (roots / branches / underground) numbers
+in `src/data/growthTuning.json`.

@@ -13,6 +13,8 @@ export interface Atmosphere {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   sky: SkyUniforms;
+  /** Gradient sky dome (hidden underground). */
+  skyDome: THREE.Mesh;
   setShadows(enabled: boolean, mapSize: number): void;
   setDrawDistance(metres: number): void;
 }
@@ -74,6 +76,7 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
     sun,
     hemi,
     sky: skyUniforms,
+    skyDome: sky,
     setShadows(enabled, mapSize) {
       sun.castShadow = enabled;
       if (sun.shadow.mapSize.x !== mapSize) {

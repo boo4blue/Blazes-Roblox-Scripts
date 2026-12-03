@@ -11,6 +11,7 @@ const REGEN_NOTIFY_STEP = 1; // regen is reported to listeners in whole units
 export class TreeResources {
   readonly ledger = new ResourceLedger();
   private regen = zeroAmounts();
+  private extraRegen = zeroAmounts(); // Step 2: leaves on living branches
   private defs: ResourceDef[] = [];
   private regenAccumulator = zeroAmounts();
   private sinceTick = 0;
@@ -35,7 +36,35 @@ export class TreeResources {
   }
 
   regenPerSecond(id: ResourceId): number {
-    return this.regen[id];
+    return this.regen[id] + this.extraRegen[id];
+  }
+
+  /** Extra passive regeneration on top of the tuning / upgrade rate (e.g. branch leaves). */
+  setExtraRegen(id: ResourceId, perSecond: number): void {
+    this.extraRegen[id] = Math.max(0, perSecond);
+  }
+
+  /**
+   * Adds a small continuous amount (root connections, mana branches) without gain effects: the
+   * HUD bar moves, but no "+N" label or crown pulse every frame.
+   */
+  trickle(id: ResourceId, amount: number): number {
+    if (!(amount > 0)) return 0;
+    const stored = this.ledger.add(id, amount);
+    this.regenAccumulator[id] += stored;
+    if (this.regenAccumulator[id] >= REGEN_NOTIFY_STEP) {
+      this.regenAccumulator[id] = 0;
+      this.notify(id, 0);
+    }
+    return stored;
+  }
+
+  /** Removes up to amount quietly (continuous growth costs); returns what was removed. */
+  drain(id: ResourceId, amount: number): number {
+    const take = Math.min(Math.max(amount, 0), this.ledger.getValue(id));
+    if (take <= 0) return 0;
+    this.ledger.setValue(id, this.ledger.getValue(id) - take);
+    return take;
   }
 
   onChange(listener: ResourceListener): void {
@@ -97,8 +126,9 @@ export class TreeResources {
     const dt = this.sinceTick;
     this.sinceTick = 0;
     for (const id of RESOURCE_IDS) {
-      if (this.regen[id] <= 0) continue;
-      this.regenAccumulator[id] += this.ledger.add(id, this.regen[id] * dt);
+      const rate = this.regen[id] + this.extraRegen[id];
+      if (rate <= 0) continue;
+      this.regenAccumulator[id] += this.ledger.add(id, rate * dt);
       if (this.regenAccumulator[id] >= REGEN_NOTIFY_STEP) {
         this.regenAccumulator[id] = 0;
         // Delta 0: the HUD updates the bar but shows no "+N" label and the crown does not pulse.

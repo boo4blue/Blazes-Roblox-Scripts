@@ -34,6 +34,7 @@ import type { TreeCoreWasm } from './wasm/coreBridge';
 import { Creature } from './world/creature';
 import { Forest } from './world/forestDirector';
 import { WispSystem } from './world/wisp';
+import { LimbControl } from './game/limbControl';
 
 export function resolveSettings(data: DataStore): SettingsSave {
   const s = loadSettings();
@@ -67,6 +68,8 @@ export class TreeGame {
   private readonly toast: Toast;
   private readonly wisps: WispSystem;
   private readonly touch: TouchInput;
+  /** Step 2: roots, branches and the world under the clearing. */
+  readonly limbs: LimbControl;
   private settings: SettingsSave;
   private settingsSlow = -1;
   private panelAlpha = 0;
@@ -148,6 +151,7 @@ export class TreeGame {
 
     this.interaction = new InteractionController(data, this.clock, this.rig, () => this.treeContext(), {
       selectionChanged: (target) => {
+        if (target) this.limbs?.deselect();
         this.panel.element.classList.toggle('open', !!target);
         this.panelAlpha = 0;
         this.panelRefresh = 0;
@@ -177,10 +181,34 @@ export class TreeGame {
       closed: () => this.closeStatus(),
     });
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen;
+    this.limbs = new LimbControl({
+      data,
+      scene: this.scene,
+      sceneAtmosphere: atmosphere,
+      camera: this.camera,
+      clock: this.clock,
+      rig: this.rig,
+      forest: this.forest,
+      hud: this.hud,
+      tree: () => this.treeContext(),
+      toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      wisp: (from, gained) => {
+        const c = data.resource(gained.Resource).Color;
+        this.wisps.launch(from, new THREE.Color(c.R, c.G, c.B), t.Interaction.WispFlightSeconds, 0);
+      },
+      deselectObject: () => this.interaction.deselect(),
+      modeChanged: (controlling) => {
+        this.touch.reset();
+        this.interaction.deselect();
+        this.hud.topButtons.style.display = controlling ? 'none' : '';
+      },
+      save: () => this.saveNow(),
+    });
+
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.limbs.modalOpen;
     this.touch = new TouchInput(canvas, t.Input, {
-      look: (dx, dy, h) => !blocked() && this.rig.addLookDrag(dx, dy, h),
-      tap: (x, y) => !blocked() && this.tapAt(x, y),
+      look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
+      tap: (x, y) => !blocked() && !this.limbs.controlling && this.tapAt(x, y),
     });
 
     this.loadSave();
@@ -189,6 +217,7 @@ export class TreeGame {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.touch.reset();
+        this.limbs.releaseInput();
         this.saveNow();
       } else this.lastFrame = performance.now();
     });
@@ -204,8 +233,14 @@ export class TreeGame {
     const r = this.canvas.getBoundingClientRect();
     const input = this.data.tuning.Input;
     const hit = pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
-    if (hit) this.interaction.select(hit);
-    else this.interaction.deselect();
+    const limb = this.limbs.pickAt(x, y, r.width, r.height);
+    const hitDistance = hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity;
+    if (limb && limb.distance < hitDistance) this.limbs.select(limb.limb);
+    else if (hit) this.interaction.select(hit);
+    else {
+      this.interaction.deselect();
+      this.limbs.deselect();
+    }
   }
 
   private toggleView(): void {
@@ -222,7 +257,7 @@ export class TreeGame {
   }
 
   private openStatus(): void {
-    if (this.statusPanel.isOpen || this.settingsPanel.isOpen) return;
+    if (this.statusPanel.isOpen || this.settingsPanel.isOpen || this.limbs.controlling) return;
     this.touch.reset();
     this.interaction.deselect();
     const t = this.data.tuning.Time;
@@ -256,6 +291,7 @@ export class TreeGame {
     this.hud.placeStatic(this.resourcePanel.element, this.toast);
     const r = this.hud.layout.resourcePanel;
     this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
+    this.limbs.layout(r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight);
   }
 
   // ---- Save
@@ -281,6 +317,7 @@ export class TreeGame {
       evolution: this.evolution.points,
       daySeconds: this.dayClock.seconds,
       upgrades: this.upgrades.toSave(),
+      growth: this.limbs.toSave(),
     };
   }
 
@@ -305,6 +342,7 @@ export class TreeGame {
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
+    this.limbs.restore(s.growth);
     this.hud.viewButton.classList.toggle('on', this.rig.mode === 'canopy');
     this.resourcePanel.snap();
   }
@@ -340,11 +378,14 @@ export class TreeGame {
     const c = this.clock;
 
     this.resources.tick(c.worldDt);
+    this.limbs.updateWorld(c.worldDt);
     this.advanceDay(c.worldDt);
     this.interaction.update();
     this.rig.update(c.realDt);
+    this.limbs.updateCamera(c.realDt);
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
+    this.limbs.updateVisual(c.realDt, c.realTime, this.gfx.renderer.domElement.height);
     this.wisps.update(c.realDt);
     sharedUniforms.uTime.value = c.realTime;
 
@@ -375,6 +416,19 @@ export class TreeGame {
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
     this.gfx.renderer.render(this.scene, this.camera);
+  }
+
+  /** Test hooks for Step 2 (tests/e2e): state, screen points, and a shortcut to reach an object. */
+  debugGrowth(): object {
+    return this.limbs.debugInfo();
+  }
+
+  debugLimbScreenPoint(id: number, where: 'focus' | 'tip' = 'focus'): { x: number; y: number } | null {
+    return this.limbs.debugLimbScreenPoint(id, where);
+  }
+
+  debugBringNear(kind: string): boolean {
+    return this.limbs.debugBringNear(kind);
   }
 
   /** Read-only hooks for the automated screenshot test (tests/e2e). */

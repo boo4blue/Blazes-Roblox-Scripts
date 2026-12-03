@@ -20,12 +20,15 @@ const WANDER_ATTEMPTS = 8;
 const FLEE_FAN = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
 const MOTH_BOB_FREQ = 2.3;
 const DEG = Math.PI / 180;
+const LURE_STOP_DISTANCE = 0.6; // m: hares stop wandering toward a lure this close to it
 
 export interface CreatureWorld {
   ground(x: number, z: number): number;
   clearingRadius: number; // m
   ponds: { x: number; z: number; radius: number }[];
   tree: THREE.Vector3;
+  /** Something that draws creatures to it (a ripe fruit branch), or null. */
+  lure?: (x: number, z: number) => THREE.Vector3 | null;
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -136,8 +139,10 @@ export class Creature extends InteractableProp {
 
   private pickWander(): THREE.Vector2 {
     const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
-    const toHome = new THREE.Vector2(this.home.x - cur.x, this.home.z - cur.y);
-    const far = toHome.length() > this.t.HareWanderRadius * UE_TO_M;
+    const lure = this.world.lure?.(cur.x, cur.y);
+    const goal = lure ?? this.home;
+    const toHome = new THREE.Vector2(goal.x - cur.x, goal.z - cur.y);
+    const far = lure ? toHome.length() > LURE_STOP_DISTANCE : toHome.length() > this.t.HareWanderRadius * UE_TO_M;
     const hop = this.t.HareHopDistance * UE_TO_M;
     for (let i = 0; i < WANDER_ATTEMPTS; i++) {
       const angle = far ? Math.atan2(toHome.y, toHome.x) + this.rng.range(-1, 1) : this.rng.range(-Math.PI, Math.PI);
@@ -219,7 +224,8 @@ export class Creature extends InteractableProp {
 
   private tickMoth(dt: number): void {
     const shelter = this.interactable!.isProtected();
-    const centre = shelter ? this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0)) : this.home;
+    const lure = shelter ? null : this.world.lure?.(this.root.position.x, this.root.position.z);
+    const centre = shelter ? this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0)) : (lure ?? this.home);
     this.orbitAngle += this.t.MothOrbitSpeed * this.speed * dt;
     this.flapTime += dt;
     const r = this.t.MothOrbitRadius * UE_TO_M;

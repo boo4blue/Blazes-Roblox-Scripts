@@ -67,3 +67,53 @@ export const Ui = {
   sensitivityStep: 0.05,
   maxAnchorEdgeOffset: 320,
 };
+
+/** Step 2 look (colours are sRGB hex). Gameplay numbers for growth live in data/growthTuning.json. */
+export const GrowthLook = {
+  tubeSides: 7,
+  rootBase: 0x7a5a3c,
+  rootTip: 0xe6d8b8,
+  branchBase: 0x5b4331,
+  branchTip: 0x86b85a,
+  withered: 0x3f3a34,
+  youngLength: 0.45, // m of pale new growth behind a tip
+  tipPointLength: 2.6, // pointed cap, multiple of the tip radius
+  wiggleAmplitude: 0.012, // m, searching tip
+  wiggleSpeed: 5, // rad/s
+  wiggleRings: 6,
+  selectedPulseSpeed: 3,
+  leafColor: 0x58a843,
+  thornColor: 0x3a2618,
+  fruitUnripe: 0x7cc24e,
+  fruitRipe: 0xe0472c,
+  fruitGlow: 0.6,
+  barrierThorns: 14, // cones in one thorn barrier ring
+  barrierThornHeight: 0.28,
+  maxLeaves: 700,
+  maxThorns: 700,
+  maxFruit: 24,
+  maxBarriers: 12,
+  // Underground
+  soilCeiling: 0x3b2a1c,
+  soilCeilingLight: 0x5a452c,
+  bedrock: 0x2a2622,
+  wall: 0x2e2116,
+  rock: 0x6b6660,
+  rockCrack: 0xc9b48a,
+  water: 0x3f8fd8,
+  waterOpacity: 0.55,
+  mineral: 0xd09a48,
+  crystal: 0x9b7bff,
+  seed: 0xc59a52,
+  seedGlow: 0x4a3010,
+  bone: 0xe8e2d0,
+  deadRoot: 0x4a3423,
+  pebble: 0x5d5046,
+  grub: 0xefe3c4,
+  beetle: 0x22313a,
+  dust: 0xc8a878,
+  dustSize: 0.03, // m
+  dustBox: 6, // m, dust fills a box this size around the camera
+  senseMarkerColor: '#c9b8ff',
+  creatureMarkerColor: '#ffc773',
+};
