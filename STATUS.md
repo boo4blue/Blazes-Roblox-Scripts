@@ -316,6 +316,8 @@ so the **last definition wins**. Search for the function name and check for late
     `VOICE` entries and re-times `LINES[i].d` / `.w` from the take's word timestamps. The old Vex clips in
     `window.VOICE` / `VOICE_ADD` are `null` now (dead weight removed). "Knock knock" has 0.85 s of lead silence on
     purpose so the door kick (beat 5, `TM.kick`) lands first and Vex speaks after it.
+    Do NOT run `loudnorm` on short clips (<3 s): it made "Knock knock" nearly silent (-38 dB peak). That clip is
+    peak-normalized to -1.5 dB instead. The kick sample is trimmed to 2.3 s (the raw one had a 2nd bang at 2.6 s).
   - Real recorded SFX in `window.SFXS` (kick, thunder, cash, flip, chips, siren, carin, cargo, keys, neon, crate),
     decoded once on the first tap, played through `SND.mg` with per-sample levels in `SFX_GAIN`. `sfx(n)` calls
     `window.sfxSample(n)` first; if that sample isn't decoded yet it falls back to the old synth sound
