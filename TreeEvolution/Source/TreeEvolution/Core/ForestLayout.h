@@ -35,7 +35,7 @@ struct LayoutParams
 	int Hares = 2;
 	int Glowmoths = 5;
 
-	int GrassClumps = 1300;
+	int GrassClumps = 2000;
 	int TinyFlowerPatches = 140;
 	int Pebbles = 90;
 	int SmallFerns = 70;

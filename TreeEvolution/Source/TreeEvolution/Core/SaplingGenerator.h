@@ -11,7 +11,7 @@ struct SaplingParams
 {
 	float Height = 140.0f;          // cm, ground to crown tip
 	float TrunkBaseRadius = 4.2f;   // cm
-	int BranchCount = 6;
+	int BranchCount = 7;
 	int RootCount = 7;
 	uint32_t Seed = 7;
 };

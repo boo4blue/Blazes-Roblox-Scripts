@@ -397,8 +397,8 @@ void BuildWaterBody(PropMeshSet& Out, Rng& R, const PropBuildContext& Ctx, bool 
 	const float Radius = Ctx.Radius;
 	const int Rim = 40;
 	const Vec3 Up(0.0f, 0.0f, 1.0f);
-	const Color Deep = bSpring ? Color(0.10f, 0.35f, 0.38f) : Color(0.05f, 0.18f, 0.20f);
-	const Color Shallow = bSpring ? Color(0.25f, 0.60f, 0.55f) : Color(0.18f, 0.36f, 0.30f);
+	const Color Deep = bSpring ? Color(0.10f, 0.38f, 0.40f) : Color(0.06f, 0.22f, 0.24f);
+	const Color Shallow = bSpring ? Color(0.28f, 0.62f, 0.56f) : Color(0.22f, 0.42f, 0.34f);
 	const uint32_t Center = Out.Water.AddVertex(Vec3(0, 0, 0), Up, Vec2(0.5f, 0.5f), Deep);
 	std::vector<uint32_t> Ring;
 	for (int I = 0; I < Rim; ++I)
@@ -539,12 +539,14 @@ void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail
 	const float Height = R.Range(1300.0f, 2000.0f);
 	const float BaseR = R.Range(30.0f, 46.0f);
 	std::vector<PathPoint> Trunk;
+	const float Lean = R.Range(0.0f, kTwoPi);
 	for (int I = 0; I <= 7; ++I)
 	{
 		const float T = static_cast<float>(I) / 7.0f;
-		const float Flare = 1.0f + 0.6f * std::exp(-T * 14.0f);
-		Trunk.push_back({Vec3(std::sin(T * 2.0f) * 30.0f * T, std::cos(T * 1.3f) * 20.0f * T, Height * 0.75f * T - 20.0f),
-			BaseR * Lerp(1.0f, 0.4f, T) * Flare, LerpColor(kBark * 0.8f, kBark, T)});
+		const float Flare = 1.0f + 0.7f * std::exp(-T * 14.0f);
+		const float Bend = 45.0f * T * T;
+		Trunk.push_back({Vec3(std::cos(Lean) * Bend + std::sin(T * 4.0f) * 12.0f, std::sin(Lean) * Bend, Height * 0.62f * T - 20.0f),
+			BaseR * Lerp(1.0f, 0.45f, T) * Flare, LerpColor(kBark * 0.75f, kBark * 1.05f, T)});
 	}
 	TubeOptions Opts;
 	Opts.Sides = bLowDetail ? 6 : 9;
@@ -552,24 +554,55 @@ void BuildBroadleafTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail
 	Opts.NoiseFrequency = 0.02f;
 	Opts.NoiseSeed = Seed;
 	AppendTube(Out.Surface, Trunk, Opts);
-	// Canopy: overlapping noisy blobs. Foliage alpha (wind weight) kept low: large masses sway gently.
-	const int Blobs = R.RangeInt(6, 9);
 	const Vec3 Top = Trunk.back().Position;
-	for (int I = 0; I < Blobs; ++I)
+
+	const Color Dark(0.05f, 0.14f, 0.05f, 0.25f);
+	const Color Lit(0.22f, 0.38f, 0.12f, 0.25f);
+	const Color Warm(0.34f, 0.40f, 0.14f, 0.3f);
+	// Canopy masses at the end of main limbs; each limb is a real branch so the crown reads as a tree.
+	const int Limbs = R.RangeInt(5, 7);
+	for (int I = 0; I <= Limbs; ++I)
 	{
-		const float A = R.Range(0.0f, kTwoPi);
-		const float D = I == 0 ? 0.0f : R.Range(150.0f, 340.0f);
-		const Vec3 C = Top + Vec3(std::cos(A) * D, std::sin(A) * D, R.Range(-150.0f, 250.0f) + (I == 0 ? 200.0f : 0.0f));
-		const float Rad = R.Range(240.0f, 380.0f);
+		const bool bCrown = I == Limbs;
+		const float A = kTwoPi * static_cast<float>(I) / static_cast<float>(Limbs) + R.Range(-0.4f, 0.4f);
+		const float Reach = bCrown ? 0.0f : R.Range(170.0f, 330.0f);
+		const float StartT = bCrown ? 1.0f : R.Range(0.7f, 0.95f);
+		const Vec3 Start = LerpV(Trunk[5].Position, Top, (StartT - 0.7f) / 0.3f);
+		const Vec3 End = Top + Vec3(std::cos(A) * Reach, std::sin(A) * Reach, bCrown ? 320.0f : R.Range(60.0f, 260.0f));
+		if (!bCrown && !bLowDetail)
+		{
+			std::vector<PathPoint> Limb = {{Start, BaseR * 0.32f, kBark}, {LerpV(Start, End, 0.55f) + Vec3(0, 0, 40.0f), BaseR * 0.2f, kBark},
+				{End, BaseR * 0.1f, kBark}};
+			TubeOptions LimbOpts;
+			LimbOpts.Sides = 5;
+			AppendTube(Out.Surface, Limb, LimbOpts);
+		}
+		const float Rad = R.Range(230.0f, 340.0f) * (bCrown ? 1.15f : 1.0f);
 		const uint32_t BSeed = Seed + static_cast<uint32_t>(I) * 13u;
-		AppendEllipsoid(Out.Foliage, C, Vec3(Rad, Rad, Rad * 0.75f), bLowDetail ? 1 : 2, 0.22f, BSeed,
-			[BSeed](const Vec3& Dir, const Vec3& P)
+		AppendEllipsoid(Out.Foliage, End, Vec3(Rad, Rad, Rad * 0.72f), bLowDetail ? 1 : 2, 0.28f, BSeed,
+			[BSeed, Dark, Lit, Warm](const Vec3& Dir, const Vec3& P)
 			{
 				const float N = Fbm3(P * 0.004f, 2, BSeed);
-				const Color Dark(0.06f, 0.16f, 0.06f, 0.25f);
-				const Color Lit(0.20f, 0.36f, 0.12f, 0.25f);
-				return LerpColor(Dark, Lit, Clamp01(Dir.Z * 0.6f + 0.4f + N * 0.5f));
+				Color C = LerpColor(Dark, Lit, Clamp01(Dir.Z * 0.6f + 0.35f + N * 0.6f));
+				return LerpColor(C, Warm, Clamp01(N * 1.5f - 0.2f) * 0.5f);
 			});
+		if (bLowDetail)
+		{
+			continue;
+		}
+		// Leaf-clump fringe: large leaf shapes poking out of the mass break up the smooth silhouette.
+		const int Fringe = 22;
+		for (int F = 0; F < Fringe; ++F)
+		{
+			Vec3 Dir = R.InUnitSphere();
+			Dir.Z = std::fabs(Dir.Z) * 0.8f - 0.15f;
+			Dir = Dir.Normalized();
+			const Vec3 Base = End + Mul(Dir, Vec3(Rad, Rad, Rad * 0.72f)) * 0.82f;
+			const Vec3 Up = (Dir + Vec3(0, 0, 0.8f)).Normalized();
+			const Color C = LerpColor(Dark, Lit, R.Range(0.35f, 1.0f));
+			AppendLeaf(Out.Foliage, Base, (Dir + R.InUnitSphere() * 0.4f).Normalized(), Up, R.Range(80.0f, 130.0f), R.Range(45.0f, 70.0f),
+				0.3f, C, LerpColor(C, Warm, 0.4f), 0.25f, 0.45f);
+		}
 	}
 }
 
@@ -577,7 +610,7 @@ void BuildConiferTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail)
 {
 	const float Height = R.Range(1600.0f, 2500.0f);
 	const float BaseR = R.Range(24.0f, 36.0f);
-	std::vector<PathPoint> Trunk = {{Vec3(0, 0, -20.0f), BaseR * 1.4f, kBark * 0.7f},
+	std::vector<PathPoint> Trunk = {{Vec3(0, 0, -20.0f), BaseR * 1.5f, kBark * 0.7f},
 		{Vec3(0, 0, Height * 0.3f), BaseR, kBark * 0.8f}, {Vec3(0, 0, Height * 0.95f), BaseR * 0.2f, kBark}};
 	TubeOptions Opts;
 	Opts.Sides = 8;
@@ -585,20 +618,42 @@ void BuildConiferTree(PropMeshSet& Out, Rng& R, uint32_t Seed, bool bLowDetail)
 	Opts.NoiseFrequency = 0.03f;
 	Opts.NoiseSeed = Seed;
 	AppendTube(Out.Surface, Trunk, Opts);
-	const int Tiers = R.RangeInt(5, 7);
+	const int Tiers = R.RangeInt(6, 8);
 	for (int I = 0; I < Tiers; ++I)
 	{
 		const float T = static_cast<float>(I) / static_cast<float>(Tiers);
-		const float Z0 = Lerp(Height * 0.22f, Height * 0.82f, T);
-		const float TierH = Height * 0.28f * Lerp(1.0f, 0.6f, T);
-		const float TierR = Lerp(Height * 0.2f, Height * 0.06f, T) * R.Range(0.9f, 1.1f);
+		const float Z0 = Lerp(Height * 0.2f, Height * 0.84f, T);
+		const float TierH = Height * 0.24f * Lerp(1.0f, 0.6f, T);
+		const float TierR = Lerp(Height * 0.2f, Height * 0.055f, T) * R.Range(0.9f, 1.1f);
 		Transform Xf;
 		Xf.Translation = Vec3(0, 0, Z0);
 		Xf.YawRadians = R.Range(0.0f, kTwoPi);
-		const Color Dark(0.04f, 0.12f, 0.08f, 0.2f);
-		const Color Lit(0.10f, 0.24f, 0.14f, 0.2f);
-		AppendLathe(Out.Foliage, {{TierR * 0.25f, -TierH * 0.05f}, {TierR, TierH * 0.05f}, {TierR * 0.55f, TierH * 0.5f}, {0.0f, TierH}},
-			{Dark, LerpColor(Dark, Lit, 0.5f), Lit, Lit}, bLowDetail ? 7 : 11, Xf);
+		const Color Dark(0.03f, 0.10f, 0.07f, 0.2f);
+		const Color Lit(0.10f, 0.25f, 0.14f, 0.2f);
+		const size_t First = Out.Foliage.VertexCount();
+		const size_t FirstIndex = Out.Foliage.Indices.size();
+		// Drooping skirt: the outer rim hangs below the attachment point like real fir branches.
+		AppendLathe(Out.Foliage,
+			{{TierR * 0.2f, TierH * 0.05f}, {TierR, -TierH * 0.12f}, {TierR * 0.8f, TierH * 0.08f}, {TierR * 0.45f, TierH * 0.5f}, {0.0f, TierH}},
+			{Dark, Dark, LerpColor(Dark, Lit, 0.6f), Lit, Lit}, bLowDetail ? 8 : 14, Xf);
+		// Jagged, uneven branch tips: push rim vertices in/out with angular noise.
+		const uint32_t TierSeed = Seed + static_cast<uint32_t>(I) * 31u;
+		for (size_t V = First; V < Out.Foliage.VertexCount(); ++V)
+		{
+			Vec3& P = Out.Foliage.Positions[V];
+			const Vec3 Local = P - Xf.Translation;
+			const float Radial = std::sqrt(Local.X * Local.X + Local.Y * Local.Y);
+			if (Radial < 1.0f)
+			{
+				continue;
+			}
+			const float Ang = std::atan2(Local.Y, Local.X);
+			const float Jag = 0.22f * ValueNoise2(std::cos(Ang) * 3.0f, std::sin(Ang) * 3.0f, TierSeed) +
+				0.12f * std::sin(Ang * 9.0f + static_cast<float>(I));
+			const float K = 1.0f + Jag * Clamp01(Radial / TierR);
+			P = Xf.Translation + Vec3(Local.X * K, Local.Y * K, Local.Z - Jag * TierH * 0.15f);
+		}
+		Out.Foliage.RecomputeNormals(FirstIndex);
 	}
 }
 } // namespace PropInternal

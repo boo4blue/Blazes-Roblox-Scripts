@@ -114,7 +114,7 @@ SaplingMeshes BuildSapling(const SaplingParams& Params)
 		AppendTube(Out.Bark, Branch, BranchOpts);
 
 		// Leaf pairs along the outer two thirds of the branch, plus a terminal tuft.
-		const int Pairs = R.RangeInt(3, 5);
+		const int Pairs = R.RangeInt(4, 6);
 		for (int L = 0; L < Pairs; ++L)
 		{
 			const float T = Lerp(0.38f, 0.95f, static_cast<float>(L) / static_cast<float>(Pairs - 1));
@@ -158,7 +158,7 @@ SaplingMeshes BuildSapling(const SaplingParams& Params)
 			const float Z = 6.0f * (1.0f - T) + Arch * std::sin(kPi * T * 0.7f) - 14.0f * std::pow(T, 1.6f);
 			const Vec3 P = Out2D * Dist + Wobble * (std::sin(T * 5.0f + A * 3.0f) * 4.0f * T) + Vec3(0.0f, 0.0f, Z);
 			const Color C = LerpColor(BarkColorAt(0.0f, 0.3f), kRootDark, T);
-			Root.push_back({P, Lerp(2.6f, 0.35f, std::pow(T, 0.7f)), C});
+			Root.push_back({P, Lerp(3.6f, 0.4f, std::pow(T, 0.7f)), C});
 		}
 		TubeOptions RootOpts;
 		RootOpts.Sides = 6;
