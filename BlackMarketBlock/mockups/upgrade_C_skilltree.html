@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upgrade C · Skill tree</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0d0b0a;color:#e8d4b0;font-family:Georgia,serif;height:100vh;overflow:hidden}
+.top{padding:12px 14px 8px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2a221b}.lg{width:40px;height:40px;border-radius:9px;background:linear-gradient(#d29a4a,#8a5a22);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 14px #d29a4a55}
+.top h1{margin:0;font:bold 21px Georgia;letter-spacing:3px}.top small{display:block;color:#9a8466;font-size:12px;letter-spacing:0}
+.stats{display:flex;gap:6px;padding:8px 14px}.stats span{background:#1a1512;border:1px solid #3a2e24;border-radius:7px;padding:5px 9px;font-size:13px}.stats .e{color:#ff9a6a}
+.tabs{display:flex;gap:6px;padding:4px 14px 10px}.tabs b{background:#1a1512;border:1px solid #3a2e24;border-radius:7px;padding:6px 10px;font-size:12.5px;font-weight:normal;color:#b8a080}.tabs b.on{border-color:#d29a4a;color:#ffe2b0;background:#2a1d12}
+.tree{position:relative;margin:0 8px;height:600px;background:#110e0c;border:1px solid #241c16;border-radius:10px;background-image:radial-gradient(#2a221b 1px,transparent 1.3px);background-size:14px 14px;overflow:hidden}
+svg{position:absolute;inset:0;width:100%;height:100%}
+.n{position:absolute;width:150px;display:flex;align-items:center;gap:8px}.ic{width:46px;height:46px;flex:none;border-radius:10px;background:#1c1713;border:1.5px solid #4a3a2c;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative}
+.n b{display:block;font-size:13px}.n i{font-style:normal;font-size:12px;color:#d29a4a}.n .lv{color:#8a7a66;font-size:11px}
+.n.own .ic{border-color:#d29a4a;background:#2a1d12;box-shadow:0 0 12px #d29a4a55}.n.buy .ic{border-color:#9bb07f}.n.lock .ic{color:#5a4a3a;font:bold 20px Georgia;border-style:dashed}.n.lock b{color:#6a5a4a}.n.lock i{color:#5a4a3a}
+.lk{position:absolute;right:-4px;top:-5px;font-size:11px}
+.row{position:absolute;left:12px;font:11px Georgia;letter-spacing:2px;color:#6a5a48}
+.bot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;display:flex;gap:8px;font-size:12px;color:#8a7a66;align-items:center}.bot kbd{border:1px solid #4a3a2c;border-radius:4px;padding:1px 5px;color:#e8d4b0;font:11px monospace}.bot button{margin-left:auto;background:#6a1d18;border:1px solid #c25a4a;color:#ffe2b0;border-radius:8px;padding:10px 14px;font:bold 14px Georgia}
+</style></head><body>
+<div class="top"><div class="lg">⛓</div><div><h1>UNLOCKS</h1><small>Night 4 closed · +$312 tonight</small></div></div>
+<div class="stats"><span>💵 $612</span><span class="e">⚡ 0 / 100</span><span>⭐ 18</span><span>🔥 6</span></div>
+<div class="tabs"><b class="on">Contraband</b><b>Streets</b><b>Shop</b><b>Hustle</b></div>
+<div class="tree"><svg viewBox="0 0 396 600" preserveAspectRatio="none"><g stroke="#4a3a2c" stroke-width="2" fill="none">
+<path d="M60 70 H130 V40 H200"/><path d="M130 70 V100 H200"/><path d="M250 40 H300"/><path d="M60 200 H200"/><path d="M250 200 H290 V170 H320"/><path d="M290 200 V230 H320"/><path d="M60 330 H200"/><path d="M250 330 H320"/><path d="M60 460 H200"/><path d="M250 460 H320"/></g>
+<g stroke="#d29a4a" stroke-width="2.5" fill="none"><path d="M60 70 H130 V40 H200"/></g></svg>
+<div class="row" style="top:8px">PHARMA</div><div class="row" style="top:140px">HARDWARE</div><div class="row" style="top:270px">PAPER</div><div class="row" style="top:400px">ELECTRONICS</div>
+<div class="n own" style="left:12px;top:46px"><div class="ic">💊</div><div><b>Pharma Line</b><span class="lv">Owned</span></div></div>
+<div class="n buy" style="left:180px;top:16px"><div class="ic">📦</div><div><b>Bulk Bars</b><i>$420</i></div></div>
+<div class="n lock" style="left:180px;top:76px"><div class="ic">?<span class="lk">🔒</span></div><div><b>???</b><i>Locked</i></div></div>
+<div class="n lock" style="left:300px;top:16px;width:90px"><div class="ic">?<span class="lk">🔒</span></div></div>
+<div class="n buy" style="left:12px;top:176px"><div class="ic">🔪</div><div><b>Hardware</b><i>$500</i></div></div>
+<div class="n lock" style="left:180px;top:176px"><div class="ic">?<span class="lk">🔒</span></div><div><b>???</b><i>Locked</i></div></div>
+<div class="n lock" style="left:300px;top:146px;width:90px"><div class="ic">?<span class="lk">🔒</span></div></div><div class="n lock" style="left:300px;top:206px;width:90px"><div class="ic">?<span class="lk">🔒</span></div></div>
+<div class="n buy" style="left:12px;top:306px"><div class="ic">🪪</div><div><b>Paper Trail</b><i>$300</i></div></div>
+<div class="n lock" style="left:180px;top:306px"><div class="ic">?<span class="lk">🔒</span></div><div><b>???</b><i>from Paper Trail</i></div></div><div class="n lock" style="left:300px;top:306px;width:90px"><div class="ic">?<span class="lk">🔒</span></div></div>
+<div class="n lock" style="left:12px;top:436px"><div class="ic">?<span class="lk">🔒</span></div><div><b>???</b><i>Rep 40</i></div></div>
+<div class="n lock" style="left:180px;top:436px"><div class="ic">?<span class="lk">🔒</span></div><div><b>???</b><i>Locked</i></div></div><div class="n lock" style="left:300px;top:436px;width:90px"><div class="ic">?<span class="lk">🔒</span></div></div>
+</div>
+<div class="bot"><kbd>Tap</kbd> Inspect <kbd>Hold</kbd> Buy <kbd>Drag</kbd> Pan<button>Next night →</button></div></body></html>

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hybrid H1 · Pinned tree</title><link rel="stylesheet" href="_hyb.css"><style>
+body{background:#6e4c2e radial-gradient(#7e5a38 1px,transparent 1.5px) 0 0/7px 7px}body:before{content:"";position:fixed;inset:0;box-shadow:inset 0 0 90px #000d;pointer-events:none}
+.top{background:linear-gradient(#120d0aee,#120d0a99)}.tabs{display:flex;gap:6px;padding:4px 14px 8px;position:relative;z-index:3}.tabs b{background:#efe5cf;color:#2a1d12;padding:5px 10px;font-size:12.5px;transform:rotate(var(--r));box-shadow:1px 2px 4px #0007}.tabs b.on{background:#1d140e;color:#f4ead2;outline:2px solid #c23b2e}
+.tree{position:absolute;left:0;right:0;top:150px;bottom:74px}svg{position:absolute;inset:0;width:100%;height:100%}
+.row{position:absolute;left:10px;font:bold 11px Georgia;letter-spacing:2px;color:#f4ead2;background:#1d140ed0;padding:2px 7px;z-index:2}</style></head><body>
+<div class="top"><div class="lg">⛓</div><div><h1>UNLOCKS</h1><small>Night 4 closed · +$312 tonight</small></div></div>
+<div class="stats"><span>💵 $612</span><span class="e">⚡ 0/100</span><span>⭐ 18</span><span>🔥 6</span></div>
+<div class="tabs"><b class="on" style="--r:-2deg">Contraband</b><b style="--r:1deg">Streets</b><b style="--r:-1deg">Shop</b><b style="--r:2deg">Hustle</b></div>
+<div class="tree" id="t"></div><div class="bot" style="background:linear-gradient(transparent,#120d0a 45%)"><button class="g">📒 Ledger</button><button style="margin-left:auto">Next night →</button></div>
+<script src="_hyb_tree.js"></script><script>hybTree(document.getElementById('t'),[
+ ['PHARMA',[['💊','Pharma Line','own'],['📦','Bulk Bars','$420',1],[['',''],['','']]]],
+ ['HARDWARE',[['🔪','Hardware','$500'],['',''],[['',''],['','']]]],
+ ['PAPER',[['🪪','Paper Trail','$300'],['',''],[['','']]]],
+ ['CURIOS',[['🎭','Faceless Masks','own'],['🏺','Odd Relics','$260'],[['','']]]]],{curve:1,line:'#b3241b',hot:'#e04a3a',fix:'pin',tilt:1.5})</script></body></html>
