@@ -364,3 +364,8 @@ so the **last definition wins**. Search for the function name and check for late
 - Design (intentional, keep): deep hood with gold-embroidered rim, fur collar, open black overcoat with gold trim + burgundy lining, burgundy waistcoat with gold buttons + watch chain, gold tie, gold clasp chain, leather gloves + signet ring, gold-headed cane in his left hand (viewer's right), scar through his right eye, pointed goatee, gold tooth, cigar with drifting smoke, glowing amber eyes.
 - Animation: `a.talk` drops the jaw (teeth + gold tooth) and moves the cigar from his mouth to his gesturing hand; `a.mv` strides, swings the coat hem and plants the cane.
 - Palette lives in `VX` at the top of the block.
+
+## Neon signs v2 (lettered)
+- `oSign(text,rgb,vertical)` (just above `wallC`) pre-renders a neon sign canvas once (cached in `SIGNC`); `wallC` samples one 1-px column per screen column via `sg()`.
+- `ur` is the left-to-right position along the facade computed from the hit point and wall normal (`hx*ny-hy*nx`), so text is never mirrored whatever way `u` runs on that face.
+- Words live in `SIGNW`: our shop = "PIKE ST. GOODS" (address from the intro), spanning SX0+3..SX0+8 including the window/door tiles (drawn after `seeThrough`); other shops pick a seeded word; vertical blade signs stack letters. Replaces the old random on/off bars that read as flat pink rectangles.
