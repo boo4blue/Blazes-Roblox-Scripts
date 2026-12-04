@@ -64,6 +64,8 @@ export interface LimbControlDeps {
   /** Tap-to-act: skills the limb could fire at a tapped target from its tip, and firing one. */
   skillPlans(limb: Limb, target: TapTarget): TapPlan[];
   runSkill(id: string, target: TapTarget, origin: [number, number]): void;
+  /** Visual effect of a tip action that succeeded (world/fx/treeFx.ts), at the tip. */
+  actionFx?(id: LimbActionId, at: THREE.Vector3): void;
 }
 
 export interface GrowthSaveData {
@@ -370,10 +372,14 @@ export class LimbControl {
   private runAction(id: LimbActionId): void {
     const l = this.controlled;
     if (!l) return;
-    if (id === 'drip_essence' && this.pondDrip) this.result(this.pondDrip.run(l, id));
-    else if (FRUIT_ACTIONS.has(id) && this.fruit) this.result(this.fruit.runLimb(l, id));
-    else if (id === 'plant_seed') this.result(this.plantSeed(l));
-    else this.result(TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world));
+    const at = l.tip().clone(); // before the action (Break removes the rock, Grab may move things)
+    let r: { ok: boolean; message: string };
+    if (id === 'drip_essence' && this.pondDrip) r = this.pondDrip.run(l, id);
+    else if (FRUIT_ACTIONS.has(id) && this.fruit) r = this.fruit.runLimb(l, id);
+    else if (id === 'plant_seed') r = this.plantSeed(l);
+    else r = TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world);
+    this.result(r);
+    if (r.ok) this.d.actionFx?.(id, at);
   }
 
   private cardAction(id: string): void {

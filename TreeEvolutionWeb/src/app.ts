@@ -75,6 +75,7 @@ import { AbilityFx } from './world/abilityFx';
 import { FX } from './data/fxTypes';
 import { Particles } from './world/fx/particles';
 import { FxDirector } from './world/fx/fxDirector';
+import { TreeFx, type FxZone } from './world/fx/treeFx';
 import { FloatingNumbers } from './ui/floatingNumbers';
 import type { AbilityId } from './data/beastTypes';
 import { CommandController } from './game/commandController';
@@ -161,6 +162,7 @@ export class TreeGame {
   abilityFx!: AbilityFx;
   particles!: Particles;
   fx!: FxDirector;
+  treeFx!: TreeFx;
   private numbers!: FloatingNumbers;
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
@@ -419,6 +421,7 @@ export class TreeGame {
       save: () => this.saveNow(),
       skillPlans: (limb, target) => controlSkillPlans(this.rank, this.skills, this.treeContext(), limb, target),
       runSkill: (id, target, origin) => this.fireSkill(id as SkillId, target.kind === 'surface' ? target.it : null, origin),
+      actionFx: (id, at) => this.treeFx?.action(id, at),
     });
 
     const trunk = this.forest.sapling.trunk;
@@ -673,6 +676,25 @@ export class TreeGame {
     this.particles = new Particles(FX, this.settings.quality);
     this.scene.add(this.particles.group);
     this.numbers = new FloatingNumbers(this.hud.element, FX.Numbers);
+    const base = this.forest.sapling.trunk;
+    this.treeFx = new TreeFx(FX, {
+      emit: (r, x, y, z, o) => this.particles.emit(r, x, y, z, o),
+      zones: () => {
+        const out: FxZone[] = [];
+        if (this.skills.isActive('morning_mist')) out.push({ id: 'morning_mist', x: base[0], y: this.forest.ground(base[0], base[2]), z: base[2], radius: 0 });
+        if (this.skills.isActive('drowse_spores')) {
+          const [x, z] = this.skills.sporesCentre();
+          out.push({ id: 'drowse_spores', x, y: this.forest.ground(x, z), z, radius: this.skills.def('drowse_spores').Radius });
+        }
+        return out;
+      },
+      connected: () => this.limbs.network.limbs.filter((l) => l.connection !== null && !l.withered).map((l) => ({ key: l.id, points: l.points })),
+      wrapped: () =>
+        this.limbs.network.limbs.flatMap((l) => {
+          const c = l.wrapping !== null ? this.limbs.soil.byId(l.wrapping) : undefined;
+          return c ? [{ key: l.id, x: c.pos.x, y: c.pos.y, z: c.pos.z }] : [];
+        }),
+    });
     const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
     this.abilities = new CreatureAbilities(BEAST.Abilities, this.energy, {
       creatures: living,
@@ -1069,7 +1091,14 @@ export class TreeGame {
   private fireSkill(id: SkillId, target: Interactable | null, origin?: [number, number]): void {
     const r = this.skills.use(id, this.treeContext(), target, origin);
     this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
-    if (r.ok) questBus.emit({ type: 'skill' });
+    if (r.ok) {
+      questBus.emit({ type: 'skill' });
+      // Cast from the controlled tip, or from the crown.
+      const tip = origin ? this.limbs.controlled?.tip() : undefined;
+      const from = tip ?? this.forest.sapling.crownWorld();
+      const p = target?.focusPoint();
+      this.treeFx.skill(id, from, p ? { x: p[0], y: p[1], z: p[2] } : null);
+    }
     if (!r.ok || !target || origin) return;
     if (!target.isAvailable()) this.interaction.deselect();
     else this.refreshPanel();
@@ -1380,6 +1409,7 @@ export class TreeGame {
     const fxDt = c.realDt * this.fxTimeScale;
     this.abilityFx.update(fxDt);
     this.fx.update(fxDt);
+    this.treeFx.update(fxDt);
     this.particles.update(fxDt, this.camera, this.gfx.renderer);
     this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
     this.fruit.tick(c.worldDt);

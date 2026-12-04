@@ -4,7 +4,7 @@ import raw from './fxTuning.json';
 import type { QualityLevel } from '../config/webTuning';
 
 /** Cells of the generated sprite atlas (world/fx/fxSprites.ts). */
-export const SPRITES = ['soft', 'spark', 'leaf', 'ring', 'z', 'heart', 'dust', 'star'] as const;
+export const SPRITES = ['soft', 'spark', 'leaf', 'ring', 'z', 'heart', 'dust', 'star', 'thorn', 'shard', 'mist', 'spore'] as const;
 export type SpriteName = (typeof SPRITES)[number];
 
 /** Where particles start and which way they fly. */
@@ -30,6 +30,8 @@ export interface ParticleRecipe {
   Spin: number; // rad/s, random sign (leaves, stars)
   Orbit: number; // rad/s around the spawn point's vertical axis (stun stars)
   Up: number; // m/s added upward to every particle
+  Upright: boolean; // no random rotation: the sprite stands up (thorns)
+  Spread: number; // 'forward' only: sideways scatter of the direction (0 = a straight line)
 }
 
 export interface MotionDef {
@@ -56,6 +58,25 @@ export interface AbilityFxDef {
   TrailSeconds: number;
 }
 
+/** A tree skill (Razor Leaves, Morning Mist, Drowse Spores) when it is used. */
+export interface SkillFxDef {
+  /** Played where it is cast from (the canopy, or a controlled tip). */
+  Burst: string[];
+  /** Fly from the caster to the target (empty = none). */
+  Projectile: string[];
+  FlightSeconds: number;
+  /** Played at the target when the projectile arrives. */
+  Impact: string[];
+}
+
+/** A lasting area (Morning Mist around the trunk, the Drowse Spores cloud): Recipes every Seconds. */
+export interface ZoneFxDef {
+  Recipes: string[];
+  Seconds: number;
+  Radius: number; // m: used when the skill itself has no radius
+  Lift: number; // m above the ground
+}
+
 export interface FxTuning {
   Particles: {
     MaxParticles: Record<QualityLevel, number>; // per layer (glow / plain)
@@ -63,6 +84,7 @@ export interface FxTuning {
     FadeIn: number; // fraction of life
     FadeOutFrom: number; // fraction of life where fading out starts
     MaxSizePx: number; // point size cap
+    NearFade: [number, number]; // m from the camera: invisible closer than [0], full from [1]
   };
   Bloom: { Strength: number; Radius: number; Threshold: number };
   HitFlash: { Seconds: number; Strength: number; Damage: Rgb; Heal: Rgb };
@@ -84,6 +106,14 @@ export interface FxTuning {
   States: Record<'drowsy' | 'stunned' | 'asleep' | 'underground' | 'soaring', { Recipe: string; Seconds: number }>;
   /** One-off events. */
   Events: Record<'hit' | 'kill' | 'heal' | 'emerge', string[]>;
+  Skills: Record<string, SkillFxDef>;
+  Zones: Record<string, ZoneFxDef>;
+  /** Root / branch tip actions (impale, wrap, break…): recipes at the tip when it succeeds. */
+  Actions: Record<string, string[]>;
+  /** Glow travelling down a root connected to water / a crystal, tip to base. */
+  Pulse: { Recipe: string; Seconds: number; Speed: number };
+  /** Vines coiling around a creature a root has wrapped. */
+  Wrap: { Recipe: string; Seconds: number };
 }
 
 export function validateFxTuning(f: FxTuning): FxTuning {
@@ -116,6 +146,20 @@ export function validateFxTuning(f: FxTuning): FxTuning {
     if (!(s.Seconds > 0)) fail(`state ${id}: Seconds`);
   }
   for (const [id, list] of Object.entries(f.Events)) list.forEach((r) => recipe(r, `event ${id}`));
+  for (const [id, r] of Object.entries(f.Recipes)) if (!(r.Spread >= 0 && typeof r.Upright === 'boolean')) fail(`recipe ${id}: Spread / Upright`);
+  for (const [id, k] of Object.entries(f.Skills)) {
+    [...k.Burst, ...k.Impact, ...k.Projectile].forEach((r) => recipe(r, `skill ${id}`));
+    if (k.Projectile.length && !(k.FlightSeconds > 0)) fail(`skill ${id}: FlightSeconds`);
+  }
+  for (const [id, z] of Object.entries(f.Zones)) {
+    z.Recipes.forEach((r) => recipe(r, `zone ${id}`));
+    if (!z.Recipes.length || !(z.Seconds > 0 && z.Radius > 0)) fail(`zone ${id}: bad numbers`);
+  }
+  for (const [id, list] of Object.entries(f.Actions)) list.forEach((r) => recipe(r, `action ${id}`));
+  recipe(f.Pulse.Recipe, 'Pulse');
+  recipe(f.Wrap.Recipe, 'Wrap');
+  if (!(f.Pulse.Seconds > 0 && f.Pulse.Speed > 0 && f.Wrap.Seconds > 0)) fail('Pulse / Wrap: bad numbers');
+  if (!(f.Particles.NearFade[0] >= 0 && f.Particles.NearFade[1] > f.Particles.NearFade[0])) fail('Particles: NearFade');
   if (!(f.Particles.FadeIn >= 0 && f.Particles.FadeOutFrom > f.Particles.FadeIn && f.Particles.FadeOutFrom <= 1)) fail('Particles: fades');
   if (!(f.Numbers.Seconds > 0 && f.Numbers.MergeSeconds >= 0 && f.HitFlash.Seconds > 0)) fail('Numbers / HitFlash: bad numbers');
   return f;

@@ -56,6 +56,11 @@ export class ActiveSkills {
     return (this.endsAt.get(id) ?? -Infinity) > this.worldNow;
   }
 
+  /** Where the Drowse Spores cloud was cast (x, z); only meaningful while it is active. */
+  sporesCentre(): [number, number] {
+    return this.sporesAt;
+  }
+
   calm(): boolean {
     return this.isActive('morning_mist');
   }

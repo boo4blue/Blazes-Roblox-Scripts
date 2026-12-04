@@ -1,10 +1,11 @@
-// The particle sprite atlas, drawn once on a canvas at start-up (no image files): a 4 × 2 grid of
-// white shapes in SPRITES order (soft dot, spark, leaf, ring, z, heart, dust, star). Particles tint them.
+// The particle sprite atlas, drawn once on a canvas at start-up (no image files): a 4 × 3 grid of
+// white shapes in SPRITES order (soft dot, spark, leaf, ring, z, heart, dust, star, thorn, shard, mist,
+// spore). Particles tint them. Canvas top is the top of the sprite on screen.
 import * as THREE from 'three';
 import { SPRITES } from '../../data/fxTypes';
 
 export const ATLAS_COLS = 4;
-export const ATLAS_ROWS = 2;
+export const ATLAS_ROWS = 3;
 const CELL = 64; // px per cell
 
 type Draw = (g: CanvasRenderingContext2D, c: number) => void; // c = cell centre / half size
@@ -92,6 +93,59 @@ const DRAW: Record<(typeof SPRITES)[number], Draw> = {
     }
     g.closePath();
     g.fill();
+  },
+  thorn: (g, c) => {
+    // A curved spike, point at the top: lighter at the tip, darker at the base, with a dark edge.
+    const shade = g.createLinearGradient(0, 0, 0, c * 2);
+    shade.addColorStop(0, 'rgba(255,255,255,1)');
+    shade.addColorStop(1, 'rgba(150,150,150,1)');
+    g.fillStyle = shade;
+    g.strokeStyle = 'rgba(90,90,90,1)';
+    g.lineWidth = c * 0.06;
+    g.beginPath();
+    g.moveTo(c * 0.62, c * 1.95);
+    g.quadraticCurveTo(c * 0.8, c * 0.9, c * 1.12, c * 0.05);
+    g.quadraticCurveTo(c * 1.1, c * 1.0, c * 1.4, c * 1.95);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  },
+  shard: (g, c) => {
+    g.fillStyle = 'rgba(255,255,255,1)';
+    g.beginPath();
+    for (const [x, y] of [[0.35, 0.3], [1.2, 0.2], [1.75, 0.9], [1.35, 1.7], [0.5, 1.45], [0.25, 0.8]]) g.lineTo(c * x, c * y);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(190,190,190,1)'; // a shaded face
+    g.beginPath();
+    for (const [x, y] of [[1.2, 0.2], [1.75, 0.9], [1.35, 1.7], [1.0, 0.95]]) g.lineTo(c * x, c * y);
+    g.closePath();
+    g.fill();
+  },
+  mist: (g, c) => {
+    // A wide, faint cloud (low alpha so many can overlap without turning solid).
+    for (const [ox, oy, r] of [[0, 0.1, 0.9], [-0.4, 0, 0.6], [0.4, -0.05, 0.6], [0.05, -0.3, 0.55]]) {
+      const x = c + ox * c;
+      const y = c + oy * c;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r * c);
+      grad.addColorStop(0, 'rgba(255,255,255,0.3)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, c * 2, c * 2);
+    }
+  },
+  spore: (g, c) => {
+    const glow = g.createRadialGradient(c, c, 0, c, c, c);
+    glow.addColorStop(0, 'rgba(255,255,255,0.45)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, c * 2, c * 2);
+    g.fillStyle = 'rgba(255,255,255,1)';
+    for (const [x, y, r] of [[1, 1, 0.22], [0.62, 0.75, 0.12], [1.35, 0.8, 0.1], [0.8, 1.35, 0.1], [1.3, 1.3, 0.13]]) {
+      g.beginPath();
+      g.arc(c * x, c * y, c * r, 0, Math.PI * 2);
+      g.fill();
+    }
   },
 };
 

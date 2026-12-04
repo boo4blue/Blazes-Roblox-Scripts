@@ -12,7 +12,11 @@
 		},
 		"FadeIn": 0.1,
 		"FadeOutFrom": 0.55,
-		"MaxSizePx": 256
+		"MaxSizePx": 512,
+		"NearFade": [
+			0.35,
+			1.0
+		]
 	},
 	"Bloom": {
 		"Strength": 0.6,
@@ -78,7 +82,9 @@
 			"Drag": 3,
 			"Spin": 6,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"kick_ring": {
 			"Sprite": "ring",
@@ -113,7 +119,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"feet_dust": {
 			"Sprite": "dust",
@@ -148,7 +156,9 @@
 			"Drag": 2,
 			"Spin": 1,
 			"Orbit": 0,
-			"Up": 0.3
+			"Up": 0.3,
+			"Upright": false,
+			"Spread": 0
 		},
 		"dash_burst": {
 			"Sprite": "dust",
@@ -183,7 +193,9 @@
 			"Drag": 3,
 			"Spin": 1,
 			"Orbit": 0,
-			"Up": 0.2
+			"Up": 0.2,
+			"Upright": false,
+			"Spread": 0
 		},
 		"dash_wind": {
 			"Sprite": "soft",
@@ -218,7 +230,9 @@
 			"Drag": 3,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"dash_trail": {
 			"Sprite": "dust",
@@ -253,7 +267,9 @@
 			"Drag": 2,
 			"Spin": 1,
 			"Orbit": 0,
-			"Up": 0.2
+			"Up": 0.2,
+			"Upright": false,
+			"Spread": 0
 		},
 		"dirt_spray": {
 			"Sprite": "dust",
@@ -288,7 +304,9 @@
 			"Drag": 0.5,
 			"Spin": 4,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"dirt_ring": {
 			"Sprite": "dust",
@@ -323,7 +341,9 @@
 			"Drag": 2,
 			"Spin": 1,
 			"Orbit": 0,
-			"Up": 0.15
+			"Up": 0.15,
+			"Upright": false,
+			"Spread": 0
 		},
 		"underground_puff": {
 			"Sprite": "dust",
@@ -358,7 +378,9 @@
 			"Drag": 1,
 			"Spin": 1,
 			"Orbit": 0,
-			"Up": 0.4
+			"Up": 0.4,
+			"Upright": false,
+			"Spread": 0
 		},
 		"glow_dust_cloud": {
 			"Sprite": "soft",
@@ -393,7 +415,9 @@
 			"Drag": 1.5,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"glow_dust_sparkles": {
 			"Sprite": "star",
@@ -428,7 +452,9 @@
 			"Drag": 1,
 			"Spin": 3,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"moth_flutter": {
 			"Sprite": "soft",
@@ -463,7 +489,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"drowsy_motes": {
 			"Sprite": "soft",
@@ -498,7 +526,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.25
+			"Up": 0.25,
+			"Upright": false,
+			"Spread": 0
 		},
 		"soar_gust": {
 			"Sprite": "soft",
@@ -533,7 +563,9 @@
 			"Drag": 2,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 1.5
+			"Up": 1.5,
+			"Upright": false,
+			"Spread": 0
 		},
 		"soar_trail": {
 			"Sprite": "soft",
@@ -568,7 +600,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"lure_burst": {
 			"Sprite": "soft",
@@ -603,7 +637,9 @@
 			"Drag": 1,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.6
+			"Up": 0.6,
+			"Upright": false,
+			"Spread": 0
 		},
 		"lure_halo": {
 			"Sprite": "soft",
@@ -638,7 +674,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"lure_motes": {
 			"Sprite": "soft",
@@ -673,7 +711,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.8
+			"Up": 0.8,
+			"Upright": false,
+			"Spread": 0
 		},
 		"stun_stars": {
 			"Sprite": "star",
@@ -708,7 +748,9 @@
 			"Drag": 0,
 			"Spin": 4,
 			"Orbit": 6,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"sleep_z": {
 			"Sprite": "z",
@@ -743,7 +785,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.35
+			"Up": 0.35,
+			"Upright": false,
+			"Spread": 0
 		},
 		"hit_sparks": {
 			"Sprite": "spark",
@@ -778,7 +822,9 @@
 			"Drag": 4,
 			"Spin": 5,
 			"Orbit": 0,
-			"Up": 0
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
 		},
 		"kill_burst": {
 			"Sprite": "soft",
@@ -813,7 +859,9 @@
 			"Drag": 2,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.8
+			"Up": 0.8,
+			"Upright": false,
+			"Spread": 0
 		},
 		"heal_motes": {
 			"Sprite": "soft",
@@ -848,7 +896,9 @@
 			"Drag": 0,
 			"Spin": 0,
 			"Orbit": 0,
-			"Up": 0.7
+			"Up": 0.7,
+			"Upright": false,
+			"Spread": 0
 		},
 		"heal_leaf": {
 			"Sprite": "leaf",
@@ -883,7 +933,934 @@
 			"Drag": 1,
 			"Spin": 3,
 			"Orbit": 0,
-			"Up": 0.5
+			"Up": 0.5,
+			"Upright": false,
+			"Spread": 0
+		},
+		"razor_cast": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 10,
+			"Shape": "sphere",
+			"Radius": 0.6,
+			"Speed": [
+				1,
+				2
+			],
+			"Life": [
+				0.5,
+				0.8
+			],
+			"Size": [
+				0.16,
+				0.08
+			],
+			"ColorStart": [
+				0.45,
+				0.85,
+				0.3
+			],
+			"ColorEnd": [
+				0.35,
+				0.7,
+				0.25
+			],
+			"Intensity": 1,
+			"Gravity": -1,
+			"Drag": 2,
+			"Spin": 8,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"razor_leaf": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 9,
+			"Shape": "forward",
+			"Radius": 0.35,
+			"Speed": [
+				0.95,
+				1.05
+			],
+			"Life": [
+				0.42,
+				0.48
+			],
+			"Size": [
+				0.2,
+				0.16
+			],
+			"ColorStart": [
+				0.55,
+				0.95,
+				0.35
+			],
+			"ColorEnd": [
+				0.45,
+				0.85,
+				0.3
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 14,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0.03
+		},
+		"razor_glint": {
+			"Sprite": "spark",
+			"Additive": true,
+			"Count": 6,
+			"Shape": "forward",
+			"Radius": 0.3,
+			"Speed": [
+				0.95,
+				1.05
+			],
+			"Life": [
+				0.4,
+				0.46
+			],
+			"Size": [
+				0.14,
+				0.08
+			],
+			"ColorStart": [
+				0.85,
+				1,
+				0.5
+			],
+			"ColorEnd": [
+				0.55,
+				1,
+				0.45
+			],
+			"Intensity": 1.2,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0.03
+		},
+		"leaf_hit": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 10,
+			"Shape": "sphere",
+			"Radius": 0.1,
+			"Speed": [
+				1.5,
+				3
+			],
+			"Life": [
+				0.4,
+				0.7
+			],
+			"Size": [
+				0.13,
+				0.05
+			],
+			"ColorStart": [
+				0.55,
+				0.95,
+				0.35
+			],
+			"ColorEnd": [
+				0.4,
+				0.75,
+				0.25
+			],
+			"Intensity": 1,
+			"Gravity": -5,
+			"Drag": 2,
+			"Spin": 10,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"mist_cast": {
+			"Sprite": "mist",
+			"Additive": false,
+			"Count": 10,
+			"Shape": "ring",
+			"Radius": 0.5,
+			"Speed": [
+				1.5,
+				2.5
+			],
+			"Life": [
+				1.5,
+				2.5
+			],
+			"Size": [
+				1,
+				3
+			],
+			"ColorStart": [
+				0.88,
+				0.92,
+				0.96
+			],
+			"ColorEnd": [
+				0.88,
+				0.92,
+				0.96
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 1,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"mist_puff": {
+			"Sprite": "mist",
+			"Additive": false,
+			"Count": 5,
+			"Shape": "disc",
+			"Radius": 1,
+			"Speed": [
+				0.1,
+				0.3
+			],
+			"Life": [
+				3,
+				5
+			],
+			"Size": [
+				2.5,
+				4.5
+			],
+			"ColorStart": [
+				0.88,
+				0.92,
+				0.96
+			],
+			"ColorEnd": [
+				0.85,
+				0.9,
+				0.95
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0.5,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0.05,
+			"Upright": false,
+			"Spread": 0
+		},
+		"spore_cast": {
+			"Sprite": "spore",
+			"Additive": true,
+			"Count": 30,
+			"Shape": "up",
+			"Radius": 0.3,
+			"Speed": [
+				1.5,
+				3
+			],
+			"Life": [
+				1,
+				1.6
+			],
+			"Size": [
+				0.1,
+				0.06
+			],
+			"ColorStart": [
+				0.7,
+				0.45,
+				1
+			],
+			"ColorEnd": [
+				1,
+				0.75,
+				0.35
+			],
+			"Intensity": 0.9,
+			"Gravity": -1,
+			"Drag": 1.5,
+			"Spin": 2,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"spore_drift": {
+			"Sprite": "spore",
+			"Additive": true,
+			"Count": 6,
+			"Shape": "disc",
+			"Radius": 1,
+			"Speed": [
+				0.05,
+				0.2
+			],
+			"Life": [
+				2,
+				3.5
+			],
+			"Size": [
+				0.18,
+				0.28
+			],
+			"ColorStart": [
+				0.65,
+				0.45,
+				1
+			],
+			"ColorEnd": [
+				0.95,
+				0.72,
+				0.4
+			],
+			"Intensity": 0.9,
+			"Gravity": 0,
+			"Drag": 0.5,
+			"Spin": 1,
+			"Orbit": 0,
+			"Up": 0.15,
+			"Upright": false,
+			"Spread": 0
+		},
+		"thorn_spike": {
+			"Sprite": "thorn",
+			"Additive": false,
+			"Count": 6,
+			"Shape": "sphere",
+			"Radius": 0.1,
+			"Speed": [
+				1.0,
+				1.6
+			],
+			"Life": [
+				0.7,
+				0.8
+			],
+			"Size": [
+				0.15,
+				0.6
+			],
+			"ColorStart": [
+				0.82,
+				0.88,
+				0.55
+			],
+			"ColorEnd": [
+				0.7,
+				0.78,
+				0.45
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 7,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": true,
+			"Spread": 0
+		},
+		"impale_sparks": {
+			"Sprite": "spark",
+			"Additive": true,
+			"Count": 10,
+			"Shape": "sphere",
+			"Radius": 0.05,
+			"Speed": [
+				1.5,
+				3
+			],
+			"Life": [
+				0.3,
+				0.5
+			],
+			"Size": [
+				0.14,
+				0.02
+			],
+			"ColorStart": [
+				1,
+				0.7,
+				0.4
+			],
+			"ColorEnd": [
+				1,
+				0.25,
+				0.1
+			],
+			"Intensity": 1.3,
+			"Gravity": -4,
+			"Drag": 3,
+			"Spin": 6,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"vine_burst": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 10,
+			"Shape": "orbit",
+			"Radius": 0.25,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.5,
+				0.8
+			],
+			"Size": [
+				0.13,
+				0.07
+			],
+			"ColorStart": [
+				0.35,
+				0.7,
+				0.25
+			],
+			"ColorEnd": [
+				0.3,
+				0.55,
+				0.2
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 6,
+			"Orbit": 6,
+			"Up": 0.3,
+			"Upright": false,
+			"Spread": 0
+		},
+		"vine_coil": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 3,
+			"Shape": "orbit",
+			"Radius": 0.3,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.6,
+				0.9
+			],
+			"Size": [
+				0.11,
+				0.06
+			],
+			"ColorStart": [
+				0.3,
+				0.62,
+				0.22
+			],
+			"ColorEnd": [
+				0.25,
+				0.5,
+				0.18
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 4,
+			"Orbit": 5,
+			"Up": 0.4,
+			"Upright": false,
+			"Spread": 0
+		},
+		"rock_shards": {
+			"Sprite": "shard",
+			"Additive": false,
+			"Count": 14,
+			"Shape": "sphere",
+			"Radius": 0.15,
+			"Speed": [
+				2,
+				4
+			],
+			"Life": [
+				0.5,
+				0.9
+			],
+			"Size": [
+				0.12,
+				0.06
+			],
+			"ColorStart": [
+				0.62,
+				0.6,
+				0.56
+			],
+			"ColorEnd": [
+				0.5,
+				0.48,
+				0.45
+			],
+			"Intensity": 1,
+			"Gravity": -9,
+			"Drag": 1,
+			"Spin": 8,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"rock_dust": {
+			"Sprite": "dust",
+			"Additive": false,
+			"Count": 8,
+			"Shape": "sphere",
+			"Radius": 0.2,
+			"Speed": [
+				0.5,
+				1.2
+			],
+			"Life": [
+				0.6,
+				1.1
+			],
+			"Size": [
+				0.2,
+				0.6
+			],
+			"ColorStart": [
+				0.55,
+				0.52,
+				0.48
+			],
+			"ColorEnd": [
+				0.5,
+				0.48,
+				0.45
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 2,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"connect_ring": {
+			"Sprite": "ring",
+			"Additive": true,
+			"Count": 1,
+			"Shape": "sphere",
+			"Radius": 0,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.5,
+				0.5
+			],
+			"Size": [
+				0.1,
+				0.8
+			],
+			"ColorStart": [
+				0.2,
+				0.8,
+				1
+			],
+			"ColorEnd": [
+				0.15,
+				0.6,
+				1
+			],
+			"Intensity": 1.0,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"connect_motes": {
+			"Sprite": "soft",
+			"Additive": true,
+			"Count": 10,
+			"Shape": "sphere",
+			"Radius": 0.1,
+			"Speed": [
+				0.5,
+				1
+			],
+			"Life": [
+				0.5,
+				0.9
+			],
+			"Size": [
+				0.07,
+				0.02
+			],
+			"ColorStart": [
+				0.25,
+				0.85,
+				1
+			],
+			"ColorEnd": [
+				0.15,
+				0.6,
+				1
+			],
+			"Intensity": 1.0,
+			"Gravity": 0,
+			"Drag": 1.5,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"root_pulse": {
+			"Sprite": "soft",
+			"Additive": true,
+			"Count": 1,
+			"Shape": "sphere",
+			"Radius": 0,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.3,
+				0.3
+			],
+			"Size": [
+				0.65,
+				0.45
+			],
+			"ColorStart": [
+				0.2,
+				0.8,
+				1
+			],
+			"ColorEnd": [
+				0.15,
+				0.6,
+				1
+			],
+			"Intensity": 1.0,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"grab_sparkle": {
+			"Sprite": "star",
+			"Additive": true,
+			"Count": 6,
+			"Shape": "sphere",
+			"Radius": 0.1,
+			"Speed": [
+				0.5,
+				1.2
+			],
+			"Life": [
+				0.4,
+				0.7
+			],
+			"Size": [
+				0.1,
+				0
+			],
+			"ColorStart": [
+				1,
+				0.85,
+				0.4
+			],
+			"ColorEnd": [
+				1,
+				0.7,
+				0.3
+			],
+			"Intensity": 1.1,
+			"Gravity": 0,
+			"Drag": 2,
+			"Spin": 4,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"sense_ring": {
+			"Sprite": "ring",
+			"Additive": true,
+			"Count": 1,
+			"Shape": "sphere",
+			"Radius": 0,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.8,
+				0.8
+			],
+			"Size": [
+				0.3,
+				4
+			],
+			"ColorStart": [
+				0.6,
+				0.35,
+				1
+			],
+			"ColorEnd": [
+				0.45,
+				0.3,
+				1
+			],
+			"Intensity": 0.9,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"sense_motes": {
+			"Sprite": "soft",
+			"Additive": true,
+			"Count": 16,
+			"Shape": "ring",
+			"Radius": 0.3,
+			"Speed": [
+				1.5,
+				3
+			],
+			"Life": [
+				0.6,
+				1
+			],
+			"Size": [
+				0.08,
+				0.02
+			],
+			"ColorStart": [
+				0.65,
+				0.4,
+				1
+			],
+			"ColorEnd": [
+				0.45,
+				0.3,
+				1
+			],
+			"Intensity": 0.9,
+			"Gravity": 0,
+			"Drag": 1.5,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"thorn_burst": {
+			"Sprite": "thorn",
+			"Additive": false,
+			"Count": 6,
+			"Shape": "sphere",
+			"Radius": 0.1,
+			"Speed": [
+				1.5,
+				2.5
+			],
+			"Life": [
+				0.3,
+				0.5
+			],
+			"Size": [
+				0.15,
+				0.05
+			],
+			"ColorStart": [
+				0.72,
+				0.8,
+				0.45
+			],
+			"ColorEnd": [
+				0.6,
+				0.68,
+				0.38
+			],
+			"Intensity": 1,
+			"Gravity": -3,
+			"Drag": 2,
+			"Spin": 6,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"barrier_thorns": {
+			"Sprite": "thorn",
+			"Additive": false,
+			"Count": 10,
+			"Shape": "disc",
+			"Radius": 0.6,
+			"Speed": [
+				0,
+				0
+			],
+			"Life": [
+				0.8,
+				0.8
+			],
+			"Size": [
+				0.1,
+				0.8
+			],
+			"ColorStart": [
+				0.5,
+				0.62,
+				0.28
+			],
+			"ColorEnd": [
+				0.42,
+				0.52,
+				0.24
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": true,
+			"Spread": 0
+		},
+		"barrier_leaves": {
+			"Sprite": "leaf",
+			"Additive": false,
+			"Count": 8,
+			"Shape": "up",
+			"Radius": 0.6,
+			"Speed": [
+				1,
+				2
+			],
+			"Life": [
+				0.6,
+				1
+			],
+			"Size": [
+				0.12,
+				0.06
+			],
+			"ColorStart": [
+				0.4,
+				0.75,
+				0.3
+			],
+			"ColorEnd": [
+				0.35,
+				0.6,
+				0.25
+			],
+			"Intensity": 1,
+			"Gravity": -3,
+			"Drag": 1,
+			"Spin": 6,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"absorb_motes": {
+			"Sprite": "soft",
+			"Additive": true,
+			"Count": 6,
+			"Shape": "up",
+			"Radius": 0.15,
+			"Speed": [
+				0.3,
+				0.7
+			],
+			"Life": [
+				0.6,
+				0.9
+			],
+			"Size": [
+				0.09,
+				0.02
+			],
+			"ColorStart": [
+				0.6,
+				1,
+				0.6
+			],
+			"ColorEnd": [
+				0.5,
+				0.9,
+				0.7
+			],
+			"Intensity": 1.1,
+			"Gravity": 0,
+			"Drag": 0,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0,
+			"Upright": false,
+			"Spread": 0
+		},
+		"spore_haze": {
+			"Sprite": "mist",
+			"Additive": false,
+			"Count": 1,
+			"Shape": "disc",
+			"Radius": 1,
+			"Speed": [
+				0.1,
+				0.3
+			],
+			"Life": [
+				3,
+				4
+			],
+			"Size": [
+				3,
+				5
+			],
+			"ColorStart": [
+				0.75,
+				0.65,
+				0.95
+			],
+			"ColorEnd": [
+				0.8,
+				0.72,
+				0.95
+			],
+			"Intensity": 1,
+			"Gravity": 0,
+			"Drag": 0.5,
+			"Spin": 0,
+			"Orbit": 0,
+			"Up": 0.05,
+			"Upright": false,
+			"Spread": 0
 		}
 	},
 	"Motions": {
@@ -1071,5 +2048,105 @@
 			"dirt_spray",
 			"dirt_ring"
 		]
+	},
+	"Skills": {
+		"razor_leaves": {
+			"Burst": [
+				"razor_cast"
+			],
+			"Projectile": [
+				"razor_leaf",
+				"razor_glint"
+			],
+			"FlightSeconds": 0.4,
+			"Impact": [
+				"leaf_hit"
+			]
+		},
+		"morning_mist": {
+			"Burst": [
+				"mist_cast"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
+		},
+		"drowse_spores": {
+			"Burst": [
+				"spore_cast"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
+		}
+	},
+	"Zones": {
+		"morning_mist": {
+			"Recipes": [
+				"mist_puff"
+			],
+			"Seconds": 0.3,
+			"Radius": 8,
+			"Lift": 0.4
+		},
+		"drowse_spores": {
+			"Recipes": [
+				"spore_drift",
+				"spore_haze"
+			],
+			"Seconds": 0.12,
+			"Radius": 12,
+			"Lift": 0.6
+		}
+	},
+	"Actions": {
+		"impale": [
+			"thorn_spike",
+			"impale_sparks"
+		],
+		"wrap": [
+			"vine_burst"
+		],
+		"break": [
+			"rock_shards",
+			"rock_dust"
+		],
+		"connect": [
+			"connect_ring",
+			"connect_motes"
+		],
+		"connect_bloom": [
+			"connect_ring",
+			"connect_motes"
+		],
+		"grab": [
+			"grab_sparkle"
+		],
+		"sense": [
+			"sense_ring",
+			"sense_motes"
+		],
+		"strike": [
+			"thorn_burst"
+		],
+		"barrier": [
+			"barrier_thorns",
+			"barrier_leaves"
+		],
+		"absorb": [
+			"absorb_motes"
+		],
+		"absorb_bloom": [
+			"absorb_motes"
+		]
+	},
+	"Pulse": {
+		"Recipe": "root_pulse",
+		"Seconds": 0.05,
+		"Speed": 2.5
+	},
+	"Wrap": {
+		"Recipe": "vine_coil",
+		"Seconds": 0.12
 	}
 }

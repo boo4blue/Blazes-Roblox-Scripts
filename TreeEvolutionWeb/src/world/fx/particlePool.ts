@@ -4,9 +4,12 @@
 import { SPRITES, type ParticleRecipe } from '../../data/fxTypes';
 
 export interface EmitOptions {
-  /** Unit direction for 'forward' (x, z); defaults to +x. */
+  /** Direction for 'forward' (x, y, z); defaults to +x. A unit vector keeps Speed as m/s. */
   dirX?: number;
+  dirY?: number;
   dirZ?: number;
+  /** Multiplies Speed (a projectile timed to reach its target). */
+  speedScale?: number;
   /** Multiplies the recipe's Count (quality, size of the effect). */
   countScale?: number;
   /** Multiplies Radius (an effect sized to an ability's reach). */
@@ -83,7 +86,7 @@ export class ParticlePool {
       let px = 0;
       let py = 0;
       let pz = 0;
-      const speed = this.between(r.Speed);
+      const speed = this.between(r.Speed) * (o.speedScale ?? 1);
       switch (r.Shape) {
         case 'sphere':
           px = dx * radius * this.rand();
@@ -117,10 +120,11 @@ export class ParticlePool {
         case 'forward': // a cone along the direction
           {
             const fx = o.dirX ?? 1;
+            const fy = o.dirY ?? 0;
             const fz = o.dirZ ?? 0;
-            dx = fx + dx * 0.35;
-            dy = Math.abs(dy) * 0.35;
-            dz = fz + dz * 0.35;
+            dx = fx + dx * r.Spread;
+            dy = fy + Math.abs(dy) * r.Spread; // scatter only upward: nothing digs into the ground
+            dz = fz + dz * r.Spread;
           }
           break;
         case 'orbit': // on a circle, moved around it by Orbit
@@ -146,7 +150,7 @@ export class ParticlePool {
       }
       this.gravity[i] = r.Gravity;
       this.drag[i] = r.Drag;
-      this.rot[i] = this.rand() * Math.PI * 2;
+      this.rot[i] = r.Upright ? 0 : this.rand() * Math.PI * 2;
       this.spin[i] = r.Spin * (this.rand() < 0.5 ? -1 : 1);
       this.orbit[i] = r.Orbit;
       this.centre[i * 2] = x;

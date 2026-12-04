@@ -14,14 +14,17 @@ attribute float aRot;
 attribute float aCell;
 uniform float uScale;
 uniform float uMaxSize;
+uniform vec2 uNearFade;
 varying vec4 vColor;
 varying float vRot;
 varying float vCell;
 void main() {
-  vColor = aColor;
+  vec4 mvp = modelViewMatrix * vec4(position, 1.0);
+  // Fade out right in front of the camera, so a mote passing the lens is not a screen-sized blob.
+  vColor = vec4(aColor.rgb, aColor.a * smoothstep(uNearFade.x, uNearFade.y, -mvp.z));
   vRot = aRot;
   vCell = aCell;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = mvp;
   gl_PointSize = min(aSize * uScale / max(-mv.z, 0.05), uMaxSize);
   gl_Position = projectionMatrix * mv;
 }`;
@@ -80,11 +83,11 @@ export class Particles {
   readonly group = new THREE.Group();
   private glow: Layer;
   private plain: Layer;
-  private uniforms: { uAtlas: { value: THREE.Texture }; uScale: { value: number }; uMaxSize: { value: number } };
+  private uniforms: { uAtlas: { value: THREE.Texture }; uScale: { value: number }; uMaxSize: { value: number }; uNearFade: { value: THREE.Vector2 } };
   private countScale: number;
 
   constructor(private t: FxTuning, quality: QualityLevel) {
-    this.uniforms = { uAtlas: { value: createSpriteAtlas() }, uScale: { value: 1 }, uMaxSize: { value: t.Particles.MaxSizePx } };
+    this.uniforms = { uAtlas: { value: createSpriteAtlas() }, uScale: { value: 1 }, uMaxSize: { value: t.Particles.MaxSizePx }, uNearFade: { value: new THREE.Vector2(...t.Particles.NearFade) } };
     const material = (additive: boolean) =>
       new THREE.ShaderMaterial({
         uniforms: this.uniforms,

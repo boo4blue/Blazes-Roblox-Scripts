@@ -638,6 +638,21 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
   catch them), `debugStun(it, s)`; `debugAbilities()` lists `particles` and live `numbers`.
 - Tests: `tests/unit/fx.test.ts` (19); `tests/e2e/visuals.mjs` shots v0–v9b.
 
+### Visuals pass — batch 2 of 3 (tree skills + limb actions, web only)
+- **Tree effects** (`world/fx/treeFx.ts`, real time): skills (`fxTuning.json` `Skills`: a burst where the
+  skill is cast, from the crown or from the controlled tip if the skill comes from it; Razor Leaves also sends
+  leaves aimed at the target that land in `FlightSeconds`, then the impact), lasting areas (`Zones`: Morning
+  Mist fog rolling out around the trunk, Drowse Spores haze and motes at the cloud centre, every `Seconds`,
+  sized to the area radius), tip actions (`Actions`: impale thorns, wrap vines, break shards and dust,
+  connect / grab / sense / strike / barrier / absorb), a cyan glow running from tip to base along roots
+  connected to water / crystals (`Pulse`), and vines around wrapped creatures (`Wrap`).
+- `LimbControl` reports a successful action through `actionFx(id, at)`; `at` is the tip *before* the action
+  (Break / Sense / Grab play where the tip was). `app.fireSkill` calls `treeFx.skill` only when the skill fired.
+- Particle pool additions: `EmitOptions.dirY`, `speedScale`; recipe `Upright` (no random rotation, for
+  thorns) and `Spread` (forward scatter). Sprite atlas is now 4 × 3 (adds thorn, shard, mist, spore).
+- Particles fade out when closer than `Particles.NearFade` metres to the camera; `MaxSizePx` is 512 (mist).
+- Tests: `tests/unit/fx.test.ts` (29); `tests/e2e/treefx.mjs` shots t0–t7.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -650,7 +665,7 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. Visuals pass: batch 1 done; batch 2 (tree skills + limb actions) and
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. Visuals pass: batches 1 and 2 done;
    batch 3 (card actions + moments) next.
 
 ### Intentional quirks — do not "fix"
@@ -658,6 +673,9 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
   body motions run on world time. Particles past the pool size are dropped, never grown. Recipe colours are
   0..1 and brightness comes from `Intensity` (keep it ≤ ~1.4 or additive glow washes out to white).
 - Visuals: a creature's body pose (lunge, pop…) moves only its mesh, never its game position or hitbox.
+- Visuals: tree effects are cosmetic only — Razor Leaves damage still lands instantly; the leaves and impact
+  are timed to `FlightSeconds` after it. Morning Mist fog uses the zone's own radius from `fxTuning.json`
+  (`Zones.morning_mist.Radius`), not a game value. Particles near the camera fade out on purpose (`NearFade`).
 - Skill tree: an early-unlock spend stays spent after the creature reaches that level (it bought the ability
   sooner, not for free); ranks / nodes of an ability that a level loss locks again stay in the log until the
   LIFO refund reaches them (they do nothing while locked). Wild creatures never buy early unlocks.

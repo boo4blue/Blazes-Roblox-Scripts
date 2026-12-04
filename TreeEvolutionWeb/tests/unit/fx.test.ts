@@ -1,6 +1,7 @@
-// Visual effects without a browser: the tuning check, the particle pool (spawn, fades, death, capacity),
-// creature body motions, and the director (merged numbers, heals, kills, state words, coming out of the
-// ground, trails) against a recording host.
+// Visual effects without a browser: the tuning check, the particle pool (spawn, fades, death, capacity,
+// aim), creature body motions, the creature director (merged numbers, heals, kills, state words, coming
+// out of the ground, trails) and the tree's effects (skills, tip actions, areas, root pulses, wrap vines)
+// against recording hosts.
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../../src/data/tuning.json';
 import { DataStore } from '../../src/data/dataStore';
@@ -12,6 +13,7 @@ import { Interactable } from '../../src/game/interactable';
 import { ParticlePool } from '../../src/world/fx/particlePool';
 import { CreatureMotion } from '../../src/world/fx/creatureMotion';
 import { FxDirector, fmtAmount, type FxBody, type FxHost } from '../../src/world/fx/fxDirector';
+import { TreeFx, alongFromTip, type FxZone, type Point3 } from '../../src/world/fx/treeFx';
 
 const clone = (): FxTuning => JSON.parse(JSON.stringify(FX)) as FxTuning;
 const def = (id: AbilityId): AbilityDef => BEAST.Abilities.List.find((a) => a.Id === id)!;
@@ -33,6 +35,8 @@ const recipe = (o: Partial<ParticleRecipe> = {}): ParticleRecipe => ({
   Spin: 0,
   Orbit: 0,
   Up: 0,
+  Upright: false,
+  Spread: 0,
   ...o,
 });
 
@@ -293,5 +297,144 @@ describe('fx director', () => {
     c.healBy(0.3);
     d.update(t.Numbers.MergeSeconds + 0.01);
     expect(numbers.map((n) => n.kind)).toEqual(['damage', 'heal']);
+  });
+});
+
+describe('particle pool: aim, speed scale, upright', () => {
+  it('a forward recipe with no spread flies exactly along (dirX, dirY, dirZ) at Speed × speedScale', () => {
+    const p = new ParticlePool(2, 0, 0.5, () => 0.3);
+    p.emit(recipe({ Count: 1, Shape: 'forward', Speed: [1, 1], Spread: 0 }), 0, 0, 0, { dirX: 0.6, dirY: -0.8, dirZ: 0, speedScale: 5 });
+    expect([p.vel[0], p.vel[1], p.vel[2]].map((v) => +v.toFixed(6))).toEqual([3, -4, 0]);
+  });
+
+  it('upright particles start unrotated; others get a random angle', () => {
+    const p = new ParticlePool(4, 0, 0.5, () => 0.3);
+    p.emit(recipe({ Count: 1, Upright: true }), 0, 0, 0);
+    p.emit(recipe({ Count: 1 }), 0, 0, 0);
+    expect(p.rot[0]).toBe(0);
+    expect(p.rot[1]).toBeCloseTo(0.3 * Math.PI * 2, 6);
+  });
+});
+
+describe('fx tuning: tree sections', () => {
+  it('rejects a zone without recipes, an unknown action recipe and a bad NearFade', () => {
+    const a = clone();
+    a.Zones.morning_mist.Recipes = [];
+    expect(() => validateFxTuning(a)).toThrow(/zone morning_mist/);
+    const b = clone();
+    b.Actions.impale.push('nope');
+    expect(() => validateFxTuning(b)).toThrow(/action impale: unknown recipe nope/);
+    const c = clone();
+    c.Particles.NearFade = [1, 0.5];
+    expect(() => validateFxTuning(c)).toThrow(/NearFade/);
+  });
+
+  it('every tree skill and the main root actions have effects', () => {
+    for (const id of ['razor_leaves', 'morning_mist', 'drowse_spores']) expect(FX.Skills[id]).toBeDefined();
+    for (const id of ['impale', 'wrap', 'break', 'connect', 'grab', 'sense', 'strike', 'barrier']) expect(FX.Actions[id]?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('alongFromTip', () => {
+  const path: Point3[] = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: -2, z: 0 },
+    { x: 3, y: -2, z: 0 }, // tip
+  ];
+  it('walks from the tip toward the base and stops at the base', () => {
+    expect(alongFromTip(path, 0)).toEqual({ x: 3, y: -2, z: 0 });
+    expect(alongFromTip(path, 1)).toEqual({ x: 2, y: -2, z: 0 });
+    expect(alongFromTip(path, 4)).toEqual({ x: 0, y: -1, z: 0 });
+    expect(alongFromTip(path, 99)).toEqual({ x: 0, y: 0, z: 0 });
+  });
+});
+
+function makeTreeFx() {
+  const t = clone();
+  const emits: { r: string; x: number; y: number; z: number; o?: Record<string, number | undefined> }[] = [];
+  const world = { zones: [] as FxZone[], connected: [] as { key: number; points: Point3[] }[], wrapped: [] as (Point3 & { key: number })[] };
+  const fx = new TreeFx(t, {
+    emit: (r, x, y, z, o) => (emits.push({ r, x, y, z, o: o as Record<string, number | undefined> }), 1),
+    zones: () => world.zones,
+    connected: () => world.connected,
+    wrapped: () => world.wrapped,
+  });
+  return { t, fx, emits, world };
+}
+
+describe('tree fx', () => {
+  it('Razor Leaves: a burst at the crown, leaves aimed at the target timed to arrive in FlightSeconds, then the impact', () => {
+    const { t, fx, emits } = makeTreeFx();
+    const k = t.Skills.razor_leaves;
+    fx.skill('razor_leaves', { x: 0, y: 4, z: 0 }, { x: 6, y: 4, z: 8 });
+    expect(emits.map((e) => e.r)).toEqual([...k.Burst, ...k.Projectile]);
+    const shot = emits.find((e) => e.r === k.Projectile[0])!;
+    expect(shot.o?.dirX).toBeCloseTo(0.6, 6);
+    expect(shot.o?.dirZ).toBeCloseTo(0.8, 6);
+    expect(shot.o?.speedScale).toBeCloseTo(10 / k.FlightSeconds, 6);
+    expect(fx.flightCount).toBe(1);
+    fx.update(k.FlightSeconds * 0.9);
+    expect(emits.some((e) => k.Impact.includes(e.r))).toBe(false);
+    fx.update(k.FlightSeconds * 0.2);
+    const hit = emits.filter((e) => k.Impact.includes(e.r));
+    expect(hit.length).toBe(k.Impact.length);
+    expect([hit[0].x, hit[0].z]).toEqual([6, 8]);
+    expect(fx.flightCount).toBe(0);
+  });
+
+  it('a skill with no projectile plays only its burst; unknown skills and actions do nothing', () => {
+    const { t, fx, emits } = makeTreeFx();
+    fx.skill('morning_mist', { x: 1, y: 0, z: 1 }, null);
+    expect(emits.map((e) => e.r)).toEqual(t.Skills.morning_mist.Burst);
+    fx.skill('nope', { x: 0, y: 0, z: 0 }, null);
+    fx.action('nope', { x: 0, y: 0, z: 0 });
+    expect(emits.length).toBe(t.Skills.morning_mist.Burst.length);
+    fx.action('impale', { x: 2, y: -1, z: 3 });
+    expect(emits.slice(-t.Actions.impale.length).map((e) => [e.r, e.x, e.y, e.z])).toEqual(t.Actions.impale.map((r) => [r, 2, -1, 3]));
+  });
+
+  it('areas emit their recipes every Seconds, sized to the radius (or the zone default), lifted off the ground', () => {
+    const { t, fx, emits, world } = makeTreeFx();
+    const z = t.Zones.drowse_spores;
+    world.zones = [{ id: 'drowse_spores', x: 5, y: 1, z: 5, radius: 6 }];
+    fx.update(0.01);
+    fx.update(z.Seconds / 2);
+    expect(emits.length).toBe(z.Recipes.length);
+    const first = emits[0];
+    expect(first.y).toBeCloseTo(1 + z.Lift, 6);
+    expect(first.o?.radiusScale).toBeCloseTo(6 / t.Recipes[z.Recipes[0]].Radius, 6);
+    fx.update(z.Seconds);
+    expect(emits.length).toBe(2 * z.Recipes.length);
+    const m = t.Zones.morning_mist;
+    world.zones = [{ id: 'morning_mist', x: 0, y: 0, z: 0, radius: 0 }];
+    fx.update(0.01);
+    expect(emits.at(-1)!.o?.radiusScale).toBeCloseTo(m.Radius / t.Recipes[m.Recipes[0]].Radius, 6);
+  });
+
+  it('a connected root gets a glow that runs from the tip toward the base; it restarts after a disconnect', () => {
+    const { t, fx, emits, world } = makeTreeFx();
+    const p = t.Pulse;
+    world.connected = [{ key: 3, points: [{ x: 0, y: 0, z: 0 }, { x: 0, y: -10, z: 0 }] }];
+    fx.update(0.001);
+    const a = emits.at(-1)!;
+    expect(a.r).toBe(p.Recipe);
+    expect(a.y).toBeCloseTo(-10 + p.Speed * 0.001, 6);
+    fx.update(p.Seconds * 2);
+    const b = emits.at(-1)!;
+    expect(b.y).toBeGreaterThan(a.y); // moved up toward the base
+    world.connected = [];
+    fx.update(p.Seconds * 2);
+    const n = emits.length;
+    world.connected = [{ key: 3, points: [{ x: 0, y: 0, z: 0 }, { x: 0, y: -10, z: 0 }] }];
+    fx.update(0.001);
+    expect(emits.length).toBe(n + 1);
+    expect(emits.at(-1)!.y).toBeCloseTo(-10 + p.Speed * 0.001, 6); // from the tip again
+  });
+
+  it('wrapped creatures get vines every Wrap.Seconds', () => {
+    const { t, fx, emits, world } = makeTreeFx();
+    world.wrapped = [{ key: 1, x: 1, y: -1, z: 1 }];
+    for (let k = 0; k < 4; k++) fx.update(t.Wrap.Seconds / 2 + 1e-4);
+    expect(emits.filter((e) => e.r === t.Wrap.Recipe).length).toBe(2);
   });
 });
