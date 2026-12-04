@@ -4,7 +4,7 @@ import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef, UpgradeEffect } from '../data/types';
 import { rootReachM, type TreeContext } from '../game/actionEvaluator';
 import { GROWTH } from '../data/growthTypes';
-import { SPIRIT_FIELD as SF } from '../data/upgradeTypes';
+import { SEED_NURTURE as SN, SPIRIT_FIELD as SF } from '../data/upgradeTypes';
 import { upgradeEffects } from '../game/upgrades';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -68,6 +68,8 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
       show('Wild speed inside', slow(now), slow(next));
       return show('Mana / Energy regen', `+${pct(SF.RegenPerLevel * now)}`, `+${pct(SF.RegenPerLevel * next)}`);
     }
+    case 'SeedNurture':
+      return show('Regen per grown helper tree', `+${pct(SN.RegenPerTreePerLevel * now)}`, `+${pct(SN.RegenPerTreePerLevel * next)}`);
     default:
       return show(effect, `+${pct(now)}`, `+${pct(next)}`);
   }

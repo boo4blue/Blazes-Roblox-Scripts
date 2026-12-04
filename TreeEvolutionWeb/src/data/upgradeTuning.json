@@ -164,6 +164,20 @@
           "PerLevel": 1
         }
       ]
+    },
+    {
+      "Id": "seed_nurture",
+      "DisplayName": "Seed Nurture",
+      "Description": "Buried seeds your roots bring home are kept. Plant them from a branch tip: each grows into a helper tree that boosts your regen.",
+      "Icon": "Seed",
+      "BaseCost": 0.8,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "SeedNurture",
+          "PerLevel": 1
+        }
+      ]
     }
   ],
   "SpiritField": {
@@ -174,5 +188,13 @@
     "MinSpeedFactor": 0.3,
     "HealFractionPerSecond": 0.02,
     "RegenPerLevel": 0.1
+  },
+  "SeedNurture": {
+    "_comment": "Seed Nurture (effect SeedNurture = its level). From level 1 buried seeds delivered to the trunk go to the seed stock instead of giving Evolution. A planted seed falls from the branch tip and grows into a helper tree over GrowDays in-game days; each grown helper adds RegenPerTreePerLevel x level to Mana and Nature Energy regen. Helpers stay through rebirth.",
+    "GrowDays": 3,
+    "RegenPerTreePerLevel": 0.05,
+    "FallGravity": 9.8,
+    "MinSpacing": 1.2,
+    "MaxTrees": 12
   }
 }

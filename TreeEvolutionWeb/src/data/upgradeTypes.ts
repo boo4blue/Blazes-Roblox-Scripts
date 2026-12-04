@@ -53,3 +53,21 @@ export function validateSpiritField(t: SpiritFieldTuning): SpiritFieldTuning {
 }
 
 export const SPIRIT_FIELD: SpiritFieldTuning = validateSpiritField((raw as { SpiritField: SpiritFieldTuning }).SpiritField);
+
+/** Seed Nurture numbers (upgradeTuning.json SeedNurture). */
+export interface SeedNurtureTuning {
+  GrowDays: number;
+  RegenPerTreePerLevel: number;
+  FallGravity: number;
+  MinSpacing: number;
+  MaxTrees: number;
+}
+
+export function validateSeedNurture(t: SeedNurtureTuning): SeedNurtureTuning {
+  for (const k of ['GrowDays', 'RegenPerTreePerLevel', 'FallGravity', 'MinSpacing', 'MaxTrees'] as const) {
+    if (!(Number.isFinite(t?.[k]) && t[k] > 0)) throw new Error(`upgradeTuning.json: SeedNurture.${k} must be > 0`);
+  }
+  return t;
+}
+
+export const SEED_NURTURE: SeedNurtureTuning = validateSeedNurture((raw as { SeedNurture: SeedNurtureTuning }).SeedNurture);

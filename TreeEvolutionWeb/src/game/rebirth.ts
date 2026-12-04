@@ -94,6 +94,7 @@ export function rebornSave(t: RankTuning, s: GameSave, choice: RebirthChoice): G
     upgrades: {},
     growth: undefined,
     essence: undefined, // Life Essence, healed years and spirit fruit gifts belong to the old life
+    seeds: s.seeds ? { ...s.seeds, stock: 0 } : undefined, // helper trees stay in the world; the stock was the old tree's
     fruit: s.fruit ? { ...s.fruit, stock: { normal: 0, spirit: 0 } } : undefined, // the stock was the old tree's; fruit / blooms on the ground stay
     evolution: choice.kind === 'evolution' ? (s.evolution ?? 0) * t.Rebirth.KeepEvolutionFraction : 0,
     rank: { tier: 0, skills: choice.kind === 'skill' && known.includes(choice.skill) ? [choice.skill] : [], choosing: false },

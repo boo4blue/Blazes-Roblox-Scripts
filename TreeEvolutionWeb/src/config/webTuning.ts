@@ -123,6 +123,22 @@ export const GrowthLook = {
 
 /** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
 /** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
+/** Seed Nurture helper trees and falling seeds (world/helperTrees.ts). */
+export const HelperTreeLook = {
+  trunkHeight: 0.6, // m, grown (about the sapling's size)
+  trunkRadius: 0.04,
+  trunkColor: 0x6b4a2f,
+  crownColor: 0x4f9a3c,
+  grownCrownColor: 0x6cc24a, // brighter once it gives regen
+  crownRadius: 0.26,
+  crownHeight: 0.55,
+  sproutScale: 0.2, // size just after landing (grows to 1)
+  seedRadius: 0.06,
+  seedColor: 0x8a6a3a,
+  swayHz: 0.3,
+  swayDeg: 2,
+};
+
 /** Verdant Aura ring around the trunk (world/spiritFieldRing.ts). */
 export const SpiritFieldLook = {
   segments: 96,

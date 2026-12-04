@@ -28,7 +28,9 @@ branch tips, faster branches, thorn / Razor Leaves hits paralyse), Hungry Roots 
 Wrap / Impale that also give Mana), Taproot (tap **Make Taproot** on a root's card: tougher, absorbs more the
 deeper it goes), Regrowth (limbs heal faster; withered ones recover where they are), Ironbark (limbs take
 less damage) and Verdant Aura (a glowing ring around the trunk: wild creatures inside are slowed, friendly ones
-heal, Mana and Nature Energy regrow faster). **No upgrade has a level cap**: each level costs 1.6× the last and gives its full effect.
+heal, Mana and Nature Energy regrow faster). With **Seed Nurture**, buried seeds your roots bring home are kept;
+control a branch and tap **Plant Seed** to drop one: it grows into a helper tree over 3 days, and each grown
+helper raises Mana and Nature Energy regen. Helper trees survive rebirth. **No upgrade has a level cap**: each level costs 1.6× the last and gives its full effect.
 The list is in `src/data/upgradeTuning.json`. Quick check: `npm run build && node tests/e2e/upgrades.mjs`.
 
 ### Roots & branches (Step 2)

@@ -46,6 +46,8 @@ import { QuestLog } from './game/quests';
 import { questBus } from './game/questEvents';
 import { paralysis } from './game/paralysis';
 import { SpiritField } from './game/spiritField';
+import { SeedNurture } from './game/seedNurture';
+import { HelperTreesView } from './world/helperTrees';
 import { SpiritFieldRing } from './world/spiritFieldRing';
 import { controlSkillPlans, razorPlan, tipOrigin } from './game/controlSkills';
 import { Rebirths, rebornSave, type RebirthChoice } from './game/rebirth';
@@ -67,7 +69,7 @@ import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
-import { SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
+import { SEED_NURTURE, SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -122,6 +124,9 @@ export class TreeGame {
   /** Verdant Aura (upgrade): slows wild creatures, heals friends, +Mana / Energy regen. */
   private aura!: SpiritField;
   private auraRing!: SpiritFieldRing;
+  /** Seed Nurture (upgrade): seed stock, helper trees. */
+  private seeds!: SeedNurture;
+  private helperView!: HelperTreesView;
   /** Step 6: beast powers and orders for friendly creatures. */
   readonly beast = new BeastPowers(BEAST);
   orders!: MonsterOrders;
@@ -184,8 +189,8 @@ export class TreeGame {
     const tr = this.forest.sapling.trunk;
     this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it) });
     this.upgrades.onChange(() => {
-      const aura = this.aura.regenBonus();
-      this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + aura, 1 + aura);
+      const extra = this.aura.regenBonus() + (this.seeds?.regenBonus() ?? 0); // Verdant Aura + helper trees
+      this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, 1 + extra);
     });
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
     this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
@@ -486,6 +491,21 @@ export class TreeGame {
     });
     cw.food = this.fruit.feeding;
     this.limbs.attachFruit(this.fruit.actions);
+    // ---- Seed Nurture: kept buried seeds, Plant Seed from a branch, helper trees
+    this.seeds = new SeedNurture(SEED_NURTURE, {
+      level: () => this.upgrades.bonus('SeedNurture'),
+      ground: (x, z) => this.forest.ground(x, z),
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      daySeconds: () => t.DayNight.DaySeconds + t.DayNight.NightSeconds,
+      message: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      grown: () => {
+        this.upgrades.notifyChanged();
+        this.saveNow();
+      },
+    });
+    this.limbs.attachSeeds(this.seeds);
+    this.helperView = new HelperTreesView(this.seeds, (x, z) => this.forest.ground(x, z));
+    this.scene.add(this.helperView.group);
     this.panel.extras = {
       actions: (it) => {
         if (!this.bonds.feedable(it)) return [];
@@ -539,7 +559,7 @@ export class TreeGame {
     this.essencePanel = new EssencePanel(
       this.hud.element,
       data,
-      { essence: this.essence, brewBlock: () => this.essence.brewBlock(this.resources), healBlock: () => this.essence.healBlock(this.limbs.network.limbs), fruitStock: () => this.fruit.stockText() },
+      { essence: this.essence, brewBlock: () => this.essence.brewBlock(this.resources), healBlock: () => this.essence.healBlock(this.limbs.network.limbs), fruitStock: () => this.fruit.stockText(), seedStock: () => (this.seeds.level > 0 || this.seeds.trees.length ? this.seeds.stockText() : '') },
       {
         brew: () => {
           const r = this.essence.brew(this.resources);
@@ -909,6 +929,7 @@ export class TreeGame {
       reveal: this.reveal.toSave(),
       orders: this.orders.toSave(),
       fruit: this.fruit.toSave(),
+      seeds: this.seeds.toSave(),
     };
   }
 
@@ -952,6 +973,8 @@ export class TreeGame {
     this.limbs.restore(s.growth);
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
     this.fruit.restore(s.fruit);
+    this.seeds.restore(s.seeds);
+    this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
     if (s.rebirth?.pending) {
       // First load of a new life: announce it once and let the quests count it.
@@ -1008,8 +1031,10 @@ export class TreeGame {
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.drinking.tick();
     this.fruit.tick(c.worldDt);
+    this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
     this.fruit.update(c.realTime);
+    this.helperView.update(c.realTime);
     this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
     this.auraRing.update(this.aura.radius(), c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);

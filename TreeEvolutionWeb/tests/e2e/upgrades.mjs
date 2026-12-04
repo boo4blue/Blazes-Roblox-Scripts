@@ -130,6 +130,68 @@ try {
   await page.evaluate(() => window.__tree.rig.restore({ yaw: window.__tree.rig.state.yaw, pitch: -60, mode: 'canopy' }));
   await wait(1500);
   await shot('u6-aura-ring');
+
+  // Seed Nurture: buy it, keep two buried seeds, plant one from a branch tip, grow the helper tree.
+  await page.evaluate(() => window.__tree.rig.restore({ yaw: window.__tree.rig.state.yaw, pitch: 0, mode: 'eye' }));
+  await tapSel('#clock');
+  await wait(600);
+  await tapSel('#status [data-tab="upgrades"]');
+  await wait(400);
+  await page.locator('[data-upgrade="seed_nurture"]').scrollIntoViewIfNeeded();
+  await tapSel('[data-upgrade="seed_nurture"]');
+  await wait(300);
+  await shot('u7-seed-row');
+  await tapSel('button[aria-label="Close status"]');
+  await wait(500);
+  // Two buried seeds delivered (the delivery itself is covered by the main e2e), and a branch grown out past
+  // the trunk spacing so it can plant.
+  const prep = await page.evaluate(() => {
+    const t = window.__tree;
+    t.limbs.world.keepSeed();
+    t.limbs.world.keepSeed();
+    t.resources.add('NatureEnergy', 100);
+    const tr = t.forest.sapling.trunk;
+    const b = t.limbs.network.ofKind('branch')[0];
+    const flat = () => Math.hypot(b.tip().x - tr[0], b.tip().z - tr[2]);
+    for (let i = 0; i < 400 && flat() < 2; i++) t.limbs.network.step(b, { forward: 1, turn: 0, vertical: -0.3 }, 0.05, t.limbs.ctx);
+    return { id: b.id, dist: flat(), stock: t.seeds.stock };
+  });
+  console.log(`seed prep: ${JSON.stringify(prep)}`);
+  if (prep.stock !== 2) problems.push(`seeds not kept: ${prep.stock}`);
+  await tapSel('#net-open');
+  await wait(800);
+  await tapSel(`#network .net-row[data-limb="${prep.id}"]`);
+  await wait(900);
+  await tapSel('#limbcard [data-action="control"]');
+  await wait(1500);
+  if ((await page.locator('#control .ctl-action[data-action="plant_seed"]:visible').count()) === 0) problems.push('no Plant Seed in the branch control HUD');
+  await shot('u8-plant-seed-button');
+  await tapSel('#control .ctl-action[data-action="plant_seed"]');
+  await wait(2500);
+  const planted = await page.evaluate(() => ({ stock: window.__tree.seeds.stock, trees: window.__tree.seeds.trees.length, falling: window.__tree.seeds.falling.length }));
+  console.log(`planted: ${JSON.stringify(planted)}`);
+  if (planted.stock !== 1 || planted.trees + planted.falling !== 1) problems.push(`planting failed: ${JSON.stringify(planted)}`);
+  await tapSel('#ctl-exit').catch(() => {});
+  await wait(1500);
+  // Halfway, then grown (world time skipped through the system itself).
+  const regen0 = await page.evaluate(() => window.__tree.resources.regenPerSecond('Mana'));
+  await page.evaluate(() => window.__tree.seeds.tick(window.__tree.seeds.growSeconds() * 0.5));
+  await wait(500);
+  await page.evaluate(() => window.__tree.rig.restore({ yaw: window.__tree.rig.state.yaw, pitch: -60, mode: 'canopy' }));
+  await wait(1500);
+  await shot('u9-helper-growing');
+  await page.evaluate(() => window.__tree.seeds.tick(window.__tree.seeds.growSeconds()));
+  await wait(1200);
+  await shot('u10-helper-grown');
+  const regen1 = await page.evaluate(() => window.__tree.resources.regenPerSecond('Mana'));
+  console.log(`Mana regen ${regen0} -> ${regen1} with a grown helper`);
+  if (!(regen1 > regen0 + 1e-6)) problems.push(`grown helper did not add regen: ${regen0} -> ${regen1}`);
+  await tapSel('#essence-open');
+  await wait(800);
+  const seedRow = await page.locator('#seed-stock').innerText();
+  if (!/1 seed · 1 helper tree/.test(seedRow)) problems.push(`essence card seed row: ${seedRow}`);
+  await page.locator('#seed-stock').scrollIntoViewIfNeeded();
+  await shot('u11-essence-seeds');
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot('u-fail').catch(() => {});

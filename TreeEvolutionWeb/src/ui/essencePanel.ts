@@ -19,6 +19,8 @@ export interface EssenceState {
   healBlock(): string;
   /** Fruit stock line, e.g. "2 fruit · 1 spirit". */
   fruitStock(): string;
+  /** Seed Nurture line ('' = not bought, row hidden). */
+  seedStock(): string;
 }
 
 const ESSENCE_COLOR = '#ffd36b';
@@ -37,6 +39,8 @@ export class EssencePanel {
   private healBtn: HTMLButtonElement;
   private gifts: HTMLElement;
   private stock: HTMLElement;
+  private seedHead: HTMLElement;
+  private seedRow: HTMLElement;
   isOpen = false;
 
   constructor(parent: HTMLElement, data: DataStore, private s: EssenceState, private h: EssenceHandlers) {
@@ -106,6 +110,9 @@ export class EssencePanel {
     el('div', 'st-section', panel, 'Fruit stock');
     this.stock = el('div', 's-note', panel);
     this.stock.id = 'fruit-stock';
+    this.seedHead = el('div', 'st-section', panel, 'Seeds (Seed Nurture)');
+    this.seedRow = el('div', 's-note', panel);
+    this.seedRow.id = 'seed-stock';
     el('div', 'st-section', panel, 'Spirit fruit gifts this life');
     this.gifts = el('div', 's-note es-gifts', panel);
     el(
@@ -172,6 +179,9 @@ export class EssencePanel {
     const parts = SPIRIT_GIFTS.filter((g) => e.gifts[g] > 0).map((g) => giftText(g, e.gifts[g]));
     if (e.spiritYears > 0) parts.push(`life +${e.spiritYears} yr`);
     setText(this.stock, `${this.s.fruitStock()} - tap a ripe fruit to take it; drop it from a branch or give it from a creature's card`);
+    const seeds = this.s.seedStock();
+    this.seedHead.style.display = this.seedRow.style.display = seeds ? '' : 'none';
+    if (seeds) setText(this.seedRow, `${seeds} - plant a seed from a branch tip (control the branch)`);
     setText(this.gifts, parts.length ? parts.join(' · ') : 'None yet - eat a ripe spirit fruit');
   }
 }

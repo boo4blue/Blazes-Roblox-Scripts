@@ -42,7 +42,8 @@ export type LimbActionId =
   | 'drop_spirit'
   | 'absorb_bloom'
   | 'connect_bloom'
-  | 'disconnect_bloom';
+  | 'disconnect_bloom'
+  | 'plant_seed';
 
 export interface LimbActionView {
   id: LimbActionId;
@@ -71,6 +72,8 @@ export interface LimbWorld {
   message(text: string): void;
   /** Resource wisp flying from a point to the crown. */
   wisp(from: THREE.Vector3, gained: ResourceAmount): void;
+  /** Seed Nurture: true = a delivered buried seed was stored instead of giving Evolution. */
+  keepSeed?: () => boolean;
 }
 
 export interface LimbActionResult {
@@ -363,7 +366,9 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
           limb.held = null;
           world.field.remove(held);
           questBus.emit({ type: 'deliver' });
-          if (held.kind === 'seed') {
+          if (held.kind === 'seed' && world.keepSeed?.()) {
+            world.message('The buried seed is kept for planting (Seed Nurture)');
+          } else if (held.kind === 'seed') {
             world.tree().evolution.add(ug.SeedEvolution, 'absorb');
             world.message(`The buried seed joins your roots · Evolution +${formatPoints(ug.SeedEvolution)}`);
           } else if (held.resource) {

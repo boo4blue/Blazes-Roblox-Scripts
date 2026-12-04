@@ -480,11 +480,22 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
   (`TreeResources.applyBonuses` now takes a Mana regen scale). Logic: `game/spiritField.ts`; hooks
   `CreatureWorld.speedFactor(x, z, it)` (now gets the creature) and the new `CreatureWorld.aura`.
   Tests: `tests/unit/spiritField.test.ts` (5); `tests/e2e/upgrades.mjs` shots u5 / u6.
-- **Next**: phase 4 Seed Nurture (seed stock, Plant Seed, helper trees over 3 days, kept on rebirth).
+- **Phase 4 (done)**: **Seed Nurture** (0.8; effect `SeedNurture` = its level; numbers in `upgradeTuning.json`
+  `SeedNurture`). From Lv 1 a buried seed a root brings to the trunk goes into the **seed stock**
+  (`LimbWorld.keepSeed` hook in `limbActions.ts`) instead of giving Evolution. A controlled branch has **Plant Seed**
+  (`plant_seed`, routed in `LimbControl`): the seed falls from the tip (world time) and takes root where it lands;
+  it must be ≥ 1.2 m from the trunk and other helpers, at most 12 helpers. A helper grows over 3 in-game days;
+  each grown helper adds 5 % × level to Mana and Nature Energy regen (with Verdant Aura in the `applyBonuses`
+  call). Logic `game/seedNurture.ts`; visuals `world/helperTrees.ts` (sapling-sized trunk + two cones, sprout
+  → full size, brighter crown once grown; look `HelperTreeLook`). The Life Essence card shows "Seeds (Seed
+  Nurture)" (`#seed-stock`) once bought or once helpers exist. Save `GameSave.seeds = { stock, trees[] }` (a seed
+  still falling saves as a planted tree). Rebirth empties the stock and **keeps the helper trees** (their regen
+  needs Seed Nurture bought again). Tests: `tests/unit/seedNurture.test.ts` (5); `tests/e2e/upgrades.mjs` u7–u11.
+- The approved upgrade plan is complete.
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
-2. **Unlimited upgrades + new upgrades** — phases 1–3 done (section above); phase 4 to do (user, after tap-to-act; source = the novel *Evolution Begins
+2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
    With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
    Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
    - No level cap on any upgrade. Scaling chosen: **steep cost (×1.6 per level), full effect every level**.

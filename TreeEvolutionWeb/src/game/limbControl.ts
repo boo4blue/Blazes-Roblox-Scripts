@@ -35,7 +35,8 @@ import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, t
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
 import { createSurfaceSpace, NO_STEER, type GrowthSpace } from './growth/growthSteering';
 import type { Limb, LimbKind, LimbSave } from './growth/limb';
-import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type SurfaceItem } from './growth/limbActions';
+import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type LimbActionView, type SurfaceItem } from './growth/limbActions';
+import type { SeedNurture } from './seedNurture';
 import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
 import { limbMods } from './growth/limbUpgrades';
 import { LimbInput } from './limbInput';
@@ -371,6 +372,7 @@ export class LimbControl {
     if (!l) return;
     if (id === 'drip_essence' && this.pondDrip) this.result(this.pondDrip.run(l, id));
     else if (FRUIT_ACTIONS.has(id) && this.fruit) this.result(this.fruit.runLimb(l, id));
+    else if (id === 'plant_seed') this.result(this.plantSeed(l));
     else this.result(TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world));
   }
 
@@ -527,6 +529,7 @@ export class LimbControl {
     this.tapAct.refresh();
     const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
     if (this.fruit) views.push(...this.fruit.actions(l));
+    views.push(...this.seedActions(l));
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
     this.controlHud.setActions(list);
   }
@@ -721,6 +724,31 @@ export class LimbControl {
   fruit: FruitActions | null = null;
   attachFruit(f: FruitActions): void {
     this.fruit = f;
+  }
+
+  /** Seed Nurture: buried seeds are kept; branches plant them from the tip. */
+  seeds: SeedNurture | null = null;
+  attachSeeds(s: SeedNurture): void {
+    this.seeds = s;
+    this.world.keepSeed = () => s.keepSeed();
+  }
+
+  private seedActions(l: Limb): LimbActionView[] {
+    const s = this.seeds;
+    if (!s || l.kind !== 'branch' || l.sealed || s.level <= 0) return [];
+    const tip = l.tip();
+    const why = l.withered ? 'Withered - pull it back to heal' : s.plantBlock(tip.x, tip.z);
+    return [{ id: 'plant_seed', label: 'Plant Seed', detail: why || `${s.stock} in stock · a helper tree in ${s.t.GrowDays} days`, icon: 'Seed', enabled: !why }];
+  }
+
+  private plantSeed(l: Limb): { ok: boolean; message: string } {
+    const s = this.seeds;
+    if (!s) return { ok: false, message: '' };
+    const tip = l.tip();
+    const why = s.plantBlock(tip.x, tip.z);
+    if (why || !s.plant(tip.x, tip.y, tip.z)) return { ok: false, message: why };
+    this.d.save();
+    return { ok: true, message: `${l.name} lets a seed fall` };
   }
 
   /** Taproot (upgrade) bought: roots get a Make Taproot button. */
