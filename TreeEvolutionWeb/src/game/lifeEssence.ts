@@ -66,7 +66,7 @@ export class LifeEssence {
 
   /** Bonus for TreeUpgrades.addSource. */
   bonus(effect: UpgradeEffect): number {
-    return effect === 'RootReach' ? 0 : this.gifts[effect];
+    return (SPIRIT_GIFTS as string[]).includes(effect) ? this.gifts[effect as SpiritGift] : 0;
   }
 
   tick(worldDt: number, daySeconds: number): void {

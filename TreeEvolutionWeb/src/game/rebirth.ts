@@ -46,7 +46,7 @@ export class Rebirths {
         return r.LegacyAttackDamage * this.legacy;
       case 'Capacity':
         return r.LegacyCapacity * this.legacy;
-      case 'RootReach':
+      default:
         return 0;
     }
   }

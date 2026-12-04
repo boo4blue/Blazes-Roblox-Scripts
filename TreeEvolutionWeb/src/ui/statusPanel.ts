@@ -4,7 +4,7 @@
 // (main + daily quests — questsTab.ts).
 import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef } from '../data/types';
-import { rootReachM } from '../game/actionEvaluator';
+import { upgradeEffectText } from './upgradeText';
 import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
 import type { SkillId } from '../data/rankTypes';
@@ -102,7 +102,7 @@ export class StatusPanel {
     const line = el('div', 'st-line', info);
     el('div', 'st-key', line, 'Evolution');
     this.points = el('div', 'st-val', line);
-    for (const def of data.tuning.Upgrades ?? []) {
+    for (const def of src.tree().upgrades.defs) {
       const row = el('div', 'st-row', upBody);
       const icon = createIcon(def.Icon, 52);
       icon.style.color = 'var(--accent)';
@@ -116,34 +116,6 @@ export class StatusPanel {
       buy.dataset.upgrade = def.Id;
       onTap(buy, () => this.h.buy(def.Id));
       this.rows.push({ def, level, effect, buy });
-    }
-  }
-
-  /** "Root reach 16.0 m -> 18.4 m" etc. Uses the live tree so other bonuses are included. */
-  private effectText(def: UpgradeDef, maxed: boolean): string {
-    const tree = this.src.tree();
-    const up = tree.upgrades;
-    const fmt = (now: string, next: string) => (maxed ? now : `${now} → ${next}`);
-    switch (def.Effect) {
-      case 'RootReach': {
-        const base = this.data.tuning.Interaction.RootReach / 100;
-        const next = base * (1 + up.bonus('RootReach', def.Id));
-        return `Root reach ${fmt(`${rootReachM(this.data, tree).toFixed(1)} m`, `${next.toFixed(1)} m`)}`;
-      }
-      case 'AttackDamage': {
-        const base = this.data.findAction('attack')?.Damage ?? 0;
-        return `Attack damage ${fmt((base + up.bonus('AttackDamage')).toFixed(2), (base + up.bonus('AttackDamage', def.Id)).toFixed(2))}`;
-      }
-      case 'EnergyRegen': {
-        const base = this.data.resource('NatureEnergy').RegenPerSecond;
-        const now = base * (1 + up.bonus('EnergyRegen'));
-        const next = base * (1 + up.bonus('EnergyRegen', def.Id));
-        return `Nature Energy ${fmt(`+${now.toFixed(2)}/s`, `+${next.toFixed(2)}/s`)}`;
-      }
-      case 'Capacity': {
-        const base = this.data.resource('NatureEnergy').Capacity;
-        return `Storage ${fmt(String(Math.round(base + up.bonus('Capacity'))), String(Math.round(base + up.bonus('Capacity', def.Id))))} each`;
-      }
     }
   }
 
@@ -164,8 +136,9 @@ export class StatusPanel {
     for (const r of this.rows) {
       const lv = tree.upgrades.level(r.def.Id);
       const maxed = tree.upgrades.isMaxed(r.def.Id);
-      setText(r.level, `Lv ${lv}/${r.def.MaxLevel}`);
-      setText(r.effect, this.effectText(r.def, maxed));
+      const max = tree.upgrades.maxLevel(r.def.Id);
+      setText(r.level, Number.isFinite(max) ? `Lv ${lv}/${max}` : `Lv ${lv}`);
+      setText(r.effect, upgradeEffectText(this.data, tree, r.def, maxed));
       setText(r.buy, maxed ? 'Max' : `Upgrade ${formatPoints(tree.upgrades.nextCost(r.def.Id))}`);
       const can = tree.upgrades.canBuy(r.def.Id, tree.evolution);
       r.buy.classList.toggle('disabled', !can);

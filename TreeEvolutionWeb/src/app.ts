@@ -64,6 +64,7 @@ import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
+import { UPGRADES } from './data/upgradeTypes';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -172,7 +173,7 @@ export class TreeGame {
     this.scene.add(this.forest.root);
 
     this.resources.configure(t.Resources);
-    this.upgrades = new TreeUpgrades(t.Upgrades ?? []);
+    this.upgrades = new TreeUpgrades(UPGRADES);
     this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
     this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
@@ -276,7 +277,7 @@ export class TreeGame {
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
-        const def = (t.Upgrades ?? []).find((u) => u.Id === id);
+        const def = this.upgrades.defs.find((u) => u.Id === id);
         if (!def) return;
         const cost = this.upgrades.nextCost(id);
         if (this.upgrades.buy(id, this.evolution)) {

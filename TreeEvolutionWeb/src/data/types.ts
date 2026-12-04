@@ -58,10 +58,21 @@ export interface CreatureLevelDef {
   DefenseBase: number; DefensePerLevel: number; MaxDefense: number; SpeedBase: number; SpeedPerLevel: number;
   KillPointsPerLevel: number; RemainsPointsPerLevel: number;
 }
-export type UpgradeEffect = 'RootReach' | 'AttackDamage' | 'EnergyRegen' | 'Capacity';
+export type UpgradeEffect =
+  | 'RootReach' | 'AttackDamage' | 'EnergyRegen' | 'Capacity'
+  // Web-only effects (data/upgradeTuning.json); bonus() sums PerLevel x level for each.
+  | 'BranchTips' | 'BranchGrowSpeed' | 'ParalyseSeconds'
+  | 'RootTips' | 'DrainBonus' | 'DrainMana'
+  | 'TaprootDepth' | 'TaprootHealth'
+  | 'LimbRegen' | 'RecoverInPlace'
+  | 'Ironbark' | 'SpiritField' | 'SeedNurture';
+export interface UpgradeEffectValue { Effect: UpgradeEffect; PerLevel: number }
+/** Unreal's shape has one Effect + ValuePerLevel and a MaxLevel; the web list has Effects and no cap. */
 export interface UpgradeDef {
-  Id: string; DisplayName: string; Description: string; Icon: IconName; Effect: UpgradeEffect;
-  MaxLevel: number; BaseCost: number; CostGrowth: number; ValuePerLevel: number;
+  Id: string; DisplayName: string; Description: string; Icon: IconName;
+  Effect?: UpgradeEffect; ValuePerLevel?: number; Effects?: UpgradeEffectValue[];
+  /** Missing = no level cap. */
+  MaxLevel?: number; BaseCost: number; CostGrowth: number;
 }
 export interface ResourceDef { Resource: ResourceId; DisplayName: string; Description: string; Color: LinearColor; Capacity: number; Start: number; RegenPerSecond: number }
 export interface ResourceAmount { Resource: ResourceId; Amount: number }

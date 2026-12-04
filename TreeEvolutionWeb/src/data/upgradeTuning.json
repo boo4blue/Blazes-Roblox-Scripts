@@ -1,0 +1,61 @@
+{
+  "_comment": "Web-only upgrade list (the shared tuning.json keeps Unreal's list). No MaxLevel = no level cap; level n costs BaseCost * CostGrowth^(n-1). Each effect adds PerLevel per level.",
+  "Upgrades": [
+    {
+      "Id": "deep_roots",
+      "DisplayName": "Deep Roots",
+      "Description": "Your roots reach farther across the clearing.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "RootReach",
+          "PerLevel": 0.15
+        }
+      ]
+    },
+    {
+      "Id": "thorned_roots",
+      "DisplayName": "Thorned Roots",
+      "Description": "Root attacks hit harder.",
+      "Icon": "Attack",
+      "BaseCost": 0.4,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "AttackDamage",
+          "PerLevel": 0.25
+        }
+      ]
+    },
+    {
+      "Id": "broad_leaves",
+      "DisplayName": "Broad Leaves",
+      "Description": "Wider leaves catch more sunlight for Nature Energy.",
+      "Icon": "NatureEnergy",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "EnergyRegen",
+          "PerLevel": 0.25
+        }
+      ]
+    },
+    {
+      "Id": "heartwood",
+      "DisplayName": "Heartwood",
+      "Description": "A denser core stores more of every resource.",
+      "Icon": "Nutrients",
+      "BaseCost": 0.5,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "Capacity",
+          "PerLevel": 20
+        }
+      ]
+    }
+  ]
+}

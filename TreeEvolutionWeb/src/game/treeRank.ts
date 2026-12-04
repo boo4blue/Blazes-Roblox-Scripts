@@ -119,6 +119,8 @@ export class TreeRank {
         return d.CapacityBonus;
       case 'RootReach':
         return d.RootReachBonus;
+      default:
+        return 0;
     }
   }
 

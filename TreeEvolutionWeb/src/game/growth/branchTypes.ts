@@ -56,7 +56,7 @@ export function typeLockReason(type: BranchType, world: BranchWorld): string {
   if (type !== 'thorn') return '';
   const id = world.growth.BranchTypes.Thorn.UnlockUpgrade;
   if (world.tree().upgrades.level(id) >= 1) return '';
-  const def = world.data.tuning.Upgrades?.find((u) => u.Id === id);
+  const def = world.tree().upgrades.defs.find((u) => u.Id === id);
   return `Needs ${def?.DisplayName ?? id} Lv 1`;
 }
 

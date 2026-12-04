@@ -36,7 +36,7 @@ export class DataStore {
     dupes(this.tuning.Abilities.map((a) => a.Id), 'Abilities');
     dupes((this.tuning.Upgrades ?? []).map((u) => u.Id), 'Upgrades');
     for (const u of this.tuning.Upgrades ?? []) {
-      if (u.MaxLevel < 1 || u.BaseCost <= 0 || u.CostGrowth < 1) errors.push(`Upgrade ${u.Id}: needs MaxLevel >= 1, BaseCost > 0, CostGrowth >= 1`);
+      if ((u.MaxLevel ?? 1) < 1 || u.BaseCost <= 0 || u.CostGrowth < 1) errors.push(`Upgrade ${u.Id}: needs MaxLevel >= 1, BaseCost > 0, CostGrowth >= 1`);
     }
     for (const id of RESOURCE_IDS) if (!this.resources.has(id)) errors.push(`Resources: missing ${id}`);
     for (const a of this.tuning.Actions) {
