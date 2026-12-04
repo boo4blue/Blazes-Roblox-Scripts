@@ -16,6 +16,10 @@ export interface InteractableEvents {
   collected?: (amount: number) => void;
   /** A fallen friend brought back where it lies (fallenFriends.ts). */
   revived?: () => void;
+  /** Health lost to a hit (visual effects: numbers, flash). */
+  hurt?: (dealt: number, killed: boolean) => void;
+  /** Health gained (visual effects). */
+  healed?: (amount: number) => void;
 }
 
 /** What the save file stores per object. */
@@ -202,6 +206,7 @@ export class Interactable {
     // Float dust (e.g. 4 - 0.68 * 6) must not leave a creature alive on 1e-15 health.
     if (this.health < 1e-6) this.health = 0;
     this.events.damaged?.();
+    if (dealt > 0) this.events.hurt?.(dealt, this.health <= 0);
     if (this.health > 0) return { dealt, killed: false };
     this.dead = true;
     const remains = this.definition?.RemainsId;
@@ -217,12 +222,18 @@ export class Interactable {
 
   /** Back to full health (Life Essence). */
   heal(): void {
-    if (!this.dead && this.isCreatureForm()) this.health = this.maxHealth();
+    if (!this.dead && this.isCreatureForm()) this.gain(this.maxHealth() - this.health);
+  }
+
+  private gain(amount: number): void {
+    if (!(amount > 0)) return;
+    this.health += amount;
+    this.events.healed?.(amount);
   }
 
   /** Heals a living creature by `amount` health, up to full (essence pond). */
   healBy(amount: number): void {
-    if (!this.dead && this.isCreatureForm() && amount > 0) this.health = Math.min(this.maxHealth(), this.health + amount);
+    if (!this.dead && this.isCreatureForm() && amount > 0) this.gain(Math.min(this.maxHealth(), this.health + amount) - this.health);
   }
 
   /** Sets a living creature's level (essence evolution / eating a spirit fruit); health scales with it. */

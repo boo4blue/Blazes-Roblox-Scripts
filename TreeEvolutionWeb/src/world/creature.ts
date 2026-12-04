@@ -8,7 +8,13 @@ import { SLOT, UE_TO_M, type Placement, type PropMeshes } from '../wasm/coreBrid
 import { InteractableProp } from './interactableProp';
 import { SeededRandom } from './random';
 import type { Interactable } from '../game/interactable';
+import type { MotionDef } from '../data/fxTypes';
+import { CreatureMotion } from './fx/creatureMotion';
 
+const UP = new THREE.Vector3(0, 1, 0);
+const POSE_DIR = new THREE.Vector3();
+const POSE_SIDE = new THREE.Vector3();
+const POSE_Q = new THREE.Quaternion();
 const TREE_KEEP_OUT = 1.5; // m, never hop into the sapling
 const SHELTER_DISTANCE = 1.9; // m, protected hares rest this far from the trunk
 const POND_KEEP_OUT = 0.4;
@@ -130,6 +136,7 @@ export class Creature extends InteractableProp {
   private toTask = false; // the current hop heads for a task
   private driven = false; // Step 6b: moved by the player last update
   private hopPhase = 0; // possessed hare: 0..1 through the current hop
+  private motion = new CreatureMotion(); // ability / hit body motion (world/fx/creatureMotion.ts)
   /** Step 6b: hidden while the camera looks out of its eyes. */
   bodyHidden = false;
 
@@ -487,8 +494,45 @@ export class Creature extends InteractableProp {
     }
   }
 
+  /** Plays a body motion (ability, hit) toward world direction (dx, dz); (0, 0) = where it faces. */
+  playMotion(def: MotionDef, dx = 0, dz = 0): void {
+    if (Math.hypot(dx, dz) < 1e-6) {
+      dx = Math.cos(this.heading);
+      dz = Math.sin(this.heading);
+    }
+    this.motion.play(def, dx, dz);
+  }
+
   override update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     super.update(worldDt, worldTime, realDt, realTime);
+    this.advance(worldDt);
+    this.applyPose(worldDt);
+  }
+
+  /** The motion's pose on the body mesh (the root keeps the real position). */
+  private applyPose(worldDt: number): void {
+    // Only a living body moves (the prop stops resetting the scale once it is remains).
+    const pose = this.interactable?.isCreatureForm() && !this.interactable.isConsumed() ? this.motion.update(worldDt) : null;
+    const v = this.visual;
+    if (!pose) {
+      v.position.set(0, 0, 0);
+      v.quaternion.identity();
+      return;
+    }
+    // World direction into the root's frame (the root only turns around the vertical).
+    const local = POSE_DIR.set(pose.dirX, 0, pose.dirZ).applyAxisAngle(UP, -this.root.rotation.y);
+    v.position.set(local.x * pose.forward, pose.up, local.z * pose.forward);
+    POSE_SIDE.set(local.z, 0, -local.x); // up × dir: turning about it tips the nose down
+    v.quaternion.setFromAxisAngle(UP, pose.yaw);
+    v.quaternion.multiply(POSE_Q.setFromAxisAngle(POSE_SIDE, pose.pitch));
+    v.quaternion.multiply(POSE_Q.setFromAxisAngle(local, pose.roll));
+    v.scale.multiplyScalar(pose.scale);
+    v.scale.x *= pose.stretch;
+    v.scale.z *= pose.stretch;
+    v.scale.y /= pose.stretch;
+  }
+
+  private advance(worldDt: number): void {
     if (this.state === 'dead' || this.interactable?.isConsumed()) return;
     const it = this.interactable;
     // Away on an adventure (Step 6), seen through its eyes (6b), burrowed (6c).

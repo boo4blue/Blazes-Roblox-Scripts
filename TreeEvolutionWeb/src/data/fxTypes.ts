@@ -1,0 +1,124 @@
+// Visual effects tuning (web only): particle recipes, creature body motions, hit flashes, floating
+// numbers and bloom. Every number lives in fxTuning.json; code only reads it.
+import raw from './fxTuning.json';
+import type { QualityLevel } from '../config/webTuning';
+
+/** Cells of the generated sprite atlas (world/fx/fxSprites.ts). */
+export const SPRITES = ['soft', 'spark', 'leaf', 'ring', 'z', 'heart', 'dust', 'star'] as const;
+export type SpriteName = (typeof SPRITES)[number];
+
+/** Where particles start and which way they fly. */
+export const SHAPES = ['sphere', 'up', 'ring', 'disc', 'forward', 'orbit'] as const;
+export type ShapeName = (typeof SHAPES)[number];
+
+export type Rgb = [number, number, number];
+
+export interface ParticleRecipe {
+  Sprite: SpriteName;
+  Additive: boolean; // glow (adds light) or plain (dust, dirt)
+  Count: number; // per play, before the quality CountScale
+  Shape: ShapeName;
+  Radius: number; // m: spawn radius around the point
+  Speed: [number, number]; // m/s, random in range
+  Life: [number, number]; // s, random in range
+  Size: [number, number]; // m: at birth, at death
+  ColorStart: Rgb;
+  ColorEnd: Rgb;
+  Intensity: number; // colour multiplier; above 1 blooms on High quality
+  Gravity: number; // m/s², negative falls
+  Drag: number; // per second
+  Spin: number; // rad/s, random sign (leaves, stars)
+  Orbit: number; // rad/s around the spawn point's vertical axis (stun stars)
+  Up: number; // m/s added upward to every particle
+}
+
+export interface MotionDef {
+  Seconds: number;
+  Lunge: number; // m toward the facing direction (out and back)
+  Lift: number; // m up (out and back)
+  Pitch: number; // degrees nose down (negative = nose up)
+  Roll: number; // degrees of side wobble amplitude
+  WobbleHz: number;
+  Stretch: number; // + longer and thinner, − squashed
+  Spin: number; // turns around the vertical axis
+  Pop: number; // grows from (1 − Pop) with an overshoot (coming out of the ground)
+}
+
+export interface AbilityFxDef {
+  /** Played at the ability's point when it is used. */
+  Burst: string[];
+  /** Played at the user's feet when it is used. */
+  User: string[];
+  /** Body motion of the user. */
+  Motion: string;
+  /** Played on the user every TrailSeconds while the ability lasts. */
+  Trail: string[];
+  TrailSeconds: number;
+}
+
+export interface FxTuning {
+  Particles: {
+    MaxParticles: Record<QualityLevel, number>; // per layer (glow / plain)
+    CountScale: Record<QualityLevel, number>;
+    FadeIn: number; // fraction of life
+    FadeOutFrom: number; // fraction of life where fading out starts
+    MaxSizePx: number; // point size cap
+  };
+  Bloom: { Strength: number; Radius: number; Threshold: number };
+  HitFlash: { Seconds: number; Strength: number; Damage: Rgb; Heal: Rgb };
+  Numbers: {
+    RiseUnits: number; // HUD units a number floats up
+    Seconds: number;
+    MergeSeconds: number; // hits / heals on one creature within this are summed into one number
+    MinHeal: number; // smaller heal totals are not shown
+    MaxDistance: number; // m from the camera
+    DamageColor: string;
+    HealColor: string;
+    InfoColor: string;
+    FontUnits: number;
+  };
+  Recipes: Record<string, ParticleRecipe>;
+  Motions: Record<string, MotionDef>;
+  Abilities: Record<string, AbilityFxDef>;
+  /** Ongoing states shown on a creature: recipe and how often. */
+  States: Record<'drowsy' | 'stunned' | 'asleep' | 'underground' | 'soaring', { Recipe: string; Seconds: number }>;
+  /** One-off events. */
+  Events: Record<'hit' | 'kill' | 'heal' | 'emerge', string[]>;
+}
+
+export function validateFxTuning(f: FxTuning): FxTuning {
+  const fail = (m: string): never => {
+    throw new Error(`fxTuning.json: ${m}`);
+  };
+  const range = (r: [number, number], what: string) => {
+    if (!(Array.isArray(r) && r.length === 2 && r[0] >= 0 && r[1] >= r[0])) fail(`${what}: bad range`);
+  };
+  for (const [id, r] of Object.entries(f.Recipes)) {
+    if (!SPRITES.includes(r.Sprite)) fail(`recipe ${id}: unknown sprite ${r.Sprite}`);
+    if (!SHAPES.includes(r.Shape)) fail(`recipe ${id}: unknown shape ${r.Shape}`);
+    if (!(r.Count >= 1 && r.Radius >= 0 && r.Intensity > 0 && r.Drag >= 0)) fail(`recipe ${id}: bad numbers`);
+    range(r.Speed, `recipe ${id} Speed`);
+    range(r.Life, `recipe ${id} Life`);
+    if (!(r.Life[0] > 0 && r.Size[0] >= 0 && r.Size[1] >= 0)) fail(`recipe ${id}: bad life / size`);
+    for (const c of [r.ColorStart, r.ColorEnd]) if (!(c.length === 3 && c.every((v) => v >= 0 && v <= 1))) fail(`recipe ${id}: colours are 0..1`);
+  }
+  const recipe = (id: string, where: string) => {
+    if (id && !f.Recipes[id]) fail(`${where}: unknown recipe ${id}`);
+  };
+  for (const [id, m] of Object.entries(f.Motions)) if (!(m.Seconds > 0 && m.Pop >= 0 && m.Pop < 1)) fail(`motion ${id}: bad numbers`);
+  for (const [id, a] of Object.entries(f.Abilities)) {
+    [...a.Burst, ...a.User, ...a.Trail].forEach((r) => recipe(r, `ability ${id}`));
+    if (a.Motion && !f.Motions[a.Motion]) fail(`ability ${id}: unknown motion ${a.Motion}`);
+    if (a.Trail.length && !(a.TrailSeconds > 0)) fail(`ability ${id}: TrailSeconds`);
+  }
+  for (const [id, s] of Object.entries(f.States)) {
+    recipe(s.Recipe, `state ${id}`);
+    if (!(s.Seconds > 0)) fail(`state ${id}: Seconds`);
+  }
+  for (const [id, list] of Object.entries(f.Events)) list.forEach((r) => recipe(r, `event ${id}`));
+  if (!(f.Particles.FadeIn >= 0 && f.Particles.FadeOutFrom > f.Particles.FadeIn && f.Particles.FadeOutFrom <= 1)) fail('Particles: fades');
+  if (!(f.Numbers.Seconds > 0 && f.Numbers.MergeSeconds >= 0 && f.HitFlash.Seconds > 0)) fail('Numbers / HitFlash: bad numbers');
+  return f;
+}
+
+export const FX: FxTuning = validateFxTuning(raw as unknown as FxTuning);

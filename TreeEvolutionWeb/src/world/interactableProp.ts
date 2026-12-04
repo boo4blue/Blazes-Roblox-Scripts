@@ -28,6 +28,11 @@ export class InteractableProp {
   readonly slotMeshes: (THREE.Mesh | null)[] = [];
   private highlight?: HighlightDriver;
   private squashRemaining = 0;
+  // A short coloured flash (hits, heals): drives the highlight glow on top of selection.
+  private flashLeft = 0;
+  private flashSeconds = 1;
+  private flashStrength = 0;
+  private flashColor = new THREE.Color();
   private regrowElapsed = -1;
   private readonly shrinks: boolean;
   private readonly floats: boolean;
@@ -80,8 +85,25 @@ export class InteractableProp {
     };
   }
 
+  /** Glows in `color` for `seconds` (real time), fading out. */
+  flash(color: [number, number, number], seconds: number, strength: number): void {
+    this.flashColor.setRGB(color[0], color[1], color[2]);
+    this.flashSeconds = Math.max(seconds, 1e-3);
+    this.flashLeft = this.flashSeconds;
+    this.flashStrength = strength;
+  }
+
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     this.highlight?.update(realTime);
+    if (this.flashLeft > 0) {
+      this.flashLeft = Math.max(0, this.flashLeft - realDt);
+      const amount = (this.flashStrength * this.flashLeft) / this.flashSeconds;
+      for (const m of this.materials) {
+        if (amount < m.params.highlight.value) continue; // a stronger selection glow wins
+        m.params.highlight.value = amount;
+        m.params.highlightColor.value.copy(this.flashColor);
+      }
+    }
     const it = this.interactable;
     if (!it || it.isConsumed()) return;
     let scale = 1;

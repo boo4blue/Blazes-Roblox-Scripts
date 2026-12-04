@@ -15,7 +15,7 @@ interface Effect {
   peak: number; // opacity at its strongest
 }
 
-const PUFF_OPACITY = 0.45;
+const PUFF_OPACITY = 0.08; // a faint additive glow; the particles (fx/) carry the effect
 const RING_OPACITY = 0.5;
 const HOLE_OPACITY = 0.85;
 const RING_WIDTH = 0.12; // fraction of the radius
@@ -37,7 +37,14 @@ export class AbilityFx {
     const kind: Kind = def.Id === 'burrow' ? 'hole' : def.Id === 'lure_light' ? 'ring' : 'puff';
     const color = new THREE.Color(def.Color[0], def.Color[1], def.Color[2]);
     const peak = kind === 'hole' ? HOLE_OPACITY : kind === 'ring' ? RING_OPACITY : PUFF_OPACITY;
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: peak, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: peak,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: kind === 'puff' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
     const geo = kind === 'puff' ? this.sphere : kind === 'ring' ? this.ring : this.disc;
     const mesh = new THREE.Mesh(geo, mat);
     if (kind === 'puff') mesh.position.set(x, y + radius * 0.5, z);

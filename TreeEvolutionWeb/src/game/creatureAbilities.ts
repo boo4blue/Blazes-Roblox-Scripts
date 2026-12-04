@@ -42,7 +42,8 @@ export interface AbilityHost {
   nutrients(n: number): number;
   /** One seed into the tree's seed stock; false when it cannot keep seeds. */
   seed(): boolean;
-  fx(def: AbilityDef, x: number, y: number, z: number, radius: number, seconds: number): void;
+  /** Visual effect of `it` using `def`, centred on (x, y, z). */
+  fx(def: AbilityDef, it: Interactable, x: number, y: number, z: number, radius: number, seconds: number): void;
   notify(text: string): void;
   rand(): number;
   /** Freezes a creature for `seconds` (Stunning Kick, Sleep Dust). */
@@ -137,6 +138,17 @@ export class CreatureAbilities {
 
   private isActive(it: Interactable, id: AbilityId): boolean {
     return (this.active.get(it.index)?.get(id) ?? -1) > this.host.now();
+  }
+
+  /** `id` is in effect on `it` now (visual effects). */
+  isActiveFor(it: Interactable, id: AbilityId): boolean {
+    return this.isActive(it, id);
+  }
+
+  /** Slowed by Glow Dust now. */
+  isDrowsy(it: Interactable): boolean {
+    const s = this.slowed.get(it.index);
+    return !!s && s.until > this.host.now();
   }
 
   /** Underground or high in the air: nothing can hit or target it. */
@@ -283,7 +295,7 @@ export class CreatureAbilities {
           const stun = this.node(it, 'stunning_kick');
           if (stun) this.host.stun?.(f.c, stun.Value);
         }
-        this.host.fx(def, fp.x, fp.y, fp.z, def.FxRadius, def.FxSeconds);
+        this.host.fx(def, it, fp.x, fp.y, fp.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} kicks the ${f.c.definition?.DisplayName ?? 'creature'}${twice ? ' twice' : ''}` };
       }
       case 'glow_dust': {
@@ -295,24 +307,24 @@ export class CreatureAbilities {
           if (sleep) this.host.stun?.(f.c, sleep.Value);
           n++;
         }
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
+        this.host.fx(def, it, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} scatters Glow Dust · ${n} ${sleep ? 'asleep' : 'drowsy'}` };
       }
       case 'dash': {
         const wind = this.node(it, 'second_wind');
         if (wind) it.healBy(wind.Value * it.maxHealth());
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
+        this.host.fx(def, it, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} dashes` };
       }
       case 'burrow':
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, Math.max(def.FxSeconds, seconds));
+        this.host.fx(def, it, p.x, p.y, p.z, def.FxRadius, Math.max(def.FxSeconds, seconds));
         return { ok: true, message: `${name} burrows into the ground` };
       case 'soar':
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
+        this.host.fx(def, it, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} soars out of reach` };
       case 'lure_light': {
         const r = this.range(it, def);
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius * (r / Math.max(def.Range, 1e-6)), Math.max(def.FxSeconds, seconds));
+        this.host.fx(def, it, p.x, p.y, p.z, def.FxRadius * (r / Math.max(def.Range, 1e-6)), Math.max(def.FxSeconds, seconds));
         return { ok: true, message: `${name} shines its Lure Light` };
       }
     }
@@ -369,7 +381,7 @@ export class CreatureAbilities {
       if (f && f.d <= ambush.Value2) {
         this.host.hit(it, f.c, ambush.Value);
         const fp = this.host.where(f.c);
-        if (fp) this.host.fx(def, fp.x, fp.y, fp.z, def.FxRadius, this.def('kick').FxSeconds);
+        if (fp) this.host.fx(def, it, fp.x, fp.y, fp.z, def.FxRadius, this.def('kick').FxSeconds);
       }
     }
     if (!this.host.isFriendly(it)) return;

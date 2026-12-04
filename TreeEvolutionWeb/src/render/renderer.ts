@@ -1,7 +1,9 @@
 // WebGL renderer with quality presets and an automatic step-down: if the average frame rate stays
-// low, it lowers the resolution first, then turns shadows off.
+// low, it turns bloom off first, then lowers the resolution, then turns shadows off.
 import * as THREE from 'three';
 import { AutoQuality, QUALITY_PRESETS, Render, type QualityLevel } from '../config/webTuning';
+import { FX } from '../data/fxTypes';
+import { Bloom } from './bloom';
 
 export class GameRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -10,6 +12,7 @@ export class GameRenderer {
   private frameTimes: number[] = [];
   private sampleTime = 0;
   private elapsed = 0;
+  private bloom: Bloom | null = null;
   onShadowsChanged: (enabled: boolean, mapSize: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, readonly quality: QualityLevel) {
@@ -22,6 +25,16 @@ export class GameRenderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
+    if (quality === 'high') this.bloom = new Bloom(this.renderer, FX.Bloom);
+  }
+
+  get bloomOn(): boolean {
+    return this.bloom !== null;
+  }
+
+  render(scene: THREE.Scene, camera: THREE.Camera): void {
+    if (this.bloom) this.bloom.render(scene, camera);
+    else this.renderer.render(scene, camera);
   }
 
   get presetValues() {
@@ -34,10 +47,15 @@ export class GameRenderer {
 
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
+    this.bloom?.setSize(width, height, this.pixelRatio);
   }
+
+  /** Tests only: keep the current quality (the headless browser is always slow). */
+  holdQuality = false;
 
   /** Call once per frame with the real frame time. */
   monitor(realDt: number): void {
+    if (this.holdQuality) return;
     this.elapsed += realDt;
     if (this.elapsed < AutoQuality.warmupSeconds) return;
     this.frameTimes.push(realDt);
@@ -47,7 +65,11 @@ export class GameRenderer {
     this.frameTimes = [];
     this.sampleTime = 0;
     if (1 / avg >= AutoQuality.stepDownBelowFps) return;
-    if (this.pixelRatio - AutoQuality.pixelRatioStep >= AutoQuality.minPixelRatio) {
+    if (this.bloom) {
+      this.bloom.dispose();
+      this.bloom = null;
+      console.info(`[quality] low frame rate (${(1 / avg).toFixed(0)} fps): bloom off`);
+    } else if (this.pixelRatio - AutoQuality.pixelRatioStep >= AutoQuality.minPixelRatio) {
       this.pixelRatio -= AutoQuality.pixelRatioStep;
       this.renderer.setPixelRatio(this.pixelRatio);
       const size = this.renderer.getSize(new THREE.Vector2());

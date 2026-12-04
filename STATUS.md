@@ -607,6 +607,37 @@ friend's card, NOT a tab of the tree's sheets. Then "do whatever you want" for t
 - Saved as `GameSave.skills` (layout index → spends, Auto, wild flag). Debug: `window.__tree.debugSkills()`.
 - Tests: `tests/unit/creatureSkillTree.test.ts` (10); `tests/e2e/skilltree.mjs` shots k1–k6b.
 
+### Visuals pass — batch 1 of 3 (web only, after the skill tree)
+User: "make all skills and actions have good visuals". Answers: fake glow everywhere + real bloom on High;
+"magical nature" style; floating numbers + hit flash; three batches, playable after each. Batch 1 = particle
+engine, creature abilities + body motions, numbers / flashes, bloom. Batch 2 = tree skills + limb actions;
+batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend).
+- **Tuning**: every number in `src/data/fxTuning.json` (checked by `validateFxTuning` in `data/fxTypes.ts`):
+  `Particles` (pool size and count scale per quality, fades), `Bloom`, `HitFlash`, `Numbers`, `Recipes`
+  (24 particle recipes: sprite, additive, count, shape sphere/up/ring/disc/forward/orbit, speed, life, size
+  start→end, colour start→end, intensity, gravity, drag, spin, orbit, up), `Motions` (kick, dash, emerge,
+  flutter, soar, lure, flinch), `Abilities` (per ability: burst recipes at the target, user recipes at the
+  feet, motion, trail recipes + period), `States` (drowsy, stunned, asleep, underground, soaring → recipe +
+  period), `Events` (hit, kill, heal, emerge → recipes).
+- **Particles** (`world/fx/`): `particlePool.ts` (flat arrays, swap-remove, no three.js), `fxSprites.ts`
+  (canvas atlas: soft, spark, leaf, ring, z, heart, dust, star), `particles.ts` (two `THREE.Points` draw calls,
+  additive glow + plain dust, sizes in metres, tone mapped like the scene). Real time.
+- **Director** (`world/fx/fxDirector.ts`): turns ability uses, `Interactable` `hurt` / `healed` events and
+  creature states into recipes, motions, flashes and numbers. Hits and heals on one creature within
+  `MergeSeconds` add up into one number; a heal shown with a hit sits above it; regen under `MinHeal` shows
+  nothing. "Stunned" / "Asleep" word once per stun.
+- **Body motions** (`world/fx/creatureMotion.ts`, applied in `creature.ts` after the normal update, only to
+  living creatures): lunge / lift / pitch / roll wobble / spin / stretch / pop, out and back. World time.
+- **Hit flash**: `InteractableProp.flash` drives the highlight shader uniforms (red for damage, green for heals).
+- **Numbers** (`ui/floatingNumbers.ts`): pooled HUD labels that follow their world point, rise and fade.
+- **Bloom** (`render/bloom.ts`, High only): EffectComposer + UnrealBloomPass + OutputPass. The auto step-down
+  turns bloom off first, before pixel ratio and shadows.
+- The Step 6c `abilityFx.ts` puff is now a faint additive glow (opacity 0.08); its ring (Lure) and hole
+  (Burrow) are unchanged.
+- Test hooks: `gfx.holdQuality` (no auto step-down), `fxTimeScale` (slows effects so headless screenshots
+  catch them), `debugStun(it, s)`; `debugAbilities()` lists `particles` and live `numbers`.
+- Tests: `tests/unit/fx.test.ts` (19); `tests/e2e/visuals.mjs` shots v0–v9b.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -619,9 +650,14 @@ friend's card, NOT a tab of the tree's sheets. Then "do whatever you want" for t
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done.
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. Visuals pass: batch 1 done; batch 2 (tree skills + limb actions) and
+   batch 3 (card actions + moments) next.
 
 ### Intentional quirks — do not "fix"
+- Visuals: particles, numbers and flashes run on real time (they do not slow while a creature is selected);
+  body motions run on world time. Particles past the pool size are dropped, never grown. Recipe colours are
+  0..1 and brightness comes from `Intensity` (keep it ≤ ~1.4 or additive glow washes out to white).
+- Visuals: a creature's body pose (lunge, pop…) moves only its mesh, never its game position or hitbox.
 - Skill tree: an early-unlock spend stays spent after the creature reaches that level (it bought the ability
   sooner, not for free); ranks / nodes of an ability that a level loss locks again stay in the log until the
   LIFO refund reaches them (they do nothing while locked). Wild creatures never buy early unlocks.

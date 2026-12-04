@@ -72,6 +72,10 @@ import { CreatureSkillTree } from './game/creatureSkillTree';
 import { CreatureSkillMenu } from './ui/creatureSkillMenu';
 import { CreatureAbilities } from './game/creatureAbilities';
 import { AbilityFx } from './world/abilityFx';
+import { FX } from './data/fxTypes';
+import { Particles } from './world/fx/particles';
+import { FxDirector } from './world/fx/fxDirector';
+import { FloatingNumbers } from './ui/floatingNumbers';
 import type { AbilityId } from './data/beastTypes';
 import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
@@ -155,6 +159,9 @@ export class TreeGame {
   private skillSlow = -1;
   abilities!: CreatureAbilities;
   abilityFx!: AbilityFx;
+  particles!: Particles;
+  fx!: FxDirector;
+  private numbers!: FloatingNumbers;
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
   private commandSlow = -1;
@@ -168,7 +175,7 @@ export class TreeGame {
   readonly dayClock: DayNightClock;
   private readonly lighting: DayNightLighting;
   private readonly clockPanel: ClockPanel;
-  private readonly gfx: GameRenderer;
+  readonly gfx: GameRenderer;
   private readonly hud: HudRoot;
   private readonly resourcePanel: ResourcePanel;
   private readonly panel: InteractionPanel;
@@ -662,6 +669,10 @@ export class TreeGame {
     this.energy = new CreatureEnergy(BEAST.Energy, (x) => this.drinking.isDrinking(x), (x) => ({ stamina: tree.flat(x, 'stamina'), mana: tree.flat(x, 'mana') }));
     this.abilityFx = new AbilityFx((x, z) => this.forest.ground(x, z));
     this.scene.add(this.abilityFx.group);
+    // Visual effects: particles, floating numbers, body motions and flashes (world/fx).
+    this.particles = new Particles(FX, this.settings.quality);
+    this.scene.add(this.particles.group);
+    this.numbers = new FloatingNumbers(this.hud.element, FX.Numbers);
     const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
     this.abilities = new CreatureAbilities(BEAST.Abilities, this.energy, {
       creatures: living,
@@ -692,13 +703,29 @@ export class TreeGame {
         return got;
       },
       seed: () => this.seeds.keepSeed(),
-      fx: (def, x, y, z, radius, seconds) => this.abilityFx.play(def, x, y, z, radius, seconds),
+      fx: (def, user, x, y, z, radius, seconds) => {
+        this.abilityFx.play(def, x, y, z, radius, seconds);
+        this.fx.ability(def, user, x, y, z, radius);
+      },
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
       rand: Math.random,
       stun: (x, s) => paralysis.stun(x, s),
     });
     this.abilities.attachTree(BEAST.SkillTree, tree);
     cw.abilities = this.abilities;
+    this.fx = new FxDirector(FX, {
+      emit: (r, x, y, z, o) => this.particles.emit(r, x, y, z, o),
+      number: (text, kind, x, y, z) => this.numbers.show(text, kind, x, y, z),
+      body: bodyOf,
+      creatures: living,
+      abilities: (x) => this.abilities.list(x),
+      isActive: (x, id) => this.abilities.isActiveFor(x, id),
+      drowsy: (x) => this.abilities.isDrowsy(x),
+      stunned: (x) => paralysis.isStunned(x),
+      underground: (x) => this.abilities.hidden(x),
+      soaring: (x) => this.abilities.lift(x) > 0,
+    });
+    for (const it of all) if (it.levelDef()) this.fx.attach(it);
     for (const it of all) {
       if (!it.levelDef()) continue;
       it.untouchable = () => this.abilities.untouchable(it);
@@ -1350,7 +1377,11 @@ export class TreeGame {
     this.skillMenu.update();
     this.energy.tick(this.forest.interactables, c.worldDt);
     this.abilities.tick();
-    this.abilityFx.update(c.realDt);
+    const fxDt = c.realDt * this.fxTimeScale;
+    this.abilityFx.update(fxDt);
+    this.fx.update(fxDt);
+    this.particles.update(fxDt, this.camera, this.gfx.renderer);
+    this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
@@ -1394,7 +1425,7 @@ export class TreeGame {
 
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
-    this.gfx.renderer.render(this.scene, this.camera);
+    this.gfx.render(this.scene, this.camera);
   }
 
   /** Test hooks for Step 4: quest log + popup, and rebirth state. */
@@ -1441,6 +1472,8 @@ export class TreeGame {
     const list = this.forest.interactables.filter((x) => x.levelDef() && x.isCreatureForm());
     return {
       fx: this.abilityFx.count,
+      particles: this.particles.count,
+      numbers: this.numbers.texts(),
       creatures: list.map((x) => ({
         index: x.index,
         species: x.originalId,
@@ -1451,6 +1484,14 @@ export class TreeGame {
         untouchable: this.abilities.untouchable(x),
       })),
     };
+  }
+
+  /** Tests only: slows effects (particles, numbers) so a slow headless browser can photograph them. */
+  fxTimeScale = 1;
+
+  /** Test hook for the visuals pass: stuns a creature (stars / z's over its head). */
+  debugStun(it: Interactable, seconds: number): void {
+    paralysis.stun(it, seconds);
   }
 
   /** Test hook for Step 6a: beast powers and orders. */
