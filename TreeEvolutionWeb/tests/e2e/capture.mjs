@@ -937,6 +937,157 @@ try {
   const pSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!(pSave?.ponds?.[0] > 0) || !pSave?.drinking) problems.push(`ponds not saved: ${JSON.stringify({ ponds: pSave?.ponds, drinking: pSave?.drinking })}`);
 
+  // ---------------- Step 6a: beast powers and orders for friendly creatures
+  const BB = () => es.evaluate(() => window.__tree.debugBeast());
+  const pet = await es.evaluate(() => {
+    const g = window.__tree;
+    return g.forest.interactables.findIndex((it) => it.isAvailable() && it.isCreatureForm() && g.bonds.isFriendly(it));
+  });
+  const selectPet = async () => {
+    await es.evaluate((f) => window.__tree.interaction.select(window.__tree.forest.interactables[f]), pet);
+    await esWait(900);
+  };
+  const openCmd = async () => {
+    await selectPet();
+    await es.locator('#panel').getByText('Command', { exact: true }).first().tap();
+    await esWait(500);
+  };
+  if (pet < 0) problems.push('Step 6a: no friendly creature');
+  else {
+    let bb = await BB();
+    if (!bb.unlocked || bb.learned.length) problems.push(`beast powers should be unlocked, none learned: ${JSON.stringify(bb)}`);
+    await selectPet();
+    const locked = await es.evaluate(() => document.querySelector('#panel')?.textContent ?? '');
+    if (!/Needs the Beast Command power/.test(locked)) problems.push(`Command not shown locked: "${locked.slice(0, 200)}"`);
+    await esShot('16-command-locked');
+    await es.evaluate(() => window.__tree.interaction.deselect());
+    // Learn it in Tree Status › Skills.
+    await es.evaluate(() => {
+      const g = window.__tree;
+      g.evolution.restore(2);
+      g.openStatus('skills');
+    });
+    await esWait(700);
+    await esShot('16b-beast-power');
+    await esTap('#status [data-power="beast_command"] .st-buy');
+    await esWait(400);
+    bb = await BB();
+    const evoLeft = await es.evaluate(() => window.__tree.evolution.points);
+    if (!bb.learned.includes('beast_command') || Math.abs(evoLeft - 1) > 1e-6) problems.push(`Beast Command not bought: ${JSON.stringify(bb)} evolution ${evoLeft}`);
+    await esShot('16c-beast-learned');
+    await esTap('button[aria-label="Close status"]');
+    await esWait(500);
+    // The command sheet.
+    await openCmd();
+    bb = await BB();
+    if (!bb.menu) problems.push('command sheet did not open');
+    await esShot('16d-command-menu');
+    // Gather: pick a plant that holds something (sent through the targeting step), next to the creature.
+    await esTap('#command [data-cmd="gather"]');
+    await esWait(400);
+    bb = await BB();
+    if (!bb.targeting || !(await es.locator('#cmd-banner.open').count())) problems.push('no target banner for Gather');
+    await esShot('16e-target-banner');
+    const plant = await es.evaluate((f) => {
+      const g = window.__tree;
+      const it = g.forest.interactables;
+      const p = it.findIndex((x) => x.id === 'plant_sunpetal' && x.isAvailable() && x.amount('NatureEnergy') >= 3);
+      if (p < 0) return -1;
+      const o = it[p].origin();
+      const prop = g.forest.props[f];
+      prop.root.position.set(o[0] + 0.9, prop.root.position.y, o[2]);
+      prop.root.updateMatrixWorld(true);
+      g.commands.tap(() => it[p], () => null);
+      return p;
+    }, pet);
+    bb = await BB();
+    if (plant < 0 || bb.orders[pet]?.k !== 'gather' || bb.targeting) problems.push(`gather order not given: ${JSON.stringify(bb.orders)}`);
+    else {
+      const a0 = await es.evaluate((p) => window.__tree.forest.interactables[p].amount('NatureEnergy'), plant);
+      let a1 = a0;
+      for (let k = 0; k < 30 && a1 > a0 - 2.5; k++) {
+        await esWait(500);
+        a1 = await es.evaluate((p) => window.__tree.forest.interactables[p].amount('NatureEnergy'), plant);
+      }
+      if (!(a1 < a0 - 2.5)) problems.push(`gatherer took nothing: ${a0} -> ${a1}`);
+      else console.log(`gather: Sunpetal ${a0.toFixed(1)} -> ${a1.toFixed(1)} Nature Energy; ${await es.evaluate((f) => window.__tree.orders.describe(window.__tree.forest.interactables[f]), pet)}`);
+      await selectPet();
+      await esShot('16f-gathering-card');
+    }
+    // Go here: a real tap on the ground.
+    await openCmd();
+    await esTap('#command [data-cmd="move"]');
+    await esWait(400);
+    await es.touchscreen.tap(560, 330);
+    await esWait(400);
+    bb = await BB();
+    if (bb.orders[pet]?.k !== 'move' || bb.targeting) problems.push(`Go here not given by a ground tap: ${JSON.stringify(bb.orders[pet])} targeting ${bb.targeting}`);
+    else console.log(`go here: spot (${bb.orders[pet].x.toFixed(1)}, ${bb.orders[pet].z.toFixed(1)})`);
+    await esShot('16g-go-here');
+    // Attack a wild hare (Evolution on the kill comes from the order system; here: it takes damage).
+    const prey = await es.evaluate((f) => {
+      const g = window.__tree;
+      const it = g.forest.interactables;
+      const w = it.findIndex((x) => x.id === 'animal_hare' && x.isAvailable() && x.isCreatureForm() && !g.bonds.isFriendly(x));
+      if (w < 0) return null;
+      const pp = g.forest.props[f].root.position;
+      const wp = g.forest.props[w].root.position;
+      wp.set(pp.x + 1.2, wp.y, pp.z);
+      g.forest.props[w].root.updateMatrixWorld(true);
+      g.commands.openFor(it[f]);
+      g.commands.pick('attack');
+      g.commands.tap(() => it[w], () => null);
+      return { w, hp: it[w].getHealth() };
+    }, pet);
+    if (!prey) problems.push('no wild hare to attack');
+    else {
+      let hp = prey.hp;
+      for (let k = 0; k < 20 && hp >= prey.hp; k++) {
+        await esWait(500);
+        hp = await es.evaluate((w) => window.__tree.forest.interactables[w].getHealth(), prey.w);
+      }
+      if (!(hp < prey.hp)) problems.push(`attack order did no damage: ${prey.hp} -> ${hp}`);
+      else console.log(`attack: wild hare health ${prey.hp.toFixed(1)} -> ${hp.toFixed(1)}`);
+    }
+    // Adventure: walk to the edge, vanish, come back with loot.
+    await openCmd();
+    await esTap('#command [data-cmd="adventure"]');
+    await esWait(300);
+    await es.evaluate((f) => {
+      const g = window.__tree;
+      const o = g.orders.task(g.forest.interactables[f], 0, 0); // where it leaves from
+      const prop = g.forest.props[f];
+      prop.root.position.set(o.x, prop.root.position.y, o.z);
+      prop.root.updateMatrixWorld(true);
+    }, pet);
+    let away = false;
+    for (let k = 0; k < 10 && !away; k++) {
+      await esWait(400);
+      away = await es.evaluate((f) => window.__tree.forest.interactables[f].away, pet);
+    }
+    if (!away) problems.push('adventurer never left');
+    else {
+      await es.evaluate(() => {
+        const g = window.__tree;
+        const s = g.orders.toSave();
+        for (const v of Object.values(s)) if (v.p === 'away') v.u = 1;
+        g.orders.restore(s);
+      });
+      let back = '';
+      for (let k = 0; k < 12 && !/adventure/.test(back); k++) {
+        await esWait(400);
+        back = await es.evaluate(() => document.querySelector('#toast')?.textContent ?? '');
+      }
+      const still = await es.evaluate((f) => window.__tree.forest.interactables[f].away, pet);
+      if (still || !/back from its adventure/.test(back)) problems.push(`adventure did not end: away ${still}, toast "${back}"`);
+      else console.log(`adventure: ${back}`);
+      await esShot('16h-adventure-back');
+    }
+    await es.evaluate(() => window.__tree.saveNow());
+    const bSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
+    if (!bSave?.beast?.learned?.includes('beast_command') || !bSave?.orders) problems.push(`beast / orders not saved: ${JSON.stringify({ beast: bSave?.beast, orders: bSave?.orders })}`);
+  }
+
   // Saved: essence, gifts and bonds round-trip.
   await es.evaluate(() => window.__tree.saveNow());
   const esSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));

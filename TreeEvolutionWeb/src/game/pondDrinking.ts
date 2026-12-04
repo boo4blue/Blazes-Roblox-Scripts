@@ -170,15 +170,7 @@ export class PondDrinking {
     if (dt <= 0) return true;
     const essence = pond.essence;
     this.ponds.take(pond, this.p.DrainPerSecond * dt);
-    let level = it.getLevel();
-    let xp = (this.xp.get(i) ?? 0) + this.xpRate(level, essence) * dt;
-    while (xp >= this.p.XpPerLevel) {
-      xp -= this.p.XpPerLevel;
-      level++;
-      it.setLevel(level);
-      this.onLevel?.(it, level);
-    }
-    this.xp.set(i, xp);
+    this.grantXp(it, this.xpRate(it.getLevel(), essence) * dt);
     it.healBy(this.p.HealFractionPerSecond * it.maxHealth() * dt);
     if (Number.isFinite(v.drinkLeft)) {
       v.drinkLeft -= dt;
@@ -188,6 +180,20 @@ export class PondDrinking {
       }
     }
     return true;
+  }
+
+  /** Adds XP (drinking, Step 6 kills and adventures); every XpPerLevel is one level, no cap. */
+  grantXp(it: Interactable, amount: number): void {
+    if (!(amount > 0) || !it.isCreatureForm()) return;
+    let level = it.getLevel();
+    let xp = (this.xp.get(it.index) ?? 0) + amount;
+    while (xp >= this.p.XpPerLevel) {
+      xp -= this.p.XpPerLevel;
+      level++;
+      it.setLevel(level);
+      this.onLevel?.(it, level);
+    }
+    this.xp.set(it.index, xp);
   }
 
   /** Recounts drinkers per pond (call once per frame). */

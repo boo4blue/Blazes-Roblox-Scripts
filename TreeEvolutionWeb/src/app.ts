@@ -55,10 +55,17 @@ import type { Interactable } from './game/interactable';
 import { EssencePonds, pondEssenceText } from './game/essencePond';
 import { PondDrinking } from './game/pondDrinking';
 import { PondGlow } from './world/pondGlow';
+import { BEAST, type PowerId } from './data/beastTypes';
+import { BeastPowers } from './game/beastPowers';
+import { MonsterOrders } from './game/monsterOrders';
+import { CommandController } from './game/commandController';
+import { CommandMenu } from './ui/commandMenu';
+import { groundAtScreen } from './game/groundPick';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
 const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
+const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the command sheet
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
 export function resolveSettings(data: DataStore): SettingsSave {
@@ -101,6 +108,12 @@ export class TreeGame {
   ponds!: EssencePonds;
   drinking!: PondDrinking;
   private pondGlow!: PondGlow;
+  /** Step 6: beast powers and orders for friendly creatures. */
+  readonly beast = new BeastPowers(BEAST);
+  orders!: MonsterOrders;
+  private commands!: CommandController;
+  private commandMenu!: CommandMenu;
+  private commandSlow = -1;
   private skillBar!: SkillBar;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
@@ -181,6 +194,13 @@ export class TreeGame {
       reward: (def) => {
         this.evolution.add(def.Reward.Evolution, 'quest');
         for (const r of def.Reward.Resources) this.resources.add(r.Resource, r.Amount);
+        const power = def.Reward.Power;
+        if (power) {
+          const d = this.beast.def(power);
+          // Already known: its price in Evolution instead.
+          if (this.beast.grant(power)) this.toast.show(`New beast power: ${d.Name} — see a friendly creature's card`, t.Interaction.ToastSeconds * 1.5);
+          else this.evolution.add(d.EvolutionCost, 'quest');
+        }
       },
       notice: (kind, q) => this.questPopup.push(kind, q),
       hasSkill: () => this.rank.skills.length > 0,
@@ -238,6 +258,7 @@ export class TreeGame {
       quests: this.quests,
       life: () => this.life(),
       limbCounts: () => ({ roots: this.limbs?.network.ofKind('root').length ?? 0, branches: this.limbs?.network.ofKind('branch').length ?? 0 }),
+      beast: this.beast,
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
@@ -271,6 +292,15 @@ export class TreeGame {
       choose: (id) => {
         if (this.rank.choose(id)) {
           this.toast.show(`Learned ${this.skills.def(id).Name} — use it from the bottom-left buttons`, t.Interaction.ToastSeconds);
+          this.saveNow();
+        }
+        this.statusPanel.refresh();
+      },
+      learnPower: (id) => this.learnPower(id),
+      pickPower: (id) => {
+        if (!this.rank.choosing || this.beast.unlearned()[0] !== id) return;
+        if (this.beast.grant(id) && this.rank.closeChoice()) {
+          this.toast.show(`Learned ${this.beast.def(id).Name} — use it from a friendly creature's card`, t.Interaction.ToastSeconds);
           this.saveNow();
         }
         this.statusPanel.refresh();
@@ -334,6 +364,7 @@ export class TreeGame {
       it.events.respawned = () => {
         this.bonds.forget(it); // a creature that died comes back as a new one
         this.drinking.forget(it);
+        this.orders.forget(it);
         prev?.();
       };
     }
@@ -356,9 +387,46 @@ export class TreeGame {
     });
     this.drinking = new PondDrinking(ESSENCE, this.ponds, this.bonds, () => this.clock.worldTime);
     this.drinking.onLevel = (it, lv) => {
-      if (this.bonds.isFriendly(it)) this.toast.show(`Your ${it.definition?.DisplayName ?? 'creature'} grows at the pond · Lv ${lv}`, t.Interaction.ToastSeconds);
+      if (this.bonds.isFriendly(it)) this.toast.show(`Your ${it.definition?.DisplayName ?? 'creature'} grows stronger · Lv ${lv}`, t.Interaction.ToastSeconds);
     };
     this.forest.creatureWorld.drink = this.drinking;
+    // ---- Step 6a: orders for friendly creatures
+    const cw = this.forest.creatureWorld;
+    const all = this.forest.interactables;
+    this.orders = new MonsterOrders(BEAST, {
+      byIndex: (i) => all.find((x) => x.index === i),
+      creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
+      isFriendly: (x) => this.bonds.isFriendly(x),
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      clearingRadius: cw.clearingRadius,
+      ponds: cw.ponds,
+      tree: () => this.treeContext(),
+      grantXp: (x, xp) => this.drinking.grantXp(x, xp),
+      now: () => this.clock.worldTime,
+      rand: Math.random,
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
+    cw.orders = this.orders;
+    this.rank.extraChoices = () => (this.beast.unlearned().length > 0 ? 1 : 0);
+    this.commandMenu = new CommandMenu(this.hud.element, {
+      pick: (id) => this.commands.pick(id),
+      cancelTarget: () => this.commands.cancel(),
+      closed: () => this.commands.closed(),
+    });
+    this.commands = new CommandController(BEAST, this.commandMenu, {
+      orders: this.orders,
+      stopDrinking: (x) => this.drinking.setCommand(x, false),
+      toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      save: () => this.saveNow(),
+      deselect: () => this.interaction.deselect(),
+      slow: (on) => {
+        if (on && this.commandSlow < 0) this.commandSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+        else if (!on && this.commandSlow >= 0) {
+          this.clock.timeScale.release(this.commandSlow);
+          this.commandSlow = -1;
+        }
+      },
+    });
     this.pondGlow = new PondGlow(discs.map((d, i) => ({ ...d, y: pondInfo[i].y })));
     this.scene.add(this.pondGlow.group);
     this.limbs.attachPondDrip(ESSENCE, { essence: this.essence, ponds: this.ponds, pondName: (p) => pondInfo[p.index]?.name ?? 'pond', dripped: () => this.saveNow() });
@@ -368,6 +436,11 @@ export class TreeGame {
         const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
         const out: ActionView[] = [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
         if (this.bonds.isFriendly(it)) {
+          out.push(
+            this.beast.has('beast_command')
+              ? { actionId: COMMAND_ACTION, label: 'Command', description: 'Stay, go, gather, attack, guard, adventure', icon: 'Influence', state: 'available', statusText: '' }
+              : { actionId: COMMAND_ACTION, label: 'Command', description: '', icon: 'Lock', state: 'locked', statusText: 'Needs the Beast Command power' },
+          );
           const order = this.drinking.order(it);
           const noPond = order !== 'command' && !this.ponds.ponds.some((p) => p.essence > 0);
           out.push(
@@ -396,7 +469,7 @@ export class TreeGame {
         }
         if (!it.isCreatureForm()) return '';
         const lines: string[] = [];
-        if (this.bonds.isFriendly(it)) lines.push('Friendly: it will not flee, and nothing can hurt it');
+        if (this.bonds.isFriendly(it)) lines.push(this.orders.describe(it) || 'Friendly: it will not flee, and nothing can hurt it');
         else {
           const trust = this.bonds.get(it).trust;
           if (trust > 0) lines.push(`Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}`);
@@ -437,7 +510,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => !blocked() && !this.limbs.controlling && this.tapAt(x, y),
@@ -476,12 +549,19 @@ export class TreeGame {
   /** Step 5 / 5b creature-card buttons; false = not one of them. */
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
+    else if (id === COMMAND_ACTION) {
+      const it = this.interaction.selection;
+      if (!it) return true;
+      if (!this.beast.has('beast_command')) this.toast.show('Learn Beast Command first: Tree Status › Skills', this.data.tuning.Interaction.ToastSeconds);
+      else this.commands.openFor(it);
+    }
     else if (id === DRINK_ACTION || id === AUTO_DRINK_ACTION) {
       const it = this.interaction.selection;
       if (!it) return true;
       const name = it.definition?.DisplayName ?? 'creature';
       const order = this.drinking.order(it);
       if (id === DRINK_ACTION) {
+        if (order !== 'command') this.orders.clear(it); // drinking replaces an order
         this.drinking.setCommand(it, order !== 'command');
         this.toast.show(order === 'command' ? `The ${name} stops drinking` : `The ${name} heads for the essence pond`, this.data.tuning.Interaction.ToastSeconds);
       } else {
@@ -503,10 +583,26 @@ export class TreeGame {
     if (r.ok) {
       const c = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
-      if (r.befriended) questBus.emit({ type: 'befriend' });
+      if (r.befriended) {
+        questBus.emit({ type: 'befriend' });
+        this.beast.noteFriendly();
+      }
       this.saveNow();
     }
     this.refreshPanel();
+  }
+
+  /** Buys a beast power with Evolution (Skills tab). */
+  private learnPower(id: PowerId): void {
+    const d = this.beast.def(id);
+    const r = this.beast.learn(id, this.evolution);
+    const secs = this.data.tuning.Interaction.ToastSeconds;
+    if (r === 'ok') {
+      this.toast.show(`Learned ${d.Name} · Evolution -${formatPoints(d.EvolutionCost)}`, secs);
+      this.saveNow();
+    } else if (r === 'locked') this.toast.show('Befriend a creature first', secs);
+    else if (r === 'points') this.toast.show(`Needs ${formatPoints(d.EvolutionCost)} Evolution (you have ${formatPoints(this.evolution.points)})`, secs);
+    this.statusPanel.refresh();
   }
 
   private useSkill(id: SkillId): void {
@@ -531,7 +627,7 @@ export class TreeGame {
     this.skills.tick(c.realTime, c.worldTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
-    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen;
+    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen;
     this.skillBar.show(show);
     if (show) this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
     if (life.dead && !this.dead) {
@@ -584,7 +680,10 @@ export class TreeGame {
   private tapAt(x: number, y: number): void {
     const r = this.canvas.getBoundingClientRect();
     const input = this.data.tuning.Input;
-    const hit = pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
+    const pick = () => pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
+    // Step 6a: the tap picks the spot / object for an order instead of selecting it.
+    if (this.commands.targeting && this.commands.tap(pick, () => groundAtScreen(this.camera, x, y, r.width, r.height, (gx, gz) => this.forest.ground(gx, gz), input.SelectionMaxDistance / 100))) return;
+    const hit = pick();
     const limb = this.limbs.pickAt(x, y, r.width, r.height);
     const hitDistance = hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity;
     if (limb && limb.distance < hitDistance) this.limbs.select(limb.limb);
@@ -682,6 +781,8 @@ export class TreeGame {
       bonds: this.bonds.toSave(),
       ponds: this.ponds.toSave(),
       drinking: this.drinking.toSave(),
+      beast: this.beast.toSave(),
+      orders: this.orders.toSave(),
     };
   }
 
@@ -701,6 +802,8 @@ export class TreeGame {
     this.bonds.restore(s.bonds);
     this.ponds.restore(s.ponds);
     this.drinking.restore(s.drinking);
+    this.beast.restore(s.beast); // before the rank: unlearned powers count as breakthrough picks
+    if (this.bonds.friendlyCount > 0) this.beast.noteFriendly(); // saves from before Step 6
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
@@ -716,6 +819,7 @@ export class TreeGame {
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
     this.limbs.restore(s.growth);
+    this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
     if (!this.quests.restore(s.quests)) this.quests.begin();
     if (s.rebirth?.pending) {
       // First load of a new life: announce it once and let the quests count it.
@@ -822,6 +926,11 @@ export class TreeGame {
   /** Test hook for Step 5: essence, gifts and bonds. */
   debugEssence(): object {
     return { ...this.essence.toSave(), bonusYears: this.essence.bonusYears, bonds: this.bonds.toSave(), friendly: this.bonds.friendlyCount };
+  }
+
+  /** Test hook for Step 6a: beast powers and orders. */
+  debugBeast(): object {
+    return { ...this.beast.toSave(), orders: this.orders.toSave(), targeting: this.commands.targeting, menu: this.commandMenu.isOpen };
   }
 
   /** Test hook for Step 5b: ponds, drinkers, XP and orders. */

@@ -2,6 +2,7 @@
 // timings. Numbers live in questTuning.json.
 import raw from './questTuning.json';
 import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
+import { BEAST, type PowerId } from './beastTypes';
 
 /**
  * kill (Target = creature definition id), absorb (Target = resource), grow (Target = root / branch,
@@ -13,6 +14,8 @@ export type QuestObjectiveType = 'kill' | 'absorb' | 'grow' | 'deliver' | 'upgra
 export interface QuestReward {
   Evolution: number;
   Resources: { Resource: ResourceId; Amount: number }[];
+  /** Step 6: a beast power learned for free (beastTuning.json). */
+  Power?: PowerId;
 }
 
 export interface QuestDef {
@@ -32,6 +35,8 @@ export interface QuestTuning {
   GrowReportMetres: number;
   Main: QuestDef[];
   Daily: QuestDef[];
+  /** Main quest ids in the order older saves counted them (saves before quests were stored by id). */
+  LegacyMainOrder: string[];
 }
 
 const TYPES: QuestObjectiveType[] = ['kill', 'absorb', 'grow', 'deliver', 'upgrade', 'dawn', 'skill', 'tier', 'rebirth', 'brew', 'befriend'];
@@ -51,7 +56,9 @@ export function validateQuestTuning(q: QuestTuning): QuestTuning {
     if (d.Objective.Type === 'kill' && !d.Objective.Target) fail(`${d.Id}: kill needs a Target`);
     if (!(d.Reward.Evolution >= 0)) fail(`${d.Id}: Reward.Evolution must be >= 0`);
     for (const r of d.Reward.Resources) if (!RESOURCE_IDS.includes(r.Resource) || !(r.Amount > 0)) fail(`${d.Id}: bad reward resource`);
+    if (d.Reward.Power !== undefined && !BEAST.Powers.some((p) => p.Id === d.Reward.Power)) fail(`${d.Id}: unknown reward power ${d.Reward.Power}`);
   }
+  for (const id of q.LegacyMainOrder ?? []) if (!q.Main.some((d) => d.Id === id)) fail(`LegacyMainOrder: unknown main quest ${id}`);
   if (!q.Main.length) fail('Main is empty');
   if (!(q.GrowReportMetres > 0)) fail('GrowReportMetres must be > 0');
   if (!(q.DailyCount >= 0) || q.DailyCount > q.Daily.length) fail('DailyCount out of range');

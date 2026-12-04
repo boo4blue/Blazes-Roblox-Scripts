@@ -51,6 +51,8 @@ export class Interactable {
   events: InteractableEvents = {};
   /** True while nothing may hurt this object (a befriended creature, creatureBond.ts). */
   guard?: () => boolean;
+  /** Step 6: a friendly creature away on an adventure (hidden, cannot be picked or targeted). */
+  away = false;
 
   constructor(
     readonly index: number, // layout placement index (stable save key)
@@ -115,7 +117,7 @@ export class Interactable {
   }
 
   isAvailable(): boolean {
-    return !this.consumed && !this.dead;
+    return !this.consumed && !this.dead && !this.away;
   }
   isConsumed(): boolean {
     return this.consumed;

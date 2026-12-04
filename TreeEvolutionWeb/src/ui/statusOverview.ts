@@ -12,6 +12,8 @@ import type { Rebirths } from '../game/rebirth';
 import type { QuestLog } from '../game/quests';
 import { el, onTap, setText } from './dom';
 
+import type { BeastPowers } from '../game/beastPowers';
+
 export interface StatusSource {
   tree(): TreeContext;
   rank: TreeRank;
@@ -19,6 +21,8 @@ export interface StatusSource {
   quests: QuestLog;
   life(): LifeState;
   limbCounts(): { roots: number; branches: number };
+  /** Step 6: beast powers (Skills tab). */
+  beast: BeastPowers;
 }
 
 export class StatusOverview {

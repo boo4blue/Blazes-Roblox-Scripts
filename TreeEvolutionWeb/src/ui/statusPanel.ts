@@ -8,6 +8,7 @@ import { rootReachM } from '../game/actionEvaluator';
 import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
 import type { SkillId } from '../data/rankTypes';
+import type { PowerId } from '../data/beastTypes';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
 import { SkillsTab } from './skillsTab';
@@ -33,6 +34,9 @@ export interface StatusHandlers {
   buy(id: string): void;
   breakthrough(): void;
   choose(id: SkillId): void;
+  /** Step 6: buy a beast power with Evolution / take one as the breakthrough pick. */
+  learnPower(id: PowerId): void;
+  pickPower(id: PowerId): void;
   rebirth(): void;
   accept(questId: string): void;
   closed(): void;
@@ -82,7 +86,11 @@ export class StatusPanel {
     this.bodies.set('status', this.overview.element);
     const upBody = el('div', 'st-body', panel);
     this.bodies.set('upgrades', upBody);
-    this.skills = new SkillsTab(panel, src.rank, (id) => this.h.choose(id));
+    this.skills = new SkillsTab(panel, src.rank, src.beast, {
+      choose: (id) => this.h.choose(id),
+      learnPower: (id) => this.h.learnPower(id),
+      pickPower: (id) => this.h.pickPower(id),
+    }, () => src.tree().evolution.points);
     this.bodies.set('skills', this.skills.element);
     this.quests = new QuestsTab(panel, data, src.quests, (id) => this.h.accept(id));
     this.bodies.set('quests', this.quests.element);

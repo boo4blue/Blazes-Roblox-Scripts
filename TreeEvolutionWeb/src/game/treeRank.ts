@@ -19,6 +19,8 @@ export class TreeRank {
   /** A breakthrough happened and the skill choice is still open. */
   choosing = false;
   private listeners: (() => void)[] = [];
+  /** Step 6: other picks a breakthrough offers besides skills (beast powers); counts them. */
+  extraChoices: () => number = () => 0;
 
   constructor(readonly t: RankTuning) {}
 
@@ -53,7 +55,7 @@ export class TreeRank {
     const r = this.check(evolution);
     if (r !== 'ok' || !evolution.spend(this.nextCost)) return r === 'ok' ? 'points' : r;
     this.tierValue++;
-    this.choosing = this.def.SkillChoices > 0 && this.choices().length > 0;
+    this.choosing = this.def.SkillChoices > 0 && this.choices().length + this.extraChoices() > 0;
     this.changed();
     return 'ok';
   }
@@ -68,6 +70,14 @@ export class TreeRank {
   choose(id: SkillId): boolean {
     if (!this.choosing || !this.choices().includes(id)) return false;
     this.learned.push(id);
+    this.choosing = false;
+    this.changed();
+    return true;
+  }
+
+  /** The open choice was settled with something other than a skill (a beast power). */
+  closeChoice(): boolean {
+    if (!this.choosing) return false;
     this.choosing = false;
     this.changed();
     return true;
@@ -109,7 +119,7 @@ export class TreeRank {
     if (Number.isFinite(s.tier)) this.tierValue = Math.min(Math.max(Math.round(s.tier), 0), this.t.Tiers.length - 1);
     const known = new Set(this.t.Skills.map((k) => k.Id));
     this.learned = Array.isArray(s.skills) ? s.skills.filter((id, i, a) => known.has(id) && a.indexOf(id) === i) : [];
-    this.choosing = !!s.choosing && this.choices().length > 0;
+    this.choosing = !!s.choosing && this.choices().length + this.extraChoices() > 0;
     this.changed();
   }
 }

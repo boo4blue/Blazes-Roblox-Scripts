@@ -15,6 +15,8 @@ import type { EssenceSave } from './lifeEssence';
 import type { BondSave } from './creatureBond';
 import type { PondSave } from './essencePond';
 import type { DrinkSave } from './pondDrinking';
+import type { BeastSave } from './beastPowers';
+import type { OrderSave } from './monsterOrders';
 
 export const SAVE_VERSION = 1;
 
@@ -44,6 +46,8 @@ export interface GameSave {
   bonds?: BondSave; // Step 5: trust / friendly per creature (layout index)
   ponds?: PondSave; // Step 5b: essence in each pond (no limit)
   drinking?: DrinkSave; // Step 5b: creature XP and drink orders (layout index)
+  beast?: BeastSave; // Step 6: beast powers learned / unlocked
+  orders?: OrderSave; // Step 6: orders of friendly creatures (layout index)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

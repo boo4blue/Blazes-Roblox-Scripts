@@ -1,0 +1,38 @@
+{
+	"Powers": [
+		{
+			"Id": "beast_command",
+			"Name": "Beast Command",
+			"Description": "Give your friendly creatures orders: stay, go somewhere, go to something, gather, attack, guard a spot or go adventuring.",
+			"Icon": "Influence",
+			"EvolutionCost": 1.0
+		}
+	],
+	"Orders": {
+		"ArriveReach": 0.5,
+		"TargetReachExtra": 0.6,
+		"CarryAmount": 3,
+		"TrunkReach": 2.2,
+		"SpotPondGap": 0.6,
+		"SpotTrunkGap": 2.0,
+		"AttackBase": 0.5,
+		"AttackPerLevel": 0.15,
+		"AttackIntervalSeconds": 1.2,
+		"KillXpPerLevel": 15,
+		"GuardRadius": 8,
+		"GuardLeaveFactor": 1.5,
+		"AdventureSeconds": 180,
+		"AdventureEdgeFraction": 0.9,
+		"AdventureLoot": {
+			"Resources": ["Nutrients", "Water", "NatureEnergy", "Mana"],
+			"AmountMin": 4,
+			"AmountMax": 10,
+			"AmountPerLevel": 1.5,
+			"EvolutionChance": 0.35,
+			"EvolutionMin": 0.05,
+			"EvolutionMax": 0.2,
+			"XpBase": 30,
+			"XpPerLevel": 8
+		}
+	}
+}

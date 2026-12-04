@@ -66,13 +66,32 @@ describe('main quest chain', () => {
   it('a "reach Tier N" quest already met completes the moment it appears', () => {
     const { log, rewards, state } = makeLog();
     const idx = QUESTS.Main.findIndex((d) => d.Id === 'm_breakthrough');
-    log.restore({ mainIndex: idx - 1, mainProgress: 0, dailies: [] });
+    log.restore({ mainIndex: idx - 1, mainId: QUESTS.Main[idx - 1].Id, mainProgress: 0, dailies: [] });
     state.tier = 1;
     const prev = QUESTS.Main[idx - 1];
     expect(prev.Objective.Type).toBe('dawn'); // the quest before the breakthrough one: survive nights
     for (let i = 0; i < prev.Objective.Count; i++) log.handle({ type: 'dawn' });
     expect(rewards).toContain('m_breakthrough');
     expect(log.main()!.def.Id).toBe(QUESTS.Main[idx + 1].Id);
+  });
+
+  it('saves the current quest by id', () => {
+    const { log } = makeLog();
+    log.restore({ mainIndex: 3, mainId: 'm_befriend', mainProgress: 0, dailies: [] });
+    expect(log.main()!.def.Id).toBe('m_befriend');
+    expect(log.toSave().mainId).toBe('m_befriend');
+  });
+
+  it('maps an old index-only save through the old chain order (quests added since keep their place)', () => {
+    const legacy = QUESTS.LegacyMainOrder;
+    const { log } = makeLog();
+    const old = legacy.indexOf('m_nights');
+    log.restore({ mainIndex: old, mainProgress: 1, dailies: [] });
+    expect(log.main()!.def.Id).toBe('m_nights');
+    expect(QUESTS.Main.findIndex((d) => d.Id === 'm_nights')).toBe(old + 1); // m_befriend was inserted before it
+    const done = makeLog().log;
+    done.restore({ mainIndex: legacy.length, mainProgress: 0, dailies: [] });
+    expect(done.mainDone).toBe(true);
   });
 
   it('ends after the last quest', () => {

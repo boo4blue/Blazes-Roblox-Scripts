@@ -1,5 +1,6 @@
 // "Quests" tab of the Tree Status sheet: the current main quest and today's daily quests, each with
 // progress (bar + numbers) and its reward. Dailies need an Accept tap; rewards pay automatically.
+import { BEAST } from '../data/beastTypes';
 import type { DataStore } from '../data/dataStore';
 import type { QuestDef } from '../data/questTypes';
 import { formatPoints } from '../game/creatureStats';
@@ -10,6 +11,7 @@ export function rewardText(data: DataStore, def: QuestDef): string {
   const parts: string[] = [];
   if (def.Reward.Evolution > 0) parts.push(`Evolution +${formatPoints(def.Reward.Evolution)}`);
   for (const r of def.Reward.Resources) parts.push(`${data.resource(r.Resource).DisplayName} +${r.Amount}`);
+  if (def.Reward.Power) parts.push(`Power: ${BEAST.Powers.find((p) => p.Id === def.Reward.Power)?.Name ?? def.Reward.Power}`);
   return parts.length ? `Reward: ${parts.join(' · ')}` : '';
 }
 

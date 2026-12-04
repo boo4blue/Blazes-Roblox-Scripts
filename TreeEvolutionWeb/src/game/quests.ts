@@ -31,6 +31,8 @@ interface DailyState {
 
 export interface QuestSave {
   mainIndex: number;
+  /** Id of the current main quest (absent in older saves, and when the chain is finished). */
+  mainId?: string;
   mainProgress: number;
   dailies: DailyState[];
 }
@@ -163,13 +165,28 @@ export class QuestLog {
   }
 
   toSave(): QuestSave {
-    return { mainIndex: this.mainIndex, mainProgress: this.mainProgress, dailies: this.dailies.map((d) => ({ ...d })) };
+    return { mainIndex: this.mainIndex, mainId: this.t.Main[this.mainIndex]?.Id, mainProgress: this.mainProgress, dailies: this.dailies.map((d) => ({ ...d })) };
+  }
+
+  /** Main quest index for a save: by id when it has one, else through the old chain order. */
+  private restoreIndex(s: QuestSave): number {
+    const main = this.t.Main;
+    const byId = s.mainId ? main.findIndex((d) => d.Id === s.mainId) : -1;
+    if (byId >= 0) return byId;
+    const old = Math.max(Math.round(s.mainIndex), 0);
+    const legacy = this.t.LegacyMainOrder ?? [];
+    if (!s.mainId && legacy.length) {
+      if (old >= legacy.length) return main.length;
+      const i = main.findIndex((d) => d.Id === legacy[old]);
+      if (i >= 0) return i;
+    }
+    return Math.min(old, main.length);
   }
 
   /** Restores a save; returns false when there was nothing valid to restore. */
   restore(s: QuestSave | undefined): boolean {
     if (!s || !Number.isFinite(s.mainIndex)) return false;
-    this.mainIndex = Math.min(Math.max(Math.round(s.mainIndex), 0), this.t.Main.length);
+    this.mainIndex = this.restoreIndex(s);
     this.mainProgress = Number.isFinite(s.mainProgress) ? Math.max(0, s.mainProgress) : 0;
     this.dailies = (Array.isArray(s.dailies) ? s.dailies : [])
       .filter((d) => this.t.Daily.some((x) => x.Id === d.id))

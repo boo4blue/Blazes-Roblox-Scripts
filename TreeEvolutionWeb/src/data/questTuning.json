@@ -7,6 +7,7 @@
 	},
 	"DailyCount": 2,
 	"GrowReportMetres": 0.5,
+	"LegacyMainOrder": ["m_water", "m_hunt", "m_upgrade", "m_dig", "m_treasure", "m_nights", "m_breakthrough", "m_arts", "m_apex", "m_ascend", "m_cycle"],
 	"Main": [
 		{
 			"Id": "m_water",
@@ -42,6 +43,13 @@
 			"Description": "Grab something with a root or branch and bring it back to the trunk.",
 			"Objective": { "Type": "deliver", "Target": "", "Count": 1 },
 			"Reward": { "Evolution": 0.4, "Resources": [] }
+		},
+		{
+			"Id": "m_befriend",
+			"Title": "A Friend in the Clearing",
+			"Description": "Not every creature has to be prey. Feed one Life Essence until it trusts you.",
+			"Objective": { "Type": "befriend", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 0.3, "Resources": [], "Power": "beast_command" }
 		},
 		{
 			"Id": "m_nights",

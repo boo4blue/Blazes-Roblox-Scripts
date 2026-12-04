@@ -321,6 +321,38 @@ up with no cap; more essence = faster; stronger creatures gain less (never 0); d
 - Tests: 5 unit tests in `essence.test.ts`; e2e 15–15e (drip card, pond glow + number, Drink command, a friendly
   and a wild hare drinking, XP / level up and slow drain, Stop drinking / Self-drink, save).
 
+### Step 6a — Commanding friendly creatures (web only)
+From the user's request ("do whatever you think is best"; powers come from Evolution once you have a friendly
+monster, from breakthrough choices, or from quests). Possession / Shared Sight (6b) and monster abilities
+(6c) come next.
+- **Tuning**: `data/beastTuning.json` + `data/beastTypes.ts` (`BEAST`): `Powers` (id, name, Evolution cost) and
+  `Orders` (reach, carry amount, attack damage / interval, guard radius, adventure time and loot).
+- **Beast powers** (`game/beastPowers.ts`, `BeastPowers`): `unlocked` once the tree has had a friendly creature;
+  then buyable in **Tree Status › Skills › Beast powers**. A breakthrough also offers the first unlearned
+  power next to the skills (`TreeRank.extraChoices` / `closeChoice`). The main quest **A Friend in the
+  Clearing** (befriend 1, inserted after Buried Treasure) gives **Beast Command** (`QuestReward.Power`; if
+  already known, its Evolution cost instead).
+- **Orders** (`game/monsterOrders.ts`, `MonsterOrders`), one per friendly creature, beat drinking:
+  Stay · Go here (tap ground) · Go to (tap object; follows creatures) · Gather (tap a thing that holds
+  resources; carries 3 to the trunk, repeats, waits for regrowth) · Attack (tap a wild creature; strikes
+  0.5 + 0.15/level every 1.2 s with monster-tier suppression; kills pay Evolution + 15 XP/level of the prey)
+  · Guard (tap a spot; fights wild ones within 8 m, chases to 12 m) · Adventure (walks to the clearing edge,
+  hidden 180 world s, returns with 4–10 (+1.5/level) of a random resource, 35% chance of 0.05–0.2 Evolution,
+  30 + 8/level XP) · Free.
+- **Creature AI** (`world/creature.ts`): `CreatureTask {x, z, reach, act}`; `currentTask()` = order, else
+  drinking (the old `DrinkHook` is wrapped into a task). Tasks re-plan every 0.25 s between hops; a new order
+  ends the old task at once.
+- **XP**: `PondDrinking.grantXp` is the one XP store (drinking, kills, adventures).
+- **UI**: friendly card → **Command** (locked "Needs the Beast Command power" until learned) → command sheet
+  (`ui/commandMenu.ts`, 3×3 grid, world slowed) → orders needing a target show a top banner ("Tap the
+  ground…", Cancel) and the next world tap is used for it (`game/commandController.ts`, `game/groundPick.ts`).
+  The friendly card's first line shows the order ("Order: gather from the Sunpetal · carrying 2 / 3").
+- **Save**: `GameSave.beast = {learned, unlocked}`, `GameSave.orders` (per layout index; an adventure keeps the
+  time it had left). `QuestSave.mainId` stores the main quest by id; old index-only saves are mapped through
+  `questTuning.LegacyMainOrder`.
+- Tests: `tests/unit/beast.test.ts` (10), 2 quest-save tests; e2e 16–16h (locked Command, buy the power, the
+  sheet, Gather banner + gathering, Go here by a real ground tap, Attack damage, Adventure away/back, save).
+
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
   regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
@@ -360,6 +392,12 @@ up with no cap; more essence = faster; stronger creatures gain less (never 0); d
   and kill / remains Evolution grows with level, so a pond can be farmed. The user chose this.
 - Step 5b: drinking only drains the pond; ponds never lose essence on their own.
 - Step 5b: a commanded drinker keeps drinking until told to stop, but stops when the pond is dry (no essence).
+- Step 6a: beast powers and orders carry over a rebirth (they belong with the friendships, which carry over too).
+- Step 6a: orders beat drinking; giving an order cancels a Drink command and Drink cancels an order. Self-drink stays
+  set but only acts while the creature has no order.
+- Step 6a: an adventuring creature is `Interactable.away` (hidden, not pickable, not targetable); Free brings it back
+  at once without loot.
+- Step 6a: main quests are saved by id; never reorder `LegacyMainOrder` (it is how pre-Step-6 saves are read).
 - Step 4: quest progress counts only what actually happens after the quest is active. There is no backfill
   (for example, water already stored does not count). Growth that was restored from the save is not new growth.
 - Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.
