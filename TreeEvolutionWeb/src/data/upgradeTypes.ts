@@ -32,3 +32,24 @@ export function validateUpgrades(list: UpgradeDef[]): UpgradeDef[] {
 }
 
 export const UPGRADES: UpgradeDef[] = validateUpgrades((raw as { Upgrades: UpgradeDef[] }).Upgrades);
+
+/** Verdant Aura numbers (upgradeTuning.json SpiritField). */
+export interface SpiritFieldTuning {
+  BaseRadius: number;
+  RadiusPerLevel: number;
+  SlowPerLevel: number;
+  MinSpeedFactor: number;
+  HealFractionPerSecond: number;
+  RegenPerLevel: number;
+}
+
+export function validateSpiritField(t: SpiritFieldTuning): SpiritFieldTuning {
+  for (const k of ['BaseRadius', 'RadiusPerLevel', 'SlowPerLevel', 'HealFractionPerSecond', 'RegenPerLevel'] as const) {
+    if (!(Number.isFinite(t?.[k]) && t[k] >= 0)) throw new Error(`upgradeTuning.json: SpiritField.${k} must be >= 0`);
+  }
+  if (!(t.BaseRadius > 0)) throw new Error('upgradeTuning.json: SpiritField.BaseRadius must be > 0');
+  if (!(t.MinSpeedFactor > 0 && t.MinSpeedFactor <= 1)) throw new Error('upgradeTuning.json: SpiritField.MinSpeedFactor must be in (0, 1]');
+  return t;
+}
+
+export const SPIRIT_FIELD: SpiritFieldTuning = validateSpiritField((raw as { SpiritField: SpiritFieldTuning }).SpiritField);

@@ -27,10 +27,10 @@ export class TreeResources {
   }
 
   /** Upgrade effects: extra capacity on every resource and a Nature Energy regen multiplier. */
-  applyBonuses(capacityBonus: number, energyRegenScale: number): void {
+  applyBonuses(capacityBonus: number, energyRegenScale: number, manaRegenScale = 1): void {
     for (const d of this.defs) {
       this.ledger.setCapacity(d.Resource, d.Capacity + capacityBonus);
-      this.regen[d.Resource] = d.RegenPerSecond * (d.Resource === 'NatureEnergy' ? energyRegenScale : 1);
+      this.regen[d.Resource] = d.RegenPerSecond * (d.Resource === 'NatureEnergy' ? energyRegenScale : d.Resource === 'Mana' ? manaRegenScale : 1);
       this.notify(d.Resource, 0);
     }
   }

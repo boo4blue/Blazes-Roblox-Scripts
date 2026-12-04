@@ -7,6 +7,7 @@ import type { TreeResources } from '../treeResources';
 import { costPerMetre, growthSpeed, maxLength, splitChildRadius } from './growthCosts';
 import { headingDirection, resolveMove, steerHeading, steerToward, type GrowthSpace, type SteerInput } from './growthSteering';
 import { Limb, type BranchType, type LimbKind, type LimbSave } from './limb';
+import { NO_MODS, type LimbMods } from './limbUpgrades';
 
 export interface GrowthContext {
   resources: TreeResources;
@@ -30,6 +31,10 @@ const BRANCH_TYPES: BranchType[] = ['none', 'thorn', 'fruit', 'mana', 'sensory',
 export class LimbNetwork {
   readonly limbs: Limb[] = [];
   private nextId = 1;
+  /** Evolution upgrade effects (LimbControl sets them every frame). */
+  mods: LimbMods = NO_MODS;
+  /** The root chosen as Taproot (its split tips count too), or null. */
+  taprootId: number | null = null;
 
   constructor(
     readonly g: GrowthTuning,
@@ -128,7 +133,7 @@ export class LimbNetwork {
     const t = limb.t;
     limb.blockReason = '';
     if (limb.boostSeconds > 0) limb.boostSeconds = Math.max(0, limb.boostSeconds - dt);
-    if (!limb.withered && limb.health < limb.maxHealth) limb.heal(t.HealthRegenPerSecond * dt, WITHER_RECOVER_FRACTION);
+    if ((!limb.withered || this.mods.recoverInPlace) && limb.health < limb.maxHealth) limb.heal(t.HealthRegenPerSecond * (1 + this.mods.regen) * dt, WITHER_RECOVER_FRACTION);
     const forward = limb.autoRetract ? -1 : input.forward;
     if (dt <= 0) return out;
     if (!limb.sealed && !limb.withered) {
@@ -210,6 +215,40 @@ export class LimbNetwork {
                   : 'idle';
   }
 
+  /** Tip limit including Wild Boughs / Hungry Roots. */
+  maxTips(kind: LimbKind): number {
+    const t = kind === 'root' ? this.g.Roots : this.g.Branches;
+    return t.MaxTips + (kind === 'root' ? this.mods.rootTips : this.mods.branchTips);
+  }
+
+  /** Depth (m) of a limb's tip below the ground right above it (0 above ground). */
+  tipDepth(limb: Limb): number {
+    const p = limb.tip();
+    return Math.max(0, this.ground(p.x, p.z) - p.y);
+  }
+
+  /** Is this limb the Taproot or split from it? */
+  isTaproot(limb: Limb): boolean {
+    for (let l: Limb | null = limb; l; l = l.parent) if (l.id === this.taprootId) return true;
+    return false;
+  }
+
+  /** Puts the current upgrade effects onto every limb (call once per frame, before stepping). */
+  applyMods(): void {
+    if (this.taprootId !== null && !this.limbs.some((l) => l.id === this.taprootId)) this.taprootId = null;
+    const m = this.mods;
+    for (const l of this.limbs) {
+      const tap = l.kind === 'root' && this.isTaproot(l);
+      const was = l.maxHealth;
+      l.inTaproot = tap;
+      l.healthFactor = tap ? 1 + m.taprootHealth : 1;
+      if (l.maxHealth !== was && was > 0) l.health = Math.min(l.maxHealth, l.health * (l.maxHealth / was));
+      l.damageFactor = m.damageTaken;
+      l.growFactor = l.kind === 'branch' ? 1 + m.branchGrowSpeed : 1;
+      l.absorbFactor = tap ? 1 + m.taprootDepth * this.tipDepth(l) : 1;
+    }
+  }
+
   /** Why the limb cannot split ('' if it can). */
   splitBlock(limb: Limb, resources: TreeResources): string {
     const t = limb.t;
@@ -217,7 +256,7 @@ export class LimbNetwork {
     if (limb.withered) return 'Withered - pull it back to heal';
     if (limb.length < t.MinSplitLength) return `Grow it to ${t.MinSplitLength.toFixed(1)} m to split`;
     if (splitChildRadius(limb) <= 0) return 'Too thin to split again';
-    if (this.tipCount(limb.kind) + t.SplitCount - 1 > t.MaxTips) return `Tip limit reached (${t.MaxTips})`;
+    if (this.tipCount(limb.kind) + t.SplitCount - 1 > this.maxTips(limb.kind)) return `Tip limit reached (${this.maxTips(limb.kind)})`;
     if (resources.get('NatureEnergy') + 1e-9 < t.SplitEnergy) return `Needs ${t.SplitEnergy} Nature Energy`;
     return '';
   }

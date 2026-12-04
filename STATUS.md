@@ -138,7 +138,7 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
 ### Step 1.2 — Tree status sheet + upgrades (spending Evolution)
 - Tap the day clock / Evolution box (has a "›") to open **Tree Status**: species (Sapling), Evolution,
   day, how points are earned, and 4 upgrades from tuning `Upgrades`. Opening it slows the world like settings.
-- Upgrades (Lv 0–5, level n costs BaseCost × 1.6^(n−1)): **Deep Roots** +15 % root reach / Lv,
+- Upgrades (originally Lv 0–5; **no cap since the upgrades work below**, level n costs BaseCost × 1.6^(n−1)): **Deep Roots** +15 % root reach / Lv,
   **Thorned Roots** +0.25 attack damage / Lv, **Broad Leaves** +25 % Nature Energy regen / Lv,
   **Heartwood** +20 capacity on every resource / Lv. Rows show "current → next" values and the cost.
 - Effects are read through `TreeUpgrades.bonus(effect)`: reach in `rootReachM()`, damage in the
@@ -447,9 +447,37 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
   shared their localStorage and could overwrite a rebirth), the reload check compares with the limbs at
   save time, and the adventure check waits up to 12 s.
 
+### Upgrades: unlimited + new limb upgrades (web only, after fruit)
+- **Phase 1 (done)**: the web upgrade list moved to **`src/data/upgradeTuning.json`** (validated in
+  `data/upgradeTypes.ts`; the shared `tuning.json` keeps Unreal's capped list and stays untouched). A def
+  can carry several `Effects` (`{Effect, PerLevel}`); `MaxLevel` is optional and none of the web defs set it,
+  so **every upgrade is unlimited**: level n costs BaseCost × 1.6^(n−1), full effect every level.
+  `TreeUpgrades` reads both shapes (`upgradeEffects()`). Tree Status rows come from the list; their
+  "now → next" text is `ui/upgradeText.ts` and wraps to show every number.
+- **Phase 2 (done)**, original names (the novel's are not used):
+  - **Wild Boughs** (0.6): +1 branch tip cap, +10 % branch growth speed, thorn Strike / Razor Leaves hits
+    paralyse +0.5 s per level (`game/paralysis.ts`: a world-time store; a paralysed creature's AI is skipped in
+    `Creature.update`; never friends, never a kill).
+  - **Hungry Roots** (0.6): +1 root tip cap, Wrap / Impale +20 % (drain and damage), +1 Mana per second of
+    Wrap and per Impale.
+  - **Taproot** (0.8): a **Make Taproot** button on a root's card (shown once bought). One root at a time
+    (tapping it on another root moves it); split tips of the Taproot count too. Absorb +10 % per metre the tip is
+    below the ground, per level; health +25 % per level. Saved as `growth.taproot`.
+  - **Regrowth** (0.5): limb health regen +50 % per level; from Lv 1 a withered limb heals where it is (without it,
+    it must be pulled back, as before).
+  - **Ironbark** (0.7): limb damage taken × 1 / (1 + 0.2 × level).
+  - Code: `game/growth/limbUpgrades.ts` (`limbMods()` turns upgrade bonuses into `LimbMods`); `LimbControl`
+    sets `network.mods` each frame and calls `LimbNetwork.applyMods()`, which writes per-limb factors
+    (`healthFactor`, `damageFactor`, `absorbFactor`, `growFactor`, `inTaproot`) that `Limb.maxHealth`,
+    `Limb.damage`, `growthSpeed` and `absorbEfficiency` read. Tip caps: `LimbNetwork.maxTips(kind)`.
+  - Tests: `tests/unit/upgrades.test.ts` (5), `tests/unit/limbUpgrades.test.ts` (8); `tests/e2e/upgrades.mjs`
+    (quick check: shots u1–u4, buys all five, Ironbark to Lv 2, Make Taproot).
+- **Next**: phase 3 Spirit Field (ring around the trunk, slows wild creatures, heals friends, +regen), phase 4
+  Seed Nurture (seed stock, Plant Seed, helper trees over 3 days, kept on rebirth).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
-2. **Unlimited upgrades + new upgrades** (user, after tap-to-act; source = the novel *Evolution Begins
+2. **Unlimited upgrades + new upgrades** — phases 1–2 done (section above); phases 3–4 to do (user, after tap-to-act; source = the novel *Evolution Begins
    With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
    Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
    - No level cap on any upgrade. Scaling chosen: **steep cost (×1.6 per level), full effect every level**.
@@ -459,8 +487,6 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-   - The upgrade list is in the shared `tuning.json` (identical to Unreal's); plan is to move the web
-     list to a web-only tuning file so the shared file stays untouched. Needs a file-by-file plan first.
 3. Step 6b Possession / Shared Sight, 4. Step 6c creature abilities (as approved earlier).
 
 ### Intentional quirks — do not "fix"
@@ -486,6 +512,10 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
 - Sun and moon share one directional light; its intensity is 0 at dawn and dusk so the swap never pops.
 - The e2e `debugAdvanceDay` jumps only the day clock (not world time), so remains don't time out in that test.
 - Upgrade names / effects are original to this game (the user's reference comic is inspiration only).
+- Upgrades have no level cap on purpose (user choice: steep ×1.6 cost, full effect each level). Do not add
+  MaxLevel back to `upgradeTuning.json`.
+- Taproot health: a reload keeps a hurt Taproot's health as a fraction of the base max (the save clamps to the
+  base max, then the Taproot factor scales it), so it may come back slightly healthier.
 - Step 2: the sapling's own static roots / branches (from the C++ core mesh) stay as decoration; the
   controllable limbs are separate meshes. Root flares sit right under the eye-view camera, so roots are
   normally picked from Roots & Branches (tapping one still works when it is on screen).

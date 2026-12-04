@@ -97,8 +97,15 @@ export class Limb {
     return this.cachedLength;
   }
 
+  /** Set every frame by LimbNetwork.applyMods (Evolution upgrades / Taproot). */
+  healthFactor = 1;
+  damageFactor = 1;
+  absorbFactor = 1;
+  growFactor = 1;
+  inTaproot = false;
+
   get maxHealth(): number {
-    return this.t.MaxHealth;
+    return this.t.MaxHealth * this.healthFactor;
   }
 
   tip(): THREE.Vector3 {
@@ -178,7 +185,7 @@ export class Limb {
   /** Bite / damage. At 0 the limb withers: it lets go of everything and must be pulled back. */
   damage(amount: number): void {
     if (!(amount > 0) || this.withered) return;
-    this.health = Math.max(0, this.health - amount);
+    this.health = Math.max(0, this.health - amount * this.damageFactor);
     if (this.health <= 0) {
       this.withered = true;
       this.autoRetract = false;

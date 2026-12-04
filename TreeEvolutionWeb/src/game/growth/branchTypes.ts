@@ -3,6 +3,7 @@
 // and moths, and can be picked. Mana: soaks up Mana from motes near the tip and can boost a root's
 // growth. Sensory: reports creatures coming within range. Spirit (Tier 1): grows a spirit fruit
 // (spiritFruit.ts). Every branch grows leaves that add Nature Energy regeneration. World time.
+import { paralysis } from '../paralysis';
 import * as THREE from 'three';
 import type { IconName } from '../../data/types';
 import { executeAction } from '../actionExecutor';
@@ -154,7 +155,8 @@ export class BranchTypeSystem {
       case 'strike': {
         const target = this.nearestCreature(limb.tip(), this.bt.Thorn.StrikeRange)!;
         const out = executeAction(w.data, 'attack', target.it, w.tree());
-        return { ok: out.succeeded, message: out.message.replace('Your roots lash', 'Your thorns lash') };
+        const para = out.succeeded ? paralysis.afterHit(target.it, w.network.mods.paralyse, !target.it.isCreatureForm()) : '';
+        return { ok: out.succeeded, message: out.message.replace('Your roots lash', 'Your thorns lash') + para };
       }
       case 'barrier': {
         if (!res.spend([{ Resource: 'NatureEnergy', Amount: this.bt.Thorn.BarrierEnergy }])) return { ok: false, message: `Needs ${this.bt.Thorn.BarrierEnergy} Nature Energy` };

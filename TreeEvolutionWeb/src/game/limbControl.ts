@@ -37,6 +37,7 @@ import { createSurfaceSpace, NO_STEER, type GrowthSpace } from './growth/growthS
 import type { Limb, LimbKind, LimbSave } from './growth/limb';
 import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type SurfaceItem } from './growth/limbActions';
 import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
+import { limbMods } from './growth/limbUpgrades';
 import { LimbInput } from './limbInput';
 import { TapToAct } from './growth/tapToAct';
 import type { TapPlan, TapTarget } from './growth/tapTargets';
@@ -67,6 +68,8 @@ export interface LimbControlDeps {
 export interface GrowthSaveData {
   limbs: LimbSave[];
   underground: UndergroundSave;
+  /** Id of the root chosen as Taproot. */
+  taproot?: number | null;
 }
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -404,6 +407,14 @@ export class LimbControl {
       case 'stop':
         l.autoRetract = false;
         break;
+      case 'taproot':
+        if (l.kind === 'root' && this.taprootUnlocked() && !l.inTaproot) {
+          this.network.taprootId = l.id;
+          this.network.applyMods();
+          this.d.toast(`${l.name} is now the Taproot`);
+          this.d.save();
+        }
+        break;
       case 'inspect':
         this.card.showDetails = !this.card.showDetails;
         break;
@@ -453,12 +464,13 @@ export class LimbControl {
     const t = l.t;
     const lines = [
       `Length ${this.lengthText(l)} · ${cm(l.baseRadius)} cm thick`,
-      `Health ${fmt1(l.health)} / ${t.MaxHealth} · ${fmt1(growthSpeed(l, this.ctx.boostFactor))} m/s · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m`,
+      `Health ${fmt1(l.health)} / ${fmt1(l.maxHealth)} · ${fmt1(growthSpeed(l, this.ctx.boostFactor))} m/s · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m`,
     ];
     if (l.kind === 'root') lines.push(`Absorb x${absorbEfficiency(l).toFixed(2)} · Deep Roots +${Math.round(this.ctx.rootReachBonus * 100)}%`);
+    if (l.inTaproot) lines.push(`Taproot · ${fmt1(this.network.tipDepth(l))} m deep · absorb +${Math.round((l.absorbFactor - 1) * 100)}% · health +${Math.round((l.healthFactor - 1) * 100)}%`);
     else lines.push(`Leaves ${this.branchTypes.totalLeaves()} (+${this.branchTypes.leafRegenPerSecond().toFixed(2)} Energy/s total)`);
     if (this.card.showDetails) {
-      lines.push(`Tips ${this.network.tipCount(l.kind)} / ${t.MaxTips} · all ${l.kind}s ${fmt1(this.network.totalLength(l.kind))} m`);
+      lines.push(`Tips ${this.network.tipCount(l.kind)} / ${this.network.maxTips(l.kind)} · all ${l.kind}s ${fmt1(this.network.totalLength(l.kind))} m`);
       const conn = l.connection !== null ? this.field.byId(l.connection) : undefined;
       if (conn) lines.push(`Tapped into ${conn.label}`);
       if (l.held) lines.push(`Holding ${l.held.source === 'underground' ? (this.field.byId(l.held.id)?.label ?? 'something') : 'a surface item'}`);
@@ -482,6 +494,11 @@ export class LimbControl {
         actions.push({ id: 'retract', label: 'Retract', detail: why || 'Pull back and heal', icon: 'Absorb', enabled: !why });
       }
       actions.push({ id: 'inspect', label: this.card.showDetails ? 'Less' : 'Inspect', detail: this.card.showDetails ? 'Hide details' : 'More numbers', icon: 'Inspect', enabled: true });
+      if (l.kind === 'root' && this.taprootUnlocked()) {
+        const isTap = this.network.taprootId === l.id;
+        const detail = isTap ? 'This root is the Taproot' : l.inTaproot ? 'Split from the Taproot' : this.network.taprootId !== null ? 'Move the Taproot here' : 'Grows deep: more health, absorbs more the deeper it is';
+        actions.push({ id: 'taproot', label: isTap ? 'Taproot' : 'Make Taproot', detail, icon: 'ConnectRoot', enabled: !l.inTaproot });
+      }
       if (l.kind === 'branch') actions.push({ id: 'type', label: 'Type', detail: `Now: ${BRANCH_TYPE_LABEL[l.type]}`, icon: BRANCH_TYPE_ICON[l.type], enabled: true });
       if (this.pondDrip) actions.push(...this.pondDrip.actions(l));
     }
@@ -499,12 +516,12 @@ export class LimbControl {
     if (!l) return;
     const res = this.d.tree().resources;
     const t = l.t;
-    const line = `${this.lengthText(l)} · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m · HP ${fmt1(l.health)}/${t.MaxHealth} · ${this.statusWord(l)}`;
+    const line = `${this.lengthText(l)} · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
     let warn = l.blockReason;
     if (!warn && l.withered) warn = 'Withered - pull it back to heal';
     if (!warn && res.get('NatureEnergy') < 0.05) warn = 'No Nature Energy - growth stopped';
     const splitWhy = this.network.splitBlock(l, res);
-    const tips = `${this.network.tipCount(l.kind)}/${t.MaxTips} tips`;
+    const tips = `${this.network.tipCount(l.kind)}/${this.network.maxTips(l.kind)} tips`;
     const auto = this.tapAct.status();
     this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
     this.tapAct.refresh();
@@ -519,15 +536,15 @@ export class LimbControl {
     const rows: NetworkRow[] = this.network.limbs.map((l) => ({
       limb: l,
       title: this.fullName(l),
-      detail: `${this.lengthText(l)} · HP ${fmt1(l.health)}/${l.t.MaxHealth} · ${this.statusWord(l)}`,
-      warn: l.withered || l.health < l.t.MaxHealth * 0.5,
+      detail: `${this.lengthText(l)} · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}${l.inTaproot ? ' · Taproot' : ''}`,
+      warn: l.withered || l.health < l.maxHealth * 0.5,
     }));
     const tips = this.network.limbs.filter((l) => !l.sealed).map((l) => l.tip());
     const reach = this.g.Roots.ReachRadius * 2;
     const objects = this.field.objects.filter((o) => !o.gone && (o.sensedUntil > now || tips.some((p) => p.distanceTo(o.pos) <= o.radius + reach)));
     const summary =
-      `Roots ${this.network.tipCount('root')}/${this.g.Roots.MaxTips} tips · ${fmt1(this.network.totalLength('root'))} m\n` +
-      `Branches ${this.network.tipCount('branch')}/${this.g.Branches.MaxTips} tips · ${this.branchTypes.totalLeaves()} leaves`;
+      `Roots ${this.network.tipCount('root')}/${this.network.maxTips('root')} tips · ${fmt1(this.network.totalLength('root'))} m\n` +
+      `Branches ${this.network.tipCount('branch')}/${this.network.maxTips('branch')} tips · ${this.branchTypes.totalLeaves()} leaves`;
     const origin = this.network.limbs[0]?.base() ?? new THREE.Vector3();
     let extent = 0;
     for (const l of this.network.limbs) for (const p of l.points) extent = Math.max(extent, Math.hypot(p.x - origin.x, p.z - origin.z));
@@ -571,7 +588,10 @@ export class LimbControl {
   // ---------------------------------------------------------------- frame
   /** World time: growth, effects, soil creatures, branch types. */
   updateWorld(dt: number): void {
-    this.ctx.rootReachBonus = this.d.tree().upgrades.bonus('RootReach');
+    const ug = this.d.tree().upgrades;
+    this.ctx.rootReachBonus = ug.bonus('RootReach');
+    this.network.mods = limbMods((e) => ug.bonus(e));
+    this.network.applyMods();
     let steer = NO_STEER;
     if (this.mode === 'control' && this.controlled) {
       // Left / right turn the view; growing heads toward where the view points.
@@ -703,15 +723,22 @@ export class LimbControl {
     this.fruit = f;
   }
 
+  /** Taproot (upgrade) bought: roots get a Make Taproot button. */
+  private taprootUnlocked(): boolean {
+    const ug = this.d.tree().upgrades;
+    return ug.bonus('TaprootDepth') > 0 || ug.bonus('TaprootHealth') > 0;
+  }
+
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave() };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId };
   }
 
   restore(s: GrowthSaveData | undefined): void {
     if (!s) return;
     this.field.restore(s.underground);
     if (!this.network.restore(s.limbs)) return;
+    this.network.taprootId = typeof s.taproot === 'number' ? s.taproot : null;
     // Held / connected things that no longer exist are let go.
     for (const l of this.network.limbs) {
       if (l.connection !== null && !this.field.byId(l.connection)) l.connection = null;

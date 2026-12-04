@@ -1,5 +1,5 @@
 {
-  "_comment": "Web-only upgrade list (the shared tuning.json keeps Unreal's list). No MaxLevel = no level cap; level n costs BaseCost * CostGrowth^(n-1). Each effect adds PerLevel per level.",
+  "_comment": "Web-only upgrade list (the shared tuning.json keeps Unreal's list). No MaxLevel = no level cap; level n costs BaseCost * CostGrowth^(n-1). Each effect adds PerLevel per level. Ironbark: damage taken x 1 / (1 + bonus). RecoverInPlace counts as on from level 1.",
   "Upgrades": [
     {
       "Id": "deep_roots",
@@ -56,6 +56,123 @@
           "PerLevel": 20
         }
       ]
+    },
+    {
+      "Id": "wild_boughs",
+      "DisplayName": "Wild Boughs",
+      "Description": "More branch tips, faster branches, and thorn / Razor Leaves hits paralyse.",
+      "Icon": "Attack",
+      "BaseCost": 0.6,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "BranchTips",
+          "PerLevel": 1
+        },
+        {
+          "Effect": "BranchGrowSpeed",
+          "PerLevel": 0.1
+        },
+        {
+          "Effect": "ParalyseSeconds",
+          "PerLevel": 0.5
+        }
+      ]
+    },
+    {
+      "Id": "hungry_roots",
+      "DisplayName": "Hungry Roots",
+      "Description": "More root tips; Wrap and Impale drain harder and feed you Mana.",
+      "Icon": "Absorb",
+      "BaseCost": 0.6,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "RootTips",
+          "PerLevel": 1
+        },
+        {
+          "Effect": "DrainBonus",
+          "PerLevel": 0.2
+        },
+        {
+          "Effect": "DrainMana",
+          "PerLevel": 1
+        }
+      ]
+    },
+    {
+      "Id": "taproot",
+      "DisplayName": "Taproot",
+      "Description": "Pick one root as the Taproot: it is tougher and absorbs more the deeper its tip.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.8,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "TaprootDepth",
+          "PerLevel": 0.1
+        },
+        {
+          "Effect": "TaprootHealth",
+          "PerLevel": 0.25
+        }
+      ]
+    },
+    {
+      "Id": "regrowth",
+      "DisplayName": "Regrowth",
+      "Description": "Roots and branches heal faster, and withered ones recover where they are.",
+      "Icon": "Plant",
+      "BaseCost": 0.5,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "LimbRegen",
+          "PerLevel": 0.5
+        },
+        {
+          "Effect": "RecoverInPlace",
+          "PerLevel": 1
+        }
+      ]
+    },
+    {
+      "Id": "ironbark",
+      "DisplayName": "Ironbark",
+      "Description": "Hardened bark: roots and branches take less damage.",
+      "Icon": "Protect",
+      "BaseCost": 0.7,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "Ironbark",
+          "PerLevel": 0.2
+        }
+      ]
+    },
+    {
+      "Id": "verdant_aura",
+      "DisplayName": "Verdant Aura",
+      "Description": "A living ring around the trunk: wild creatures inside are slowed, friendly ones heal, and Mana and Nature Energy regrow faster.",
+      "Icon": "Influence",
+      "BaseCost": 1.0,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "SpiritField",
+          "PerLevel": 1
+        }
+      ]
     }
-  ]
+  ],
+  "SpiritField": {
+    "_comment": "Verdant Aura (effect SpiritField = its level). Radius in m around the trunk; wild creatures inside move at max(MinSpeedFactor, 1 - SlowPerLevel * level); friendly ones heal HealFractionPerSecond of their max health per world second; Mana and Nature Energy regen +RegenPerLevel per level.",
+    "BaseRadius": 3,
+    "RadiusPerLevel": 0.5,
+    "SlowPerLevel": 0.1,
+    "MinSpeedFactor": 0.3,
+    "HealFractionPerSecond": 0.02,
+    "RegenPerLevel": 0.1
+  }
 }

@@ -3,6 +3,8 @@
 import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef, UpgradeEffect } from '../data/types';
 import { rootReachM, type TreeContext } from '../game/actionEvaluator';
+import { GROWTH } from '../data/growthTypes';
+import { SPIRIT_FIELD as SF } from '../data/upgradeTypes';
 import { upgradeEffects } from '../game/upgrades';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -36,6 +38,35 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
     case 'Capacity': {
       const base = data.resource('NatureEnergy').Capacity;
       return show('Storage', String(Math.round(base + now)), `${Math.round(base + next)} each`);
+    }
+    case 'BranchTips':
+      return show('Branch tips', String(GROWTH.Branches.MaxTips + Math.floor(now)), String(GROWTH.Branches.MaxTips + Math.floor(next)));
+    case 'RootTips':
+      return show('Root tips', String(GROWTH.Roots.MaxTips + Math.floor(now)), String(GROWTH.Roots.MaxTips + Math.floor(next)));
+    case 'BranchGrowSpeed':
+      return show('Branch growth', `+${pct(now)}`, `+${pct(next)}`);
+    case 'ParalyseSeconds':
+      return show('Paralyse', `${now.toFixed(1)} s`, `${next.toFixed(1)} s`);
+    case 'DrainBonus':
+      return show('Wrap / Impale', `+${pct(now)}`, `+${pct(next)}`);
+    case 'DrainMana':
+      return show('Mana from draining', `+${now.toFixed(1)}`, `+${next.toFixed(1)}`);
+    case 'TaprootDepth':
+      return show('Taproot absorb', `+${pct(now)}/m deep`, `+${pct(next)}/m deep`);
+    case 'TaprootHealth':
+      return show('Taproot health', `+${pct(now)}`, `+${pct(next)}`);
+    case 'LimbRegen':
+      return show('Limb healing', `+${pct(now)}`, `+${pct(next)}`);
+    case 'RecoverInPlace':
+      return show('Withered limbs recover in place', now > 0 ? 'yes' : 'no', next > 0 ? 'yes' : 'no');
+    case 'Ironbark':
+      return show('Damage taken', pct(1 / (1 + now)), pct(1 / (1 + next)));
+    case 'SpiritField': {
+      const r = (lv: number) => (lv > 0 ? `${(SF.BaseRadius + SF.RadiusPerLevel * lv).toFixed(1)} m` : 'none');
+      const slow = (lv: number) => `${pct(lv > 0 ? Math.max(SF.MinSpeedFactor, 1 - SF.SlowPerLevel * lv) : 1)}`;
+      show('Aura', r(now), r(next));
+      show('Wild speed inside', slow(now), slow(next));
+      return show('Mana / Energy regen', `+${pct(SF.RegenPerLevel * now)}`, `+${pct(SF.RegenPerLevel * next)}`);
     }
     default:
       return show(effect, `+${pct(now)}`, `+${pct(next)}`);

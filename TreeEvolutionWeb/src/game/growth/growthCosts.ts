@@ -18,12 +18,12 @@ export function growthSpeed(limb: Limb, boostFactor: number): number {
   const t = limb.t;
   const healthFrac = limb.maxHealth > 0 ? limb.health / limb.maxHealth : 1;
   const damaged = t.DamagedSpeedFactor + (1 - t.DamagedSpeedFactor) * healthFrac;
-  return t.GrowSpeed * damaged * (limb.boostSeconds > 0 ? boostFactor : 1);
+  return t.GrowSpeed * limb.growFactor * damaged * (limb.boostSeconds > 0 ? boostFactor : 1);
 }
 
 /** 1.0 for a limb at the starting thickness; thinner split tips absorb less. */
 export function absorbEfficiency(limb: Limb): number {
-  return limb.t.AbsorbEfficiency * (0.5 + 0.5 * Math.min(limb.baseRadius / limb.t.StartRadius, 1.5));
+  return limb.t.AbsorbEfficiency * limb.absorbFactor * (0.5 + 0.5 * Math.min(limb.baseRadius / limb.t.StartRadius, 1.5));
 }
 
 /** Child base radius after a split, or 0 if the limb is too thin to split. */

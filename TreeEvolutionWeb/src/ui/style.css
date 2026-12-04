@@ -79,7 +79,7 @@ html, body {
 .st-mid { flex: 1; min-width: 0; }
 .st-title { font-size: 29px; font-weight: 700; display: flex; gap: 14px; align-items: baseline; }
 .st-level { font-size: 24px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.st-effect { font-size: 24px; color: var(--text-dim); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.st-effect { font-size: 24px; color: var(--text-dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .st-buy { min-width: 230px; font-variant-numeric: tabular-nums; }
 .pill.disabled { color: var(--text-disabled); opacity: 0.7; }
 #clock { cursor: pointer; font: inherit; color: var(--text); text-align: left; display: block; }

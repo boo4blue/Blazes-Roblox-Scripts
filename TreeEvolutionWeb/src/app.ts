@@ -44,6 +44,9 @@ import { SkillBar } from './ui/skillBar';
 import { QUESTS } from './data/questTypes';
 import { QuestLog } from './game/quests';
 import { questBus } from './game/questEvents';
+import { paralysis } from './game/paralysis';
+import { SpiritField } from './game/spiritField';
+import { SpiritFieldRing } from './world/spiritFieldRing';
 import { controlSkillPlans, razorPlan, tipOrigin } from './game/controlSkills';
 import { Rebirths, rebornSave, type RebirthChoice } from './game/rebirth';
 import { QuestPopup } from './ui/questPopup';
@@ -64,7 +67,7 @@ import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
-import { UPGRADES } from './data/upgradeTypes';
+import { SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -116,6 +119,9 @@ export class TreeGame {
   drinking!: PondDrinking;
   private pondGlow!: PondGlow;
   private fruit!: FruitController;
+  /** Verdant Aura (upgrade): slows wild creatures, heals friends, +Mana / Energy regen. */
+  private aura!: SpiritField;
+  private auraRing!: SpiritFieldRing;
   /** Step 6: beast powers and orders for friendly creatures. */
   readonly beast = new BeastPowers(BEAST);
   orders!: MonsterOrders;
@@ -154,6 +160,7 @@ export class TreeGame {
     this.settings = resolveSettings(data);
     const preset = QUALITY_PRESETS[this.settings.quality];
     this.clock = new GameClock(t.Time.RestoreEaseSeconds);
+    paralysis.now = () => this.clock.worldTime;
 
     this.gfx = new GameRenderer(canvas, this.settings.quality);
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
@@ -174,7 +181,12 @@ export class TreeGame {
 
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);
-    this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
+    const tr = this.forest.sapling.trunk;
+    this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it) });
+    this.upgrades.onChange(() => {
+      const aura = this.aura.regenBonus();
+      this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + aura, 1 + aura);
+    });
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
     this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.isRevealed = (id) => this.reveal.isRevealed(id);
@@ -372,7 +384,8 @@ export class TreeGame {
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
-    this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x, z);
+    this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it);
+    this.forest.creatureWorld.aura = (it, x, z, dt) => this.aura.tend(it, x, z, dt);
 
     // ---- Step 5: Life Essence
     for (const it of this.forest.interactables) {
@@ -447,6 +460,8 @@ export class TreeGame {
     });
     this.pondGlow = new PondGlow(discs.map((d, i) => ({ ...d, y: pondInfo[i].y })));
     this.scene.add(this.pondGlow.group);
+    this.auraRing = new SpiritFieldRing(() => ({ x: trunk[0], z: trunk[2] }), (x, z) => this.forest.ground(x, z));
+    this.scene.add(this.auraRing.group);
     this.limbs.attachPondDrip(ESSENCE, { essence: this.essence, ponds: this.ponds, pondName: (p) => pondInfo[p.index]?.name ?? 'pond', dripped: () => this.saveNow() });
     // ---- Fruit: the fruit card, the stock, fruit on the ground, creatures eating it, Spirit Blooms
     this.fruit = new FruitController({
@@ -996,6 +1011,7 @@ export class TreeGame {
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
     this.fruit.update(c.realTime);
     this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
+    this.auraRing.update(this.aura.radius(), c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
     this.limbs.updateVisual(c.realDt, c.realTime, this.gfx.renderer.domElement.height);
     this.wisps.update(c.realDt);

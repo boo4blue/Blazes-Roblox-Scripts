@@ -1,5 +1,6 @@
 // Hares and glowmoths (port of AAmbientCreature). Behaviour runs on world time, so creatures slow
 // down with everything else while something is selected. Distances in tuning are cm -> metres.
+import { paralysis } from '../game/paralysis';
 import * as THREE from 'three';
 import type { CreatureTuning } from '../data/types';
 import { smoothingAlpha } from '../core/lookMath';
@@ -60,8 +61,10 @@ export interface CreatureWorld {
   lure?: (x: number, z: number) => THREE.Vector3 | null;
   /** True while creatures that are hurt should not flee (Step 3: a hiding mist). */
   calm?: () => boolean;
-  /** Movement multiplier at a spot (Step 3: drowsy spores); 1 = normal. */
-  speedFactor?: (x: number, z: number) => number;
+  /** Movement multiplier at a spot (drowsy spores, Verdant Aura); 1 = normal. */
+  speedFactor?: (x: number, z: number, it?: Interactable) => number;
+  /** Called every update with where the creature is (Verdant Aura heals friends). */
+  aura?: (it: Interactable, x: number, z: number, worldDt: number) => void;
   /** Step 5b: drinking from essence ponds. */
   drink?: DrinkHook;
   /** Step 6: orders for friendly creatures. */
@@ -158,7 +161,7 @@ export class Creature extends InteractableProp {
   /** Movement multiplier from the creature's level (1 for creatures without levels). */
   private get speed(): number {
     const p = this.root.position;
-    return (this.interactable?.stats()?.speed ?? 1) * (this.world.speedFactor?.(p.x, p.z) ?? 1);
+    return (this.interactable?.stats()?.speed ?? 1) * (this.world.speedFactor?.(p.x, p.z, this.interactable ?? undefined) ?? 1);
   }
 
   private die(): void {
@@ -346,6 +349,8 @@ export class Creature extends InteractableProp {
     super.update(worldDt, worldTime, realDt, realTime);
     if (this.state === 'dead' || this.interactable?.isConsumed()) return;
     this.visual.visible = !this.interactable?.away; // Step 6: away on an adventure
+    if (this.interactable && this.world.aura) this.world.aura(this.interactable, this.root.position.x, this.root.position.z, worldDt);
+    if (this.interactable && paralysis.isStunned(this.interactable)) return; // Wild Boughs: frozen
     if (this.isMoth) this.tickMoth(worldDt);
     else this.tickHare(worldDt);
   }

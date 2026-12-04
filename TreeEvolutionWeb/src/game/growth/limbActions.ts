@@ -256,10 +256,12 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
     case 'impale': {
       const c = creatureTarget(limb, world, (x) => x.wrappedBy === null)!.creature;
       if (!res.spend([{ Resource: 'NatureEnergy', Amount: sc.ImpaleEnergy }])) return { ok: false, message: `Needs ${sc.ImpaleEnergy} Nature Energy` };
-      const dmg = sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage');
+      const m = world.network.mods;
+      const dmg = (sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage')) * m.drain;
+      if (m.drainMana > 0) res.trickle('Mana', m.drainMana);
       questBus.emit({ type: 'hit' });
       if (world.soil.damage(c, dmg)) return { ok: true, message: rewardKill(world, c) };
-      return { ok: true, message: `Impaled the ${c.label} (-${dmg.toFixed(1)} health)` };
+      return { ok: true, message: `Impaled the ${c.label} (-${dmg.toFixed(1)} health${m.drainMana > 0 ? `, +${m.drainMana.toFixed(1)} Mana` : ''})` };
     }
     case 'wrap': {
       const c = creatureTarget(limb, world, (x) => x.wrappedBy === null)!.creature;
@@ -341,8 +343,10 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
       if (!c || !c.alive) limb.wrapping = null;
       else {
         c.pos.copy(limb.tip());
-        const drained = Math.min(sc.WrapDrainPerSecond * dt, c.health);
+        const m = world.network.mods;
+        const drained = Math.min(sc.WrapDrainPerSecond * m.drain * dt, c.health);
         res.trickle('Nutrients', drained * sc.NutrientsPerHealth);
+        if (m.drainMana > 0) res.trickle('Mana', m.drainMana * dt);
         if (world.soil.damage(c, drained)) {
           limb.wrapping = null;
           world.message(rewardKill(world, c));

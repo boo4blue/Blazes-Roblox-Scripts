@@ -123,6 +123,18 @@ export const GrowthLook = {
 
 /** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
 /** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
+/** Verdant Aura ring around the trunk (world/spiritFieldRing.ts). */
+export const SpiritFieldLook = {
+  segments: 96,
+  bandWidth: 0.18, // m, the glowing band at the edge
+  lift: 0.04, // m above the ground
+  color: 0x9cf07a,
+  opacity: 0.45,
+  innerOpacity: 0.07, // faint fill inside the ring
+  pulseHz: 0.35,
+  pulseDepth: 0.25,
+};
+
 export const GroundFruitLook = {
   maxFruit: 48,
   maxBlooms: 12,

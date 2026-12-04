@@ -23,7 +23,12 @@ Evolution when killed (0.1 × level) and when their remains are absorbed (up to 
 Analyze a creature to see its health, defense, speed and worth.
 
 Tap the day / Evolution box to open **Tree Status** and spend Evolution on upgrades: Deep Roots
-(reach), Thorned Roots (attack), Broad Leaves (energy regen), Heartwood (storage).
+(reach), Thorned Roots (attack), Broad Leaves (energy regen), Heartwood (storage), Wild Boughs (more
+branch tips, faster branches, thorn / Razor Leaves hits paralyse), Hungry Roots (more root tips, stronger
+Wrap / Impale that also give Mana), Taproot (tap **Make Taproot** on a root's card: tougher, absorbs more the
+deeper it goes), Regrowth (limbs heal faster; withered ones recover where they are) and Ironbark (limbs take
+less damage). **No upgrade has a level cap**: each level costs 1.6× the last and gives its full effect.
+The list is in `src/data/upgradeTuning.json`. Quick check: `npm run build && node tests/e2e/upgrades.mjs`.
 
 ### Roots & branches (Step 2)
 Tap a branch, or **Roots & Branches** under the clock, to open a limb's card (the world slows). **Control**

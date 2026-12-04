@@ -5,6 +5,7 @@
 //  - Drowse Spores: creatures within Radius of the trunk move at SlowFactor while it lasts.
 // While a root / branch is controlled, skills fire from its tip: Razor Leaves' range is measured from
 // the tip and Drowse Spores centre on it (`origin`).
+import { paralysis } from './paralysis';
 import type { RankTuning, SkillDef, SkillId } from '../data/rankTypes';
 import type { TreeContext } from './actionEvaluator';
 import { strikeCreature } from './actionExecutor';
@@ -111,7 +112,8 @@ export class ActiveSkills {
     switch (id) {
       case 'razor_leaves': {
         const r = strikeCreature(target!, d.Damage, tree, 'Razor leaves slash');
-        return { ok: true, message: r.message, evolution: r.evolution, killed: r.killed };
+        const para = paralysis.afterHit(target!, tree.upgrades.bonus('ParalyseSeconds'), r.killed);
+        return { ok: true, message: r.message + para, evolution: r.evolution, killed: r.killed };
       }
       case 'morning_mist':
         return { ok: true, message: `Morning Mist: creatures lose track of you (${d.DurationSeconds} s)`, evolution: 0, killed: false };
