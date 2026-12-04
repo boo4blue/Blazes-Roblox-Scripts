@@ -26,6 +26,8 @@ const DEADZONE = 0.05; // inputs are already dead-zoned by the joystick; this on
 const WITHER_RECOVER_FRACTION = 0.5; // a withered limb works again at this fraction of its health
 const ROOT_DIVE_STEP = 0.22; // the first root segment dives under the soil over this horizontal distance
 const START_STEPS = 24;
+const ROOT_BASE_OUT = 1.1; // starting roots leave the trunk this many trunk radii from its centre
+const BRANCH_BASE_OUT = 0.6; // starting branches sit this many trunk radii out (inside the bark)
 const BRANCH_TYPES: BranchType[] = ['none', 'thorn', 'fruit', 'mana', 'sensory', 'spirit'];
 
 export class LimbNetwork {
@@ -39,7 +41,7 @@ export class LimbNetwork {
   constructor(
     readonly g: GrowthTuning,
     readonly origin: THREE.Vector3, // trunk base, world space
-    readonly trunkRadius: number,
+    public trunkRadius: number, // metres; fitTrunk changes it when the tree changes form
     private ground: (x: number, z: number) => number,
   ) {}
 
@@ -68,6 +70,59 @@ export class LimbNetwork {
     return this.ofKind(kind).reduce((s, l) => s + l.length, 0);
   }
 
+  /** Height multiplier of the branch attach heights (the tree's form; fitTrunk sets it). */
+  heightScale = 1;
+
+  /** Where a limb that starts on the trunk belongs for the current trunk radius / height. */
+  private trunkAnchor(limb: Limb, index: number): THREE.Vector3 {
+    const base = limb.base();
+    const flat = new THREE.Vector3(base.x - this.origin.x, 0, base.z - this.origin.z);
+    if (flat.lengthSq() < 1e-10) flat.copy(headingDirection(limb.yaw, 0)).setY(0);
+    flat.normalize();
+    if (limb.kind === 'root') {
+      const p = this.origin.clone().addScaledVector(flat, this.trunkRadius * ROOT_BASE_OUT);
+      p.y = this.ground(p.x, p.z) + this.g.Roots.FlareHeight;
+      return p;
+    }
+    const heights = this.g.Branches.AttachHeights;
+    const p = this.origin.clone().addScaledVector(flat, this.trunkRadius * BRANCH_BASE_OUT);
+    p.y += heights[Math.min(index, heights.length - 1)] * this.heightScale;
+    return p;
+  }
+
+  /**
+   * The trunk changed size (Advanced Tree Evolution part 4): every limb that starts on the trunk is moved
+   * (with its split tips) so it starts on the new trunk's surface and, for branches, at the scaled attach
+   * height. Works from where the limbs are now, so calling it again with the same values moves nothing
+   * (a reload re-fits without saved data). Returns how many limbs moved.
+   */
+  fitTrunk(radius: number, heightScale: number): number {
+    this.trunkRadius = radius;
+    this.heightScale = heightScale;
+    const onTrunk = this.limbs.filter((l) => !l.parent).sort((a, b) => a.id - b.id);
+    let moved = 0;
+    for (const kind of ['root', 'branch'] as LimbKind[]) {
+      onTrunk
+        .filter((l) => l.kind === kind)
+        .forEach((l, i) => {
+          const delta = this.trunkAnchor(l, i).sub(l.base());
+          if (delta.lengthSq() < 1e-10) return;
+          for (const x of this.withDescendants(l)) {
+            for (const p of x.points) p.add(delta);
+            x.changed();
+            moved++;
+          }
+        });
+    }
+    return moved;
+  }
+
+  private withDescendants(limb: Limb): Limb[] {
+    const out = [limb];
+    for (let i = 0; i < out.length; i++) out.push(...this.children(out[i]));
+    return out;
+  }
+
   /** Three roots around the trunk base and the living branches on the trunk. */
   createStarting(space: (kind: LimbKind) => GrowthSpace): void {
     this.limbs.length = 0;
@@ -76,7 +131,7 @@ export class LimbNetwork {
     for (let i = 0; i < r.StartCount; i++) {
       const yaw = -30 + (360 / r.StartCount) * i;
       const flat = headingDirection(yaw, 0);
-      const base = this.origin.clone().addScaledVector(flat, this.trunkRadius * 1.1);
+      const base = this.origin.clone().addScaledVector(flat, this.trunkRadius * ROOT_BASE_OUT);
       base.y = this.ground(base.x, base.z) + r.FlareHeight;
       const dive = base.clone().addScaledVector(flat, ROOT_DIVE_STEP);
       dive.y = this.ground(dive.x, dive.z) - r.StartDepth;
@@ -88,8 +143,8 @@ export class LimbNetwork {
     for (let i = 0; i < b.StartCount; i++) {
       const yaw = 40 + (360 / b.StartCount) * i;
       const flat = headingDirection(yaw, 0);
-      const base = this.origin.clone().addScaledVector(flat, this.trunkRadius * 0.6);
-      base.y += b.AttachHeights[i];
+      const base = this.origin.clone().addScaledVector(flat, this.trunkRadius * BRANCH_BASE_OUT);
+      base.y += b.AttachHeights[i] * this.heightScale;
       const limb = new Limb(this.nextId++, 'branch', `Branch ${i + 1}`, b, b.StartRadius, [base, base.clone()], yaw, b.StartPitchDeg);
       this.growFree(limb, b.StartLength, space('branch'));
       this.limbs.push(limb);

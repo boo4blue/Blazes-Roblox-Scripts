@@ -175,7 +175,7 @@ export class Forest {
       this.interactables[i].tick(worldDt);
       this.props[i].update(worldDt, worldTime, realDt, realTime);
     }
-    this.sapling.update(realDt);
+    this.sapling.update(realDt, realTime);
     this.motes.uniforms.uTime.value = worldTime;
   }
 

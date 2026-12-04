@@ -743,7 +743,7 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
   "Spirit Sapling · <species>" and "Choose your species first (Evolution tab)".
 - **Save**: `GameSave.species {picks}`, `materials {amounts, partial}`, `record` (all optional; old saves load, and an
   old Tier 1+ save simply has a pick open). Restored right after the rank. `rebornSave` drops all three.
-- **Not yet**: no visual change on the tree (Part 4), no mutations (Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
+- **Not yet** (at Part 1): no visual change on the tree (done in Part 4), no mutations (done in Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
   crystals and underground decay until step C adds Glowdeep crystals and Mire props.
 - Tests: `tests/unit/species.test.ts` (13); `tests/e2e/species.mjs` (Tier 1 breakthrough → Evolution tab → Spiritleaf →
   Mana regen up, cores spent → reload keeps it → rebirth clears it; shots sp1–sp7).
@@ -796,6 +796,43 @@ clears**; **exclusive pairs + path-only rares**.
   re-toast; shots mu1–mu5). The species E2E's live Spirit Pulse cast now places and casts in one JS tick (a hopping
   hare overwrote a moved position, and a nearby fight could replace the toast).
 
+### Advanced Tree Evolution — Part 4: physical transformation + camera scale (web only)
+User choices (2026-12-04): size from **Tier + species** (Tier scale 1 / 1.6 / 2.4, species sets the build);
+**rebuilt procedural tree + add-on meshes**; **small gameplay tie-in** (limbs start on the bigger trunk / higher branch
+heights; each size step adds storage); **cinematic** (grow + skippable orbit).
+- **Tuning**: `src/data/formTuning.json`, validated in `src/data/formTypes.ts` (`FORM`): `TierScale`, `StoragePerTier`
+  (0 / +10 / +20 Capacity), `TierBranchesAdd` / `TierRootsAdd`, caps, `Stage2` (advanced form / hybrid: ×1.12 height,
+  ×1.15 girth, ×1.6 add-on count), per-path build (`HeightScale`, `GirthScale`, branch / root adds, bark / leaf tint,
+  add-ons) for all six paths, looks for 10 mutations, `Transition` (grow 2 s, orbit 4 s, half a turn, distances,
+  smoothing, how much the camera follows the size).
+- **Form** (`game/treeForm.ts`, pure): `computeForm(tuning, World sapling base, tier, species, mutations)` → height /
+  trunk radius (cm), branch / root counts, tints, add-ons, `key`. Main path = the first species' path; a hybrid's second
+  path adds its add-ons and half its tint. Mutation add-ons do not grow with the stage. `formBonus` adds the size
+  storage to `TreeUpgrades.addSource`. **No save data**: it is rebuilt from Tier / species / mutations.
+- **Sapling** (`world/sapling.ts`): `rebuild(form)` regenerates bark + leaves with the core (`buildSapling` at the new
+  size), multiplies the vertex colours by the tints, adds `TreeAddons`; `crownTop` is updated in place; `setGrowScale`
+  squashes the inner body (the group, i.e. the trunk base, never moves).
+- **Add-ons** (`world/treeAddons.ts`): thorns (Predator, Barbed Boughs), motes (Spirit, Lumen Canopy; bob), buttresses
+  (Worldroot), blossoms (Sacred, Orchard Boughs; unlit), stone plates (Stone Bark), heart knot (Ancient Heart; pulses).
+  Placed on the generated mesh (bark / leaf vertices), seeded. Unlit colours are multiplied by
+  `Render.emissiveStrength` (2.2), so their tuning colours are about half brightness.
+- **Limbs** (`LimbNetwork.fitTrunk(radius, heightScale)`): every limb that starts on the trunk is moved, with its split
+  tips, so roots start 1.1 trunk radii out and branches 0.6 radii out at `AttachHeights × heightScale`. It works from
+  where the limbs are, so it is idempotent (a reload re-fits nothing) and old saves get fitted on load.
+- **Camera** (`CameraRig.setTreeSize`): eye height follows the new crown; eye pull-back and canopy pivot / distance ×
+  `1 + (heightScale − 1) × 0.85`, eased. `setCinematic(shot)` blends position + look-at into / out of a shot.
+- **Cinematic** (`game/formTransition.ts` timing, `world/treeFormView.ts` view, `ui/cinematicBar.ts`): a species pick,
+  a breakthrough or a mutation with a look queues it; it **waits until no panel is open and the player is not steering
+  a limb or a creature**, so a pick in the Evolution tab plays when the tab closes (two changes in one visit = one
+  cinematic). The new tree is built, squashed to the old size and grows back over 2 s while the camera orbits it for
+  4 s; the limbs slide with the trunk. Caption: "Your tree transforms · Tier N · Species", "Height a → b m · Trunk
+  c → d cm wide · Storage +N", seconds left, **Skip**. Load applies the form with no cinematic.
+- Tests: `tests/unit/treeForm.test.ts` (8: validation, Tier scale + storage, path build, stage 2 / hybrid, mutation
+  looks, transition timing, limb re-fit incl. split tips + idempotence, WASM rebuild + add-on counts);
+  `tests/e2e/form.mjs` (Tier 0 → breakthrough + Worldroot pick waits for the tab → grow / orbit with caption → limbs on
+  the 9 cm trunk, top branch at 1.52 m, storage +25 +10 +30, camera ×1.44 → Tier 2 Colossus + Pillar Trunk in one
+  visit, Skip → 3.93 m tree, 8 buttresses → reload: same form, no cinematic; shots fo1–fo9).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -809,12 +846,19 @@ clears**; **exclusive pairs + path-only rares**.
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
-7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–3 done; next Part 4 physical
-   transformation + camera scale, Part 5 full evolution screen with rotatable 3D preview, Part 6 integration tests.
+7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–4 done; next Part 5 full evolution screen with
+   rotatable 3D preview, Part 6 integration tests.
 8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
    props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
 
 ### Intentional quirks — do not "fix"
+- Tree form: the transformation cinematic never plays on load and waits while any panel is open or a limb / creature
+  is steered (user wants it seen, not hidden behind the Evolution tab). The world keeps running during it.
+- Tree form: the size storage (+10 / +20) stacks with the Tier's own CapacityBonus (+25 / …); both are intended.
+- Tree form: trunk limbs are re-fitted from their current base every load (`fitTrunk` is idempotent); there is no saved
+  "fit" value. Do not add one.
+- Tree form: the C++ generator tapers the trunk to 0.55 cm at the crown whatever the base radius, so a big trunk still
+  looks slender up high. Unreal is not updated (web only).
 - Open world: the web world diverges from Unreal (Unreal still has only the 120 m core square). Inside the
   core square the ground is exactly the core's ground. World numbers live in `worldTuning.json`, never in
   `tuning.json` (parity file).

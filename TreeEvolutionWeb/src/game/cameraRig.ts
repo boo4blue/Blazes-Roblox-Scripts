@@ -46,6 +46,15 @@ export class CameraRig {
   private readonly focusPoint = new THREE.Vector3();
   private readonly tmpA = new THREE.Vector3();
   private readonly tmpB = new THREE.Vector3();
+  // Advanced Tree Evolution part 4: the camera follows the tree's size, and a cinematic can take over.
+  private sizeScale = 1;
+  private targetSizeScale = 1;
+  private readonly targetCrownTop = new THREE.Vector3();
+  private sizeSmoothing = 0;
+  private cinematic: { position: THREE.Vector3; lookAt: THREE.Vector3 } | null = null;
+  private cinematicBlend = 0;
+  private cinematicSmoothing = 0;
+  private lastShot: { position: THREE.Vector3; lookAt: THREE.Vector3 } | null = null;
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -53,6 +62,7 @@ export class CameraRig {
     private base: THREE.Vector3, // sapling root (three space)
     private crownTopLocal: THREE.Vector3,
   ) {
+    this.targetCrownTop.copy(crownTopLocal);
     this.sensitivity = t.DefaultSensitivity;
     this.targetYaw = this.yaw = t.StartYaw;
     this.targetPitch = t.StartPitch;
@@ -86,6 +96,40 @@ export class CameraRig {
     this.targetYaw = normalizeAngleDeg(this.targetYaw + dYaw);
     this.targetPitch += dPitch;
     this.clampTargetPitch();
+  }
+
+  /**
+   * The tree changed size: eye height follows the new crown and the eye / canopy distances scale by
+   * `scale`, eased with time constant `smoothing` (0 = at once, e.g. on load).
+   */
+  setTreeSize(crownTopLocal: THREE.Vector3, scale: number, smoothing: number): void {
+    this.targetCrownTop.copy(crownTopLocal);
+    this.targetSizeScale = scale;
+    this.sizeSmoothing = smoothing;
+    if (smoothing <= 0) {
+      this.crownTopLocal.copy(crownTopLocal);
+      this.sizeScale = scale;
+      this.apply(this.mode === 'canopy' ? 1 : 0);
+    }
+  }
+
+  get treeSizeScale(): number {
+    return this.sizeScale;
+  }
+
+  /** A cinematic shot (position, look-at) the camera blends to; null blends back to play. */
+  setCinematic(shot: { position: THREE.Vector3; lookAt: THREE.Vector3 } | null, smoothing: number): void {
+    this.cinematic = shot ? { position: shot.position.clone(), lookAt: shot.lookAt.clone() } : null;
+    this.cinematicSmoothing = smoothing;
+  }
+
+  get inCinematic(): boolean {
+    return this.cinematic !== null || this.cinematicBlend > 1e-3;
+  }
+
+  /** Current yaw (degrees), for a cinematic to start from where the player looks. */
+  get currentYaw(): number {
+    return this.yaw;
   }
 
   setSensitivity(v: number): void {
@@ -122,14 +166,14 @@ export class CameraRig {
       // Pull back horizontally so the crown's own leaves frame the bottom of the view.
       const flat = directionFromYawPitch(yaw, 0, this.tmpB);
       out.copy(this.base).add(this.crownTopLocal);
-      out.y += this.t.EyeHeightAboveCrown * UE_TO_M;
-      out.addScaledVector(flat, -this.t.EyePullBack * UE_TO_M);
+      out.y += this.t.EyeHeightAboveCrown * UE_TO_M * this.sizeScale;
+      out.addScaledVector(flat, -this.t.EyePullBack * UE_TO_M * this.sizeScale);
       return verticalFov(this.t.EyeFieldOfView);
     }
     const fwd = directionFromYawPitch(yaw, pitch, this.tmpB);
     out.copy(this.base);
-    out.y += this.t.CanopyPivotHeight * UE_TO_M;
-    out.addScaledVector(fwd, -this.t.CanopyDistance * UE_TO_M);
+    out.y += this.t.CanopyPivotHeight * UE_TO_M * this.sizeScale;
+    out.addScaledVector(fwd, -this.t.CanopyDistance * UE_TO_M * this.sizeScale);
     return verticalFov(this.t.CanopyFieldOfView);
   }
 
@@ -157,6 +201,11 @@ export class CameraRig {
     const a = smoothingAlpha(dt, this.hasFocus ? this.t.FocusSmoothing : this.t.RotationSmoothing);
     this.yaw = normalizeAngleDeg(this.yaw + angleDeltaDeg(this.yaw, this.targetYaw) * a);
     this.pitch += (this.targetPitch - this.pitch) * a;
+    const sa = smoothingAlpha(dt, this.sizeSmoothing);
+    this.sizeScale += (this.targetSizeScale - this.sizeScale) * sa;
+    this.crownTopLocal.lerp(this.targetCrownTop, sa);
+    this.cinematicBlend += ((this.cinematic ? 1 : 0) - this.cinematicBlend) * smoothingAlpha(dt, this.cinematicSmoothing);
+    if (!this.cinematic && this.cinematicBlend < 1e-3) this.cinematicBlend = 0;
     const modeTarget = this.mode === 'canopy' ? 1 : 0;
     this.modeBlend += (modeTarget - this.modeBlend) * smoothingAlpha(dt, this.t.ModeTransitionSmoothing);
     this.apply(smoothStep(this.modeBlend));
@@ -169,9 +218,18 @@ export class CameraRig {
     const canopyFov = this.pose('canopy', this.yaw, this.pitch, canopy);
     this.camera.position.lerpVectors(eye, canopy, blend);
     const dir = directionFromYawPitch(this.yaw, this.pitch, this.tmpA);
+    const look = this.camera.position.clone().add(dir);
+    let fov = eyeFov + (canopyFov - eyeFov) * blend;
+    const c = this.cinematicBlend;
+    if (c > 0 && this.cinematic) this.lastShot = { position: this.cinematic.position.clone(), lookAt: this.cinematic.lookAt.clone() };
+    if (c > 0 && this.lastShot) {
+      // Blend both the place and the point looked at, so the turn into / out of the shot is smooth.
+      this.camera.position.lerp(this.lastShot.position, c);
+      look.lerp(this.lastShot.lookAt, c);
+      fov += (canopyFov - fov) * c;
+    }
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this.camera.position.clone().add(dir));
-    const fov = eyeFov + (canopyFov - eyeFov) * blend;
+    this.camera.lookAt(look);
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

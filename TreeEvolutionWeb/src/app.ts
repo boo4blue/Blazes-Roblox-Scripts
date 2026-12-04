@@ -96,6 +96,10 @@ import { TreeSpecies } from './game/species';
 import { SpeciesSkills } from './game/speciesSkills';
 import { TreeMutations } from './game/mutations';
 import { MUTATIONS } from './data/mutationTypes';
+import { FORM } from './data/formTypes';
+import { computeForm, formBonus, type TreeForm } from './game/treeForm';
+import { TreeFormView, type FormChangeInfo } from './world/treeFormView';
+import { CinematicBar } from './ui/cinematicBar';
 import { PossessionMode } from './game/possessionMode';
 import { creatureName, type LinkKind } from './game/possession';
 
@@ -217,6 +221,9 @@ export class TreeGame {
   private readonly touch: TouchInput;
   /** Step 2: roots, branches and the world under the clearing. */
   readonly limbs: LimbControl;
+  /** Advanced Tree Evolution part 4: the tree's physical form and its transformation cinematic. */
+  private formView: TreeFormView;
+  private cinematicBar: CinematicBar;
   private settings: SettingsSave;
   private atmosphere!: Atmosphere;
   private areaFog!: AreaFog;
@@ -272,7 +279,7 @@ export class TreeGame {
       this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, Math.max(0, 1 + this.upgrades.bonus('ManaRegen') + extra));
     });
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
-    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + this.species.bonus(e) + this.mutations.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + this.species.bonus(e) + this.mutations.bonus(e) + formBonus(FORM, this.rank.tier, e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.isRevealed = (id) => this.reveal.isRevealed(id);
     this.rank.onChange(() => {
       this.upgrades.notifyChanged();
@@ -408,6 +415,7 @@ export class TreeGame {
           if (this.species.pending(this.rank.tier)) this.statusPanel.show('evolution');
           else if (this.rank.choosing) this.statusPanel.show('skills');
           questBus.emit({ type: 'tier', tier: this.rank.tier });
+          this.updateForm();
           this.saveNow();
         } else if (r === 'max') this.toast.show('You are at the highest tier', t.Interaction.ToastSeconds);
         else if (r === 'choosing') this.toast.show('Choose your new skill first', t.Interaction.ToastSeconds);
@@ -972,7 +980,12 @@ export class TreeGame {
       },
     });
 
+    this.formView = new TreeFormView(FORM, this.forest.sapling, this.limbs.network, this.rig);
+    this.cinematicBar = new CinematicBar(this.hud.element, () => this.formView.skip());
+    this.formView.onStart = (info) => this.showTransformation(info);
+    this.formView.onEnd = () => this.cinematicBar.hide();
     this.loadSave();
+    this.formView.applyNow(this.currentForm()); // the saved Tier / species / mutations, no cinematic
     // Growth counts from here: limbs restored from the save are not new growth.
     for (const kind of ['root', 'branch'] as const) this.grown[kind] = this.limbs.network.ofKind(kind).reduce((n, l) => n + l.length, 0);
     this.lighting.apply(this.dayClock.daylight());
@@ -1156,6 +1169,7 @@ export class TreeGame {
       this.toast.show(`Mutation: ${m.Name} · Evolution -${formatPoints(price)}`, secs * 1.5);
       const hl = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+      this.updateForm(); // only mutations with a look change the form
       this.saveNow();
     } else if (r === 'evolution') this.toast.show('Not enough Evolution for this mutation', secs);
     else if (r === 'materials') this.toast.show('Not enough materials for this mutation', secs);
@@ -1163,6 +1177,31 @@ export class TreeGame {
     else if (r === 'owned') this.toast.show('Your tree already has that mutation', secs);
     else this.toast.show('That mutation cannot be taken now', secs);
     this.statusPanel.refresh();
+  }
+
+  /** The form the tree's Tier, species and mutations give it. */
+  private currentForm(): TreeForm {
+    return computeForm(FORM, this.data.tuning.World, this.rank.tier, this.species.chosen, this.mutations.list);
+  }
+
+  /** Queues the transformation cinematic if the tree's form changed. */
+  private updateForm(): void {
+    this.formView.change(this.currentForm());
+  }
+
+  /** The cinematic may start: nothing open, not steering a limb or a creature. */
+  private canPlayCinematic(): boolean {
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    return !open && this.limbs.mode === 'tree' && !this.possession.active;
+  }
+
+  private showTransformation(info: FormChangeInfo): void {
+    const sp = this.species.current;
+    const title = `Your tree transforms · Tier ${this.rank.tier}${sp ? ` · ${sp.Name}` : ''}`;
+    const m = (cm: number) => (cm / 100).toFixed(1);
+    const storage = FORM.StoragePerTier[info.to.tier];
+    const detail = `Height ${m(info.from.heightCm)} → ${m(info.to.heightCm)} m · Trunk ${(info.from.trunkRadiusCm * 2).toFixed(0)} → ${(info.to.trunkRadiusCm * 2).toFixed(0)} cm wide · Storage +${storage}`;
+    this.cinematicBar.show(title, detail);
   }
 
   /** Picks a species on the Evolution tab (an open Tier 1 / Tier 2 pick). */
@@ -1175,6 +1214,7 @@ export class TreeGame {
       this.toast.show(`Your tree evolves: ${d.Name}${skills.length ? ` · skill: ${skills.join(', ')} (bottom-left)` : ''}`, secs * 1.5);
       const hl = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+      this.updateForm();
       this.saveNow();
     } else if (r === 'evolution') this.toast.show('Not enough Evolution for this species', secs);
     else if (r === 'materials') this.toast.show('Not enough materials for this species', secs);
@@ -1578,6 +1618,8 @@ export class TreeGame {
     this.trackGrowth();
     this.advanceDay(c.worldDt);
     this.interaction.update();
+    this.formView.update(c.realDt, this.canPlayCinematic(), this.forest.sapling.group.position);
+    if (this.cinematicBar.isOpen) this.cinematicBar.setRemaining(this.formView.transition.remaining);
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
     this.possession.updateWorld(c.worldDt);
@@ -1743,6 +1785,26 @@ export class TreeGame {
 
   /** Test hook for Advanced Tree Evolution: species, materials, counters and the open pick. */
   /** Test hook for mutations: owned, discovered, affordable count. */
+  debugForm(): object {
+    const f = this.formView.form;
+    const net = this.limbs.network;
+    const o = net.origin;
+    return {
+      form: f && { heightCm: f.heightCm, trunkRadiusCm: f.trunkRadiusCm, branches: f.branches, roots: f.roots, heightScale: f.heightScale, girthScale: f.girthScale, addons: f.addons.map((a) => `${a.kind}:${a.count}`) },
+      target: this.formView.target?.heightCm ?? null,
+      phase: this.formView.transition.phase,
+      crownY: this.forest.sapling.crownTop.y,
+      addonCounts: this.forest.sapling.addonCounts,
+      cameraScale: this.rig.treeSizeScale,
+      inCinematic: this.rig.inCinematic,
+      capacity: this.upgrades.bonus('Capacity'),
+      formStorage: formBonus(FORM, this.rank.tier, 'Capacity'),
+      trunkLimbs: net.limbs.filter((l) => !l.parent).map((l) => ({ kind: l.kind, out: Math.hypot(l.base().x - o.x, l.base().z - o.z), up: l.base().y - o.y })),
+      trunkRadius: net.trunkRadius,
+      cinematicShown: this.cinematicBar.isOpen,
+    };
+  }
+
   debugMutations(): object {
     return {
       owned: this.mutations.toSave().owned,
