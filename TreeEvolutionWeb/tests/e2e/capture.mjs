@@ -198,21 +198,20 @@ try {
       },
       [sel, dx, dy, ms],
     );
-  const holdBoth = (sel, ms) =>
+  // Look drag on the scene (right side): in control mode it turns the view the limb grows toward.
+  const dragLook = (dx, dy) =>
     page.evaluate(
-      async ([sel, ms]) => {
-        const b = document.querySelector(sel);
-        const j = document.getElementById('joystick');
-        const r = j.getBoundingClientRect();
-        const fire = (el, type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
-        const br = b.getBoundingClientRect();
-        fire(b, 'pointerdown', 31, br.left + 5, br.top + 5);
-        fire(j, 'pointerdown', 32, r.left + r.width / 2, r.top + r.height * 0.06);
-        await new Promise((res) => setTimeout(res, ms));
-        fire(j, 'pointerup', 32, r.left + r.width / 2, r.top + r.height * 0.06);
-        fire(b, 'pointerup', 31, br.left + 5, br.top + 5);
+      async ([dx, dy]) => {
+        const c = document.getElementById('scene');
+        const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+        fire('pointerdown', 700, 160);
+        for (let i = 1; i <= 10; i++) {
+          fire('pointermove', 700 + (dx * i) / 10, 160 + (dy * i) / 10);
+          await new Promise((r) => setTimeout(r, 16));
+        }
+        fire('pointerup', 700 + dx, 160 + dy);
       },
-      [sel, ms],
+      [dx, dy],
     );
   const limb = (g, id) => g.limbs.find((l) => l.id === id);
   await fill();
@@ -257,7 +256,8 @@ try {
   if (gs.blend < 0.9) problems.push(`camera not underground (blend ${gs.blend})`);
   await shot('7b-root-control');
 
-  // 3. Joystick up grows (costs energy), left turns, ▼ digs deeper.
+  // 3. Joystick up grows (costs energy), left turns the view (the tip follows), looking down and
+  //    growing digs deeper. There are no ▲ / ▼ buttons any more.
   const e0 = gs.energy;
   const len0 = limb(gs, root0.id).length;
   await hold('#joystick', 0, -1, 2500);
@@ -268,11 +268,20 @@ try {
   console.log(`grew ${root0.name} ${len0.toFixed(2)} -> ${len1.toFixed(2)} m, energy ${e0.toFixed(1)} -> ${gs.energy.toFixed(1)}`);
   const tipA = limb(gs, root0.id).tip;
   await hold('#joystick', -0.85, -0.5, 1500);
+  if (await page.locator('#ctl-up, #ctl-down').count()) problems.push('the ▲ / ▼ buttons are still there');
   const y0 = limb(await G(), root0.id).tip[1];
-  await holdBoth('#ctl-down', 1800);
+  const aim0 = await page.evaluate(() => window.__tree.limbs.controlCamera.aim);
+  await dragLook(0, 140); // finger down = look down
+  await wait(300);
+  const aim1 = await page.evaluate(() => window.__tree.limbs.controlCamera.aim);
+  if (!(aim1.pitch < aim0.pitch - 10)) problems.push(`look drag did not tilt the view down: ${aim0.pitch.toFixed(1)} -> ${aim1.pitch.toFixed(1)}`);
+  await shot('7c0-looking-down');
+  await hold('#joystick', 0, -1, 1800);
   gs = await G();
   const tipB = limb(gs, root0.id).tip;
-  if (!(tipB[1] < y0 - 0.05)) problems.push(`▼ did not dig deeper: ${y0.toFixed(2)} -> ${tipB[1].toFixed(2)}`);
+  const pitchB = await page.evaluate((id) => window.__tree.limbs.network.byId(id)?.pitch, root0.id);
+  if (!(tipB[1] < y0 - 0.05)) problems.push(`growing while looking down did not dig deeper: ${y0.toFixed(2)} -> ${tipB[1].toFixed(2)}`);
+  console.log(`look down: view pitch ${aim0.pitch.toFixed(0)} -> ${aim1.pitch.toFixed(0)}, root pitch now ${pitchB?.toFixed(0)}`);
   console.log(`steered tip (${tipA.map((v) => v.toFixed(2))}) -> (${tipB.map((v) => v.toFixed(2))})`);
   await shot('7c-root-steered');
 

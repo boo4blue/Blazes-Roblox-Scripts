@@ -176,7 +176,6 @@
 		"FollowHeight": 0.32,
 		"BranchFollowDistance": 1.1,
 		"BranchFollowHeight": 0.35,
-		"LookYawRangeDeg": 110,
 		"LookPitchRangeDeg": 60,
 		"LookSmoothing": 0.08,
 		"FollowSmoothing": 0.12,

@@ -31,13 +31,12 @@ dives the camera to its tip:
 
 | Control | Result |
 |---|---|
-| Left joystick up / down | Grow (costs Nature Energy per metre) / pull back (heals) |
-| Left joystick left / right | Turn |
-| ▲ / ▼ (hold) | Climb / dig |
+| Left joystick up / down | Grow toward where you look, up and down included (costs Nature Energy per metre) / pull back (heals) |
+| Left joystick left / right | Turn the view (the tip follows while growing) |
 | Split | Split the tip into two thinner tips |
 | Stop | Stop pulling back |
 | ‹ › | Previous / next root or branch |
-| Drag on the right | Look around the tip |
+| Drag on the right | Look around; look down and grow to dig, look up to climb |
 | Buttons above the joystick | Actions for what is in reach: Absorb, Connect, Grab, Impale, Wrap, Break, Sense, Strike, Pick Fruit, Send Mana… |
 | X | Back to the tree view |
 

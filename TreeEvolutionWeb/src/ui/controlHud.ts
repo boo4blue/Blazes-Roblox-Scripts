@@ -1,6 +1,6 @@
 // HUD while controlling a root or branch. Only what matters here is shown: a status line (name,
-// length / max, energy per metre, activity and why growth stopped), the left joystick, hold
-// buttons to climb (▲) and dig (▼), Split and Stop, previous / next limb, the network overview,
+// length / max, energy per metre, activity and why growth stopped), the left joystick (up grows
+// toward where you look, left / right turn the view), Split and Stop, previous / next limb, the network overview,
 // Exit, and a row of action buttons for whatever is in reach of the tip. Also the dark "dive"
 // overlay used by camera glides through the surface.
 import { HudMetrics } from '../core/hudLayout';
@@ -18,7 +18,6 @@ export interface ControlAction {
 
 export interface ControlHudHandlers {
   joystick(x: number, y: number): void;
-  vertical(up: boolean, down: boolean): void;
   split(): void;
   stop(): void;
   exit(): void;
@@ -56,11 +55,7 @@ export class ControlHud {
   private right: HTMLElement;
   private topRight: HTMLElement;
   private splitButton: HTMLButtonElement;
-  private upButton: HTMLButtonElement;
-  private downButton: HTMLButtonElement;
   private joyPointer: number | null = null;
-  private upHeld = false;
-  private downHeld = false;
   private scale = 1;
   visible = false;
 
@@ -115,45 +110,15 @@ export class ControlHud {
     this.joyBase.addEventListener('pointerup', this.joyUp);
     this.joyBase.addEventListener('pointercancel', this.joyUp);
 
-    // Right column: Stop, Split, climb, dig.
+    // Right column: Stop, Split.
     this.right = el('div', 'ctl-right', this.element);
     const stop = textButton(this.right, 'Stop', 'Stop', () => this.h.stop(), 'ctl-pill');
     stop.id = 'ctl-stop';
     this.splitButton = textButton(this.right, 'Split', 'Split the tip', () => this.h.split(), 'ctl-pill');
     this.splitButton.id = 'ctl-split';
-    this.upButton = this.holdButton('▲', 'Climb', (v) => (this.upHeld = v));
-    this.upButton.id = 'ctl-up';
-    this.downButton = this.holdButton('▼', 'Dig', (v) => (this.downHeld = v));
-    this.downButton.id = 'ctl-down';
-    for (const b of [stop, this.splitButton, this.upButton, this.downButton]) b.style.width = b.style.height = `${SIDE_BUTTON}px`;
+    for (const b of [stop, this.splitButton]) b.style.width = b.style.height = `${SIDE_BUTTON}px`;
 
     this.actions = el('div', 'ctl-actions', this.element);
-  }
-
-  private holdButton(text: string, label: string, set: (v: boolean) => void): HTMLButtonElement {
-    const b = el('button', 'round ctl-btn hit', this.right, text);
-    b.setAttribute('aria-label', label);
-    const on = (e: PointerEvent) => {
-      e.stopPropagation();
-      try {
-        b.setPointerCapture(e.pointerId);
-      } catch {
-        /* gone */
-      }
-      b.classList.add('pressed');
-      set(true);
-      this.h.vertical(this.upHeld, this.downHeld);
-    };
-    const off = (e: PointerEvent) => {
-      e.stopPropagation();
-      b.classList.remove('pressed');
-      set(false);
-      this.h.vertical(this.upHeld, this.downHeld);
-    };
-    b.addEventListener('pointerdown', on);
-    b.addEventListener('pointerup', off);
-    b.addEventListener('pointercancel', off);
-    return b;
   }
 
   private joyVector(e: PointerEvent): [number, number] {
@@ -207,11 +172,7 @@ export class ControlHud {
   releaseAll(): void {
     this.joyPointer = null;
     this.setKnob(0, 0);
-    this.upHeld = this.downHeld = false;
-    this.upButton.classList.remove('pressed');
-    this.downButton.classList.remove('pressed');
     this.h.joystick(0, 0);
-    this.h.vertical(false, false);
   }
 
   show(on: boolean): void {

@@ -8,6 +8,8 @@ export interface SteerInput {
   forward: number; // -1 (retract) .. 1 (grow)
   turn: number; // -1 left .. 1 right
   vertical: number; // -1 down .. 1 up
+  /** Where the player looks (yaw / pitch, degrees): while growing, the tip turns toward it instead. */
+  aim?: { yaw: number; pitch: number };
 }
 
 export const NO_STEER: SteerInput = { forward: 0, turn: 0, vertical: 0 };
@@ -57,6 +59,20 @@ export function steerHeading(yaw: number, pitch: number, input: SteerInput, dt: 
   if (ny > 180) ny -= 360;
   if (ny < -180) ny += 360;
   const np = Math.min(Math.max(pitch + clamp1(input.vertical) * t.PitchRateDeg * dt, -t.MaxPitchDeg), t.MaxPitchDeg);
+  return [ny, np];
+}
+
+/** Turns the heading toward (aimYaw, aimPitch) at the kind's turn-rate limits. */
+export function steerToward(yaw: number, pitch: number, aimYaw: number, aimPitch: number, dt: number, t: LimbKindTuning): [number, number] {
+  let dy = aimYaw - yaw;
+  dy -= Math.round(dy / 360) * 360; // shortest way round
+  const maxYaw = t.TurnRateDeg * dt;
+  let ny = yaw + Math.min(Math.max(dy, -maxYaw), maxYaw);
+  if (ny > 180) ny -= 360;
+  if (ny <= -180) ny += 360;
+  const target = Math.min(Math.max(aimPitch, -t.MaxPitchDeg), t.MaxPitchDeg);
+  const maxPitch = t.PitchRateDeg * dt;
+  const np = pitch + Math.min(Math.max(target - pitch, -maxPitch), maxPitch);
   return [ny, np];
 }
 

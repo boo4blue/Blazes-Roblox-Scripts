@@ -136,7 +136,6 @@ export interface ControlCameraTuning {
   FollowHeight: number;
   BranchFollowDistance: number;
   BranchFollowHeight: number;
-  LookYawRangeDeg: number;
   LookPitchRangeDeg: number;
   LookSmoothing: number;
   FollowSmoothing: number;

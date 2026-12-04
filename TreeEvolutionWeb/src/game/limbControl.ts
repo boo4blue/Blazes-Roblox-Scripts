@@ -169,7 +169,6 @@ export class LimbControl {
     this.card = new LimbCard(hudEl, { action: (id) => this.cardAction(id), close: () => this.deselect() });
     this.controlHud = new ControlHud(hudEl, hudEl, g.Input.JoystickRadius, {
       joystick: (x, y) => this.input.setJoystick(x, y),
-      vertical: (up, down) => this.input.setVertical(up, down),
       split: () => this.splitControlled(),
       stop: () => this.stopControlled(),
       exit: () => this.exitControl(),
@@ -253,7 +252,7 @@ export class LimbControl {
     this.d.deselectObject();
     if (this.controlled !== limb) {
       this.controlCamera.beginGlide();
-      this.controlCamera.resetLook();
+      this.controlCamera.resetLook(limb);
     }
     this.controlled = limb;
     if (limb.kind === 'root') this.lastRoot = limb;
@@ -533,7 +532,14 @@ export class LimbControl {
   /** World time: growth, effects, soil creatures, branch types. */
   updateWorld(dt: number): void {
     this.ctx.rootReachBonus = this.d.tree().upgrades.bonus('RootReach');
-    const steer = this.mode === 'control' ? this.input.steer() : NO_STEER;
+    let steer = NO_STEER;
+    if (this.mode === 'control' && this.controlled) {
+      // Left / right turn the view; growing heads toward where the view points.
+      const s = this.input.steer();
+      const kt = this.controlled.t;
+      this.controlCamera.turnView(s.turn, s.vertical, dt, kt.TurnRateDeg, kt.PitchRateDeg);
+      steer = { forward: s.forward, turn: 0, vertical: 0, aim: this.controlCamera.aim };
+    }
     for (const l of [...this.network.limbs]) {
       if (!this.network.limbs.includes(l)) continue;
       const r = this.network.step(l, l === this.controlled ? steer : NO_STEER, dt, this.ctx);

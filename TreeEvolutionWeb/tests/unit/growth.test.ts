@@ -14,7 +14,7 @@ import type { TreeContext } from '../../src/game/actionEvaluator';
 import { Evolution } from '../../src/game/evolution';
 import { TreeUpgrades } from '../../src/game/upgrades';
 import { LimbNetwork, type GrowthContext } from '../../src/game/growth/limbNetwork';
-import { createSurfaceSpace, headingDirection, resolveMove, steerHeading, type GrowthSpace, type Sphere } from '../../src/game/growth/growthSteering';
+import { createSurfaceSpace, headingDirection, resolveMove, steerHeading, steerToward, type GrowthSpace, type Sphere } from '../../src/game/growth/growthSteering';
 import { costPerMetre } from '../../src/game/growth/growthCosts';
 import { rootActions, runLimbAction, tickLimbEffects, type LimbWorld } from '../../src/game/growth/limbActions';
 import { BranchTypeSystem, setBranchType, type BranchWorld } from '../../src/game/growth/branchTypes';
@@ -82,6 +82,32 @@ describe('steering', () => {
     expect(pitch).toBeCloseTo(t.PitchRateDeg * 0.5, 5);
     const [, clamped] = steerHeading(0, 0, { forward: 0, turn: 0, vertical: 1 }, 100, t);
     expect(clamped).toBe(t.MaxPitchDeg);
+  });
+
+  it('steering toward an aim is rate limited, takes the short way round and clamps pitch', () => {
+    const t = G.Roots;
+    const [y1, p1] = steerToward(0, 0, 90, -90, 0.1, t);
+    expect(y1).toBeCloseTo(t.TurnRateDeg * 0.1, 5);
+    expect(p1).toBeCloseTo(-t.PitchRateDeg * 0.1, 5);
+    const [y2] = steerToward(170, 0, -170, 0, 0.1, t); // 20 deg across the wrap, not 340 back
+    expect(t.TurnRateDeg * 0.1).toBeLessThan(10);
+    expect(y2).toBeCloseTo(170 + t.TurnRateDeg * 0.1, 5); // turned toward +180, not back through 0
+    const [y3, p3] = steerToward(10, 0, 12, -90, 100, t);
+    expect(y3).toBeCloseTo(12, 5);
+    expect(p3).toBe(-t.MaxPitchDeg);
+  });
+
+  it('a growing limb heads where the player aims; retracting ignores the aim', () => {
+    const { network, ctx, resources } = setup();
+    resources.ledger.setValue('NatureEnergy', resources.capacity('NatureEnergy'));
+    const root = network.ofKind('root')[0];
+    const aim = { yaw: root.yaw + 60, pitch: -45 };
+    grow(network, root, ctx, 3, { forward: 1, turn: 0, vertical: 0, aim } as never);
+    expect(Math.abs(((root.yaw - aim.yaw + 540) % 360) - 180)).toBeLessThan(1);
+    expect(root.pitch).toBeCloseTo(-45, 0);
+    const yaw = root.yaw;
+    grow(network, root, ctx, 0.5, { forward: -1, turn: 0, vertical: 0, aim: { yaw: yaw + 90, pitch: 0 } } as never);
+    expect(root.yaw).toBeCloseTo(yaw, 5);
   });
 
   it('slides around a rock instead of stopping, blocks head-on', () => {

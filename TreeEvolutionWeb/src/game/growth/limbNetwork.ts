@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { GrowthTuning, LimbKindTuning } from '../../data/growthTypes';
 import type { TreeResources } from '../treeResources';
 import { costPerMetre, growthSpeed, maxLength, splitChildRadius } from './growthCosts';
-import { headingDirection, resolveMove, steerHeading, type GrowthSpace, type SteerInput } from './growthSteering';
+import { headingDirection, resolveMove, steerHeading, steerToward, type GrowthSpace, type SteerInput } from './growthSteering';
 import { Limb, type BranchType, type LimbKind, type LimbSave } from './limb';
 
 export interface GrowthContext {
@@ -120,7 +120,8 @@ export class LimbNetwork {
 
   /**
    * One frame of control (world time). forward > 0 grows (costs Nature Energy per metre),
-   * forward < 0 retracts (heals a damaged limb). Turn / vertical bend the tip.
+   * forward < 0 retracts (heals a damaged limb). While growing with an aim (control mode), the tip
+   * turns toward where the player looks; otherwise turn / vertical bend it.
    */
   step(limb: Limb, input: SteerInput, dt: number, ctx: GrowthContext): StepResult {
     const out: StepResult = { grew: 0, retracted: 0, removed: false };
@@ -130,7 +131,10 @@ export class LimbNetwork {
     if (!limb.withered && limb.health < limb.maxHealth) limb.heal(t.HealthRegenPerSecond * dt, WITHER_RECOVER_FRACTION);
     const forward = limb.autoRetract ? -1 : input.forward;
     if (dt <= 0) return out;
-    if (!limb.sealed && !limb.withered) [limb.yaw, limb.pitch] = steerHeading(limb.yaw, limb.pitch, input, dt, t);
+    if (!limb.sealed && !limb.withered) {
+      if (input.aim && forward > DEADZONE) [limb.yaw, limb.pitch] = steerToward(limb.yaw, limb.pitch, input.aim.yaw, input.aim.pitch, dt, t);
+      else [limb.yaw, limb.pitch] = steerHeading(limb.yaw, limb.pitch, input, dt, t);
+    }
 
     if (forward > DEADZONE) {
       const max = maxLength(limb, ctx.rootReachBonus);

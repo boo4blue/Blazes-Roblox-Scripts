@@ -1,5 +1,6 @@
-// Camera while controlling a root or branch: follows just behind the growing tip, looking along
-// its heading; right-side drags orbit the view around the tip. Every change of perspective (tree
+// Camera while controlling a root or branch: follows just behind the growing tip, looking where the
+// player aims (an absolute view yaw / pitch). Right-side drags and joystick left / right turn the view;
+// growing turns the limb toward it (aim), so the tip goes where you look. Every change of perspective (tree
 // view -> tip, tip -> another tip, tip -> tree view) is a timed glide from the current pose, with a
 // short darkening "dive" when it crosses the surface. Real time, so it stays smooth while the world
 // is slowed.
@@ -29,10 +30,10 @@ export class ControlCamera {
   /** Darkening overlay 0..1 (UI draws it). */
   fade = 0;
   private glide: Glide | null = null;
-  private lookYaw = 0;
-  private lookPitch = 0;
-  private targetLookYaw = 0;
-  private targetLookPitch = 0;
+  private viewYaw = 0;
+  private viewPitch = 0;
+  private targetViewYaw = 0;
+  private targetViewPitch = 0;
   private readonly pos = new THREE.Vector3();
   private readonly quat = new THREE.Quaternion();
   private hasPose = false;
@@ -62,16 +63,41 @@ export class ControlCamera {
     this.hasPose = false;
   }
 
-  resetLook(): void {
-    this.lookYaw = this.lookPitch = this.targetLookYaw = this.targetLookPitch = 0;
+  /** Looks along the limb's heading (a new limb is taken over). */
+  resetLook(limb: Limb): void {
+    this.viewYaw = this.targetViewYaw = limb.yaw;
+    this.viewPitch = this.targetViewPitch = this.clampPitch(limb.pitch);
+  }
+
+  private clampPitch(p: number): number {
+    const pr = this.t.LookPitchRangeDeg;
+    return Math.min(Math.max(p, -pr), pr);
+  }
+
+  private turnBy(dYaw: number, dPitch: number): void {
+    let y = this.targetViewYaw + dYaw;
+    y -= Math.round(y / 360) * 360;
+    // Keep the smoothed value on the same side of the wrap so it never spins the long way.
+    this.viewYaw += y - this.targetViewYaw - dYaw;
+    this.targetViewYaw = y;
+    this.targetViewPitch = this.clampPitch(this.targetViewPitch + dPitch);
   }
 
   addLookDrag(dx: number, dy: number, viewportHeight: number, degreesPerScreenHeight: number, sensitivity: number, invertY: boolean): void {
     const [dYaw, dPitch] = dragToLookDegrees(dx, dy, viewportHeight, { degreesPerScreenHeight, sensitivity, invertY });
-    const yr = this.t.LookYawRangeDeg;
-    const pr = this.t.LookPitchRangeDeg;
-    this.targetLookYaw = Math.min(Math.max(this.targetLookYaw + dYaw, -yr), yr);
-    this.targetLookPitch = Math.min(Math.max(this.targetLookPitch + dPitch, -pr), pr);
+    this.turnBy(dYaw, dPitch);
+  }
+
+  /** Joystick left / right (and the desktop tilt keys) turn the view at the limb's turn rates. */
+  turnView(turn: number, vertical: number, dt: number, yawRateDeg: number, pitchRateDeg: number): void {
+    const c = (v: number) => Math.min(Math.max(v, -1), 1);
+    if (turn === 0 && vertical === 0) return;
+    this.turnBy(c(turn) * yawRateDeg * dt, c(vertical) * pitchRateDeg * dt);
+  }
+
+  /** Where the player aims (degrees): the limb grows toward it. */
+  get aim(): { yaw: number; pitch: number } {
+    return { yaw: this.targetViewYaw, pitch: this.targetViewPitch };
   }
 
   /** Desired follow pose for a limb tip (written into pos / quat). */
@@ -79,9 +105,7 @@ export class ControlCamera {
     const t = this.t;
     const tip = limb.tip();
     const isRoot = limb.kind === 'root';
-    const yaw = limb.yaw + this.lookYaw;
-    const pitch = Math.min(Math.max(limb.pitch * 0.6 + this.lookPitch, -80), 80);
-    const dir = headingDirection(yaw, pitch, this.tmp);
+    const dir = headingDirection(this.viewYaw, this.viewPitch, this.tmp);
     const dist = isRoot ? t.FollowDistance : t.BranchFollowDistance;
     const height = isRoot ? t.FollowHeight : t.BranchFollowHeight;
     outPos.copy(tip).addScaledVector(dir, -dist);
@@ -104,8 +128,8 @@ export class ControlCamera {
     const t = this.t;
     const c = this.camera;
     const la = smoothingAlpha(dt, t.LookSmoothing);
-    this.lookYaw += (this.targetLookYaw - this.lookYaw) * la;
-    this.lookPitch += (this.targetLookPitch - this.lookPitch) * la;
+    this.viewYaw += (this.targetViewYaw - this.viewYaw) * la;
+    this.viewPitch += (this.targetViewPitch - this.viewPitch) * la;
     const targetPos = new THREE.Vector3();
     const targetQuat = new THREE.Quaternion();
     let targetFov: number;

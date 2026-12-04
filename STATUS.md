@@ -156,10 +156,13 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
   energy per metre, absorb, Deep Roots bonus; actions Control, Split, Retract / Stop, Inspect, and Type
   for branches. Card open = world at the selection time scale.
 - **Control** (`game/limbControl.ts` = controller, `controlCamera.ts`, `limbInput.ts`, `ui/controlHud.ts`):
-  camera glides to just behind the tip (dark fade when it crosses the surface). Left joystick: up
-  grows, down pulls back (heals), left / right turns; ▲ / ▼ hold buttons climb / dig; Split, Stop,
-  ‹ › switch limb, network, Exit (glides back). Right-side drag looks around the tip. Keyboard: WASD /
-  arrows, R / F (or E / Q).
+  camera glides to just behind the tip (dark fade when it crosses the surface). **Steering follows the
+  view** (user request, after Step 6a): the control camera keeps an absolute view yaw / pitch
+  (`ControlCamera.aim`); right-side drags and joystick left / right turn it (at the kind's turn rates),
+  joystick up grows the tip *toward the view centre*, up/down included (`steerToward`, turn-rate
+  limited; `SteerInput.aim`), down pulls back (heals, ignores the aim). The ▲ / ▼ buttons were removed
+  (user chose "stick only"). Split, Stop, ‹ › switch limb, network, Exit (glides back). Keyboard: WASD /
+  arrows, R / F (or E / Q) tilt the view.
 - **Growth rules** (`growthSteering.ts`, `growthCosts.ts`): Nature Energy per metre (thicker = dearer),
   max length (Deep Roots +15 % / Lv for roots), max tips, slides around rocks (head-on = "Blocked by a
   rock"), roots stay under the soil and inside the 40 m area, branches stay 0.12–5 m above ground.
@@ -181,7 +184,7 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
 - **Save**: `GameSave.growth = { limbs, underground }` (paths, health, type, connection, held item,
   fruit; object amounts / gone / moved). Soil creatures are not saved (they respawn).
 - Tests: 20 growth unit tests (`tests/unit/growth.test.ts`); e2e covers branch tap → card, overview →
-  root card, Control dive, joystick grow / turn, ▼ dig, Absorb, Grab seed → Evolution, no-energy stop,
+  root card, Control dive, joystick grow / turn, look down + grow digs deeper, Absorb, Grab seed → Evolution, no-energy stop,
   Split, ‹ › switch, overview, Exit, branch control / grow / retract / grab pod → trunk, branch types
   (Thorn locked, Fruit set), save + reload of the network.
 - Deferred to Step 3+ (see below).

@@ -1,6 +1,6 @@
-// Control input for the limb being steered: the on-screen joystick (up grows, down pulls back,
-// left / right turns), the hold-to-climb / hold-to-dig buttons, and a keyboard fallback for
-// desktop (W/S or arrows to grow / retract, A/D to turn, R/F or E/Q to climb / dig).
+// Control input for the limb being steered: the on-screen joystick (up grows toward where you look,
+// down pulls back, left / right turns the view) and a keyboard fallback for desktop (W/S or arrows to
+// grow / retract, A/D to turn, R/F or E/Q to tilt the view up / down).
 import type { SteerInput } from './growth/growthSteering';
 
 const KEY_FORWARD = ['w', 'arrowup'];
@@ -13,8 +13,6 @@ const KEY_DOWN = ['f', 'q'];
 export class LimbInput {
   private joyX = 0;
   private joyY = 0; // screen space: negative = pushed up
-  private up = false;
-  private down = false;
   private keys = new Set<string>();
   enabled = false;
 
@@ -33,14 +31,8 @@ export class LimbInput {
     this.joyY = y;
   }
 
-  setVertical(up: boolean, down: boolean): void {
-    this.up = up;
-    this.down = down;
-  }
-
   reset(): void {
     this.joyX = this.joyY = 0;
-    this.up = this.down = false;
     this.keys.clear();
   }
 
@@ -58,7 +50,7 @@ export class LimbInput {
     if (!this.enabled) return { forward: 0, turn: 0, vertical: 0 };
     let forward = this.dz(-this.joyY);
     let turn = this.dz(this.joyX);
-    let vertical = (this.up ? 1 : 0) - (this.down ? 1 : 0);
+    let vertical = 0;
     if (this.key(KEY_FORWARD)) forward = 1;
     if (this.key(KEY_BACK)) forward = -1;
     if (this.key(KEY_LEFT)) turn = -1;
