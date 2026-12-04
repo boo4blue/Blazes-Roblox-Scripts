@@ -653,6 +653,21 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
 - Particles fade out when closer than `Particles.NearFade` metres to the camera; `MaxSizePx` is 512 (mist).
 - Tests: `tests/unit/fx.test.ts` (29); `tests/e2e/treefx.mjs` shots t0–t7.
 
+### Visuals pass — batch 3 of 3 (card actions + moments, web only)
+- **Moments** (`world/fx/momentFx.ts`, real time): object-card actions that succeed play `Cards` recipes at
+  the object (Analyze: cyan scan ring + rising motes; Protect: leaf burst + green glow); a protected creature
+  keeps a faint green bubble and circling leaves (`Shield`) while protected. `Moments`: `level_up` (gold
+  stars, rising column, ring and a "Lv N" word), `befriend` (pink hearts), `revive` (gold motes + ring),
+  `brew` (green-to-violet swirl), `skill_spend` (sparkle on the creature).
+- **Revive light pillar** (`world/fx/lightPillar.ts`): an open additive cylinder, bright at the ground,
+  soft at its edges, that grows in then fades and narrows (`Pillar` in `fxTuning.json`). One mesh per pillar.
+- Hooks: `InteractionListener.acted(actionId, at)` (`at` = the object's focus point *before* the action);
+  `Interactable.events.leveled(level)` fires from `setLevel` only when the level goes up (pond XP, essence
+  evolution, spirit fruit) — loading a save or a revive does not fire it; `SkillMenuHandlers.spent(it)`;
+  `app.onBefriended(it)` now takes the creature; brew and revive call `momentFx` in `app.ts`.
+- Influence has no effect: its card action has `Effect: "None"` (does nothing yet), so there is nothing to show.
+- Tests: `tests/unit/fx.test.ts` (36); `tests/e2e/moments.mjs` shots n1–n7.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -665,8 +680,7 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. Visuals pass: batches 1 and 2 done;
-   batch 3 (card actions + moments) next.
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
 
 ### Intentional quirks — do not "fix"
 - Visuals: particles, numbers and flashes run on real time (they do not slow while a creature is selected);
@@ -676,6 +690,8 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
 - Visuals: tree effects are cosmetic only — Razor Leaves damage still lands instantly; the leaves and impact
   are timed to `FlightSeconds` after it. Morning Mist fog uses the zone's own radius from `fxTuning.json`
   (`Zones.morning_mist.Radius`), not a game value. Particles near the camera fade out on purpose (`NearFade`).
+- Visuals: the Brew swirl plays in front of the *camera* (`Brew.Ahead` / `Lift`), not at the tree: the
+  camera sits ~0.6 m from the crown, so anything at the crown is too close to see.
 - Skill tree: an early-unlock spend stays spent after the creature reaches that level (it bought the ability
   sooner, not for free); ranks / nodes of an ability that a level loss locks again stay in the log until the
   LIFO refund reaches them (they do nothing while locked). Wild creatures never buy early unlocks.

@@ -22,6 +22,8 @@ export interface SkillMenuHandlers {
   /** Still a friend in creature form (the menu closes otherwise). */
   valid(it: Interactable): boolean;
   changed(): void;
+  /** Points were spent on `it` (visual effects). */
+  spent?(it: Interactable): void;
   opened(): void;
   closed(): void;
 }
@@ -160,6 +162,7 @@ export class CreatureSkillMenu {
     else {
       const cost = this.h.tree.cost(it, key);
       this.h.tree.spend(it, key);
+      this.h.spent?.(it);
       this.message = `${this.label(it, key)} · −${cost} point${cost === 1 ? '' : 's'}`;
       this.h.changed();
     }

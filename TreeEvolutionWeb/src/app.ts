@@ -75,7 +75,9 @@ import { AbilityFx } from './world/abilityFx';
 import { FX } from './data/fxTypes';
 import { Particles } from './world/fx/particles';
 import { FxDirector } from './world/fx/fxDirector';
-import { TreeFx, type FxZone } from './world/fx/treeFx';
+import { TreeFx, type FxZone, type Point3 } from './world/fx/treeFx';
+import { MomentFx } from './world/fx/momentFx';
+import { LightPillars } from './world/fx/lightPillar';
 import { FloatingNumbers } from './ui/floatingNumbers';
 import type { AbilityId } from './data/beastTypes';
 import { CommandController } from './game/commandController';
@@ -94,6 +96,12 @@ const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the 
 const ABILITY_PREFIX = 'ability_'; // Step 6c: a friend's ability buttons on its card
 const SKILL_TREE_ACTION = 'skill_tree'; // friend skill tree: opens the friend's own menu
 const REVIVE_ACTION = 'revive_friend'; // mortal friends: a fallen friend's body
+
+/** An object's focus point as a Point3 (visual effects). */
+function at(it: Interactable): Point3 {
+  const [x, y, z] = it.focusPoint();
+  return { x, y, z };
+}
 const LINK_ACTIONS: Record<string, LinkKind> = { beast_possess: 'possess', beast_sight: 'sight' }; // Step 6b
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
@@ -163,6 +171,8 @@ export class TreeGame {
   particles!: Particles;
   fx!: FxDirector;
   treeFx!: TreeFx;
+  momentFx!: MomentFx;
+  pillars!: LightPillars;
   private numbers!: FloatingNumbers;
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
@@ -317,6 +327,7 @@ export class TreeGame {
         const c = data.resource(amount.Resource).Color;
         this.wisps.launch(from, new THREE.Color(c.R, c.G, c.B), t.Interaction.WispFlightSeconds, delay);
       },
+      acted: (id, at) => this.momentFx?.card(id, { x: at[0], y: at[1], z: at[2] }),
     });
 
     const statusSource = {
@@ -566,7 +577,7 @@ export class TreeGame {
         this.wisps.launch([from.x, from.y, from.z], new THREE.Color(c.R, c.G, c.B), t.Interaction.WispFlightSeconds, 0);
       },
       toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
-      befriended: () => this.onBefriended(),
+      befriended: (x) => this.onBefriended(x),
       save: () => this.saveNow(),
     });
     cw.food = this.fruit.feeding;
@@ -695,6 +706,18 @@ export class TreeGame {
           return c ? [{ key: l.id, x: c.pos.x, y: c.pos.y, z: c.pos.z }] : [];
         }),
     });
+    this.momentFx = new MomentFx(FX, {
+      emit: (r, x, y, z) => this.particles.emit(r, x, y, z),
+      number: (text, kind, x, y, z) => this.numbers.show(text, kind, x, y, z),
+      shielded: () =>
+        all.flatMap((x) => {
+          if (!x.isCreatureForm() || !x.isAvailable() || x.away || !x.isProtected()) return [];
+          const [px, py, pz] = x.focusPoint();
+          return [{ key: x.index, x: px, y: py, z: pz }];
+        }),
+    });
+    this.pillars = new LightPillars(FX.Pillar);
+    this.scene.add(this.pillars.group);
     const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
     this.abilities = new CreatureAbilities(BEAST.Abilities, this.energy, {
       creatures: living,
@@ -748,6 +771,7 @@ export class TreeGame {
       soaring: (x) => this.abilities.lift(x) > 0,
     });
     for (const it of all) if (it.levelDef()) this.fx.attach(it);
+    for (const it of all) if (it.levelDef()) it.events.leveled = (lv) => this.momentFx.levelUp(at(it), lv);
     for (const it of all) {
       if (!it.levelDef()) continue;
       it.untouchable = () => this.abilities.untouchable(it);
@@ -765,6 +789,7 @@ export class TreeGame {
         this.saveNow();
         this.refreshPanel();
       },
+      spent: (x) => this.momentFx.moment('skill_spend', at(x)),
       opened: () => {
         this.touch.reset();
         if (this.skillSlow < 0) this.skillSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
@@ -856,6 +881,10 @@ export class TreeGame {
           const r = this.essence.brew(this.resources);
           this.toast.show(r.message, t.Interaction.ToastSeconds);
           if (!r.ok) return;
+          const cam = this.camera;
+          const p = cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(FX.Brew.Ahead).add(cam.position);
+          p.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), FX.Brew.Lift);
+          this.momentFx.moment('brew', { x: p.x, y: p.y, z: p.z });
           questBus.emit({ type: 'brew' });
           this.saveNow();
         },
@@ -1009,7 +1038,7 @@ export class TreeGame {
     if (r.ok) {
       const c = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
-      if (r.befriended) this.onBefriended();
+      if (r.befriended) this.onBefriended(it);
       this.saveNow();
     }
     this.refreshPanel();
@@ -1022,6 +1051,9 @@ export class TreeGame {
     const r = this.fallen.revive(it);
     this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
     if (r.ok) {
+      const p = at(it);
+      this.momentFx.moment('revive', p);
+      this.pillars.play(p.x, this.forest.ground(p.x, p.z), p.z);
       const c = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
       this.saveNow();
@@ -1030,7 +1062,8 @@ export class TreeGame {
   }
 
   /** A creature just became friendly (essence or fruit). */
-  private onBefriended(): void {
+  private onBefriended(it: Interactable): void {
+    this.momentFx.moment('befriend', at(it));
     questBus.emit({ type: 'befriend' });
     if (this.beast.noteFriendly()) for (const p of this.beast.t.Powers) this.toast.queue(`New power revealed: ${p.Name} — see Tree Status › Skills`, this.data.tuning.Interaction.ToastSeconds * 1.5);
   }
@@ -1410,6 +1443,8 @@ export class TreeGame {
     this.abilityFx.update(fxDt);
     this.fx.update(fxDt);
     this.treeFx.update(fxDt);
+    this.momentFx.update(fxDt);
+    this.pillars.update(fxDt);
     this.particles.update(fxDt, this.camera, this.gfx.renderer);
     this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
     this.fruit.tick(c.worldDt);

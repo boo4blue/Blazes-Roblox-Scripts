@@ -1,7 +1,7 @@
 // Visual effects without a browser: the tuning check, the particle pool (spawn, fades, death, capacity,
 // aim), creature body motions, the creature director (merged numbers, heals, kills, state words, coming
-// out of the ground, trails) and the tree's effects (skills, tip actions, areas, root pulses, wrap vines)
-// against recording hosts.
+// out of the ground, trails), the tree's effects (skills, tip actions, areas, root pulses, wrap vines),
+// card actions and moments (level-up, befriend, revive pillar, brew, skill points) against recording hosts.
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../../src/data/tuning.json';
 import { DataStore } from '../../src/data/dataStore';
@@ -14,6 +14,8 @@ import { ParticlePool } from '../../src/world/fx/particlePool';
 import { CreatureMotion } from '../../src/world/fx/creatureMotion';
 import { FxDirector, fmtAmount, type FxBody, type FxHost } from '../../src/world/fx/fxDirector';
 import { TreeFx, alongFromTip, type FxZone, type Point3 } from '../../src/world/fx/treeFx';
+import { MomentFx } from '../../src/world/fx/momentFx';
+import { pillarShape } from '../../src/world/fx/lightPillar';
 
 const clone = (): FxTuning => JSON.parse(JSON.stringify(FX)) as FxTuning;
 const def = (id: AbilityId): AbilityDef => BEAST.Abilities.List.find((a) => a.Id === id)!;
@@ -436,5 +438,103 @@ describe('tree fx', () => {
     world.wrapped = [{ key: 1, x: 1, y: -1, z: 1 }];
     for (let k = 0; k < 4; k++) fx.update(t.Wrap.Seconds / 2 + 1e-4);
     expect(emits.filter((e) => e.r === t.Wrap.Recipe).length).toBe(2);
+  });
+});
+
+describe('fx tuning: cards and moments', () => {
+  it('rejects an unknown card / moment recipe, a bad Shield and a bad Pillar', () => {
+    const a = clone();
+    a.Cards.analyze.push('nope');
+    expect(() => validateFxTuning(a)).toThrow(/card analyze: unknown recipe nope/);
+    const b = clone();
+    b.Moments.befriend.push('nope');
+    expect(() => validateFxTuning(b)).toThrow(/moment befriend/);
+    const c = clone();
+    c.Shield.Seconds = 0;
+    expect(() => validateFxTuning(c)).toThrow(/Shield/);
+    const e = clone();
+    e.Pillar.GrowFraction = 1;
+    expect(() => validateFxTuning(e)).toThrow(/Pillar/);
+  });
+
+  it('every planned card action and moment has effects', () => {
+    for (const id of ['analyze', 'protect']) expect(FX.Cards[id]?.length).toBeGreaterThan(0);
+    for (const id of ['level_up', 'befriend', 'revive', 'brew', 'skill_spend']) expect(FX.Moments[id]?.length).toBeGreaterThan(0);
+  });
+});
+
+function makeMoments() {
+  const t = clone();
+  const emits: { r: string; x: number; y: number; z: number }[] = [];
+  const words: { text: string; kind: string; y: number }[] = [];
+  const world = { shielded: [] as (Point3 & { key: number })[] };
+  const fx = new MomentFx(t, {
+    emit: (r, x, y, z) => (emits.push({ r, x, y, z }), 1),
+    number: (text, kind, _x, y) => words.push({ text, kind, y }),
+    shielded: () => world.shielded,
+  });
+  return { t, fx, emits, words, world };
+}
+
+describe('moment fx', () => {
+  it('cards and moments play their recipes where they happen; unknown ids do nothing', () => {
+    const { t, fx, emits } = makeMoments();
+    fx.card('analyze', { x: 1, y: 2, z: 3 });
+    fx.card('inspect_nothing', { x: 0, y: 0, z: 0 });
+    fx.moment('befriend', { x: 4, y: 5, z: 6 });
+    fx.moment('nope', { x: 0, y: 0, z: 0 });
+    expect(emits.map((e) => e.r)).toEqual([...t.Cards.analyze, ...t.Moments.befriend]);
+    expect([emits[0].x, emits[0].y, emits[0].z]).toEqual([1, 2, 3]);
+  });
+
+  it('a level-up plays level_up and shows "Lv N" above the creature', () => {
+    const { t, fx, emits, words } = makeMoments();
+    fx.levelUp({ x: 0, y: 1, z: 0 }, 7);
+    expect(emits.map((e) => e.r)).toEqual(t.Moments.level_up);
+    expect(words.length).toBe(1);
+    expect(words[0].text).toBe('Lv 7');
+    expect(words[0].kind).toBe('info');
+    expect(words[0].y).toBeGreaterThan(1);
+  });
+
+  it('protected creatures get leaves every Shield.Seconds, and stop when no longer protected', () => {
+    const { t, fx, emits, world } = makeMoments();
+    world.shielded = [{ key: 2, x: 0, y: 0, z: 0 }];
+    const n = t.Shield.Recipes.length;
+    for (let k = 0; k < 4; k++) fx.update(t.Shield.Seconds / 2 + 1e-4);
+    expect(emits.length).toBe(2 * n);
+    world.shielded = [];
+    fx.update(t.Shield.Seconds * 3);
+    expect(emits.length).toBe(2 * n);
+  });
+
+  it('a creature that levels up in play reports it; a load or a level drop does not', () => {
+    const data = new DataStore(tuningJson as unknown as Tuning);
+    const clock = new GameClock(0.25);
+    const c = new Interactable(1, 'animal_hare', data, clock, () => [0, 0, 0], 0.5, () => [0, 0, 0], 0.3, () => 0);
+    const seen: number[] = [];
+    c.setLevel(3);
+    c.events.leveled = (lv) => seen.push(lv);
+    c.setLevel(5);
+    c.setLevel(5);
+    c.setLevel(2);
+    expect(seen).toEqual([5]);
+  });
+});
+
+describe('light pillar', () => {
+  const p = FX.Pillar;
+  it('grows in, then fades and narrows, then is gone', () => {
+    const grow = pillarShape(p, p.Seconds * p.GrowFraction * 0.5);
+    expect(grow.alpha).toBeCloseTo(0.5, 6);
+    expect(grow.height).toBeCloseTo(0.5, 6);
+    expect(grow.width).toBe(1);
+    const peak = pillarShape(p, p.Seconds * p.GrowFraction);
+    expect(peak.alpha).toBeCloseTo(1, 6);
+    expect(peak.height).toBe(1);
+    const fade = pillarShape(p, p.Seconds * (p.GrowFraction + (1 - p.GrowFraction) / 2));
+    expect(fade.alpha).toBeCloseTo(0.5, 6);
+    expect(fade.width).toBeCloseTo(0.5, 6);
+    expect(pillarShape(p, p.Seconds).alpha).toBe(0);
   });
 });

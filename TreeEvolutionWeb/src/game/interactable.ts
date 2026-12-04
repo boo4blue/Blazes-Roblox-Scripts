@@ -20,6 +20,8 @@ export interface InteractableEvents {
   hurt?: (dealt: number, killed: boolean) => void;
   /** Health gained (visual effects). */
   healed?: (amount: number) => void;
+  /** A living creature's level went up (visual effects). */
+  leveled?: (level: number) => void;
 }
 
 /** What the save file stores per object. */
@@ -240,8 +242,10 @@ export class Interactable {
   setLevel(level: number): void {
     if (!this.isCreatureForm()) return;
     const frac = this.maxHealth() > 0 ? this.health / this.maxHealth() : 1;
+    const before = this.level;
     this.level = Math.max(1, Math.round(level));
     this.health = this.maxHealth() * frac;
+    if (this.level > before) this.events.leveled?.(this.level);
   }
 
   protect(seconds: number): void {

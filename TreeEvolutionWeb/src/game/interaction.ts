@@ -15,6 +15,8 @@ export interface InteractionListener {
   refresh(): void;
   message(text: string): void;
   launchWisp(from: [number, number, number], resource: ResourceAmount, delaySeconds: number): void;
+  /** An action succeeded on an object that was at `at` (visual effects). */
+  acted?(actionId: string, at: [number, number, number]): void;
 }
 
 export class InteractionController {
@@ -64,12 +66,14 @@ export class InteractionController {
   execute(actionId: string): void {
     const target = this.selection;
     if (!target) return;
+    const at = target.focusPoint(); // before: the action may consume the object
     const outcome = executeAction(this.data, actionId, target, this.tree());
     if (outcome.message) this.listener.message(outcome.message);
     if (!outcome.succeeded) {
       this.listener.refresh();
       return;
     }
+    this.listener.acted?.(actionId, at);
     outcome.gained.forEach((g, i) => this.listener.launchWisp(target.focusPoint(), g, WISP_STAGGER_SECONDS * i));
     if (outcome.showInspectDetails) this.showDetails = true;
     if (outcome.targetGone || !target.isAvailable()) this.deselect();

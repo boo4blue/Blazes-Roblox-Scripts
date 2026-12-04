@@ -114,6 +114,27 @@ export interface FxTuning {
   Pulse: { Recipe: string; Seconds: number; Speed: number };
   /** Vines coiling around a creature a root has wrapped. */
   Wrap: { Recipe: string; Seconds: number };
+  /** Object-card actions (analyze, protect…): recipes at the object when it succeeds. */
+  Cards: Record<string, string[]>;
+  /** Leaves and a faint bubble around a creature while the tree protects it. */
+  Shield: { Recipes: string[]; Seconds: number };
+  /** Where Brew plays: Ahead m in front of the camera and Lift m up the screen (Brew is tapped on a
+   *  card, the camera sits at the crown and may look anywhere, so the swirl is placed in view). */
+  Brew: { Ahead: number; Lift: number };
+  /** One-off moments (level_up, befriend, revive, brew, skill_spend): recipes where they happen. */
+  Moments: Record<string, string[]>;
+  /** Column of light where a fallen friend is revived (a mesh, not particles). */
+  Pillar: PillarDef;
+}
+
+export interface PillarDef {
+  Seconds: number;
+  /** Fraction of Seconds spent growing in / at full brightness; the rest fades out. */
+  GrowFraction: number;
+  Height: number;
+  Radius: number;
+  Color: [number, number, number];
+  Opacity: number;
 }
 
 export function validateFxTuning(f: FxTuning): FxTuning {
@@ -159,6 +180,14 @@ export function validateFxTuning(f: FxTuning): FxTuning {
   recipe(f.Pulse.Recipe, 'Pulse');
   recipe(f.Wrap.Recipe, 'Wrap');
   if (!(f.Pulse.Seconds > 0 && f.Pulse.Speed > 0 && f.Wrap.Seconds > 0)) fail('Pulse / Wrap: bad numbers');
+  for (const [id, list] of Object.entries(f.Cards)) list.forEach((r) => recipe(r, `card ${id}`));
+  for (const [id, list] of Object.entries(f.Moments)) list.forEach((r) => recipe(r, `moment ${id}`));
+  f.Shield.Recipes.forEach((r) => recipe(r, 'Shield'));
+  if (!(f.Shield.Recipes.length && f.Shield.Seconds > 0)) fail('Shield: bad numbers');
+  if (!(f.Brew.Ahead > 0)) fail('Brew: bad numbers');
+  const pl = f.Pillar;
+  if (!(pl.Seconds > 0 && pl.GrowFraction > 0 && pl.GrowFraction < 1 && pl.Height > 0 && pl.Radius > 0 && pl.Opacity > 0 && pl.Opacity <= 1)) fail('Pillar: bad numbers');
+  if (!(pl.Color.length === 3 && pl.Color.every((v) => v >= 0 && v <= 1))) fail('Pillar: colour is 0..1');
   if (!(f.Particles.NearFade[0] >= 0 && f.Particles.NearFade[1] > f.Particles.NearFade[0])) fail('Particles: NearFade');
   if (!(f.Particles.FadeIn >= 0 && f.Particles.FadeOutFrom > f.Particles.FadeIn && f.Particles.FadeOutFrom <= 1)) fail('Particles: fades');
   if (!(f.Numbers.Seconds > 0 && f.Numbers.MergeSeconds >= 0 && f.HitFlash.Seconds > 0)) fail('Numbers / HitFlash: bad numbers');
