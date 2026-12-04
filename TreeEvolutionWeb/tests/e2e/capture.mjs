@@ -751,7 +751,14 @@ try {
   await esWait(400);
   const spirit = await es.evaluate((id) => window.__tree.limbs.network.limbs.find((l) => l.id === id).spirit, br);
   if (!spirit) problems.push('Pour Essence did not make a spirit fruit');
-  await es.evaluate((id) => (window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit = 1), br);
+  // Every creature is made friendly for a moment so none steals this one (tested separately below).
+  const bondsBefore = await es.evaluate((id) => {
+    const g = window.__tree;
+    const keep = g.bonds.toSave();
+    g.bonds.restore(Object.fromEntries(g.forest.interactables.map((it) => [it.index, { trust: 3, friendly: true }])));
+    g.limbs.network.limbs.find((l) => l.id === id).fruit = 1;
+    return keep;
+  }, br);
   await esWait(800);
   await esShot('14b-spirit-ripe');
   await esTap('#control .ctl-action[data-action="eat_spirit"]');
@@ -761,6 +768,7 @@ try {
   if (e.spiritYears !== 1 || !(giftSum > 0)) problems.push(`eating the spirit fruit gave nothing: ${JSON.stringify(e)}`);
   else console.log(`spirit fruit eaten: ${JSON.stringify(e.gifts)}, +${e.spiritYears} yr`);
   await esShot('14c-spirit-eaten');
+  await es.evaluate((keep) => window.__tree.bonds.restore(keep), bondsBefore);
   await esTap('#ctl-exit');
   await esWait(2400);
 
