@@ -1,15 +1,17 @@
 // Branch specialisations and leaves. Thorn (unlocked by Thorned Roots Lv 1): strike creatures near
 // the tip, plant a thorn barrier that hurts hares. Fruit: a fruit ripens at the tip, lures hares
 // and moths, and can be picked. Mana: soaks up Mana from motes near the tip and can boost a root's
-// growth. Sensory: reports creatures coming within range. Every branch grows leaves that add
-// Nature Energy regeneration. World time.
+// growth. Sensory: reports creatures coming within range. Spirit (Tier 1): grows a spirit fruit
+// (spiritFruit.ts). Every branch grows leaves that add Nature Energy regeneration. World time.
 import * as THREE from 'three';
 import type { IconName } from '../../data/types';
 import { executeAction } from '../actionExecutor';
 import { formatPoints, killPoints } from '../creatureStats';
 import { questBus } from '../questEvents';
 import type { Interactable } from '../interactable';
-import type { BranchType, Limb } from './limb';
+import { FRUIT_RIPE, type BranchType, type Limb } from './limb';
+import { isSpirit, type SpiritFruitSystem } from './spiritFruit';
+import { ESSENCE } from '../../data/essenceTypes';
 import type { LimbActionId, LimbActionResult, LimbActionView, LimbWorld } from './limbActions';
 
 export interface Barrier {
@@ -33,12 +35,12 @@ export interface SensedCreature {
   dist: number;
 }
 
-export const BRANCH_TYPE_LABEL: Record<BranchType, string> = { none: 'Plain', thorn: 'Thorn', fruit: 'Fruit', mana: 'Mana', sensory: 'Sensory' };
-export const BRANCH_TYPE_ICON: Record<BranchType, IconName> = { none: 'Plant', thorn: 'Attack', fruit: 'Seed', mana: 'Mana', sensory: 'Inspect' };
-export const SELECTABLE_TYPES: BranchType[] = ['thorn', 'fruit', 'mana', 'sensory'];
+export const BRANCH_TYPE_LABEL: Record<BranchType, string> = { none: 'Plain', thorn: 'Thorn', fruit: 'Fruit', mana: 'Mana', sensory: 'Sensory', spirit: 'Spirit' };
+export const BRANCH_TYPE_ICON: Record<BranchType, IconName> = { none: 'Plant', thorn: 'Attack', fruit: 'Seed', mana: 'Mana', sensory: 'Inspect', spirit: 'Crystal' };
+export const SELECTABLE_TYPES: BranchType[] = ['thorn', 'fruit', 'mana', 'sensory', 'spirit'];
 
 const SENSE_INTERVAL = 0.25;
-const RIPE = 0.999;
+const RIPE = FRUIT_RIPE;
 
 export function leafCount(limb: Limb, leafSpacing: number): number {
   if (limb.kind !== 'branch' || limb.withered) return 0;
@@ -47,6 +49,10 @@ export function leafCount(limb: Limb, leafSpacing: number): number {
 
 /** '' when the type can be chosen, otherwise why not. */
 export function typeLockReason(type: BranchType, world: BranchWorld): string {
+  if (type === 'spirit') {
+    const tier = ESSENCE.SpiritFruit.UnlockTier;
+    return (world.tree().tier ?? 0) >= tier ? '' : `Needs Tier ${tier}`;
+  }
   if (type !== 'thorn') return '';
   const id = world.growth.BranchTypes.Thorn.UnlockUpgrade;
   if (world.tree().upgrades.level(id) >= 1) return '';
@@ -61,6 +67,7 @@ export function setBranchType(limb: Limb, type: BranchType, world: BranchWorld):
   if (limb.type === type) return { ok: true, message: `${limb.name} is already a ${BRANCH_TYPE_LABEL[type]} branch` };
   limb.type = type;
   limb.fruit = 0;
+  limb.spirit = false;
   limb.changed();
   return { ok: true, message: `${limb.name} becomes a ${BRANCH_TYPE_LABEL[type]} branch` };
 }
@@ -73,6 +80,8 @@ export class BranchTypeSystem {
   private inRange = new Set<number>();
   private senseTimer = 0;
   private barrierDamage = new Map<number, number>();
+  /** Spirit fruit (set once Life Essence exists, app.ts). */
+  spirit: SpiritFruitSystem | null = null;
 
   constructor(private world: BranchWorld) {}
 
@@ -108,9 +117,17 @@ export class BranchTypeSystem {
         views.push({ id: 'barrier', label: 'Thorn Barrier', detail: dead || lack || `Hurts hares for ${this.bt.Thorn.BarrierSeconds} s · ${this.bt.Thorn.BarrierEnergy} Energy`, icon: 'Protect', enabled: !dead && !lack });
         break;
       }
+      case 'spirit':
+        views.push(...(this.spirit?.actions(limb) ?? []));
+        break;
       case 'fruit': {
+        if (isSpirit(limb)) {
+          views.push(...(this.spirit?.actions(limb) ?? []));
+          break;
+        }
         const ripe = limb.fruit >= RIPE;
         views.push({ id: 'pick_fruit', label: 'Pick Fruit', detail: ripe ? `+${this.bt.Fruit.FruitNutrients} Nutrients, +${this.bt.Fruit.FruitEnergy} Energy` : `Ripening ${Math.floor(limb.fruit * 100)}%`, icon: 'Harvest', enabled: ripe && !dead });
+        views.push(...(this.spirit?.actions(limb) ?? []));
         break;
       }
       case 'mana': {
@@ -127,6 +144,7 @@ export class BranchTypeSystem {
   }
 
   run(limb: Limb, id: LimbActionId): LimbActionResult {
+    if ((id === 'pour_essence' || id === 'eat_spirit') && this.spirit) return this.spirit.run(limb, id);
     const view = this.actions(limb).find((v) => v.id === id);
     if (!view) return { ok: false, message: 'Nothing in reach' };
     if (!view.enabled) return { ok: false, message: view.detail };
@@ -167,6 +185,8 @@ export class BranchTypeSystem {
 
   /** Ripe fruit within lure range of (x, z): hares hop toward it, moths circle it. */
   lure(x: number, z: number): THREE.Vector3 | null {
+    const spirit = this.spirit?.lure(x, z); // spirit fruit draws creatures first, from much farther
+    if (spirit) return spirit;
     let best: THREE.Vector3 | null = null;
     let bestD = this.bt.Fruit.LureRadius;
     for (const l of this.world.network.limbs) {
@@ -211,7 +231,7 @@ export class BranchTypeSystem {
       if (l.type === 'fruit' && !l.sealed && l.fruit < 1) {
         const before = l.fruit;
         l.fruit = Math.min(1, l.fruit + dt / this.bt.Fruit.GrowSeconds);
-        if (before < RIPE && l.fruit >= RIPE) w.message(`A fruit ripens on ${l.name}`);
+        if (before < RIPE && l.fruit >= RIPE) w.message(l.spirit ? `A spirit fruit ripens on ${l.name} - creatures will come for it` : `A fruit ripens on ${l.name}`);
       }
       if (l.type === 'mana') {
         const motes = w.motesNear(tip, this.bt.Mana.MoteRadius);
@@ -233,6 +253,7 @@ export class BranchTypeSystem {
       }
     }
     if (senseNow) this.inRange = seen;
+    this.spirit?.tick(dt);
     this.tickBarriers(dt, now);
   }
 

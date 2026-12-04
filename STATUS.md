@@ -267,6 +267,35 @@ quests, rewards paid automatically, a Quests tab plus a main-screen popup).
     checks; forced death after the grace years (no Cancel); Seed Memory keeping 25%.
 - Step 3's e2e now advances 20 days, not 25, because 25 would now kill the tree.
 
+### Step 5 — Life Essence + spirit fruit (web only)
+From the novel's healing "life essence" and spirit fruit, with original names. Designed from the user's
+answers: its own HUD row, heal the tree (limbs + years), feed creatures (heal → friendly → evolve), spirit
+fruit by pouring essence and from a Spirit branch, eating gives a random stat + years, creatures steal it.
+- **Tuning**: `src/data/essenceTuning.json` (validated in `src/data/essenceTypes.ts`, `ESSENCE`). Essence is NOT
+  a ledger resource (`RESOURCE_IDS` is shared with Unreal), so it is its own store.
+- **Store** (`game/lifeEssence.ts`, `LifeEssence`): amount (start 1, cap 10, +1 per in-game day, world time),
+  `brew` (15 Nature Energy + 10 Mana + 10 Water → +1), `healTree` (1 essence: `heal(maxHealth)` on every hurt /
+  withered limb, +1 year up to +5 per life), `eatSpiritFruit` (random EnergyRegen +0.05 / AttackDamage +0.05 /
+  Capacity +5, plus +1 year up to +20 per life). Gifts feed `TreeUpgrades.addSource`; the years feed
+  `lifeState(..., bonusYears)`.
+- **Bonds** (`game/creatureBond.ts`, `CreatureBonds`): per creature (layout index). Feeding (1 essence, inside
+  root reach) heals fully and adds trust; 3 trust = friendly. Friendly creatures get +1 level per feeding (max
+  Lv 15). `attach()` sets `Interactable.guard`, which makes `applyDamage` deal 0 (so thorns, Razor Leaves and
+  Attack all miss, and no `damaged` event means no fleeing). `strikeCreature` refuses with a message. A creature
+  that dies and respawns is a new one (`forget`).
+- **Spirit fruit** (`game/growth/spiritFruit.ts`, `SpiritFruitSystem`, attached by `LimbControl.attachSpirit`):
+  `Limb.spirit` marks a Fruit branch's fruit as spirit (Pour Essence, 2); the new `spirit` branch type (Tier 1)
+  grows one in 1200 world s. Ripe spirit fruit lures creatures within 30 m (before plain fruit). A non-friendly
+  creature within 0.9 m (horizontal) eats it: +2 levels and healed. Drawn gold and larger in `limbDecor.ts`.
+- **UI**: `ui/essencePanel.ts` (HUD row `#essence-open` under `#net-open` + the `#essence` card: Stored, Brew,
+  Heal, gifts this life). Creature cards get Feed Essence / the "Friendly" tag / "Trust n / 3" through
+  `InteractionPanel.extras` (`PanelExtras`), wired in `app.ts`. The card slows time like other sheets.
+- **Quests**: 2 new dailies, `d_brew` (brew ×2) and `d_befriend` (befriend ×1). The main chain is unchanged.
+- **Save**: `GameSave.essence = { amount, healedYears, spiritYears, gifts }`, `GameSave.bonds = { [index]: { trust,
+  friendly } }`, `LimbSave.spirit?`. Old saves load (all optional). `rebornSave` drops `essence`, keeps `bonds`.
+- Tests: 14 unit tests (`tests/unit/essence.test.ts`); e2e shots 13–13g (row, card, brew, heal, feed, friendly,
+  evolve) and 14–14f (Spirit locked, pour, gold fruit, eat, theft, Spirit unlocked) in their own browser context.
+
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
   regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
@@ -296,6 +325,12 @@ quests, rewards paid automatically, a Quests tab plus a main-screen popup).
 - Step 4: rebirth works by writing the new save and reloading the page. `saveDisabled` is set first, so the
   pagehide save cannot overwrite the new life. The `pending` flag is cleared by the first save after
   `start()`, so a reload never counts a rebirth twice.
+- Step 5: levels rise from essence only once a creature is friendly, so essence cannot fatten prey for the kill.
+- Step 5: a friendly creature is not "protected" (no protection timer); it is guarded forever via `Interactable.guard`.
+  Remains of a creature are not guarded (guard checks `isCreatureForm()`).
+- Step 5: friendly creatures still go after plain fruit; only spirit fruit is safe from them.
+- Step 5: hares stop 0.6 m from a lure and can't come within 1.5 m of the trunk, so spirit fruit close to the
+  trunk is hard to steal. This is intended (a positioning choice for the player).
 - Step 4: quest progress counts only what actually happens after the quest is active. There is no backfill
   (for example, water already stored does not count). Growth that was restored from the save is not new growth.
 - Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.

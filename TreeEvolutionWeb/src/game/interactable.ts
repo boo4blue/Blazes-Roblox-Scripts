@@ -49,6 +49,8 @@ export class Interactable {
   readonly originalId: string;
   selected = false;
   events: InteractableEvents = {};
+  /** True while nothing may hurt this object (a befriended creature, creatureBond.ts). */
+  guard?: () => boolean;
 
   constructor(
     readonly index: number, // layout placement index (stable save key)
@@ -168,6 +170,7 @@ export class Interactable {
   }
 
   applyDamage(amount: number): DamageResult {
+    if (this.guard?.()) return { dealt: 0, killed: false };
     if (this.dead || amount <= 0 || this.health <= 0) return { dealt: 0, killed: false };
     const dealt = Math.min(this.health, damageAfterDefense(amount, this.stats()?.defense ?? 0));
     this.health = Math.max(0, this.health - dealt);
@@ -185,6 +188,19 @@ export class Interactable {
       this.health = 0;
     }
     return { dealt, killed: true };
+  }
+
+  /** Back to full health (Life Essence). */
+  heal(): void {
+    if (!this.dead && this.isCreatureForm()) this.health = this.maxHealth();
+  }
+
+  /** Sets a living creature's level (essence evolution / eating a spirit fruit); health scales with it. */
+  setLevel(level: number): void {
+    if (!this.isCreatureForm()) return;
+    const frac = this.maxHealth() > 0 ? this.health / this.maxHealth() : 1;
+    this.level = Math.max(1, Math.round(level));
+    this.health = this.maxHealth() * frac;
   }
 
   protect(seconds: number): void {

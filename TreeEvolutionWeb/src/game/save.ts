@@ -11,6 +11,8 @@ import type { CreatureSave } from '../world/creature';
 import type { RankSave } from './treeRank';
 import type { QuestSave } from './quests';
 import type { RebirthSave } from './rebirth';
+import type { EssenceSave } from './lifeEssence';
+import type { BondSave } from './creatureBond';
 
 export const SAVE_VERSION = 1;
 
@@ -36,6 +38,8 @@ export interface GameSave {
   rank?: RankSave; // Step 3: Tier, learned skills, open skill choice
   quests?: QuestSave; // Step 4: main quest index / progress, today's dailies
   rebirth?: RebirthSave; // Step 4: rebirth count, Legacy level, when this life began
+  essence?: EssenceSave; // Step 5: Life Essence, healed years, spirit fruit gifts (this life)
+  bonds?: BondSave; // Step 5: trust / friendly per creature (layout index)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

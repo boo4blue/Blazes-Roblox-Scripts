@@ -158,6 +158,22 @@
 			"Objective": { "Type": "dawn", "Target": "", "Count": 1 },
 			"Reward": { "Evolution": 0.15, "Resources": [{ "Resource": "NatureEnergy", "Amount": 20 }] },
 			"NeedsSkill": false
+		},
+		{
+			"Id": "d_brew",
+			"Title": "Distil the Sap",
+			"Description": "Brew Life Essence twice (Life Essence card).",
+			"Objective": { "Type": "brew", "Target": "", "Count": 2 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "Water", "Amount": 15 }] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_befriend",
+			"Title": "A Gentle Root",
+			"Description": "Make a creature friendly by feeding it Life Essence.",
+			"Objective": { "Type": "befriend", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 0.6, "Resources": [{ "Resource": "Mana", "Amount": 20 }] },
+			"NeedsSkill": false
 		}
 	]
 }

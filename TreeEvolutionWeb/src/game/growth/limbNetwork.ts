@@ -25,7 +25,7 @@ const DEADZONE = 0.05; // inputs are already dead-zoned by the joystick; this on
 const WITHER_RECOVER_FRACTION = 0.5; // a withered limb works again at this fraction of its health
 const ROOT_DIVE_STEP = 0.22; // the first root segment dives under the soil over this horizontal distance
 const START_STEPS = 24;
-const BRANCH_TYPES: BranchType[] = ['none', 'thorn', 'fruit', 'mana', 'sensory'];
+const BRANCH_TYPES: BranchType[] = ['none', 'thorn', 'fruit', 'mana', 'sensory', 'spirit'];
 
 export class LimbNetwork {
   readonly limbs: Limb[] = [];
@@ -246,6 +246,7 @@ export class LimbNetwork {
     limb.autoRetract = false;
     limb.sealed = true;
     limb.fruit = 0;
+    limb.spirit = false;
     limb.changed();
     for (const l of [limb, ...kids]) this.updateActivity(l);
     return { ok: true, reason: '', children: kids };
@@ -317,6 +318,7 @@ export class LimbNetwork {
       limb.connection = typeof s.connection === 'number' ? s.connection : null;
       limb.held = s.held && (s.held.source === 'underground' || s.held.source === 'surface') && Number.isFinite(s.held.id) ? { source: s.held.source, id: s.held.id } : null;
       limb.fruit = Number.isFinite(s.fruit) ? Math.min(Math.max(s.fruit, 0), 1) : 0;
+      limb.spirit = !!s.spirit;
       built.push(limb);
     }
     // A sealed limb must still have children, otherwise it could never grow again.

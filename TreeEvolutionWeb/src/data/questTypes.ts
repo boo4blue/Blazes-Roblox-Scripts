@@ -5,9 +5,10 @@ import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 
 /**
  * kill (Target = creature definition id), absorb (Target = resource), grow (Target = root / branch,
- * Count in metres), deliver, upgrade, dawn, skill (uses), tier (reach Count), rebirth.
+ * Count in metres), deliver, upgrade, dawn, skill (uses), tier (reach Count), rebirth, brew (Life
+ * Essence brewed), befriend (creatures made friendly).
  */
-export type QuestObjectiveType = 'kill' | 'absorb' | 'grow' | 'deliver' | 'upgrade' | 'dawn' | 'skill' | 'tier' | 'rebirth';
+export type QuestObjectiveType = 'kill' | 'absorb' | 'grow' | 'deliver' | 'upgrade' | 'dawn' | 'skill' | 'tier' | 'rebirth' | 'brew' | 'befriend';
 
 export interface QuestReward {
   Evolution: number;
@@ -33,7 +34,7 @@ export interface QuestTuning {
   Daily: QuestDef[];
 }
 
-const TYPES: QuestObjectiveType[] = ['kill', 'absorb', 'grow', 'deliver', 'upgrade', 'dawn', 'skill', 'tier', 'rebirth'];
+const TYPES: QuestObjectiveType[] = ['kill', 'absorb', 'grow', 'deliver', 'upgrade', 'dawn', 'skill', 'tier', 'rebirth', 'brew', 'befriend'];
 
 export function validateQuestTuning(q: QuestTuning): QuestTuning {
   const fail = (msg: string) => {

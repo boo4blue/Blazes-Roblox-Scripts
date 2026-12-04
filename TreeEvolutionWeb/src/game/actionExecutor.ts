@@ -110,6 +110,7 @@ export interface StrikeResult {
  */
 export function strikeCreature(target: Interactable, baseDamage: number, tree: TreeContext, verb: string): StrikeResult {
   const name = target.definition?.DisplayName ?? '';
+  if (target.guard?.()) return { message: `The ${name} is your friend - you will not hurt it`, evolution: 0, killed: false };
   const kind = target.id; // read before the hit: a killed creature turns into its remains
   const level = target.getLevel();
   const levelDef = target.levelDef();

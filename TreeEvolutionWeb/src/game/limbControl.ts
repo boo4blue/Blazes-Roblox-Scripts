@@ -27,6 +27,8 @@ import type { TreeContext } from './actionEvaluator';
 import type { CameraRig } from './cameraRig';
 import type { GameClock } from './clock';
 import { ControlCamera } from './controlCamera';
+import { SpiritFruitSystem, type SpiritHost } from './growth/spiritFruit';
+import type { EssenceTuning } from '../data/essenceTypes';
 import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, typeLockReason, type BranchWorld } from './growth/branchTypes';
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
 import { createSurfaceSpace, NO_STEER, type GrowthSpace } from './growth/growthSteering';
@@ -70,7 +72,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   withered: 'Withered',
   split: 'Split',
 };
-const TYPE_ACTIONS = new Set<LimbActionId>(['strike', 'barrier', 'pick_fruit', 'send_mana']);
+const TYPE_ACTIONS = new Set<LimbActionId>(['strike', 'barrier', 'pick_fruit', 'send_mana', 'pour_essence', 'eat_spirit']);
 const SOIL_SEED_SALT = 0x51a7;
 const BITE_NOTICE_SECONDS = 4; // real seconds between bite toasts for one limb
 const OVERVIEW_REFRESH_SECONDS = 0.25;
@@ -632,6 +634,11 @@ export class LimbControl {
     this.openButton.style.width = `${L.resourcePanel.w}px`;
   }
 
+  /** Step 5: spirit fruit on Fruit / Spirit branches (needs Life Essence, so app.ts attaches it). */
+  attachSpirit(t: EssenceTuning, host: SpiritHost): void {
+    this.branchTypes.spirit = new SpiritFruitSystem(this.world, t, host);
+  }
+
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
     return { limbs: this.network.toSave(), underground: this.field.toSave() };
@@ -714,4 +721,5 @@ const TYPE_HINT: Record<string, string> = {
   fruit: 'Grows fruit that lures creatures',
   mana: 'Draws Mana from motes, boosts roots',
   sensory: 'Feels creatures approaching',
+  spirit: 'Slowly grows a spirit fruit',
 };

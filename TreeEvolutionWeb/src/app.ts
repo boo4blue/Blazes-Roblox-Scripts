@@ -46,6 +46,15 @@ import { questBus } from './game/questEvents';
 import { Rebirths, rebornSave, type RebirthChoice } from './game/rebirth';
 import { QuestPopup } from './ui/questPopup';
 import { RebirthDialog } from './ui/rebirthDialog';
+import { ESSENCE } from './data/essenceTypes';
+import { LifeEssence } from './game/lifeEssence';
+import { CreatureBonds } from './game/creatureBond';
+import { EssencePanel } from './ui/essencePanel';
+import { rootReachM } from './game/actionEvaluator';
+import type { Interactable } from './game/interactable';
+
+const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
+const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
 export function resolveSettings(data: DataStore): SettingsSave {
   const s = loadSettings();
@@ -78,6 +87,11 @@ export class TreeGame {
   private grown = { root: 0, branch: 0 };
   private grownPending = { root: 0, branch: 0 };
   private dead = false;
+  /** Step 5: Life Essence, creature bonds and spirit fruit. */
+  readonly essence = new LifeEssence(ESSENCE);
+  readonly bonds = new CreatureBonds(ESSENCE);
+  private essencePanel!: EssencePanel;
+  private essenceSlow = -1;
   private skillBar!: SkillBar;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
@@ -130,8 +144,9 @@ export class TreeGame {
     this.upgrades = new TreeUpgrades(t.Upgrades ?? []);
     this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
-    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.onChange(() => this.upgrades.notifyChanged());
+    this.essence.onChange(() => this.upgrades.notifyChanged());
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
     this.resources.onChange((id, _v, delta) => {
@@ -167,7 +182,7 @@ export class TreeGame {
       this.quests.handle(e);
       if (this.statusPanel?.isOpen) this.statusPanel.refresh();
     });
-    this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
+    this.panel = new InteractionPanel(this.hud.element, data, (id) => (id === FEED_ACTION ? this.feedSelected() : this.interaction.execute(id)), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
       sensitivity: (v) => {
         this.rig.setSensitivity(v);
@@ -302,7 +317,63 @@ export class TreeGame {
     this.forest.creatureWorld.calm = () => this.skills.calm();
     this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x - trunk[0], z - trunk[2]);
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.limbs.modalOpen;
+    // ---- Step 5: Life Essence
+    for (const it of this.forest.interactables) {
+      if (!it.levelDef()) continue;
+      this.bonds.attach(it);
+      const prev = it.events.respawned;
+      it.events.respawned = () => {
+        this.bonds.forget(it); // a creature that died comes back as a new one
+        prev?.();
+      };
+    }
+    this.limbs.attachSpirit(ESSENCE, { essence: this.essence, bonds: this.bonds, eaten: () => this.saveNow() });
+    this.panel.extras = {
+      actions: (it) => {
+        if (!this.bonds.feedable(it)) return [];
+        const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
+        return [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
+      },
+      hidden: (it) => (this.bonds.isFriendly(it) ? ['attack'] : []),
+      tag: (it) => (this.bonds.isFriendly(it) ? 'Friendly' : ''),
+      note: (it) => {
+        if (this.bonds.isFriendly(it)) return 'Friendly: it will not flee, and nothing can hurt it';
+        const trust = this.bonds.get(it).trust;
+        return trust > 0 && it.isCreatureForm() ? `Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}` : '';
+      },
+    };
+    this.essencePanel = new EssencePanel(
+      this.hud.element,
+      data,
+      { essence: this.essence, brewBlock: () => this.essence.brewBlock(this.resources), healBlock: () => this.essence.healBlock(this.limbs.network.limbs) },
+      {
+        brew: () => {
+          const r = this.essence.brew(this.resources);
+          this.toast.show(r.message, t.Interaction.ToastSeconds);
+          if (!r.ok) return;
+          questBus.emit({ type: 'brew' });
+          this.saveNow();
+        },
+        heal: () => {
+          const r = this.essence.healTree(this.limbs.network.limbs);
+          this.toast.show(r.message, t.Interaction.ToastSeconds);
+          if (!r.ok) return;
+          sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+          this.saveNow();
+        },
+        opened: () => {
+          this.touch.reset();
+          this.interaction.deselect();
+          this.essenceSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+        },
+        closed: () => {
+          if (this.essenceSlow >= 0) this.clock.timeScale.release(this.essenceSlow);
+          this.essenceSlow = -1;
+        },
+      },
+    );
+
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => !blocked() && !this.limbs.controlling && this.tapAt(x, y),
@@ -330,7 +401,27 @@ export class TreeGame {
 
   life(): LifeState {
     const dn = this.data.tuning.DayNight;
-    return lifeState(RANK, this.rank.tier, ageYears(RANK, this.dayClock.seconds - this.rebirths.birthSeconds, dn.DaySeconds + dn.NightSeconds));
+    return lifeState(RANK, this.rank.tier, ageYears(RANK, this.dayClock.seconds - this.rebirths.birthSeconds, dn.DaySeconds + dn.NightSeconds), this.essence.bonusYears);
+  }
+
+  private inRootReach(it: Interactable): boolean {
+    const tree = this.treeContext();
+    return it.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) <= rootReachM(this.data, tree);
+  }
+
+  /** Feed Essence on the selected creature (its card button). */
+  private feedSelected(): void {
+    const it = this.interaction.selection;
+    if (!it) return;
+    const r = this.bonds.feed(it, this.essence, this.inRootReach(it));
+    this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
+    if (r.ok) {
+      const c = this.data.tuning.Interaction.HighlightColor;
+      this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
+      if (r.befriended) questBus.emit({ type: 'befriend' });
+      this.saveNow();
+    }
+    this.refreshPanel();
   }
 
   private useSkill(id: SkillId): void {
@@ -355,7 +446,7 @@ export class TreeGame {
     this.skills.tick(c.realTime, c.worldTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
-    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen;
+    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen;
     this.skillBar.show(show);
     if (show) this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
     if (life.dead && !this.dead) {
@@ -467,7 +558,9 @@ export class TreeGame {
     this.hud.placeStatic(this.resourcePanel.element, this.toast);
     const r = this.hud.layout.resourcePanel;
     this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
-    this.limbs.layout(r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight);
+    const clockBottom = r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight;
+    this.limbs.layout(clockBottom);
+    this.essencePanel.place(r.x, clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap, r.w); // under Roots & Branches
     const L = this.hud.layout;
     this.skillBar.place(r.x, L.safe.y + L.safe.h - HudMetrics.margin);
     this.questPopup.place(L.safe);
@@ -500,6 +593,8 @@ export class TreeGame {
       rank: this.rank.toSave(),
       quests: this.quests.toSave(),
       rebirth: this.rebirths.toSave(),
+      essence: this.essence.toSave(),
+      bonds: this.bonds.toSave(),
     };
   }
 
@@ -515,6 +610,8 @@ export class TreeGame {
       return;
     }
     this.rebirths.restore(s.rebirth); // before upgrades: Legacy bonuses raise capacities too
+    this.essence.restore(s.essence); // before resources: spirit fruit gifts raise capacities too
+    this.bonds.restore(s.bonds);
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
@@ -575,6 +672,8 @@ export class TreeGame {
     const c = this.clock;
 
     this.resources.tick(c.worldDt);
+    const dn = this.data.tuning.DayNight;
+    this.essence.tick(c.worldDt, dn.DaySeconds + dn.NightSeconds);
     this.limbs.updateWorld(c.worldDt);
     this.trackGrowth();
     this.advanceDay(c.worldDt);
@@ -593,7 +692,9 @@ export class TreeGame {
     this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
     this.toast.update(c.realDt);
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.limbs.modalOpen);
+    this.essencePanel.show(!this.limbs.controlling);
+    this.essencePanel.update();
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {
@@ -625,6 +726,11 @@ export class TreeGame {
 
   debugRebirth(): object {
     return { ...this.rebirths.toSave(), dead: this.dead, dialog: this.rebirthDialog.isOpen };
+  }
+
+  /** Test hook for Step 5: essence, gifts and bonds. */
+  debugEssence(): object {
+    return { ...this.essence.toSave(), bonusYears: this.essence.bonusYears, bonds: this.bonds.toSave(), friendly: this.bonds.friendlyCount };
   }
 
   debugQuestPopupClear(): void {

@@ -87,6 +87,9 @@ export const GrowthLook = {
   fruitUnripe: 0x7cc24e,
   fruitRipe: 0xe0472c,
   fruitGlow: 0.6,
+  spiritUnripe: 0xb9d9a0, // Step 5: spirit fruit (Life Essence) - pale green to glowing gold
+  spiritRipe: 0xffc93a,
+  spiritGlow: 1.4,
   barrierThorns: 14, // cones in one thorn barrier ring
   barrierThornHeight: 0.28,
   maxLeaves: 700,

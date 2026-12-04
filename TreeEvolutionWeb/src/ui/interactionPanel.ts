@@ -1,6 +1,7 @@
 // Contextual popup for the selected object (port of UInteractionPanelWidget): category icon,
 // name, category, description or Inspect / Analyze details, close button and a 2-column grid of
-// the actions that apply. Greyed buttons stay tappable and say why they cannot run.
+// the actions that apply. Greyed buttons stay tappable and say why they cannot run. Systems outside
+// the data-driven actions (Life Essence, Step 5) add buttons, hide some and tag the name via PanelExtras.
 import type { DataStore } from '../data/dataStore';
 import { RANK } from '../data/rankTypes';
 import { monsterTier } from '../game/treeRank';
@@ -20,6 +21,17 @@ interface ActionCell {
   label: HTMLElement;
   detail: HTMLElement;
   actionId: string;
+}
+
+export interface PanelExtras {
+  /** Extra buttons (ids must not clash with data action ids). */
+  actions(target: Interactable): ActionView[];
+  /** Data action ids to leave out (e.g. Attack on a friendly creature). */
+  hidden(target: Interactable): string[];
+  /** Appended to the name line, e.g. "Friendly". */
+  tag(target: Interactable): string;
+  /** Extra body line, e.g. "Trust 1 / 3". */
+  note(target: Interactable): string;
 }
 
 export function buildBodyText(data: DataStore, target: Interactable, tree: TreeContext, details: boolean): string {
@@ -60,6 +72,8 @@ export class InteractionPanel {
   private grid: HTMLElement;
   private cells: ActionCell[] = [];
   visibleActions = 0;
+
+  extras: PanelExtras | null = null;
 
   constructor(parent: HTMLElement, private data: DataStore, private onAction: (id: string) => void, onClose: () => void) {
     this.element = el('div', 'panel hit', parent);
@@ -111,10 +125,14 @@ export class InteractionPanel {
     if (!def) return;
     setIcon(this.categoryIcon, def.CategoryIcon);
     const lv = target.getLevel();
-    setText(this.name, lv > 0 ? `${def.DisplayName} · Lv ${lv} · Tier ${monsterTier(RANK, lv)}` : def.DisplayName);
+    const ex = this.extras;
+    const tag = ex?.tag(target) ?? '';
+    setText(this.name, (lv > 0 ? `${def.DisplayName} · Lv ${lv} · Tier ${monsterTier(RANK, lv)}` : def.DisplayName) + (tag ? ` · ${tag}` : ''));
     setText(this.category, def.Category.toUpperCase());
-    setText(this.body, buildBodyText(this.data, target, tree, details));
-    const views = evaluateActions(this.data, target, tree);
+    const note = ex?.note(target) ?? '';
+    setText(this.body, buildBodyText(this.data, target, tree, details) + (note ? `\n${note}` : ''));
+    const hidden = new Set(ex?.hidden(target) ?? []);
+    const views = [...evaluateActions(this.data, target, tree).filter((v) => !hidden.has(v.actionId)), ...(ex?.actions(target) ?? [])];
     this.visibleActions = views.length;
     views.forEach((v, i) => this.setView(this.cell(i), v));
     this.cells.forEach((c, i) => (c.root.style.display = i < views.length ? '' : 'none'));

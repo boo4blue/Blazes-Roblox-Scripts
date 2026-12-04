@@ -1,0 +1,38 @@
+{
+	"Essence": {
+		"Capacity": 10,
+		"StartAmount": 1,
+		"RegenPerDay": 1,
+		"BrewCost": [
+			{ "Resource": "NatureEnergy", "Amount": 15 },
+			{ "Resource": "Mana", "Amount": 10 },
+			{ "Resource": "Water", "Amount": 10 }
+		],
+		"BrewAmount": 1
+	},
+	"HealTree": {
+		"Cost": 1,
+		"YearsPerUse": 1,
+		"MaxYearsPerLife": 5
+	},
+	"Bond": {
+		"FeedCost": 1,
+		"TrustToBefriend": 3,
+		"EvolveLevels": 1,
+		"MaxLevel": 15
+	},
+	"SpiritFruit": {
+		"UnlockTier": 1,
+		"PourCost": 2,
+		"SpiritBranchGrowSeconds": 1200,
+		"LureRadius": 30,
+		"StealDistance": 0.9,
+		"StealLevels": 2,
+		"YearsPerFruit": 1,
+		"MaxYearsPerLife": 20,
+		"EnergyRegen": 0.05,
+		"AttackDamage": 0.05,
+		"Capacity": 5,
+		"Radius": 0.11
+	}
+}

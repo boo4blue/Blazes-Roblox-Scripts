@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import type { LimbKindTuning } from '../../data/growthTypes';
 
 export type LimbKind = 'root' | 'branch';
-export type BranchType = 'none' | 'thorn' | 'fruit' | 'mana' | 'sensory';
+export type BranchType = 'none' | 'thorn' | 'fruit' | 'mana' | 'sensory' | 'spirit';
+
+/** Ripeness at which a fruit (plain or spirit) counts as ripe. */
+export const FRUIT_RIPE = 0.999;
 export type LimbActivity = 'idle' | 'growing' | 'retracting' | 'connected' | 'holding' | 'wrapping' | 'withered' | 'split';
 
 /** Something a limb tip is carrying: an underground object, or a surface prop (by layout index). */
@@ -31,6 +34,8 @@ export interface LimbSave {
   connection: number | null;
   held: HeldItem | null;
   fruit: number;
+  /** Fruit branch: Life Essence was poured in, so its fruit is a spirit fruit. */
+  spirit?: boolean;
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -56,6 +61,8 @@ export class Limb {
   wrapping: number | null = null;
   /** Fruit branch: 0..1 ripeness. */
   fruit = 0;
+  /** Fruit branch: its fruit is a spirit fruit (Life Essence was poured in). */
+  spirit = false;
   /** Seconds of Mana-branch growth boost left. */
   boostSeconds = 0;
   /** Bumped whenever the path or thickness changes (the mesh rebuilds when it differs). */
@@ -206,6 +213,7 @@ export class Limb {
       connection: this.connection,
       held: this.held,
       fruit: round3(this.fruit),
+      spirit: this.spirit,
     };
   }
 }

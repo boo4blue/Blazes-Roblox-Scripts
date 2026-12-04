@@ -6,6 +6,8 @@ import { GrowthLook } from '../../config/webTuning';
 import type { BranchTuning, BranchTypeTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
 import type { Limb } from '../../game/growth/limb';
+import { isSpirit } from '../../game/growth/spiritFruit';
+import { ESSENCE } from '../../data/essenceTypes';
 import { createMaterial } from '../../render/materials';
 
 const GOLDEN = 2.39996; // radians between successive leaves
@@ -149,17 +151,21 @@ export class LimbDecor {
     const L = GrowthLook;
     const unripe = new THREE.Color(L.fruitUnripe);
     const ripe = new THREE.Color(L.fruitRipe);
+    const spiritUnripe = new THREE.Color(L.spiritUnripe);
+    const spiritRipe = new THREE.Color(L.spiritRipe);
     const c = new THREE.Color();
     let n = 0;
     for (const l of limbs) {
-      if (l.kind !== 'branch' || l.type !== 'fruit' || l.sealed || l.withered || n >= L.maxFruit) continue;
-      const r = this.types.Fruit.FruitRadius * (0.3 + 0.7 * l.fruit);
+      if (l.kind !== 'branch' || (l.type !== 'fruit' && l.type !== 'spirit') || l.sealed || l.withered || n >= L.maxFruit) continue;
+      const spirit = isSpirit(l);
+      const r = (spirit ? ESSENCE.SpiritFruit.Radius : this.types.Fruit.FruitRadius) * (0.3 + 0.7 * l.fruit);
       const tip = l.tip();
       this.p.set(tip.x, tip.y - r * FRUIT_HANG, tip.z);
       this.m.compose(this.p, this.q.identity(), this.s.set(r, r * 1.1, r));
       this.fruit.setMatrixAt(n, this.m);
-      c.copy(unripe).lerp(ripe, l.fruit);
-      if (l.fruit >= 1) c.multiplyScalar(1 + L.fruitGlow);
+      if (spirit) c.copy(spiritUnripe).lerp(spiritRipe, l.fruit);
+      else c.copy(unripe).lerp(ripe, l.fruit);
+      if (l.fruit >= 1) c.multiplyScalar(1 + (spirit ? L.spiritGlow : L.fruitGlow));
       this.fruit.setColorAt(n, c);
       n++;
     }

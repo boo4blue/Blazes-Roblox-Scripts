@@ -21,9 +21,10 @@ export function ageYears(rank: RankTuning, worldSecondsSinceStart: number, daySe
   return rank.Lifespan.StartAgeYears + days * rank.Lifespan.YearsPerDay;
 }
 
-export function lifeState(rank: RankTuning, tier: number, age: number): LifeState {
+/** `bonusYears`: extra life from Life Essence healing and spirit fruit (Step 5). */
+export function lifeState(rank: RankTuning, tier: number, age: number, bonusYears = 0): LifeState {
   const t = rank.Tiers[Math.min(Math.max(tier, 0), rank.Tiers.length - 1)];
-  const cap = t.LifespanYears;
+  const cap = t.LifespanYears + Math.max(0, bonusYears);
   const left = Math.max(0, cap - age);
   const end = cap + rank.Rebirth.DeathGraceYears;
   return {

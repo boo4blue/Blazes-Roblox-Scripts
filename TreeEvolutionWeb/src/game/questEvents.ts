@@ -11,7 +11,9 @@ export type QuestEvent =
   | { type: 'dawn' }
   | { type: 'skill' }
   | { type: 'tier'; tier: number }
-  | { type: 'rebirth' };
+  | { type: 'rebirth' }
+  | { type: 'brew' }
+  | { type: 'befriend' };
 
 type Listener = (e: QuestEvent) => void;
 

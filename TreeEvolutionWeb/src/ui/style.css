@@ -260,3 +260,14 @@ html, body {
 .rb-option { height: auto; min-height: 100px; padding: 10px 4px; }
 .rb-confirm { padding: 18px 4px 4px; border-top: 1.5px solid var(--panel-outline); }
 .rb-buttons { display: flex; gap: 18px; justify-content: flex-end; margin-top: 20px; }
+
+/* Step 5: Life Essence row + card */
+#essence-open { display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 20px; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+#essence-open:active, #essence-open.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+#essence-open .res-mid { flex: 1; min-width: 0; }
+#essence { position: absolute; inset: 0; display: none; }
+#essence.open { display: block; }
+#essence .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#essence .panel { width: 940px; padding: 24px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.warn-text { color: var(--warning); }
+.es-gifts { color: var(--accent); font-size: 24px; }

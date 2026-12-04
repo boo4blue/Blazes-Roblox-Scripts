@@ -126,4 +126,4 @@ export class LimbCard {
   }
 }
 
-export const TYPE_CHOICES: BranchType[] = ['thorn', 'fruit', 'mana', 'sensory'];
+export const TYPE_CHOICES: BranchType[] = ['thorn', 'fruit', 'mana', 'sensory', 'spirit'];

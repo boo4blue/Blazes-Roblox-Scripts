@@ -1,4 +1,4 @@
-# Tree Evolution — browser build (Steps 1–4)
+# Tree Evolution — browser build (Steps 1–5)
 
 The Step 1 slice of Tree Evolution, playable in a phone browser (landscape). Same world, data and
 rules as the Unreal project in `../TreeEvolution`: the C++ core (terrain, forest layout, all meshes,
@@ -70,6 +70,17 @@ Monsters have a Tier by level (Lv 1–4 = Tier 0, 5–8 = Tier 1, 9+ = Tier 2). 
   - **Old Instinct**: one skill you learned.
 
 Numbers live in `src/data/questTuning.json` and the `Rebirth` block of `rankTuning.json`.
+
+### Life Essence and spirit fruit (Step 5)
+- **Life Essence** has its own row under Roots & Branches ("Life Essence 2.4 / 10"). It fills by itself (+1 a day, up to 10). Tap the row to open the Essence card.
+- **Brew**: 15 Nature Energy + 10 Mana + 10 Water → +1 essence.
+- **Heal the tree** (1 essence): repairs every hurt or withered root and branch and adds 1 year of life (at most +5 years per life).
+- **Feed Essence** (on a creature's card, inside root reach, 1 essence): heals it fully. After 3 feedings it is **Friendly**: it no longer flees, nothing can hurt it and Attack is gone from its card. Feeding a friendly creature makes it evolve (+1 level, up to Lv 15).
+- **Spirit fruit**: pour 2 essence into a Fruit branch (from its card) and its fruit becomes a gold spirit fruit. From Tier 1 a **Spirit** branch grows one by itself (about one a day). Eating a ripe one gives a random permanent bonus for this life (+5% Nature Energy regen, +0.05 attack or +5 storage) and +1 year of life (at most +20 per life).
+- Creatures smell ripe spirit fruit from 30 m away. A wild creature that reaches it eats it and gains 2 levels. Friendly creatures leave it alone. Fruit close to the trunk is safer: hares will not come within 1.5 m of it.
+- Rebirth resets essence and its gifts; friendships with creatures carry on.
+
+Numbers live in `src/data/essenceTuning.json`.
 
 Progress saves on the phone every 5 s and when the app goes to the background.
 

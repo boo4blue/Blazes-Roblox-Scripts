@@ -627,6 +627,192 @@ try {
   else console.log(`forced rebirth kept ${rbs.evo.toFixed(2)} of ${evDead.toFixed(2)} Evolution (life 3)`);
   await rb.close();
 
+  // ---------------- Step 5: Life Essence, creature bonds, spirit fruit (fresh game in its own context)
+  const esCtx = await browser.newContext({ viewport: NOTE10_LANDSCAPE, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const es = await esCtx.newPage();
+  es.on('console', (m) => {
+    if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`essence page console ${m.type()}: ${m.text()}`);
+  });
+  es.on('pageerror', (e) => problems.push(`essence pageerror: ${e.message}`));
+  const esTap = async (sel) => {
+    const b = await es.locator(sel).first().boundingBox();
+    if (!b) throw new Error(`not visible: ${sel}`);
+    await es.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const esShot = async (name) => {
+    await es.screenshot({ path: join(out, `${name}.png`) });
+    console.log(`saved ${name}.png`);
+  };
+  const ES = () => es.evaluate(() => window.__tree.debugEssence());
+  const esWait = (ms) => es.waitForTimeout(ms);
+  await es.goto(url);
+  await es.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await es.touchscreen.tap(400, 300);
+  await esWait(1500);
+  await es.evaluate(() => {
+    const g = window.__tree;
+    g.quests.restore({ mainIndex: 999, mainProgress: 0, dailies: [] });
+    g.debugQuestPopupClear();
+  });
+  await esWait(300);
+  const row = await es.locator('#essence-open').textContent();
+  if (!/Life Essence\s*1\.0 \/ 10/.test(row)) problems.push(`essence row wrong: "${row}"`);
+  await esShot('13-essence-row');
+
+  // Brew: costs Nature Energy + Mana + Water, +1 essence.
+  await es.evaluate(() => {
+    const r = window.__tree.resources;
+    for (const id of ['NatureEnergy', 'Mana', 'Water']) r.ledger.setValue(id, r.capacity(id));
+  });
+  await esTap('#essence-open');
+  await esWait(500);
+  await esShot('13b-essence-card');
+  await esTap('#essence-brew');
+  await esWait(300);
+  let e = await ES();
+  if (Math.abs(e.amount - 2) > 0.05) problems.push(`brew did not add essence: ${JSON.stringify(e)}`);
+  // Heal: a hurt limb is repaired and the life gains a year.
+  const hurt = await es.evaluate(() => {
+    const l = window.__tree.limbs.network.limbs[0];
+    l.health = l.maxHealth * 0.3;
+    return l.id;
+  });
+  await esWait(200);
+  await esShot('13c-essence-brewed');
+  await esTap('#essence-heal');
+  await esWait(300);
+  e = await ES();
+  const healed = await es.evaluate((id) => {
+    const l = window.__tree.limbs.network.limbs.find((x) => x.id === id);
+    return l.health / l.maxHealth;
+  }, hurt);
+  if (e.healedYears !== 1 || healed < 0.999 || Math.abs(e.amount - 1) > 0.05) problems.push(`heal wrong: ${JSON.stringify(e)} limb ${healed}`);
+  else console.log(`brew + heal: essence ${e.amount.toFixed(1)}, life +${e.bonusYears} yr`);
+  await esShot('13d-essence-healed');
+  await esTap('button[aria-label="Close essence"]');
+  await esWait(400);
+
+  // Feed a hare 3x: friendly (Attack hidden, tag), then evolve.
+  const hareI = await es.evaluate(() => {
+    const g = window.__tree;
+    const i = g.forest.interactables.findIndex((it) => it.id === 'animal_hare' && it.isAvailable());
+    if (i < 0) return -1;
+    const prop = g.forest.props[i];
+    const trunk = g.forest.sapling.trunk;
+    prop.root.position.set(trunk[0] + 2.5, prop.root.position.y, trunk[2] + 1.5);
+    prop.root.updateMatrixWorld(true);
+    g.essence.amount = 10;
+    g.interaction.select(g.forest.interactables[i]);
+    return i;
+  });
+  if (hareI < 0) problems.push('no live hare to feed');
+  else {
+    await esWait(800);
+    if ((await es.locator('#panel .a-label', { hasText: 'Feed Essence' }).count()) === 0) problems.push('no Feed Essence on the hare card');
+    await esShot('13e-hare-feed');
+    const lv0 = await es.evaluate((i) => window.__tree.forest.interactables[i].getLevel(), hareI);
+    for (let k = 0; k < 3; k++) {
+      await es.getByText('Feed Essence', { exact: true }).first().tap();
+      await esWait(350);
+    }
+    e = await ES();
+    const panelText = await es.evaluate(() => document.querySelector('#panel')?.textContent ?? '');
+    const labels = await es.evaluate(() => [...document.querySelectorAll('#panel .a-label')].filter((x) => x.parentElement.parentElement.style.display !== 'none').map((x) => x.textContent));
+    if (e.friendly !== 1 || labels.includes('Attack') || !panelText.includes('Friendly')) problems.push(`befriend wrong: ${JSON.stringify(e)} actions ${JSON.stringify(labels)}`);
+    await esShot('13f-hare-friendly');
+    await es.getByText('Feed Essence', { exact: true }).first().tap();
+    await esWait(350);
+    const lv1 = await es.evaluate((i) => window.__tree.forest.interactables[i].getLevel(), hareI);
+    if (lv1 !== lv0 + 1) problems.push(`friendly hare did not evolve: Lv ${lv0} -> ${lv1}`);
+    else console.log(`hare befriended and evolved: Lv ${lv0} -> ${lv1}`);
+    await esShot('13g-hare-evolved');
+    await es.evaluate(() => window.__tree.interaction.deselect());
+    await esWait(400);
+  }
+
+  // Spirit fruit: Spirit is locked at Tier 0; a Fruit branch takes Pour Essence and grows a gold fruit.
+  const br = await es.evaluate(() => window.__tree.debugGrowth().limbs.find((l) => l.kind === 'branch').id);
+  await esTap('#net-open');
+  await esWait(800);
+  await esTap(`#network .net-row[data-limb="${br}"]`);
+  await esWait(900);
+  await esTap('#limbcard [data-action="type"]');
+  await esWait(300);
+  if ((await es.locator('#limbcard [data-action="type:spirit"].unavailable').count()) === 0) problems.push('Spirit type not locked at Tier 0');
+  await esShot('14-spirit-locked');
+  await esTap('#limbcard [data-action="type:fruit"]');
+  await esWait(400);
+  await es.evaluate(() => (window.__tree.essence.amount = 10));
+  await esWait(200);
+  await esTap('#limbcard [data-action="pour_essence"]');
+  await esWait(400);
+  const spirit = await es.evaluate((id) => window.__tree.limbs.network.limbs.find((l) => l.id === id).spirit, br);
+  if (!spirit) problems.push('Pour Essence did not make a spirit fruit');
+  await es.evaluate((id) => (window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit = 1), br);
+  await esWait(600);
+  await esShot('14b-spirit-ripe-card');
+  await esTap('#limbcard button[aria-label="Close"]');
+  await esWait(500);
+  // Look at the gold fruit up close.
+  const tipP = await es.evaluate((id) => window.__tree.debugLimbScreenPoint(id, 'tip'), br);
+  console.log(`spirit fruit on screen at ${JSON.stringify(tipP)}`);
+  await esShot('14c-spirit-fruit-world');
+  // Eat it from the card: a stat gift + 1 year.
+  await esTap('#net-open');
+  await esWait(800);
+  await esTap(`#network .net-row[data-limb="${br}"]`);
+  await esWait(900);
+  await esTap('#limbcard [data-action="eat_spirit"]');
+  await esWait(400);
+  e = await ES();
+  const giftSum = Object.values(e.gifts).reduce((a, b) => a + b, 0);
+  if (e.spiritYears !== 1 || !(giftSum > 0)) problems.push(`eating the spirit fruit gave nothing: ${JSON.stringify(e)}`);
+  else console.log(`spirit fruit eaten: ${JSON.stringify(e.gifts)}, +${e.spiritYears} yr`);
+  await esShot('14d-spirit-eaten');
+  await esTap('#limbcard button[aria-label="Close"]');
+  await esWait(400);
+
+  // A wild hare that reaches a ripe spirit fruit eats it and jumps two levels.
+  const theft = await es.evaluate((id) => {
+    const g = window.__tree;
+    const l = g.limbs.network.limbs.find((x) => x.id === id);
+    l.spirit = true;
+    l.fruit = 1;
+    l.changed();
+    const i = g.forest.interactables.findIndex((it, k) => it.id === 'animal_hare' && it.isAvailable() && !g.bonds.isFriendly(it));
+    if (i < 0) return null;
+    const it = g.forest.interactables[i];
+    const prop = g.forest.props[i];
+    const tip = l.tip();
+    prop.root.position.set(tip.x + 0.2, prop.root.position.y, tip.z);
+    prop.root.updateMatrixWorld(true);
+    return { i, lv: it.getLevel() };
+  }, br);
+  if (!theft) problems.push('no wild hare for the spirit fruit theft');
+  else {
+    await esWait(600);
+    const after = await es.evaluate(([i, id]) => ({ lv: window.__tree.forest.interactables[i].getLevel(), fruit: window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit, toast: document.getElementById('toast').textContent }), [theft.i, br]);
+    if (after.lv !== theft.lv + 2 || after.fruit > 0.01) problems.push(`spirit fruit theft wrong: ${JSON.stringify(theft)} -> ${JSON.stringify(after)}`);
+    else console.log(`hare stole the spirit fruit: ${after.toast}`);
+    await esShot('14e-spirit-stolen');
+  }
+  // Spirit type unlocks at Tier 1.
+  await es.evaluate(() => window.__tree.rank.restore({ tier: 1, skills: [], choosing: false }));
+  await esTap('#net-open');
+  await esWait(800);
+  await esTap(`#network .net-row[data-limb="${br}"]`);
+  await esWait(900);
+  await esTap('#limbcard [data-action="type"]');
+  await esWait(300);
+  if ((await es.locator('#limbcard [data-action="type:spirit"].unavailable').count()) > 0) problems.push('Spirit type still locked at Tier 1');
+  await esShot('14f-spirit-unlocked');
+  // Saved: essence, gifts and bonds round-trip.
+  await es.evaluate(() => window.__tree.saveNow());
+  const esSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
+  if (!esSave?.essence || esSave.essence.spiritYears !== 1 || !Object.values(esSave.bonds ?? {}).some((b) => b.friendly)) problems.push(`essence / bonds not saved: ${JSON.stringify({ essence: esSave?.essence, bonds: esSave?.bonds })}`);
+  await esCtx.close();
+
   // Portrait: the rotate-your-phone overlay (fresh page; the first one went fullscreen).
   const portrait = await context.newPage();
   await portrait.setViewportSize({ width: 411, height: 869 });
