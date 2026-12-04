@@ -2,7 +2,7 @@
 // effects, the open species pick (with benefits, drawbacks, cost, requirements), the map of the six
 // evolution paths (chosen / revealed / hidden with progress / coming later) and the rare materials.
 // Every value is shown as a number.
-import { COUNTER_NAMES, SPECIES, type MaterialId, type SpeciesDef, type SpeciesEffect } from '../data/speciesTypes';
+import { COUNTER_NAMES, SPECIES, type MaterialId, type PerkId, type SpeciesDef, type SpeciesEffect, type SpeciesSkillDef } from '../data/speciesTypes';
 import type { IconName, UpgradeEffect } from '../data/types';
 import { formatPoints } from '../game/creatureStats';
 import type { EvolutionMaterials } from '../game/evolutionMaterials';
@@ -44,6 +44,30 @@ export function speciesEffectText(e: SpeciesEffect): string {
   return map[e.Effect];
 }
 
+/** A species-only perk as short text, e.g. "Beast Cores +1 per Tier 1+ kill". */
+export function speciesPerkText(id: PerkId, v: number): string {
+  const map: Record<PerkId, string> = {
+    BondTrust: `Trust ${signed(v)} per feeding / fruit`,
+    FriendHeal: `Aura heals friends ${pct(v)}`,
+    FruitGrowth: `Fruit ripens ${pct(v)} faster`,
+    BeastCores: `Beast Cores ${signed(v)} per Tier 1+ kill`,
+  };
+  return map[id];
+}
+
+const trim = (v: number) => String(Math.round(v * 100) / 100);
+
+/** A species skill with its numbers at `power`, e.g. "Thorn Barrage: 0.75 damage to up to 6 wild creatures within 8 m · 12 Energy · 20 s cooldown". */
+export function speciesSkillText(d: SpeciesSkillDef, power: number): string {
+  const parts: string[] = [];
+  if (d.Damage > 0) parts.push(`${trim(d.Damage * power)} damage to up to ${d.MaxTargets} wild creatures`);
+  if (d.ParalyseSeconds > 0) parts.push(`stuns ${trim(d.ParalyseSeconds)} s`);
+  if (d.FriendHealFraction > 0) parts.push(`friends heal ${Math.round(d.FriendHealFraction * power * 100)}%`);
+  if (d.LimbHealFraction > 0) parts.push(`roots and branches heal ${Math.round(d.LimbHealFraction * power * 100)}%`);
+  const res = d.CostResource === 'NatureEnergy' ? 'Energy' : d.CostResource;
+  return `${d.Name}${power !== 1 ? ` (power ×${trim(power)})` : ''}: ${parts.join(', ')} within ${d.RadiusMetres} m · ${d.Cost} ${res} · ${d.CooldownSeconds} s cooldown`;
+}
+
 export interface EvolutionTabSource {
   species: TreeSpecies;
   materials: EvolutionMaterials;
@@ -77,8 +101,10 @@ export class EvolutionTab {
   }
 
   private effects(parent: HTMLElement, def: SpeciesDef): void {
-    const good = def.Effects.filter((e) => e.Value > 0).map(speciesEffectText);
-    const bad = def.Effects.filter((e) => e.Value < 0).map(speciesEffectText);
+    const perks = Object.entries(def.Perks ?? {}) as [PerkId, number][];
+    const good = [...def.Effects.filter((e) => e.Value > 0).map(speciesEffectText), ...perks.filter(([, v]) => v > 0).map(([k, v]) => speciesPerkText(k, v))];
+    const bad = [...def.Effects.filter((e) => e.Value < 0).map(speciesEffectText), ...perks.filter(([, v]) => v < 0).map(([k, v]) => speciesPerkText(k, v))];
+    for (const g of def.Skills ?? []) el('div', 'st-effect st-wrap', parent, `Skill — ${speciesSkillText(SPECIES.Skills.find((k) => k.Id === g.Id)!, g.Power)}`);
     if (good.length) el('div', 'st-effect st-wrap', parent, `Benefits: ${good.join(' · ')}`);
     if (bad.length) el('div', 'st-effect st-wrap warn', parent, `Drawbacks: ${bad.join(' · ')}`);
   }

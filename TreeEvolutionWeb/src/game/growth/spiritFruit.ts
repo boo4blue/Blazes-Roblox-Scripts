@@ -94,7 +94,7 @@ export class SpiritFruitSystem {
       if (l.kind !== 'branch' || l.sealed || l.withered) continue;
       if (l.type === 'spirit' && l.fruit < 1) {
         const before = l.fruit;
-        l.fruit = Math.min(1, l.fruit + dt / this.s.SpiritBranchGrowSeconds);
+        l.fruit = Math.min(1, l.fruit + (dt * (1 + (w.tree().perk?.('FruitGrowth') ?? 0))) / this.s.SpiritBranchGrowSeconds);
         if (before < FRUIT_RIPE && l.fruit >= FRUIT_RIPE) w.message(`A spirit fruit ripens on ${l.name} - creatures will come for it`);
       }
     }

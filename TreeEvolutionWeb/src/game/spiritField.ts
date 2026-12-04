@@ -9,6 +9,8 @@ export interface SpiritFieldHost {
   level(): number;
   trunk(): { x: number; z: number };
   isFriendly(it: Interactable): boolean;
+  /** Extra friend-healing fraction (species perk FriendHeal); 0 when absent. */
+  healBonus?(): number;
 }
 
 export class SpiritField {
@@ -50,7 +52,12 @@ export class SpiritField {
   /** CreatureWorld.aura: friendly creatures inside heal (world time). */
   tend(it: Interactable, x: number, z: number, dt: number): void {
     if (dt <= 0 || !it.isCreatureForm() || !this.host.isFriendly(it) || !this.inside(x, z)) return;
-    if (it.getHealth() < it.maxHealth()) it.healBy(this.t.HealFractionPerSecond * it.maxHealth() * dt);
+    if (it.getHealth() < it.maxHealth()) it.healBy(this.healPerSecond() * it.maxHealth() * dt);
+  }
+
+  /** Fraction of max health a friend inside heals per second. */
+  healPerSecond(): number {
+    return this.t.HealFractionPerSecond * (1 + Math.max(0, this.host.healBonus?.() ?? 0));
   }
 
   /** Extra regen fraction for Mana and Nature Energy. */

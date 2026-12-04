@@ -232,7 +232,7 @@ export class BranchTypeSystem {
       const tip = l.tip();
       if (l.type === 'fruit' && !l.sealed && l.fruit < 1) {
         const before = l.fruit;
-        l.fruit = Math.min(1, l.fruit + dt / this.bt.Fruit.GrowSeconds);
+        l.fruit = Math.min(1, l.fruit + (dt * (1 + (w.tree().perk?.('FruitGrowth') ?? 0))) / this.bt.Fruit.GrowSeconds);
         if (before < RIPE && l.fruit >= RIPE) w.message(l.spirit ? `A spirit fruit ripens on ${l.name} - creatures will come for it` : `A fruit ripens on ${l.name}`);
       }
       if (l.type === 'mana') {

@@ -88,6 +88,8 @@ try {
   for (const id of ['spiritleaf', 'thornfang', 'worldroot', 'lifebloom', 'hollowheart', 'stormbark'])
     if ((await page.locator(`#evolution-tab [data-species="${id}"]`).count()) === 0) problems.push(`no option row for ${id}`);
   if ((await page.locator('#evolution-tab [data-species="hollowheart"] .st-buy').count()) !== 0) problems.push('a locked path has an Evolve button');
+  const rowText = await page.locator('#evolution-tab [data-species="thornfang"]').innerText();
+  if (!/Skill — Thorn Barrage/.test(rowText) || !/Beast Cores \+1 per Tier 1\+ kill/.test(rowText)) problems.push(`Thornfang row lacks its skill / perk: ${rowText}`);
   await shot('sp2-pick-open');
   await page.locator('#evolution-tab [data-species="lifebloom"]').scrollIntoViewIfNeeded();
   await shot('sp3-pick-more');
@@ -113,7 +115,38 @@ try {
   const race = await page.locator('#status').innerText();
   if (!/Spiritleaf Tree/.test(race)) problems.push('Status tab does not show the species');
   await tapSel('button[aria-label="Close status"]');
-  await wait(400);
+  await wait(800);
+  // Species skill on the skill bar (no hurt friend nearby: greyed with the reason).
+  const btn = page.locator('#skillbar [data-skill="spirit_pulse"]');
+  if (!(await btn.isVisible())) problems.push('Spirit Pulse is not on the skill bar');
+  else {
+    const txt = await btn.innerText();
+    console.log(`skill button: ${txt.replace(/\n/g, ' | ')}`);
+    if (!/Spirit Pulse/.test(txt) || !/Nobody hurt in 14 m/.test(txt)) problems.push(`Spirit Pulse button text wrong: ${txt}`);
+  }
+  await shot('sp8-skillbar');
+  // Live fire: a hurt friend next to the trunk, then tap Spirit Pulse.
+  const before = await page.evaluate(() => {
+    const t = window.__tree;
+    const f = t.forest;
+    const i = f.interactables.findIndex((x) => x.isCreatureForm() && x.isAvailable());
+    const it = f.interactables[i];
+    t.bonds.addTrust(it, 99);
+    const tr = f.sapling.trunk;
+    f.props[i].root.position.set(tr[0] + 3, f.ground(tr[0] + 3, tr[2]), tr[2]);
+    it.applyDamage(it.maxHealth() * 0.6, true);
+    t.resources.add('Mana', 50);
+    window.__friend = it;
+    return { hp: it.getHealth(), max: it.maxHealth() };
+  });
+  await wait(300);
+  await tapSel('#skillbar [data-skill="spirit_pulse"]');
+  await wait(600);
+  const after = await page.evaluate(() => ({ hp: window.__friend.getHealth(), toast: document.body.innerText.match(/Spirit Pulse: [^\n]*/)?.[0] ?? '' }));
+  console.log(`spirit pulse: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  if (!(after.hp > before.hp + 1e-6)) problems.push(`Spirit Pulse did not heal the friend: ${before.hp} -> ${after.hp}`);
+  if (!/healed 1 friend 40%/.test(after.toast)) problems.push(`Spirit Pulse toast wrong: ${after.toast}`);
+  await shot('sp9-spirit-pulse');
   await page.evaluate(() => window.__tree.saveNow());
   await page.close(); // no autosave from here on
 

@@ -1,25 +1,34 @@
 // Learned active skills as buttons along the bottom-left of the tree view. Each shows its name and
 // either its cost, the time its effect still lasts, its cooldown, or (greyed) why it can't be used.
-import type { SkillId } from '../data/rankTypes';
-import type { SkillView } from '../game/activeSkills';
+// Tier skills (game/activeSkills.ts) and species skills (game/speciesSkills.ts) share it.
+import type { ResourceId } from '../core/resourceLedger';
+import type { IconName } from '../data/types';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
 
 const BUTTON_W = 250; // UI units
 const BUTTON_H = 112;
 
+/** What a button shows (ActiveSkills / SpeciesSkills views both fit). */
+export interface BarSkill {
+  def: { Id: string; Name: string; Icon: IconName; Cost: number; CostResource: ResourceId };
+  cooldown: number;
+  active: number;
+  blocked: string;
+}
+
 interface Btn {
   root: HTMLButtonElement;
   name: HTMLElement;
   state: HTMLElement;
-  id: SkillId | null;
+  id: string | null;
 }
 
 export class SkillBar {
   readonly element: HTMLElement;
   private buttons: Btn[] = [];
 
-  constructor(parent: HTMLElement, private onUse: (id: SkillId) => void) {
+  constructor(parent: HTMLElement, private onUse: (id: string) => void) {
     this.element = el('div', '', parent);
     this.element.id = 'skillbar';
   }
@@ -33,7 +42,7 @@ export class SkillBar {
     this.element.style.display = visible ? '' : 'none';
   }
 
-  update(views: SkillView[]): void {
+  update(views: BarSkill[]): void {
     while (this.buttons.length < views.length) {
       const root = el('button', 'panel hit skill-btn', this.element) as HTMLButtonElement;
       root.style.width = `${BUTTON_W}px`;

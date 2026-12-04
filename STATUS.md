@@ -743,11 +743,32 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
   "Spirit Sapling · <species>" and "Choose your species first (Evolution tab)".
 - **Save**: `GameSave.species {picks}`, `materials {amounts, partial}`, `record` (all optional; old saves load, and an
   old Tier 1+ save simply has a pick open). Restored right after the rank. `rebornSave` drops all three.
-- **Not yet**: no visual change on the tree (Part 4), no species skills or species-only mechanics like friend healing
-  (Part 2), no mutations (Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
+- **Not yet**: no visual change on the tree (Part 4), no mutations (Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
   crystals and underground decay until step C adds Glowdeep crystals and Mire props.
 - Tests: `tests/unit/species.test.ts` (13); `tests/e2e/species.mjs` (Tier 1 breakthrough → Evolution tab → Spiritleaf →
   Mana regen up, cores spent → reload keeps it → rebirth clears it; shots sp1–sp7).
+
+### Advanced Tree Evolution — Part 2: species skills + species-only perks (web only)
+- **Species skills** (`game/speciesSkills.ts`, tuning `speciesTuning.json` `Skills`): granted by picks
+  (`SpeciesDef.Skills: [{Id, Power}]`; the highest Power of a skill counts). Same skill bar as the Tier skills
+  (`ui/skillBar.ts` now takes any `BarSkill`); real-time cooldown, resource cost, instant. Range is measured from the
+  trunk, or from the controlled tip. Damage / healing × Power (advanced forms 1.5).
+  - Spiritleaf **Spirit Pulse** (6 Mana, 30 s, 14 m): hurt friends heal 40% of max health.
+  - Thornfang **Thorn Barrage** (12 Energy, 20 s, 8 m): 0.75 damage (+ AttackDamage bonus) to the 6 nearest wild
+    creatures, via `strikeCreature` (kill Evolution, rank suppression, quest `hit` / `kill` events as a root attack).
+  - Worldroot **Rootquake** (15 Energy, 40 s, 10 m): 0.4 damage to the 8 nearest wild creatures + 2 s stun.
+  - Lifebloom **Life Blossom** (8 Mana, 60 s, 12 m): friends heal 25%, every root / branch heals 30% of max.
+  - Spiritfang hybrid grants both Spirit Pulse and Thorn Barrage.
+  - A skill that would do nothing is blocked with a short reason that fits the button ("No prey in 8 m",
+    "Nobody hurt in 14 m", "Nothing is hurt"). Effects reuse existing particle recipes (`fxTuning.json` Skills).
+- **Perks** (`SpeciesDef.Perks`, summed by `TreeSpecies.perk()`): `BeastCores` (Predator: +1 Beast Core per Tier 1+ kill,
+  `EvolutionMaterials.beastBonus`), `BondTrust` (Lifebloom: +1 trust on every trust gain, essence or fruit,
+  `CreatureBonds.extraTrust`), `FriendHeal` (Sacred: Verdant Aura heals friends +50% per pick, `SpiritFieldHost.healBonus`),
+  `FruitGrowth` (Sacred: fruit and spirit fruit ripen +25% faster per pick, `TreeContext.perk`).
+- **UI**: Evolution tab rows list "Skill — <name>: numbers · cost · cooldown" and perks among the benefits; the pick
+  toast names the new skill.
+- Tests: `tests/unit/speciesSkills.test.ts` (8); `tests/e2e/species.mjs` now also checks the Thornfang row text, the
+  Spirit Pulse button and a live cast healing a hurt friend by 40% (shots sp8–sp9).
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
@@ -762,8 +783,7 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
-7. **Advanced Tree Evolution** (user, 2026-12-04): Part 1 done; next Part 2 (species bonuses / skills: Spirit mana
-   pulse, Thorn Barrage, Rootquake, Life Blossom), Part 3 mutations (6 categories, 3–5 each), Part 4 physical
+7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–2 done; next Part 3 mutations (6 categories, 3–5 each), Part 4 physical
    transformation + camera scale, Part 5 full evolution screen with rotatable 3D preview, Part 6 integration tests.
 8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
    props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
@@ -784,6 +804,8 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
 - Evolution: a species pick that cannot be afforded still blocks the next breakthrough (by design: gather the
   materials). Hidden paths can be bought at ×2 price. The advanced form of your own path is never "hidden".
   The hybrid takes the place of the advanced form; it does not add both paths' advanced bonuses.
+- Evolution: species skills are blocked (not wasted) when they would do nothing. Life Blossom heals withered limbs but
+  they only recover once back at full health. Species skill cooldowns are not saved (same as Tier skills).
 - Open world: tree / decor scatter is deterministic per chunk; changing area tuning moves trees and rocks but
   never props or saves.
 - Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.

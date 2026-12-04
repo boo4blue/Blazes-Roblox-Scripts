@@ -3,8 +3,9 @@
 // with a second path whose reveal conditions are met. The next breakthrough waits until the open
 // pick is made (TreeRank.extraBlock). Each picked species adds its effects (benefits and drawbacks)
 // to the upgrade bonuses, so the existing upgrades, Tier bonuses and Legacy all stack with it.
+// Picks also grant species skills (skills(); game/speciesSkills.ts) and species-only perks (perk()).
 // Rebirth clears it (rebornSave).
-import type { MaterialId, PathDef, SpeciesDef, SpeciesTuning } from '../data/speciesTypes';
+import type { MaterialId, PathDef, PerkId, SpeciesDef, SpeciesSkillId, SpeciesTuning } from '../data/speciesTypes';
 import type { UpgradeEffect } from '../data/types';
 import type { Evolution } from './evolution';
 import type { EvolutionMaterials } from './evolutionMaterials';
@@ -125,6 +126,20 @@ export class TreeSpecies {
   bonus(effect: UpgradeEffect): number {
     let total = 0;
     for (const s of this.picks) for (const e of s.Effects) if (e.Effect === effect) total += e.Value;
+    return total;
+  }
+
+  /** Granted species skills and their Power (the highest grant of each), in pick order. */
+  skills(): Map<SpeciesSkillId, number> {
+    const out = new Map<SpeciesSkillId, number>();
+    for (const s of this.picks) for (const g of s.Skills ?? []) out.set(g.Id, Math.max(out.get(g.Id) ?? 0, g.Power));
+    return out;
+  }
+
+  /** Sum of the picked species' value for a species-only perk (0 when none). */
+  perk(id: PerkId): number {
+    let total = 0;
+    for (const s of this.picks) total += s.Perks?.[id] ?? 0;
     return total;
   }
 

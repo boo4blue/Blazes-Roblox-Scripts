@@ -25,6 +25,8 @@ export class EvolutionMaterials {
   private amounts = new Map<MaterialId, number>();
   private partial = new Map<MaterialId, number>();
   private listeners: ((gains: MaterialGain[]) => void)[] = [];
+  /** Extra Beast Cores per Tier 1+ kill (species perk BeastCores). */
+  beastBonus: () => number = () => 0;
 
   constructor(readonly drops: DropTuning, private rank: RankTuning) {
     for (const id of MATERIAL_IDS) {
@@ -84,7 +86,7 @@ export class EvolutionMaterials {
       }
       const tier = (e.level ?? 0) > 0 ? monsterTier(this.rank, e.level!) : 0;
       if (tier >= 1) {
-        const n = tier * d.BeastCoresPerTier;
+        const n = tier * d.BeastCoresPerTier + Math.max(0, Math.floor(this.beastBonus()));
         this.amounts.set('BeastCore', this.get('BeastCore') + n);
         gain('BeastCore', n);
       }

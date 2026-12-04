@@ -1,4 +1,5 @@
 // How each of an object's actions appears right now (port of TreeActionEvaluator).
+import type { PerkId } from '../data/speciesTypes';
 import { defaultRuleInput, evaluateActionRule, actionBlockReasonText, type ActionState } from '../core/actionRules';
 import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 import type { DataStore } from '../data/dataStore';
@@ -18,6 +19,8 @@ export interface TreeContext {
   trunk: [number, number, number];
   /** The tree's Tier rank (Step 3); 0 when absent. */
   tier?: number;
+  /** Species-only perk value (Advanced Tree Evolution); 0 when absent. */
+  perk?: (id: PerkId) => number;
 }
 
 export interface ActionView {

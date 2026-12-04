@@ -16,6 +16,8 @@ export type BondSave = Record<string, Bond>;
 
 export class CreatureBonds {
   private bonds = new Map<number, Bond>();
+  /** Extra trust on every trust gain (species perk BondTrust). */
+  extraTrust: () => number = () => 0;
 
   constructor(private t: EssenceTuning) {}
 
@@ -67,7 +69,7 @@ export class CreatureBonds {
       it.heal();
       return { ok: true, message: `The ${name} evolves · Lv ${lv}`, befriended: false };
     }
-    bond.trust = Math.min(bond.trust + 1, b.TrustToBefriend);
+    bond.trust = Math.min(bond.trust + 1 + this.bonus(), b.TrustToBefriend);
     bond.friendly = bond.trust >= b.TrustToBefriend;
     this.bonds.set(it.index, bond);
     if (bond.friendly) return { ok: true, message: `The ${name} trusts you now · Friendly`, befriended: true };
@@ -78,10 +80,14 @@ export class CreatureBonds {
   addTrust(it: Interactable, n: number): boolean {
     const bond = this.get(it);
     if (bond.friendly || n <= 0) return false;
-    bond.trust = Math.min(bond.trust + n, this.t.Bond.TrustToBefriend);
+    bond.trust = Math.min(bond.trust + n + this.bonus(), this.t.Bond.TrustToBefriend);
     bond.friendly = bond.trust >= this.t.Bond.TrustToBefriend;
     this.bonds.set(it.index, bond);
     return bond.friendly;
+  }
+
+  private bonus(): number {
+    return Math.max(0, Math.floor(this.extraTrust()));
   }
 
   /** A creature that is gone for good (died and came back as a new one) starts over. */

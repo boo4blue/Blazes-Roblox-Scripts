@@ -93,6 +93,7 @@ import { SPECIES } from './data/speciesTypes';
 import { EvolutionMaterials } from './game/evolutionMaterials';
 import { PlayRecord } from './game/playRecord';
 import { TreeSpecies } from './game/species';
+import { SpeciesSkills } from './game/speciesSkills';
 import { PossessionMode } from './game/possessionMode';
 import { creatureName, type LinkKind } from './game/possession';
 
@@ -140,6 +141,8 @@ export class TreeGame {
   /** Paths already announced as revealed (so each is announced once). */
   private revealedPaths = new Set<string>();
   readonly skills = new ActiveSkills(RANK, this.rank);
+  /** Species skills (Advanced Tree Evolution part 2); built once the forest and limbs exist. */
+  speciesSkills!: SpeciesSkills;
   /** Which skills have shown up (hidden ones are invisible until revealed). */
   readonly reveal = new SkillReveal(RANK, () => this.rank.tier, (id) => this.rank.has(id));
   private restoring = false;
@@ -250,7 +253,16 @@ export class TreeGame {
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);
     const tr = this.forest.sapling.trunk;
-    this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it) });
+    this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it), healBonus: () => this.species.perk('FriendHeal') });
+    // Species-only perks (Advanced Tree Evolution part 2).
+    this.materials.beastBonus = () => this.species.perk('BeastCores');
+    this.bonds.extraTrust = () => this.species.perk('BondTrust');
+    this.speciesSkills = new SpeciesSkills(SPECIES, this.species, {
+      creatures: () => this.forest.interactables,
+      isFriendly: (it) => this.bonds.isFriendly(it),
+      limbs: () => this.limbs?.network.limbs ?? [],
+      tree: () => this.treeContext(),
+    });
     this.upgrades.onChange(() => {
       const extra = this.aura.regenBonus() + (this.seeds?.regenBonus() ?? 0); // Verdant Aura + helper trees
       this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, Math.max(0, 1 + this.upgrades.bonus('ManaRegen') + extra));
@@ -970,7 +982,7 @@ export class TreeGame {
   }
 
   treeContext(): TreeContext {
-    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk, tier: this.rank.tier };
+    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk, tier: this.rank.tier, perk: (id) => this.species.perk(id) };
   }
 
   life(): LifeState {
@@ -1119,7 +1131,8 @@ export class TreeGame {
     const r = this.species.choose(id, this.rank.tier);
     const d = SPECIES.Species.find((s) => s.Id === id);
     if (r === 'ok' && d) {
-      this.toast.show(`Your tree evolves: ${d.Name}`, secs * 1.5);
+      const skills = (d.Skills ?? []).map((g) => this.speciesSkills.def(g.Id).Name);
+      this.toast.show(`Your tree evolves: ${d.Name}${skills.length ? ` · skill: ${skills.join(', ')} (bottom-left)` : ''}`, secs * 1.5);
       const hl = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
       this.saveNow();
@@ -1164,7 +1177,31 @@ export class TreeGame {
     this.statusPanel.refresh();
   }
 
-  private useSkill(id: SkillId): void {
+  private useSkill(id: string): void {
+    const limb = this.limbs.controlled;
+    if (this.speciesSkills.isSkill(id)) {
+      const origin = this.limbs.controlling && limb ? tipOrigin(limb) : undefined;
+      const r = this.speciesSkills.use(id, origin);
+      this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
+      if (!r.ok) return;
+      questBus.emit({ type: 'skill' });
+      const d = this.speciesSkills.def(id);
+      const tip = origin ? limb!.tip() : undefined;
+      const tr = this.forest.sapling.trunk;
+      const from = tip ?? (d.Damage > 0 ? { x: tr[0], y: this.forest.ground(tr[0], tr[2]), z: tr[2] } : this.forest.sapling.crownWorld());
+      this.treeFx.skill(id, from, null);
+      for (const it of r.hit) {
+        const p = it.focusPoint();
+        this.treeFx.skill(id, { x: p[0], y: p[1], z: p[2] }, null);
+      }
+      if (this.interaction.selection && !this.interaction.selection.isAvailable()) this.interaction.deselect();
+      return;
+    }
+    this.useTierSkill(id as SkillId);
+  }
+
+  /** A Tier skill: Razor Leaves needs a target; while controlling, skills fire from the tip. */
+  private useTierSkill(id: SkillId): void {
     const limb = this.limbs.controlled;
     if (!this.limbs.controlling || !limb) {
       this.fireSkill(id, this.interaction.selection);
@@ -1208,20 +1245,21 @@ export class TreeGame {
     }
     const c = this.clock;
     this.skills.tick(c.realTime, c.worldTime);
+    this.speciesSkills.tick(c.realTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
+    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
       this.skillBar.place(this.skillBarX, this.limbs.joystickTop - HudMetrics.gap);
       const target = this.limbs.tapAct.creatureTarget();
-      this.skillBar.update(this.skills.views(this.treeContext(), target && target.kind === 'surface' ? target.it : null, tipOrigin(limb), true));
+      this.skillBar.update([...this.skills.views(this.treeContext(), target && target.kind === 'surface' ? target.it : null, tipOrigin(limb), true), ...this.speciesSkills.views(tipOrigin(limb))]);
     } else if (show) {
       this.skillBar.place(this.skillBarX, this.skillBarBottom);
-      this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
+      this.skillBar.update([...this.skills.views(this.treeContext(), this.interaction.selection), ...this.speciesSkills.views()]);
     }
     if (life.dead && !this.dead) {
       this.dead = true;

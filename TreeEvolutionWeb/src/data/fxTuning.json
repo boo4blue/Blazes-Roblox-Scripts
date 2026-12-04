@@ -2670,6 +2670,44 @@
 			"Projectile": [],
 			"FlightSeconds": 0,
 			"Impact": []
+		},
+		"spirit_pulse": {
+			"Burst": [
+				"sense_ring",
+				"heal_motes"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
+		},
+		"thorn_barrage": {
+			"Burst": [
+				"thorn_burst",
+				"thorn_spike"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
+		},
+		"rootquake": {
+			"Burst": [
+				"rock_shards",
+				"rock_dust",
+				"root_pulse"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
+		},
+		"life_blossom": {
+			"Burst": [
+				"heal_leaf",
+				"heal_motes",
+				"befriend_motes"
+			],
+			"Projectile": [],
+			"FlightSeconds": 0,
+			"Impact": []
 		}
 	},
 	"Zones": {

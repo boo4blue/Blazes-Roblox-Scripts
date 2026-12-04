@@ -1,7 +1,8 @@
 // Advanced Tree Evolution data (speciesTuning.json, web only): evolution paths, the species on them,
 // rare materials and how they drop, and the play counters that reveal paths. Validated on load.
 import raw from './speciesTuning.json';
-import type { UpgradeEffect } from './types';
+import type { ResourceId } from '../core/resourceLedger';
+import type { IconName, UpgradeEffect } from './types';
 import { UPGRADE_EFFECTS } from './upgradeTypes';
 
 export const MATERIAL_IDS = ['AncientSeed', 'SpiritCore', 'BeastCore', 'ElementalShard', 'AbyssalFragment'] as const;
@@ -69,6 +70,42 @@ export interface SpeciesCost {
   Materials: Partial<Record<MaterialId, number>>;
 }
 
+/** Species skills (game/speciesSkills.ts): one per enabled path, granted by picking a species. */
+export const SPECIES_SKILL_IDS = ['spirit_pulse', 'thorn_barrage', 'rootquake', 'life_blossom'] as const;
+export type SpeciesSkillId = (typeof SPECIES_SKILL_IDS)[number];
+
+export interface SpeciesSkillDef {
+  Id: SpeciesSkillId;
+  Name: string;
+  Description: string;
+  Icon: IconName;
+  CostResource: ResourceId;
+  Cost: number;
+  CooldownSeconds: number;
+  /** Everything it affects is within this many metres of the trunk (or the controlled tip). */
+  RadiusMetres: number;
+  /** Hit on each wild creature in range (before the AttackDamage bonus); 0 = none. */
+  Damage: number;
+  /** Most wild creatures hit, nearest first. */
+  MaxTargets: number;
+  /** Wild creatures hit are stunned this long. */
+  ParalyseSeconds: number;
+  /** Friendly creatures in range heal this fraction of their max health. */
+  FriendHealFraction: number;
+  /** Every root and branch heals this fraction of its max health. */
+  LimbHealFraction: number;
+}
+
+export interface SpeciesSkillGrant {
+  Id: SpeciesSkillId;
+  /** Damage and healing are multiplied by this (the highest grant counts). */
+  Power: number;
+}
+
+/** Species-only mechanics that are not upgrade effects. */
+export const PERK_IDS = ['BondTrust', 'FriendHeal', 'FruitGrowth', 'BeastCores'] as const;
+export type PerkId = (typeof PERK_IDS)[number];
+
 export interface SpeciesDef {
   Id: string;
   Name: string;
@@ -80,6 +117,10 @@ export interface SpeciesDef {
   HybridWith?: string;
   Description: string;
   Effects: SpeciesEffect[];
+  /** Species skills this species grants. */
+  Skills?: SpeciesSkillGrant[];
+  /** Species-only mechanics (summed over the picks). */
+  Perks?: Partial<Record<PerkId, number>>;
   Cost: SpeciesCost;
 }
 
@@ -87,6 +128,7 @@ export interface SpeciesTuning {
   UnrevealedCostScale: number;
   Materials: MaterialDef[];
   Drops: DropTuning;
+  Skills: SpeciesSkillDef[];
   Paths: PathDef[];
   Species: SpeciesDef[];
 }
@@ -99,6 +141,14 @@ export function validateSpecies(t: SpeciesTuning): SpeciesTuning {
   const mats = t.Materials.map((m) => m.Id);
   if (mats.length !== MATERIAL_IDS.length || !MATERIAL_IDS.every((id) => mats.includes(id))) fail(`Materials must list exactly ${MATERIAL_IDS.join(', ')}`);
   for (const [k, v] of Object.entries(t.Drops)) if (!(Number.isFinite(v) && v > 0)) fail(`Drops.${k} must be > 0`);
+  const skillIds = t.Skills.map((k) => k.Id);
+  if (skillIds.length !== SPECIES_SKILL_IDS.length || !SPECIES_SKILL_IDS.every((id) => skillIds.includes(id))) fail(`Skills must list exactly ${SPECIES_SKILL_IDS.join(', ')}`);
+  for (const k of t.Skills) {
+    const nums = [k.Cost, k.CooldownSeconds, k.RadiusMetres, k.Damage, k.MaxTargets, k.ParalyseSeconds, k.FriendHealFraction, k.LimbHealFraction];
+    if (!nums.every((v) => Number.isFinite(v) && v >= 0) || !(k.RadiusMetres > 0) || !(k.CooldownSeconds > 0)) fail(`skill ${k.Id}: bad numbers`);
+    if (k.Damage + k.ParalyseSeconds + k.FriendHealFraction + k.LimbHealFraction <= 0) fail(`skill ${k.Id}: does nothing`);
+    if ((k.Damage > 0 || k.ParalyseSeconds > 0) && !(k.MaxTargets >= 1)) fail(`skill ${k.Id}: MaxTargets must be >= 1`);
+  }
   const paths = new Set<string>();
   for (const p of t.Paths) {
     if (!p.Id || paths.has(p.Id)) fail(`duplicate or missing path Id "${p.Id}"`);
@@ -115,6 +165,8 @@ export function validateSpecies(t: SpeciesTuning): SpeciesTuning {
     if (s.HybridWith !== undefined && (s.Stage !== 2 || !paths.has(s.HybridWith) || s.HybridWith === s.Path)) fail(`${s.Id}: HybridWith needs Stage 2 and another known path`);
     if (!s.Effects?.length) fail(`${s.Id}: needs Effects`);
     for (const e of s.Effects) if (!UPGRADE_EFFECTS.includes(e.Effect) || !Number.isFinite(e.Value) || e.Value === 0) fail(`${s.Id}: bad effect ${e.Effect} ${e.Value}`);
+    for (const g of s.Skills ?? []) if (!skillIds.includes(g.Id) || !(g.Power > 0)) fail(`${s.Id}: bad skill grant ${g.Id} ${g.Power}`);
+    for (const [k, v] of Object.entries(s.Perks ?? {})) if (!PERK_IDS.includes(k as PerkId) || !Number.isFinite(v) || v === 0) fail(`${s.Id}: bad perk ${k} ${v}`);
     if (!(s.Cost.Evolution >= 0)) fail(`${s.Id}: Cost.Evolution must be >= 0`);
     for (const [m, n] of Object.entries(s.Cost.Materials)) if (!mats.includes(m as MaterialId) || !(Number.isInteger(n) && n! > 0)) fail(`${s.Id}: bad material cost ${m} ${n}`);
   }
