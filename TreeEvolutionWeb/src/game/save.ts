@@ -2,6 +2,7 @@
 // creature positions, settings and camera. Versioned; a save made for a different world layout is
 // ignored rather than applied to the wrong objects.
 import type { ResourceId } from '../core/resourceLedger';
+import type { FruitSave } from './fruit/fruitStore';
 import type { LimbSave } from './growth/limb';
 import type { UndergroundSave } from '../world/underground/undergroundField';
 import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
@@ -50,6 +51,7 @@ export interface GameSave {
   beast?: BeastSave; // Step 6: beast powers learned / unlocked
   orders?: OrderSave;
   reveal?: RevealSave; // which skills have shown up and the counts toward hidden ones // Step 6: orders of friendly creatures (layout index)
+  fruit?: FruitSave; // fruit stock, fruit on the ground, Spirit Blooms
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

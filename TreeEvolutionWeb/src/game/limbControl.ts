@@ -29,6 +29,7 @@ import type { GameClock } from './clock';
 import { ControlCamera } from './controlCamera';
 import { SpiritFruitSystem, type SpiritHost } from './growth/spiritFruit';
 import { PondDripSystem, type PondDripHost } from './growth/pondDrip';
+import type { FruitActions } from './fruit/fruitActions';
 import type { EssenceTuning } from '../data/essenceTypes';
 import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, typeLockReason, type BranchWorld } from './growth/branchTypes';
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
@@ -79,6 +80,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   split: 'Split',
 };
 const TYPE_ACTIONS = new Set<LimbActionId>(['strike', 'barrier', 'pick_fruit', 'send_mana', 'pour_essence', 'eat_spirit']);
+const FRUIT_ACTIONS = new Set<LimbActionId>(['drop_fruit', 'drop_spirit', 'absorb_bloom', 'connect_bloom', 'disconnect_bloom']);
 const SOIL_SEED_SALT = 0x51a7;
 const BITE_NOTICE_SECONDS = 4; // real seconds between bite toasts for one limb
 const OVERVIEW_REFRESH_SECONDS = 0.25;
@@ -365,6 +367,7 @@ export class LimbControl {
     const l = this.controlled;
     if (!l) return;
     if (id === 'drip_essence' && this.pondDrip) this.result(this.pondDrip.run(l, id));
+    else if (FRUIT_ACTIONS.has(id) && this.fruit) this.result(this.fruit.runLimb(l, id));
     else this.result(TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world));
   }
 
@@ -506,6 +509,7 @@ export class LimbControl {
     this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
     this.tapAct.refresh();
     const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
+    if (this.fruit) views.push(...this.fruit.actions(l));
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
     this.controlHud.setActions(list);
   }
@@ -691,6 +695,12 @@ export class LimbControl {
   pondDrip: PondDripSystem | null = null;
   attachPondDrip(t: EssenceTuning, host: PondDripHost): void {
     this.pondDrip = new PondDripSystem(t, host);
+  }
+
+  /** Fruit: drop stocked fruit from a branch tip; roots drink Spirit Blooms. */
+  fruit: FruitActions | null = null;
+  attachFruit(f: FruitActions): void {
+    this.fruit = f;
   }
 
   // ---------------------------------------------------------------- save

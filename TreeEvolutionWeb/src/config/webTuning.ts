@@ -122,6 +122,21 @@ export const GrowthLook = {
 };
 
 /** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
+/** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
+export const GroundFruitLook = {
+  maxFruit: 48,
+  maxBlooms: 12,
+  stemColor: 0x5d8a3a,
+  stemHeight: 0.42, // m, grown bloom
+  stemRadius: 0.025,
+  bulbRadius: 0.13, // m, grown bloom
+  bulbEmptyGlow: 0.15, // extra brightness at 0 essence ...
+  bulbFullGlow: 1.6, // ... and when full
+  sproutScale: 0.25, // size of a just-planted bloom (grows to 1)
+  pulseHz: 0.5,
+  pulseDepth: 0.15,
+};
+
 export const PondGlowLook = {
   color: 0xffd36b,
   discOpacity: 0.42, // at full glow

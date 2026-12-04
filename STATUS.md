@@ -288,8 +288,8 @@ fruit by pouring essence and from a Spirit branch, eating gives a random stat + 
   that dies and respawns is a new one (`forget`).
 - **Spirit fruit** (`game/growth/spiritFruit.ts`, `SpiritFruitSystem`, attached by `LimbControl.attachSpirit`):
   `Limb.spirit` marks a Fruit branch's fruit as spirit (Pour Essence, 2); the new `spirit` branch type (Tier 1)
-  grows one in 1200 world s. Ripe spirit fruit lures creatures within 30 m (before plain fruit). A non-friendly
-  creature within 0.9 m (horizontal) eats it: +2 levels and healed. Drawn gold and larger in `limbDecor.ts`.
+  grows one in 1200 world s. Ripe spirit fruit lures creatures within 30 m (before plain fruit). Creatures eating
+  it moved to the Fruit system (`game/fruit/fruitFeeding.ts`, below). Drawn gold and larger in `limbDecor.ts`.
 - **UI**: `ui/essencePanel.ts` (HUD row `#essence-open` under `#net-open` + the `#essence` card: Stored, Brew,
   Heal, gifts this life). Creature cards get Feed Essence / the "Friendly" tag / "Trust n / 3" through
   `InteractionPanel.extras` (`PanelExtras`), wired in `app.ts`. The card slows time like other sheets.
@@ -408,13 +408,47 @@ refused, skills fire from the tip.
   absorbs, joystick cancels, too-far refused) and 10d2 / 10d3 (skill bar above the joystick, Razor
   Leaves grows a branch into range and hits).
 
+### Fruit (web only, after tap-to-act)
+The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated in `essenceTypes.ts`).
+- **`game/fruit/fruitStore.ts`** (`FruitStore`): the fruit **stock** (normal / spirit), **ground fruit**
+  (dropped fruit falls at 9.8 m/s² world time and rests with its centre one radius above the ground; a
+  normal one rots after `RotDays` = 1 in-game day on the ground, a spirit one never) and **Spirit
+  Blooms** (a landed spirit fruit is planted; after `BloomGrowDays` = 2 days it opens and fills with
+  Life Essence at +2 a day up to 5; only the time since it opened counts). `version` bumps on add / remove.
+- **`game/fruit/fruitFeeding.ts`** (`FruitFeeding`, hooked in as `CreatureWorld.food`; the creature AI order
+  is now order > fruit > drinking): a **wild** creature goes for the nearest landed ground fruit within
+  `GroundLureRadius` (14 m) or ripe branch fruit it can **reach** (hares: fruit at most `HareReachHeight`
+  = 0.5 m above the ground; glowmoths: any height) within the branch lure radius, and eats it on arrival:
+  heals, +`NormalTrust` (1) / +`SpiritTrust` (2) trust (`CreatureBonds.addTrust`; reaching 3 = Friendly,
+  with the same quest event / beast-power reveal as essence feeding), and a spirit fruit also +2 levels.
+  Friendly creatures never take the tree's fruit; they eat what you **Give** them from their card (needs
+  root reach, takes one from the stock).
+- **`game/fruit/fruitActions.ts`** (`FruitActions`): the **fruit card** — ripe branch fruit: Eat (normal:
+  +12 Nutrients, +8 Energy with wisps; spirit: the spirit gift), Take (into the stock), Drop (falls from
+  where it hangs); ground fruit: Take, and Plant for a landed spirit fruit (both need root reach from the
+  trunk); a bloom: its state. **Limb actions** in the control HUD: a branch drops a stocked fruit / spirit
+  fruit from its tip; a root whose tip is within `BloomRootReach` (0.9 m) of a grown bloom's roots (0.3 m
+  under its base) can **Absorb Bloom** (takes what fits in Life Essence) or **Connect Bloom** (drinks
+  0.02 / s, world time, until Disconnect / the root moves away / withers). Connections are not saved.
+- **`game/fruit/fruitController.ts`** (`FruitController`): glue owned by `app.ts` — tap picking in the tree
+  view (ray within `PickRadius` 0.35 m of a ripe branch fruit, a ground fruit or a bloom; a fruit wins over
+  the branch it hangs on and over anything farther away), the fruit card (`TapActionCard` with id
+  `#fruitcard`; the card class is now `.tapcard`), Give Fruit / Give Spirit Fruit rows on creature cards, ticks.
+- **`world/groundFruit.ts`** (`GroundFruitView`): instanced ground fruit (red / glowing gold) and blooms (a
+  stem with a gold bulb that grows from a sprout and glows brighter with more essence, pulsing).
+  Look numbers in `config/webTuning.ts` `GroundFruitLook`.
+- **UI**: the Life Essence card shows "Fruit stock: N fruit · M spirit" (`#fruit-stock`).
+- **Save**: `GameSave.fruit = { stock, ground[], blooms[] }` (optional; old saves load). Rebirth empties the
+  stock (it was the old tree's) and keeps ground fruit and blooms (they are in the world).
+- Tests: `tests/unit/fruit.test.ts` (11) + the rewritten spirit-fruit eating test in `essence.test.ts`;
+  e2e 17–17e (fruit card, stock on the essence card, dropped fruit, spirit fruit card with Plant, Spirit
+  Bloom card, Give Fruit) and 14d (a wild creature that can reach a low spirit fruit eats it).
+- E2E harness fixes made on the way: the main page is closed before the rebirth pages (its 5 s autosave
+  shared their localStorage and could overwrite a rebirth), the reload check compares with the limbs at
+  save time, and the adventure check waits up to 12 s.
+
 ### Queued work (user-approved order, 2026-12-04)
-1. **Fruit** (approved earlier): fruit card Eat (+12 Nutrients, +8 Energy) / Take (stock on the Life
-   Essence card) / Drop (falls below the branch); drop from stock at any branch tip or "Give fruit" on a
-   creature card; eating heals + trust (normal 1); reach by height (hares ≤ ~0.5 m above ground,
-   glowmoths any); wild creatures lured to ground fruit; normal ground fruit rots after 1 in-game day,
-   spirit fruit never (+2 levels when eaten); spirit fruit on the ground → Plant → Spirit Bloom after 2
-   days (fills with Life Essence, roots connect / absorb).
+1. ~~Fruit~~ — done (section above).
 2. **Unlimited upgrades + new upgrades** (user, after tap-to-act; source = the novel *Evolution Begins
    With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
    Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
@@ -466,7 +500,12 @@ refused, skills fire from the tip.
 - Step 5: levels rise from essence only once a creature is friendly, so essence cannot fatten prey for the kill.
 - Step 5: a friendly creature is not "protected" (no protection timer); it is guarded forever via `Interactable.guard`.
   Remains of a creature are not guarded (guard checks `isCreatureForm()`).
-- Step 5: friendly creatures still go after plain fruit; only spirit fruit is safe from them.
+- Step 5: the old lure still pulls every creature (friendly too) toward ripe fruit; only wild ones eat it.
+- Fruit: a glowmoth reaches fruit at any height, so it usually beats a hare to a high fruit; hares only
+  reach fruit hanging within 0.5 m of the ground. Branch fruit picked by a creature resets the branch's
+  fruit to 0 (it regrows); a spirit fruit on a Fruit branch goes back to normal, like eating it.
+- Fruit: a tap on a fruit opens the fruit card even when the branch it hangs on is closer to the camera
+  (tap the branch elsewhere for its card). A creature in front of the fruit still takes the tap.
 - Step 5: hares stop 0.6 m from a lure and can't come within 1.5 m of the trunk, so spirit fruit close to the
   trunk is hard to steal. This is intended (a positioning choice for the player).
 - Step 5b: levels have no cap anywhere (feeding, ponds, spirit fruit theft); stats keep scaling (speed too),

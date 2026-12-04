@@ -1,8 +1,8 @@
 // Spirit fruit. Pouring Life Essence into a Fruit branch turns the fruit growing there into a spirit
 // fruit; a Spirit branch (unlocked at SpiritFruit.UnlockTier) grows one by itself, slowly. Eating a
 // ripe one gives a permanent (this life) stat gift plus years of life (lifeEssence.ts). Ripe spirit
-// fruit lures creatures from much farther than plain fruit, and a creature that reaches it first eats
-// it and jumps StealLevels levels. Befriended creatures leave it alone. World time.
+// fruit lures creatures from much farther than plain fruit; a wild creature that can reach it eats it
+// and jumps StealLevels levels (game/fruit/fruitFeeding.ts). World time.
 import * as THREE from 'three';
 import type { EssenceTuning } from '../../data/essenceTypes';
 import type { CreatureBonds } from '../creatureBond';
@@ -97,26 +97,6 @@ export class SpiritFruitSystem {
         l.fruit = Math.min(1, l.fruit + dt / this.s.SpiritBranchGrowSeconds);
         if (before < FRUIT_RIPE && l.fruit >= FRUIT_RIPE) w.message(`A spirit fruit ripens on ${l.name} - creatures will come for it`);
       }
-      if (spiritRipe(l)) this.checkThieves(l);
-    }
-  }
-
-  /** A creature standing under a ripe spirit fruit eats it and grows stronger. */
-  private checkThieves(l: Limb): void {
-    const tip = l.tip();
-    for (const c of this.world.surfaceCreatures()) {
-      const it = c.it;
-      if (!it.isCreatureForm() || this.host.bonds.isFriendly(it)) continue;
-      if (Math.hypot(c.pos.x - tip.x, c.pos.z - tip.z) > this.s.StealDistance) continue;
-      l.fruit = 0;
-      if (l.type === 'fruit') l.spirit = false;
-      l.changed();
-      const before = it.getLevel();
-      const lv = before + this.s.StealLevels;
-      it.setLevel(lv);
-      it.heal();
-      this.world.message(`A ${it.definition?.DisplayName ?? 'creature'} ate the spirit fruit on ${l.name}! Lv ${before} → ${lv}`);
-      return;
     }
   }
 }

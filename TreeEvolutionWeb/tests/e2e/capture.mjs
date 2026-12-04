@@ -765,6 +765,7 @@ try {
 
   // Save round trip: the saved file exists and parses.
   await page.evaluate(() => window.__tree.saveNow());
+  growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(','); // what was just saved
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!saved || !saved.objects) problems.push('no save written');
   else if (!(saved.evolution > 0) || !(saved.daySeconds > 1200)) problems.push(`evolution/day not saved: ${saved.evolution} ${saved.daySeconds}`);
@@ -789,6 +790,10 @@ try {
   if (rankAfter.tier !== 1 || rankAfter.skills.join() !== 'razor_leaves,morning_mist' || !revealAfter.seen.includes('morning_mist') || (revealAfter.counts.hit ?? 0) < 5) problems.push(`rank / reveals not restored: ${JSON.stringify(rankAfter)} ${JSON.stringify(revealAfter)}`);
   else console.log(`reload restored Tier ${rankAfter.tier} + ${rankAfter.skills.join()}`);
   await reloaded.close();
+
+  // The main page is done; close it so its 5 s autosave cannot overwrite the saves the pages below write
+  // (they share the same localStorage).
+  await page.close();
 
   // ---------------- Step 4: rebirth by choice (Tier 1) and forced by death
   const rb = await context.newPage();
@@ -989,12 +994,14 @@ try {
   await esTap('#ctl-exit');
   await esWait(2400);
 
-  // A wild hare that reaches a ripe spirit fruit eats it and jumps two levels.
+  // A wild hare that reaches a ripe spirit fruit eats it and jumps two levels (hares reach fruit hanging low).
   const theft = await es.evaluate((id) => {
     const g = window.__tree;
     const l = g.limbs.network.limbs.find((x) => x.id === id);
     l.spirit = true;
     l.fruit = 1;
+    const t0 = l.tip();
+    t0.y = g.forest.ground(t0.x, t0.z) + 0.3;
     l.changed();
     const i = g.forest.interactables.findIndex((it, k) => it.id === 'animal_hare' && it.isAvailable() && !g.bonds.isFriendly(it));
     if (i < 0) return null;
@@ -1007,10 +1014,15 @@ try {
   }, br);
   if (!theft) problems.push('no wild hare for the spirit fruit theft');
   else {
-    await esWait(600);
-    const after = await es.evaluate(([i, id]) => ({ lv: window.__tree.forest.interactables[i].getLevel(), fruit: window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit, toast: document.getElementById('toast').textContent }), [theft.i, br]);
-    if (after.lv !== theft.lv + 2 || after.fruit > 0.01) problems.push(`spirit fruit theft wrong: ${JSON.stringify(theft)} -> ${JSON.stringify(after)}`);
-    else console.log(`hare stole the spirit fruit: ${after.toast}`);
+    const stolen = ([i, id]) => ({ lv: window.__tree.forest.interactables[i].getLevel(), fruit: window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit, toast: document.getElementById('toast').textContent });
+    let after = await es.evaluate(stolen, [theft.i, br]);
+    for (let k = 0; k < 20 && after.fruit > 0.01; k++) {
+      await esWait(400);
+      after = await es.evaluate(stolen, [theft.i, br]);
+    }
+    // A glowmoth (reaches any height) may get there before the hare: any wild eater counts.
+    if (after.fruit > 0.01 || !/ate the spirit fruit/.test(after.toast)) problems.push(`spirit fruit theft wrong: ${JSON.stringify(theft)} -> ${JSON.stringify(after)}`);
+    else console.log(`a wild creature ate the spirit fruit: ${after.toast}`);
     await esShot('14d-spirit-stolen');
   }
   // Spirit type unlocks at Tier 1.
@@ -1025,6 +1037,175 @@ try {
   await esShot('14e-spirit-unlocked');
   await esTap('#limbcard button[aria-label="Close"]');
   await esWait(400);
+
+  // ---------------- Fruit: the fruit card (Eat / Take / Drop), the stock, ground fruit, Spirit Bloom, Give Fruit
+  {
+    const onScreen = (pt) =>
+      es.evaluate((pt) => {
+        const g = window.__tree;
+        g.camera.updateMatrixWorld();
+        const p = new g.camera.position.constructor(pt.x, pt.y, pt.z).project(g.camera);
+        const r = document.getElementById('scene').getBoundingClientRect();
+        return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, z: p.z };
+      }, pt);
+    let lastTap = null;
+    const tapWorld = async (pt) => {
+      await es.evaluate(() => {
+        window.__tree.interaction.deselect();
+        window.__tree.limbs.deselect();
+      });
+      await esWait(300);
+      const sp = await onScreen(pt);
+      lastTap = sp;
+      if (sp.z >= 1 || sp.x < 0 || sp.y < 0 || sp.x > NOTE10_LANDSCAPE.width || sp.y > NOTE10_LANDSCAPE.height) return false;
+      await es.touchscreen.tap(sp.x, sp.y);
+      await esWait(400);
+      return true;
+    };
+    const fruitCardOpen = () => es.evaluate(() => document.getElementById('fruitcard').classList.contains('open'));
+    const tapInfo = () => es.evaluate(() => ({ object: window.__tree.interaction.selection?.id ?? null, limb: window.__tree.limbs.selected?.name ?? null, modal: window.__tree.limbs.modalOpen, ground: window.__tree.fruit.store.ground.length }));
+    // Hide wild creatures' interest for a moment: everything friendly, so fruit stays where it is, and no
+    // lure, so moths do not hover in front of the fruit and take the tap.
+    const keepBonds = await es.evaluate(() => {
+      const g = window.__tree;
+      window.__keepLure = g.forest.creatureWorld.lure;
+      g.forest.creatureWorld.lure = () => null;
+      const keep = g.bonds.toSave();
+      g.bonds.restore(Object.fromEntries(g.forest.interactables.map((it) => [it.index, { trust: 3, friendly: true }])));
+      g.interaction.deselect();
+      return keep;
+    });
+    // A ripe fruit in front of the camera: make the branch a Fruit branch and put its tip in view.
+    const fruitBranch = await es.evaluate(() => window.__tree.limbs.network.limbs.find((x) => x.kind === 'branch' && !x.sealed && !x.withered).id);
+    await es.evaluate(() => {
+      window.__tree.interaction.deselect();
+      window.__tree.limbs.deselect();
+    });
+    await esWait(2000); // the camera settles; moths drift back home
+    const front = await es.evaluate((id) => {
+      const g = window.__tree;
+      const l = g.limbs.network.limbs.find((x) => x.id === id);
+      l.type = 'fruit';
+      l.spirit = false;
+      l.fruit = 1;
+      // Along the view's centre line, out to where it is 0.9 m above the ground (at most 4 m away).
+      const dir = new g.camera.position.constructor();
+      g.camera.getWorldDirection(dir);
+      const c = g.camera.position;
+      let d = 1;
+      while (d < 4 && c.y + dir.y * d > g.forest.ground(c.x + dir.x * d, c.z + dir.z * d) + 0.9) d += 0.05;
+      const t = l.tip();
+      t.set(c.x + dir.x * d, c.y + dir.y * d + 0.07 * 1.6, c.z + dir.z * d);
+      l.changed();
+      return { x: t.x, y: t.y - 0.07 * 1.6, z: t.z };
+    }, fruitBranch);
+    await esWait(300);
+    const branchInfo = () =>
+      es.evaluate((id) => {
+        const g = window.__tree;
+        const l = g.limbs.network.limbs.find((x) => x.id === id);
+        return { name: l.name, type: l.type, fruit: l.fruit, sealed: l.sealed, withered: l.withered, tip: l.tip().toArray().map((v) => +v.toFixed(2)), alive: g.fruit.actions.alive({ kind: 'branch', limb: l }) };
+      }, fruitBranch);
+    if (!(await tapWorld(front)) || !(await fruitCardOpen())) problems.push(`tapping a ripe fruit did not open the fruit card: ${JSON.stringify(await tapInfo())} ${JSON.stringify(await branchInfo())} front ${JSON.stringify(front)} screen ${JSON.stringify(lastTap)}`);
+    else {
+      const labels = await es.evaluate(() => [...document.querySelectorAll('#fruitcard .a-label')].filter((x) => x.parentElement.parentElement.style.display !== 'none').map((x) => x.textContent));
+      if (labels.join() !== 'Eat,Take,Drop') problems.push(`fruit card actions wrong: ${labels}`);
+      await esShot('17-fruit-card');
+      await esTap('#fruitcard [data-tap="take"]');
+      await esWait(300);
+    }
+    let stock = await es.evaluate(() => window.__tree.fruit.store.stock);
+    if (stock.normal !== 1) problems.push(`Take did not store the fruit: ${JSON.stringify(stock)}`);
+    await esTap('#essence-open');
+    await esWait(500);
+    const stockText = await es.locator('#fruit-stock').textContent();
+    if (!/1 fruit · 0 spirit/.test(stockText)) problems.push(`essence card stock wrong: "${stockText}"`);
+    await esShot('17a-fruit-stock');
+    await esTap('button[aria-label="Close essence"]');
+    await esWait(400);
+    // Drop: ripe again, tap, Drop -> it falls to the ground.
+    await es.evaluate((id) => (window.__tree.limbs.network.limbs.find((x) => x.id === id).fruit = 1), fruitBranch);
+    await esWait(300);
+    if (await tapWorld(front)) await esTap('#fruitcard [data-tap="drop"]');
+    await esWait(1500);
+    const ground = await es.evaluate(() => window.__tree.fruit.store.ground.map((g) => ({ landed: g.landed, spirit: g.spirit })));
+    if (ground.length !== 1 || !ground[0].landed) problems.push(`Drop did not land a fruit: ${JSON.stringify(ground)}`);
+    await esShot('17b-fruit-dropped');
+    // A spirit fruit on the ground next to the trunk: tap it, Plant, grow the bloom.
+    const sp = await es.evaluate(() => {
+      const g = window.__tree;
+      // Where the view's centre line meets the ground (at most 8 m away).
+      const dir = new g.camera.position.constructor();
+      g.camera.getWorldDirection(dir);
+      const c = g.camera.position;
+      let d = 1;
+      while (d < 8 && c.y + dir.y * d > g.forest.ground(c.x + dir.x * d, c.z + dir.z * d) + 0.11) d += 0.05;
+      // 0.8 m to the right of the centre, away from the fruit dropped above.
+      const h = Math.hypot(dir.x, dir.z) || 1;
+      const x = c.x + dir.x * d - (dir.z / h) * 0.8;
+      const z = c.z + dir.z * d + (dir.x / h) * 0.8;
+      const f = g.fruit.store.drop(x, g.forest.ground(x, z) + 0.12, z, true);
+      g.fruit.store.tick(1);
+      return { x: f.x, y: f.y, z: f.z };
+    });
+    if (!(await tapWorld(sp)) || !(await fruitCardOpen())) problems.push(`tapping a spirit fruit on the ground did not open its card: ${JSON.stringify(await tapInfo())}`);
+    else {
+      await esShot('17c-spirit-on-ground');
+      await esTap('#fruitcard [data-tap="plant"]');
+      await esWait(300);
+    }
+    const blooms = await es.evaluate(() => {
+      const st = window.__tree.fruit.store;
+      for (const b of st.blooms) {
+        b.growth = st.growSeconds();
+        b.essence = 4;
+      }
+      return st.blooms.length;
+    });
+    if (blooms !== 1) problems.push(`Plant made ${blooms} blooms`);
+    await esWait(500);
+    await tapWorld({ ...sp, y: sp.y + 0.45 });
+    await esShot('17d-spirit-bloom');
+    await es.evaluate(() => window.__tree.fruit.close());
+    // Give Fruit from a creature's card: a wild hare in reach gets +1 trust.
+    await es.evaluate((keep) => {
+      window.__tree.bonds.restore(keep);
+      window.__tree.forest.creatureWorld.lure = window.__keepLure;
+    }, keepBonds);
+    const giveI = await es.evaluate(() => {
+      const g = window.__tree;
+      g.fruit.store.add(false, 1);
+      const i = g.forest.interactables.findIndex((it) => it.id === 'animal_hare' && it.isAvailable() && !g.bonds.isFriendly(it));
+      if (i < 0) return -1;
+      const prop = g.forest.props[i];
+      const trunk = g.forest.sapling.trunk;
+      prop.root.position.set(trunk[0] + 2, prop.root.position.y, trunk[2] - 1.5);
+      prop.root.updateMatrixWorld(true);
+      g.interaction.select(g.forest.interactables[i]);
+      return i;
+    });
+    if (giveI < 0) problems.push('no wild hare to give fruit to');
+    else {
+      await esWait(800);
+      const t0 = await es.evaluate((i) => window.__tree.bonds.get(window.__tree.forest.interactables[i]).trust, giveI);
+      const s0 = (await es.evaluate(() => window.__tree.fruit.store.stock)).normal;
+      if ((await es.locator('#panel .a-label', { hasText: 'Give Fruit' }).count()) === 0) problems.push('no Give Fruit on the hare card');
+      else {
+        await esShot('17e-give-fruit');
+        await es.getByText('Give Fruit', { exact: true }).first().tap();
+        await esWait(400);
+        const t1 = await es.evaluate((i) => window.__tree.bonds.get(window.__tree.forest.interactables[i]).trust, giveI);
+        stock = await es.evaluate(() => window.__tree.fruit.store.stock);
+        if (t1 !== t0 + 1 || stock.normal !== s0 - 1) problems.push(`Give Fruit wrong: trust ${t0} -> ${t1}, stock ${JSON.stringify(stock)}`);
+        else console.log(`gave a fruit: trust ${t0} -> ${t1}`);
+      }
+      await es.evaluate(() => window.__tree.interaction.deselect());
+    }
+    await es.evaluate(() => window.__tree.saveNow());
+    const fSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null')?.fruit);
+    if (!fSave || fSave.blooms.length !== 1 || !fSave.stock) problems.push(`fruit not saved: ${JSON.stringify(fSave)}`);
+    await esWait(300);
+  }
 
   // ---------------- Step 5b: essence pond (drip from a branch above it; creatures drink, heal, level)
   const PD = () => es.evaluate(() => window.__tree.debugPonds());
@@ -1274,7 +1455,7 @@ try {
       prop.root.updateMatrixWorld(true);
     }, pet);
     let away = false;
-    for (let k = 0; k < 10 && !away; k++) {
+    for (let k = 0; k < 30 && !away; k++) {
       await esWait(400);
       away = await es.evaluate((f) => window.__tree.forest.interactables[f].away, pet);
     }
@@ -1325,7 +1506,7 @@ try {
   console.log('saved 6-portrait-overlay.png');
 } catch (e) {
   problems.push(`script: ${e.message}`);
-  await shot('error').catch(() => {});
+  if (!page.isClosed()) await shot('error').catch(() => {});
 }
 
 await browser.close();

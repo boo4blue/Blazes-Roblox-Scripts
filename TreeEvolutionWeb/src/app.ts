@@ -63,6 +63,7 @@ import { MonsterOrders } from './game/monsterOrders';
 import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
+import { FruitController } from './game/fruit/fruitController';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -113,6 +114,7 @@ export class TreeGame {
   ponds!: EssencePonds;
   drinking!: PondDrinking;
   private pondGlow!: PondGlow;
+  private fruit!: FruitController;
   /** Step 6: beast powers and orders for friendly creatures. */
   readonly beast = new BeastPowers(BEAST);
   orders!: MonsterOrders;
@@ -445,11 +447,35 @@ export class TreeGame {
     this.pondGlow = new PondGlow(discs.map((d, i) => ({ ...d, y: pondInfo[i].y })));
     this.scene.add(this.pondGlow.group);
     this.limbs.attachPondDrip(ESSENCE, { essence: this.essence, ponds: this.ponds, pondName: (p) => pondInfo[p.index]?.name ?? 'pond', dripped: () => this.saveNow() });
+    // ---- Fruit: the fruit card, the stock, fruit on the ground, creatures eating it, Spirit Blooms
+    this.fruit = new FruitController({
+      hud: this.hud.element,
+      scene: this.scene,
+      camera: this.camera,
+      essence: this.essence,
+      resources: this.resources,
+      bonds: this.bonds,
+      limbs: () => this.limbs.network.limbs,
+      ground: (x, z) => this.forest.ground(x, z),
+      daySeconds: () => t.DayNight.DaySeconds + t.DayNight.NightSeconds,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      rootReach: () => rootReachM(this.data, this.treeContext()),
+      wisp: (from, gained) => {
+        const c = data.resource(gained.Resource).Color;
+        this.wisps.launch([from.x, from.y, from.z], new THREE.Color(c.R, c.G, c.B), t.Interaction.WispFlightSeconds, 0);
+      },
+      toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      befriended: () => this.onBefriended(),
+      save: () => this.saveNow(),
+    });
+    cw.food = this.fruit.feeding;
+    this.limbs.attachFruit(this.fruit.actions);
     this.panel.extras = {
       actions: (it) => {
         if (!this.bonds.feedable(it)) return [];
         const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
         const out: ActionView[] = [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
+        out.push(...this.fruit.creatureActions(it, this.inRootReach(it)));
         if (this.bonds.isFriendly(it)) {
           out.push(
             this.beast.has('beast_command')
@@ -497,7 +523,7 @@ export class TreeGame {
     this.essencePanel = new EssencePanel(
       this.hud.element,
       data,
-      { essence: this.essence, brewBlock: () => this.essence.brewBlock(this.resources), healBlock: () => this.essence.healBlock(this.limbs.network.limbs) },
+      { essence: this.essence, brewBlock: () => this.essence.brewBlock(this.resources), healBlock: () => this.essence.healBlock(this.limbs.network.limbs), fruitStock: () => this.fruit.stockText() },
       {
         brew: () => {
           const r = this.essence.brew(this.resources);
@@ -571,6 +597,7 @@ export class TreeGame {
   /** Step 5 / 5b creature-card buttons; false = not one of them. */
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
+    else if (this.interaction.selection && this.fruit.give(id, this.interaction.selection, this.inRootReach(this.interaction.selection))) this.refreshPanel();
     else if (id === COMMAND_ACTION) {
       const it = this.interaction.selection;
       if (!it) return true;
@@ -605,13 +632,16 @@ export class TreeGame {
     if (r.ok) {
       const c = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
-      if (r.befriended) {
-        questBus.emit({ type: 'befriend' });
-        if (this.beast.noteFriendly()) for (const p of this.beast.t.Powers) this.toast.queue(`New power revealed: ${p.Name} — see Tree Status › Skills`, this.data.tuning.Interaction.ToastSeconds * 1.5);
-      }
+      if (r.befriended) this.onBefriended();
       this.saveNow();
     }
     this.refreshPanel();
+  }
+
+  /** A creature just became friendly (essence or fruit). */
+  private onBefriended(): void {
+    questBus.emit({ type: 'befriend' });
+    if (this.beast.noteFriendly()) for (const p of this.beast.t.Powers) this.toast.queue(`New power revealed: ${p.Name} — see Tree Status › Skills`, this.data.tuning.Interaction.ToastSeconds * 1.5);
   }
 
   /** Toasts each newly revealed skill (after the current message) and refreshes the Skills tab. */
@@ -755,7 +785,14 @@ export class TreeGame {
     const hit = pick();
     const limb = this.limbs.pickAt(x, y, r.width, r.height);
     const hitDistance = hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity;
-    if (limb && limb.distance < hitDistance) this.limbs.select(limb.limb);
+    const fruit = this.fruit.pick(x, y, r.width, r.height);
+    this.fruit.close();
+    // Fruit hangs on its branch: a tap within its small pick radius means the fruit, not the branch.
+    if (fruit && fruit.distance <= hitDistance) {
+      this.interaction.deselect();
+      this.limbs.deselect();
+      this.fruit.open(fruit.target);
+    } else if (limb && limb.distance < hitDistance) this.limbs.select(limb.limb);
     else if (hit) this.interaction.select(hit);
     else {
       this.interaction.deselect();
@@ -855,6 +892,7 @@ export class TreeGame {
       beast: this.beast.toSave(),
       reveal: this.reveal.toSave(),
       orders: this.orders.toSave(),
+      fruit: this.fruit.toSave(),
     };
   }
 
@@ -897,6 +935,7 @@ export class TreeGame {
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
     this.limbs.restore(s.growth);
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
+    this.fruit.restore(s.fruit);
     if (!this.quests.restore(s.quests)) this.quests.begin();
     if (s.rebirth?.pending) {
       // First load of a new life: announce it once and let the quests count it.
@@ -952,6 +991,9 @@ export class TreeGame {
     this.limbs.updateCamera(c.realDt);
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.drinking.tick();
+    this.fruit.tick(c.worldDt);
+    if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
+    this.fruit.update(c.realTime);
     this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
     this.limbs.updateVisual(c.realDt, c.realTime, this.gfx.renderer.domElement.height);

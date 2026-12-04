@@ -31,6 +31,8 @@ import type { Limb } from '../../src/game/growth/limb';
 import { EssencePonds, pondEssenceText } from '../../src/game/essencePond';
 import { PondDrinking } from '../../src/game/pondDrinking';
 import { PondDripSystem } from '../../src/game/growth/pondDrip';
+import { FruitStore } from '../../src/game/fruit/fruitStore';
+import { FruitFeeding } from '../../src/game/fruit/fruitFeeding';
 
 const data = new DataStore(tuningJson as unknown as Tuning);
 const E = ESSENCE;
@@ -314,30 +316,41 @@ describe('spirit fruit', () => {
     expect(eatenCount()).toBe(1);
   });
 
-  it('a wild creature under a ripe spirit fruit eats it and levels up; a friendly one leaves it', () => {
+  it('a wild creature eats a ripe spirit fruit it can reach and levels up; a friendly one leaves it', () => {
     const h = hare();
-    const pos = new THREE.Vector3();
-    const creatures = [{ it: h, pos }];
-    const { b, world, sys, bonds, essence, messages, tree } = branchWorld(1, creatures);
+    const { b, world, bonds, essence, messages, tree, network } = branchWorld(1);
     tree.tier = 1;
     setBranchType(b, 'spirit', world);
     bonds.attach(h);
     b.fruit = 1;
-    pos.set(b.tip().x + 5, 0, b.tip().z);
-    sys.tick(0.1);
-    expect(spiritRipe(b)).toBe(true); // too far away
-    // Friendly creatures do not steal.
+    const store = new FruitStore(E, { normal: 0.07, spirit: 0.11 }, { ground: flat, daySeconds: () => DAY, message: (m) => messages.push(m) });
+    const feeding = new FruitFeeding(E, store, {
+      bonds,
+      limbs: () => network.limbs,
+      ground: flat,
+      message: (m) => messages.push(m),
+      befriended: () => {},
+      branchLure: { normal: GROWTH.BranchTypes.Fruit.LureRadius, spirit: E.SpiritFruit.LureRadius },
+    });
+    const tip = b.tip();
+    tip.y = E.Fruit.HareReachHeight + 1; // out of a hare's reach
+    b.changed();
+    expect(feeding.target(h, tip.x + 0.5, tip.z)).toBeNull();
+    tip.y = E.Fruit.HareReachHeight * 0.5;
+    b.changed();
+    // Friendly creatures leave the tree's fruit alone.
     essence.amount = essence.capacity;
     for (let i = 0; i < E.Bond.TrustToBefriend; i++) bonds.feed(h, essence, true);
-    pos.set(b.tip().x + 0.5, 0, b.tip().z);
-    sys.tick(0.1);
-    expect(spiritRipe(b)).toBe(true);
-    // A wild one does.
+    expect(feeding.target(h, tip.x + 0.5, tip.z)).toBeNull();
+    // A wild one walks over and eats it.
     bonds.forget(h);
     const lv = h.getLevel();
-    sys.tick(0.1);
+    const task = feeding.task(h, tip.x + 0.5, tip.z)!;
+    expect(task).not.toBeNull();
+    expect(task.act(0.1, task.x, task.z)).toBe(false);
     expect(spiritRipe(b)).toBe(false);
     expect(h.getLevel()).toBe(lv + E.SpiritFruit.StealLevels);
+    expect(bonds.get(h).trust).toBe(E.Fruit.SpiritTrust);
     expect(messages.some((m) => m.includes('ate the spirit fruit'))).toBe(true);
   });
 });

@@ -25,7 +25,6 @@
 		"PourCost": 2,
 		"SpiritBranchGrowSeconds": 1200,
 		"LureRadius": 30,
-		"StealDistance": 0.9,
 		"StealLevels": 2,
 		"YearsPerFruit": 1,
 		"MaxYearsPerLife": 20,
@@ -51,5 +50,21 @@
 		"EdgeGap": 0.45,
 		"DrinkReach": 0.35,
 		"GlowFullEssence": 10
+	},
+	"Fruit": {
+		"NormalTrust": 1,
+		"SpiritTrust": 2,
+		"HareReachHeight": 0.5,
+		"EatDistance": 0.6,
+		"GroundLureRadius": 14,
+		"RotDays": 1,
+		"FallGravity": 9.8,
+		"PickRadius": 0.35,
+		"PickMaxDistance": 40,
+		"BloomGrowDays": 2,
+		"BloomEssencePerDay": 2,
+		"BloomCapacity": 5,
+		"BloomRootReach": 0.9,
+		"BloomConnectPerSecond": 0.02
 	}
 }

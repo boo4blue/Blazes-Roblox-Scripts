@@ -33,9 +33,10 @@ export class TapActionCard {
   constructor(
     parent: HTMLElement,
     private h: { pick(id: string): void; close(): void },
+    id = 'tapcard',
   ) {
-    this.element = el('div', 'panel hit', parent);
-    this.element.id = 'tapcard';
+    this.element = el('div', 'panel hit tapcard', parent);
+    this.element.id = id;
     this.element.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.element.addEventListener('pointerup', (e) => e.stopPropagation());
     const header = el('div', 'tc-header', this.element);

@@ -14,8 +14,7 @@ export interface EssenceTuning {
     PourCost: number; // essence poured into a Fruit branch: its fruit becomes a spirit fruit
     SpiritBranchGrowSeconds: number; // world seconds for a Spirit branch to grow one
     LureRadius: number; // m
-    StealDistance: number; // m: a creature this close (horizontally) to a ripe spirit fruit eats it
-    StealLevels: number;
+    StealLevels: number; // levels a creature gains eating a spirit fruit (fruitFeeding.ts)
     YearsPerFruit: number;
     MaxYearsPerLife: number;
     EnergyRegen: number; // one of these three permanent gifts per fruit, picked at random
@@ -42,6 +41,23 @@ export interface EssenceTuning {
     DrinkReach: number; // m: how close to the drinking spot counts as there
     GlowFullEssence: number; // pond essence at which the glow is brightest
   };
+  /** Fruit you can tap: eat / take into the stock / drop; creatures eat fruit they can reach; spirit blooms. */
+  Fruit: {
+    NormalTrust: number; // trust a wild creature gains eating a fruit
+    SpiritTrust: number; // ... a spirit fruit (it also gains SpiritFruit.StealLevels levels)
+    HareReachHeight: number; // m above the ground a hare can reach (moths reach any height)
+    EatDistance: number; // m (horizontal): this close to a fruit a creature eats it
+    GroundLureRadius: number; // m: wild creatures this close come for fruit they can reach
+    RotDays: number; // in-game days a normal fruit lasts on the ground (spirit fruit never rots)
+    FallGravity: number; // m/s^2, dropped fruit
+    PickRadius: number; // m, tap target around a fruit / bloom
+    PickMaxDistance: number; // m from the camera
+    BloomGrowDays: number; // a planted spirit fruit becomes a Spirit Bloom after this many days
+    BloomEssencePerDay: number; // a grown bloom fills with Life Essence
+    BloomCapacity: number;
+    BloomRootReach: number; // m from a root tip to the bloom's roots (below its base)
+    BloomConnectPerSecond: number; // essence per world second while a root is connected
+  };
 }
 
 export function validateEssenceTuning(e: EssenceTuning): EssenceTuning {
@@ -64,11 +80,13 @@ export function validateEssenceTuning(e: EssenceTuning): EssenceTuning {
   if (!(Number.isInteger(e.Bond.TrustToBefriend) && e.Bond.TrustToBefriend >= 1)) fail('Bond.TrustToBefriend must be a whole number >= 1');
   if (!(Number.isInteger(e.Bond.EvolveLevels) && e.Bond.EvolveLevels >= 1)) fail('Bond.EvolveLevels must be a whole number >= 1');
   const s = e.SpiritFruit;
-  for (const k of ['PourCost', 'SpiritBranchGrowSeconds', 'LureRadius', 'StealDistance', 'StealLevels', 'YearsPerFruit', 'EnergyRegen', 'AttackDamage', 'Capacity', 'Radius'] as const) pos(s[k], `SpiritFruit.${k}`);
+  for (const k of ['PourCost', 'SpiritBranchGrowSeconds', 'LureRadius', 'StealLevels', 'YearsPerFruit', 'EnergyRegen', 'AttackDamage', 'Capacity', 'Radius'] as const) pos(s[k], `SpiritFruit.${k}`);
   if (!(s.UnlockTier >= 0) || !(s.MaxYearsPerLife >= 0)) fail('SpiritFruit.UnlockTier / MaxYearsPerLife must be >= 0');
   const p = e.Pond;
   for (const k of ['DripCost', 'DripAmount', 'DrainPerSecond', 'XpPerLevel', 'XpBase', 'LureRadius', 'VisitMinSeconds', 'DrinkMinSeconds', 'TravelTimeoutSeconds', 'EdgeGap', 'DrinkReach', 'GlowFullEssence', 'HealFractionPerSecond'] as const) pos(p[k], `Pond.${k}`);
   if (!(p.XpPerEssence >= 0)) fail('Pond.XpPerEssence must be >= 0');
+  const f = e.Fruit;
+  for (const k of ['NormalTrust', 'SpiritTrust', 'HareReachHeight', 'EatDistance', 'GroundLureRadius', 'RotDays', 'FallGravity', 'PickRadius', 'PickMaxDistance', 'BloomGrowDays', 'BloomEssencePerDay', 'BloomCapacity', 'BloomRootReach', 'BloomConnectPerSecond'] as const) pos(f[k], `Fruit.${k}`);
   if (!(p.VisitMaxSeconds >= p.VisitMinSeconds) || !(p.DrinkMaxSeconds >= p.DrinkMinSeconds)) fail('Pond Max seconds must be >= Min');
   return e;
 }

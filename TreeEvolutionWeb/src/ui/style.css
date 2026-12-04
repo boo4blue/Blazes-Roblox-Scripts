@@ -288,8 +288,8 @@ html, body {
 .cmd-banner-text { font-size: 28px; font-weight: 700; }
 #cmd-cancel { min-width: 170px; }
 /* Tap-to-act card (control mode): what was tapped and what this limb can do with it. */
-#tapcard { display: none; width: 900px; left: 50%; top: 300px; transform: translateX(-50%); padding: 18px 24px 22px; }
-#tapcard.open { display: block; }
+.tapcard { display: none; width: 900px; left: 50%; top: 300px; transform: translateX(-50%); padding: 18px 24px 22px; }
+.tapcard.open { display: block; }
 .tc-header { display: flex; align-items: center; gap: 16px; }
 .tc-title { flex: 1; font-size: 32px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-line { font-size: 24px; color: var(--text-dim); margin: 4px 0 14px; font-variant-numeric: tabular-nums; }

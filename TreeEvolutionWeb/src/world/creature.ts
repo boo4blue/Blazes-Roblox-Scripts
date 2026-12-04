@@ -66,6 +66,8 @@ export interface CreatureWorld {
   drink?: DrinkHook;
   /** Step 6: orders for friendly creatures. */
   orders?: OrderHook;
+  /** Fruit wild creatures can reach (game/fruit/fruitFeeding.ts); beats drinking, not orders. */
+  food?: { task(it: Interactable, x: number, z: number): CreatureTask | null };
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -205,10 +207,12 @@ export class Creature extends InteractableProp {
     return cur;
   }
 
-  /** What to do now: an order, else drinking, else nothing. */
+  /** What to do now: an order, else fruit it can reach, else drinking, else nothing. */
   private currentTask(it: Interactable, x: number, z: number): CreatureTask | null {
     const order = this.world.orders?.task(it, x, z);
     if (order) return order;
+    const food = this.world.food?.task(it, x, z);
+    if (food) return food;
     const d = this.world.drink;
     const g = d?.goal(it, x, z);
     return d && g ? { x: g.x, z: g.z, reach: d.reach, act: (dt) => d.sip(it, dt) } : null;

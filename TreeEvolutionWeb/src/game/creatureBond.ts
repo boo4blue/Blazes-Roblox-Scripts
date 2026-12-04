@@ -73,6 +73,16 @@ export class CreatureBonds {
     return { ok: true, message: `The ${name} drinks the essence · trust ${bond.trust}/${b.TrustToBefriend}`, befriended: false };
   }
 
+  /** Trust from something other than essence (eating fruit). Returns true when it just became friendly. */
+  addTrust(it: Interactable, n: number): boolean {
+    const bond = this.get(it);
+    if (bond.friendly || n <= 0) return false;
+    bond.trust = Math.min(bond.trust + n, this.t.Bond.TrustToBefriend);
+    bond.friendly = bond.trust >= this.t.Bond.TrustToBefriend;
+    this.bonds.set(it.index, bond);
+    return bond.friendly;
+  }
+
   /** A creature that is gone for good (died and came back as a new one) starts over. */
   forget(it: Interactable): void {
     this.bonds.delete(it.index);

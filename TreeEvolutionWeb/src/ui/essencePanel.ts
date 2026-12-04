@@ -17,6 +17,8 @@ export interface EssenceState {
   essence: LifeEssence;
   brewBlock(): string;
   healBlock(): string;
+  /** Fruit stock line, e.g. "2 fruit · 1 spirit". */
+  fruitStock(): string;
 }
 
 const ESSENCE_COLOR = '#ffd36b';
@@ -34,6 +36,7 @@ export class EssencePanel {
   private healNote: HTMLElement;
   private healBtn: HTMLButtonElement;
   private gifts: HTMLElement;
+  private stock: HTMLElement;
   isOpen = false;
 
   constructor(parent: HTMLElement, data: DataStore, private s: EssenceState, private h: EssenceHandlers) {
@@ -100,6 +103,9 @@ export class EssencePanel {
     this.healBtn.id = 'essence-heal';
     onTap(this.healBtn, () => this.h.heal());
 
+    el('div', 'st-section', panel, 'Fruit stock');
+    this.stock = el('div', 's-note', panel);
+    this.stock.id = 'fruit-stock';
     el('div', 'st-section', panel, 'Spirit fruit gifts this life');
     this.gifts = el('div', 's-note es-gifts', panel);
     el(
@@ -165,6 +171,7 @@ export class EssencePanel {
     }
     const parts = SPIRIT_GIFTS.filter((g) => e.gifts[g] > 0).map((g) => giftText(g, e.gifts[g]));
     if (e.spiritYears > 0) parts.push(`life +${e.spiritYears} yr`);
+    setText(this.stock, `${this.s.fruitStock()} - tap a ripe fruit to take it; drop it from a branch or give it from a creature's card`);
     setText(this.gifts, parts.length ? parts.join(' · ') : 'None yet - eat a ripe spirit fruit');
   }
 }

@@ -78,6 +78,13 @@ export class LifeEssence {
     return this.amount + 1e-9 >= n;
   }
 
+  /** Adds up to the capacity (a Spirit Bloom); returns what was added. */
+  add(n: number): number {
+    const got = Math.max(0, Math.min(n, this.capacity - this.amount));
+    this.amount += got;
+    return got;
+  }
+
   spend(n: number): boolean {
     if (!this.has(n)) return false;
     this.amount = Math.max(0, this.amount - n);
