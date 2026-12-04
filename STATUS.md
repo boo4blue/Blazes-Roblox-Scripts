@@ -294,7 +294,7 @@ fruit by pouring essence and from a Spirit branch, eating gives a random stat + 
 - **Save**: `GameSave.essence = { amount, healedYears, spiritYears, gifts }`, `GameSave.bonds = { [index]: { trust,
   friendly } }`, `LimbSave.spirit?`. Old saves load (all optional). `rebornSave` drops `essence`, keeps `bonds`.
 - Tests: 14 unit tests (`tests/unit/essence.test.ts`); e2e shots 13–13g (row, card, brew, heal, feed, friendly,
-  evolve) and 14–14f (Spirit locked, pour, gold fruit, eat, theft, Spirit unlocked) in their own browser context.
+  evolve) and 14–14e (Spirit locked, pour + ripe gold fruit, eat, theft, Spirit unlocked) in their own browser context.
 
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /

@@ -744,34 +744,25 @@ try {
   await esTap('#limbcard [data-action="type:fruit"]');
   await esWait(400);
   await es.evaluate(() => (window.__tree.essence.amount = 10));
-  await esWait(200);
-  await esTap('#limbcard [data-action="pour_essence"]');
+  // Pour / Eat are branch actions in the control HUD (like Pick Fruit).
+  await esTap('#limbcard [data-action="control"]');
+  await esWait(2600);
+  await esTap('#control .ctl-action[data-action="pour_essence"]');
   await esWait(400);
   const spirit = await es.evaluate((id) => window.__tree.limbs.network.limbs.find((l) => l.id === id).spirit, br);
   if (!spirit) problems.push('Pour Essence did not make a spirit fruit');
   await es.evaluate((id) => (window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit = 1), br);
-  await esWait(600);
-  await esShot('14b-spirit-ripe-card');
-  await esTap('#limbcard button[aria-label="Close"]');
-  await esWait(500);
-  // Look at the gold fruit up close.
-  const tipP = await es.evaluate((id) => window.__tree.debugLimbScreenPoint(id, 'tip'), br);
-  console.log(`spirit fruit on screen at ${JSON.stringify(tipP)}`);
-  await esShot('14c-spirit-fruit-world');
-  // Eat it from the card: a stat gift + 1 year.
-  await esTap('#net-open');
   await esWait(800);
-  await esTap(`#network .net-row[data-limb="${br}"]`);
-  await esWait(900);
-  await esTap('#limbcard [data-action="eat_spirit"]');
+  await esShot('14b-spirit-ripe');
+  await esTap('#control .ctl-action[data-action="eat_spirit"]');
   await esWait(400);
   e = await ES();
   const giftSum = Object.values(e.gifts).reduce((a, b) => a + b, 0);
   if (e.spiritYears !== 1 || !(giftSum > 0)) problems.push(`eating the spirit fruit gave nothing: ${JSON.stringify(e)}`);
   else console.log(`spirit fruit eaten: ${JSON.stringify(e.gifts)}, +${e.spiritYears} yr`);
-  await esShot('14d-spirit-eaten');
-  await esTap('#limbcard button[aria-label="Close"]');
-  await esWait(400);
+  await esShot('14c-spirit-eaten');
+  await esTap('#ctl-exit');
+  await esWait(2400);
 
   // A wild hare that reaches a ripe spirit fruit eats it and jumps two levels.
   const theft = await es.evaluate((id) => {
@@ -795,7 +786,7 @@ try {
     const after = await es.evaluate(([i, id]) => ({ lv: window.__tree.forest.interactables[i].getLevel(), fruit: window.__tree.limbs.network.limbs.find((l) => l.id === id).fruit, toast: document.getElementById('toast').textContent }), [theft.i, br]);
     if (after.lv !== theft.lv + 2 || after.fruit > 0.01) problems.push(`spirit fruit theft wrong: ${JSON.stringify(theft)} -> ${JSON.stringify(after)}`);
     else console.log(`hare stole the spirit fruit: ${after.toast}`);
-    await esShot('14e-spirit-stolen');
+    await esShot('14d-spirit-stolen');
   }
   // Spirit type unlocks at Tier 1.
   await es.evaluate(() => window.__tree.rank.restore({ tier: 1, skills: [], choosing: false }));
@@ -806,7 +797,7 @@ try {
   await esTap('#limbcard [data-action="type"]');
   await esWait(300);
   if ((await es.locator('#limbcard [data-action="type:spirit"].unavailable').count()) > 0) problems.push('Spirit type still locked at Tier 1');
-  await esShot('14f-spirit-unlocked');
+  await esShot('14e-spirit-unlocked');
   // Saved: essence, gifts and bonds round-trip.
   await es.evaluate(() => window.__tree.saveNow());
   const esSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
