@@ -691,6 +691,28 @@ step C (water, Glowdeep underground river, spread objects / creatures, area bann
 - Cost (headless, medium): clearing view 160 calls / 346k triangles without the open world, 174 / 467k with
   it. Not yet measured on a real phone.
 
+### Open world — step B (web only): the named areas
+Each area of the source story has its own land, ground colours, trees, decor and fog (original names;
+step C adds water, the Glowdeep underground river, objects / creatures spread out and area banners).
+| Area | Where (north = −z) | Land | Decor / trees | Fog |
+|---|---|---|---|---|
+| Mistveil Ridge | north, ~660 m | `dome` ridge ~120 m high, bare above the tree line | conifers only, boulders | thick pale mist, thickest at its heart (fog end ×0.18) |
+| Old Jaw Mire | north-east, ~540 m | `basin` 16 m below its centre's natural ground | dead trees (60%), reeds | green-grey |
+| Glowdeep | east, ~360 m | `dome` mound with a cave mouth (rock outcrop + arch) facing the clearing | glowing crystals, boulders, no trees near the mouth | faint blue |
+| Monkey Crown | south, ~700 m | `peak` ~170 m, the highest of the inner world (snow) | broadleaf-heavy forest | none |
+| Hawk Cliffs | south-south-east, ~630 m | `mesa`: flat top 75 m up, near-sheer sides | sparse, boulders | none |
+| Silkhollow | west, ~470 m | winding `ravine` 40 m deep | silk strands rim to rim, big spider webs across it, half dead trees | pale |
+| Elder Grove | south-west, ~620 m | low `dome` | giant mossy elders (38–58 m) among broadleaves | soft green |
+- Files: `world/terrain/areas.ts` (pure: area weights, shapes, soft-border pick, rock colour, area fog
+  maths), `world/terrain/areaDecor.ts` + `areaDecorModels.ts` (boulders, reeds, crystals, giants per chunk;
+  strands, webs and cave mouth built once), `world/areaFog.ts` (applies the fog), dead-tree model in
+  `treeModels.ts`. Numbers: `worldTuning.json` `Areas`, `Greenwood`, `Decor`, `Trees.Dead*`.
+- Areas are ellipses (Centre, Radius, Angle); weight fades over the outer Blend. Shapes bend the height in
+  order; outlines are ragged (Shape.Ragged). Each tree / decor item takes the rules of one area picked by
+  chance in proportion to the weights (soft borders). `forest.areaAt(x, z)` gives the area id (for banners).
+- Tests: `tests/unit/areas.test.ts` (21); `tests/e2e/world.mjs` shots wa0–wa7 (one per area + overview).
+- Cost (headless, medium): clearing view 179 calls / 466k triangles (step A: 174 / 467k).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -715,6 +737,11 @@ step C (water, Glowdeep underground river, spread objects / creatures, area bann
   Greenwood trees cast shadows only then (on the clearing the low sun would shade it all).
 - Open world: the frame runs `forest.update` -> `possession.updateCamera` -> `forest.updateView(camera)`;
   view work (terrain LOD, trees, culling) must use the final camera, not the crown.
+- Open world: area fog runs after the lighting and the underground fog each frame and scales `fog.near/far`
+  (both reset every frame by the underground atmosphere); it dims with the day light and fades out below
+  the soil. Areas never touch the hollow (validated, ragged outline included).
+- Open world: tree / decor scatter is deterministic per chunk; changing area tuning moves trees and rocks but
+  never props or saves.
 - Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.
 - Visuals: particles, numbers and flashes run on real time (they do not slow while a creature is selected);
   body motions run on world time. Particles past the pool size are dropped, never grown. Recipe colours are

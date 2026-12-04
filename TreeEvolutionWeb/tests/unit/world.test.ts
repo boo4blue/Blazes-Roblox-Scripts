@@ -173,8 +173,8 @@ describe('terrain patches', () => {
 describe('Greenwood trees', () => {
   const t = WORLD.Trees;
   it('scatters the same trees every time, inside the chunk and the forest ring', () => {
-    const a = scatterTrees(t, land, 180, -60, grid.chunk, 1);
-    expect(a).toEqual(scatterTrees(t, land, 180, -60, grid.chunk, 1));
+    const a = scatterTrees(t, WORLD.Greenwood.Trees, land, 180, -60, grid.chunk, 1);
+    expect(a).toEqual(scatterTrees(t, WORLD.Greenwood.Trees, land, 180, -60, grid.chunk, 1));
     expect(a.length / TREE_STRIDE).toBeGreaterThan(20);
     for (let k = 0; k < a.length; k += TREE_STRIDE) {
       const x = a[k];
@@ -183,16 +183,16 @@ describe('Greenwood trees', () => {
       const r = Math.hypot(x, z);
       expect(r >= t.Inner && r <= t.Outer).toBe(true);
       expect(land.glade(x, z)).toBeGreaterThanOrEqual(t.GladeBelow);
-      const [lo, hi] = a[k + 5] === 0 ? t.ConiferHeight : t.BroadleafHeight;
+      const [lo, hi] = [t.ConiferHeight, t.BroadleafHeight, t.DeadHeight][a[k + 5]];
       expect(a[k + 3] >= lo && a[k + 3] <= hi).toBe(true);
     }
   });
   it('keeps out of the clearing, thins with lower density and stops at the tree line', () => {
-    const centre = scatterTrees(t, land, -grid.coreHalf, -grid.coreHalf, grid.chunk, 1);
+    const centre = scatterTrees(t, WORLD.Greenwood.Trees, land, -grid.coreHalf, -grid.coreHalf, grid.chunk, 1);
     for (let k = 0; k < centre.length; k += TREE_STRIDE) expect(Math.hypot(centre[k], centre[k + 2])).toBeGreaterThanOrEqual(t.Inner);
-    expect(scatterTrees(t, land, 180, -60, grid.chunk, 0.5).length).toBeLessThan(scatterTrees(t, land, 180, -60, grid.chunk, 1).length);
+    expect(scatterTrees(t, WORLD.Greenwood.Trees, land, 180, -60, grid.chunk, 0.5).length).toBeLessThan(scatterTrees(t, WORLD.Greenwood.Trees, land, 180, -60, grid.chunk, 1).length);
     const high = createLand(() => t.TreeLine + 1, WORLD);
-    expect(scatterTrees(t, high, 180, -60, grid.chunk, 1).length).toBe(0);
+    expect(scatterTrees(t, WORLD.Greenwood.Trees, high, 180, -60, grid.chunk, 1).length).toBe(0);
   });
 });
 

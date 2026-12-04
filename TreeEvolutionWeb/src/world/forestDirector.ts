@@ -1,7 +1,8 @@
 // Builds the clearing (port of AForestDirector): terrain, merged decor chunks, interactable props,
 // creatures, the sapling and magic motes. Geometry comes from the C++ core via WebAssembly. Web only:
-// the open world around it (terrain/*: the land, its terrain chunks and the Greenwood trees), whose
-// ground matches the core's exactly inside the core terrain square.
+// the open world around it (terrain/*: the land and its named areas, its terrain chunks, the
+// Greenwood trees and the areas' decor), whose ground matches the core's exactly inside the core
+// terrain square.
 import * as THREE from 'three';
 import type { QualityLevel, QualityPreset } from '../config/webTuning';
 import { Render } from '../config/webTuning';
@@ -15,8 +16,10 @@ import { Creature, type CreatureWorld } from './creature';
 import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
+import { AreaDecor, caveMouthSpot } from './terrain/areaDecor';
+import { strongestArea, type Area } from './terrain/areas';
 import { TerrainChunks } from './terrain/terrainChunks';
-import { WorldTrees } from './terrain/worldDecor';
+import { WorldTrees, type ClearSpot } from './terrain/worldDecor';
 import { createLand } from './terrain/worldHeight';
 
 /** Decor kinds thinned out on weaker quality presets (they never affect prop positions). */
@@ -41,6 +44,9 @@ export class Forest {
   /** Web: the open-world terrain and trees around the core square. */
   readonly terrain: TerrainChunks;
   readonly trees: WorldTrees;
+  readonly decor: AreaDecor;
+  /** The named areas of the open world. */
+  readonly areas: Area[];
   private culled: CulledChunk[] = [];
   private motes: ReturnType<typeof createMoteField>;
 
@@ -57,8 +63,13 @@ export class Forest {
     const grid = worldGrid(WORLD, CORE_HALF);
     this.terrain = new TerrainChunks(grid, WORLD.Grid, land, quality.drawDistance);
     this.root.add(this.terrain.group);
-    this.trees = new WorldTrees(WORLD.Trees, land, grid, level, quality.shadows);
+    const cave = caveMouthSpot(WORLD, land.areas);
+    const keepClear: ClearSpot[] = cave ? [[cave.x, cave.z, WORLD.Decor.CaveMouth.KeepClear]] : [];
+    this.trees = new WorldTrees(WORLD.Trees, WORLD.Greenwood.Trees, land, grid, level, quality.shadows, keepClear);
     this.root.add(this.trees.group);
+    this.areas = land.areas;
+    this.decor = new AreaDecor(WORLD, land, grid, level, quality.shadows);
+    this.root.add(this.decor.group);
 
     // Terrain (receives shadows, casts none).
     const terrainMesh = core.buildTerrain();
@@ -134,6 +145,11 @@ export class Forest {
     );
   }
 
+  /** Id of the named area (x, z) mostly belongs to, or null in the plain forest / the clearing. */
+  areaAt(x: number, z: number): string | null {
+    return strongestArea(this.areas, x, z)?.t.Id ?? null;
+  }
+
   /** Magic motes whose resting spot is within r of p (they drift ~0.4 m around it). */
   motesNear(p: THREE.Vector3, r: number): number {
     const a = this.motes.points.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -169,6 +185,7 @@ export class Forest {
     const cam = camera.position;
     this.terrain.update(cam.x, cam.z);
     this.trees.update(cam.x, cam.z);
+    this.decor.update(cam.x, cam.z);
     for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
     for (const prop of this.props) prop.root.visible = prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
   }

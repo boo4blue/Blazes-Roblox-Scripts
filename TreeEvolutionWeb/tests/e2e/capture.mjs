@@ -764,8 +764,11 @@ try {
   await shot('5-settings');
 
   // Save round trip: the saved file exists and parses.
-  await page.evaluate(() => window.__tree.saveNow());
-  growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(','); // what was just saved
+  // Save and read the limbs in one step: a frame in between could grow a root past a rounding step.
+  growthBefore = await page.evaluate(() => {
+    window.__tree.saveNow();
+    return window.__tree.debugGrowth().limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(','); // what was just saved
+  });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!saved || !saved.objects) problems.push('no save written');
   else if (!(saved.evolution > 0) || !(saved.daySeconds > 1200)) problems.push(`evolution/day not saved: ${saved.evolution} ${saved.daySeconds}`);

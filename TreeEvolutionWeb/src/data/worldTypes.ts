@@ -6,6 +6,7 @@ import raw from './worldTuning.json';
 import tuning from './tuning.json';
 import type { QualityLevel } from '../config/webTuning';
 import { UE_TO_M } from '../wasm/coreBridge';
+import { outerReach } from '../world/terrain/areas';
 
 export type Rgb = [number, number, number];
 
@@ -75,7 +76,6 @@ export interface WorldTreeTuning {
   /** m: one tree at most per Spacing × Spacing cell (jittered). */
   Spacing: number;
   Chance: number;
-  ConiferShare: number;
   /** No trees where the ground normal's up component is below this (cliffs). */
   MinNy: number;
   /** No trees above this height (m). */
@@ -101,6 +101,87 @@ export interface WorldTreeTuning {
   Tint: [number, number];
   /** m a trunk's base goes below the ground (so it never floats on a slope). */
   Sink: number;
+  /** Bare dead trees (areas set their share): height range (m) and colour. */
+  DeadHeight: [number, number];
+  DeadColor: Rgb;
+}
+
+/** How an area bends the land, inside its ellipse (d = 0 at the centre, 1 at the edge):
+ *  dome / peak: raise by Height (peak: a cone, `Sharpness` its power); mesa: a flat top Height up with
+ *  cliffs over the outer `Sharpness` of the radius; basin: sink to Height m below the natural ground at
+ *  the centre, walls over the outer `Sharpness`; ravine: a trench Height deep and `Sharpness` m half-wide
+ *  along the ellipse's long (local x) axis. Noise: m of ridged (dome, peak) or rolling (mesa, basin,
+ *  ravine floor) noise on top, NoiseWavelength m across. Ragged (fraction): how far the outline wanders from
+ *  a clean ellipse (a ravine: how much it winds, as a fraction of its half-width Radius[1]). */
+export type AreaShapeKind = 'dome' | 'peak' | 'mesa' | 'basin' | 'ravine';
+export const AREA_SHAPES: AreaShapeKind[] = ['dome', 'peak', 'mesa', 'basin', 'ravine'];
+
+export interface AreaTreeTuning {
+  /** × Trees.Chance. */
+  Density: number;
+  ConiferShare: number;
+  /** Share of the trees that are bare dead ones. */
+  DeadShare: number;
+}
+
+/** Fraction (0..1) of each decor kind's grid cells that get one, before the quality density. */
+export interface AreaDecorTuning {
+  Boulders: number;
+  Reeds: number;
+  Crystals: number;
+  Giants: number;
+}
+
+export interface AreaTuning {
+  Id: string;
+  Name: string;
+  /** x, z (m). North is −z, east +x. */
+  Centre: [number, number];
+  /** Half-size (m) along the area's own x / z, before Angle (degrees, turning +x toward +z). */
+  Radius: [number, number];
+  Angle: number;
+  /** Outer fraction of the ellipse over which the area fades into its surroundings (colour, fog, trees). */
+  Blend: number;
+  Shape: { Kind: AreaShapeKind; Height: number; Sharpness: number; Noise: number; NoiseWavelength: number; Ragged: number };
+  /** Ground colour mixed in by up to GroundMix; rock (steep ground) colour mixed in by up to RockMix. */
+  Ground: Rgb;
+  GroundMix: number;
+  Rock: Rgb;
+  RockMix: number;
+  /** Fog with the camera inside: colour mixed in by up to FogMix, fog end × FogFar (1 = unchanged). */
+  FogColor: Rgb;
+  FogMix: number;
+  FogFar: number;
+  Trees: AreaTreeTuning;
+  Decor: AreaDecorTuning;
+}
+
+export interface DecorKindTuning {
+  /** m: one at most per Spacing × Spacing cell (jittered). */
+  Spacing: number;
+  /** Size range (m): boulders across, reeds / crystals / giants tall. */
+  Size: [number, number];
+  Cull: Record<QualityLevel, number>;
+  /** None where the ground normal's up component is below this (0 = anywhere, cliffs too). */
+  MinNy: number;
+}
+
+export interface WorldDecorTuning {
+  Seed: number;
+  Boulders: DecorKindTuning & { Squash: [number, number] };
+  Reeds: DecorKindTuning & { Colors: [Rgb, Rgb] };
+  Crystals: DecorKindTuning & { Colors: [Rgb, Rgb] };
+  Giants: DecorKindTuning & { TrunkColor: Rgb; CrownColors: [Rgb, Rgb] };
+  /** Silk strands across every ravine: one pair per Spacing m of its length, ends Reach m past the
+   *  trench edge, Drop m (range) below the rim. */
+  Strands: { Spacing: number; Radius: number; Drop: [number, number]; Reach: number; Color: Rgb };
+  /** Spider webs hung across every ravine: one try per Spacing m of its length (Chance), filling Fill of
+   *  the ravine's width and half its depth, turned up to Turn degrees off square; Width is the thread width
+   *  (× the web's radius). Wind: how much the web sways. */
+  Webs: { Spacing: number; Chance: number; Width: number; Fill: number; Turn: number; Color: Rgb; Wind: number };
+  /** A cave mouth in the side of `Area` facing the clearing, at d = At, with glowing crystals around it
+   *  and no trees within KeepClear m. */
+  CaveMouth: { Area: string; At: number; Radius: number; Crystals: number; Spread: number; KeepClear: number; ArchColor: Rgb; Dark: Rgb };
 }
 
 export interface WorldTuning {
@@ -113,6 +194,10 @@ export interface WorldTuning {
    *  it in Snap m steps. */
   Shadows: { FollowBeyond: number; Snap: number };
   Trees: WorldTreeTuning;
+  /** The plain forest between the areas (its trees: Trees.Chance × Density). */
+  Greenwood: { Trees: AreaTreeTuning; Decor: AreaDecorTuning };
+  Areas: AreaTuning[];
+  Decor: WorldDecorTuning;
 }
 
 /** Derived sizes (m). The core square is one chunk, centred on the origin. */
@@ -158,7 +243,7 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   if (!(t.Walk.Radius > coreHalf && t.Walk.Radius < s.BorderEnd && t.Walk.MaxSlopeDeg > 0 && t.Walk.MaxSlopeDeg < 90)) fail('Walk: bad numbers');
   if (!(t.Shadows.FollowBeyond >= 0 && t.Shadows.Snap > 0)) fail('Shadows: bad numbers');
   const tr = t.Trees;
-  if (!(tr.Inner >= 0 && tr.Outer > tr.Inner && tr.Spacing > 0 && tr.Chance >= 0 && tr.Chance <= 1 && tr.ConiferShare >= 0 && tr.ConiferShare <= 1)) fail('Trees: bad numbers');
+  if (!(tr.Inner >= 0 && tr.Outer > tr.Inner && tr.Spacing > 0 && tr.Chance >= 0 && tr.Chance <= 1)) fail('Trees: bad numbers');
   for (const h of [tr.ConiferHeight, tr.BroadleafHeight]) if (!(h[0] > 0 && h[1] >= h[0])) fail('Trees: heights');
   for (const q of QUALITIES) {
     if (!(tr.NearDistance[q] > 0 && tr.CullDistance[q] >= tr.NearDistance[q] && tr.Density[q] > 0 && tr.Density[q] <= 1)) fail(`Trees: ${q} distances / density`);
@@ -166,6 +251,52 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   if (!(tr.RebuildStep > 0 && tr.WindWeight >= 0 && tr.GladeWavelength > 0 && tr.Sink >= 0)) fail('Trees: bad numbers');
   for (const col of [tr.TrunkColor, ...tr.ConiferColors, ...tr.BroadleafColors]) if (!(col.length === 3 && col.every((v) => v >= 0 && v <= 1))) fail('Trees: colours are 0..1');
   if (!(tr.Tint[0] > 0 && tr.Tint[1] >= tr.Tint[0])) fail('Trees: Tint');
+  if (!(tr.DeadHeight[0] > 0 && tr.DeadHeight[1] >= tr.DeadHeight[0])) fail('Trees: DeadHeight');
+  const colour = (col: Rgb, what: string) => {
+    if (!(col.length === 3 && col.every((v) => v >= 0 && v <= 1))) fail(`${what}: colours are 0..1`);
+  };
+  colour(tr.DeadColor, 'Trees.DeadColor');
+  const share = (v: number) => v >= 0 && v <= 1;
+  const checkTrees = (a: AreaTreeTuning, what: string) => {
+    if (!(a.Density >= 0 && share(a.ConiferShare) && share(a.DeadShare))) fail(`${what}: Trees`);
+  };
+  const checkDecor = (d: AreaDecorTuning, what: string) => {
+    if (![d.Boulders, d.Reeds, d.Crystals, d.Giants].every(share)) fail(`${what}: Decor is 0..1`);
+  };
+  checkTrees(t.Greenwood.Trees, 'Greenwood');
+  checkDecor(t.Greenwood.Decor, 'Greenwood');
+  const ids = new Set<string>();
+  for (const a of t.Areas) {
+    const what = `Areas.${a.Id}`;
+    if (!a.Id || ids.has(a.Id) || !a.Name) fail(`${what}: Id must be unique, Name set`);
+    ids.add(a.Id);
+    if (!(a.Radius[0] > 0 && a.Radius[1] > 0 && a.Blend > 0 && a.Blend <= 1)) fail(`${what}: Radius / Blend`);
+    const sh = a.Shape;
+    if (!AREA_SHAPES.includes(sh.Kind)) fail(`${what}: Shape.Kind`);
+    if (!(sh.Sharpness > 0 && sh.Noise >= 0 && sh.NoiseWavelength > 0 && sh.Ragged >= 0 && sh.Ragged < 0.5)) fail(`${what}: Shape numbers`);
+    if ((sh.Kind === 'mesa' || sh.Kind === 'basin') && !(sh.Sharpness < 1)) fail(`${what}: Shape.Sharpness is a fraction of the radius`);
+    // Areas stay off the hollow (ragged outline included), so the clearing and its rim are never bent.
+    if (!(Math.hypot(a.Centre[0], a.Centre[1]) - outerReach(a) >= s.HollowEnd)) fail(`${what}: must stay outside the hollow (HollowEnd)`);
+    if (sh.Kind === 'ravine' && !(sh.Sharpness < Math.min(a.Radius[0], a.Radius[1]) && a.Radius[0] >= a.Radius[1])) fail(`${what}: ravine half-width / long axis`);
+    for (const [col, n] of [[a.Ground, 'Ground'], [a.Rock, 'Rock'], [a.FogColor, 'FogColor']] as const) colour(col, `${what}.${n}`);
+    if (!(share(a.GroundMix) && share(a.RockMix) && share(a.FogMix) && a.FogFar > 0 && a.FogFar <= 1)) fail(`${what}: mixes / FogFar`);
+    checkTrees(a.Trees, what);
+    checkDecor(a.Decor, what);
+  }
+  const d = t.Decor;
+  for (const [k, kind] of [['Boulders', d.Boulders], ['Reeds', d.Reeds], ['Crystals', d.Crystals], ['Giants', d.Giants]] as const) {
+    if (!(kind.Spacing > 0 && kind.Size[0] > 0 && kind.Size[1] >= kind.Size[0] && kind.MinNy >= 0 && kind.MinNy < 1)) fail(`Decor.${k}: Spacing / Size / MinNy`);
+    for (const q of QUALITIES) if (!(kind.Cull[q] > 0)) fail(`Decor.${k}: Cull`);
+  }
+  if (!(d.Boulders.Squash[0] > 0 && d.Boulders.Squash[1] >= d.Boulders.Squash[0])) fail('Decor.Boulders.Squash');
+  for (const col of [...d.Reeds.Colors, ...d.Crystals.Colors, d.Giants.TrunkColor, ...d.Giants.CrownColors, d.Strands.Color, d.CaveMouth.ArchColor, d.CaveMouth.Dark]) colour(col, 'Decor');
+  const st = d.Strands;
+  if (!(st.Spacing > 0 && st.Radius > 0 && st.Reach >= 0 && st.Drop[0] >= 0 && st.Drop[1] >= st.Drop[0])) fail('Decor.Strands');
+  const wb = d.Webs;
+  if (!(wb.Spacing > 0 && share(wb.Chance) && wb.Width > 0 && wb.Fill > 0 && wb.Fill <= 1 && wb.Turn >= 0 && wb.Wind >= 0)) fail('Decor.Webs');
+  colour(wb.Color, 'Decor.Webs');
+  const cm = d.CaveMouth;
+  if (!ids.has(cm.Area) || !(cm.At > 0 && cm.At < 1 && cm.Radius > 0 && cm.Crystals >= 0 && cm.Spread > 0 && cm.KeepClear >= 0)) fail('Decor.CaveMouth');
   return t;
 }
 

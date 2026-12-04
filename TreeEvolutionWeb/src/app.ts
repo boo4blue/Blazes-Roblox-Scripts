@@ -21,6 +21,7 @@ import { createAtmosphere, shadowCentre, type Atmosphere } from './render/atmosp
 import { installFogCurve } from './render/fogCurve';
 import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
+import { AreaFog } from './world/areaFog';
 import { ClockPanel } from './ui/clockPanel';
 import { StatusPanel } from './ui/statusPanel';
 import { sharedUniforms } from './render/materials';
@@ -201,6 +202,7 @@ export class TreeGame {
   readonly limbs: LimbControl;
   private settings: SettingsSave;
   private atmosphere!: Atmosphere;
+  private areaFog!: AreaFog;
   private settingsSlow = -1;
   private panelAlpha = 0;
   private panelRefresh = 0;
@@ -233,6 +235,7 @@ export class TreeGame {
 
     this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
     this.scene.add(this.forest.root);
+    this.areaFog = new AreaFog(this.scene, atmosphere, this.forest.areas, t.Atmosphere.FogColor);
 
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);
@@ -1495,6 +1498,7 @@ export class TreeGame {
 
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
+    this.areaFog.apply(this.camera, this.limbs.visuals.atmosphere.blend); // after lighting + underground fog
     this.followShadows();
     this.gfx.render(this.scene, this.camera);
   }
@@ -1506,6 +1510,7 @@ export class TreeGame {
     const home = x === 0 && z === 0;
     this.atmosphere.centreShadows(x, home ? 0 : this.forest.ground(x, z), z);
     this.forest.trees.setShadows(!home);
+    this.forest.decor.setShadows(!home);
   }
 
   /** Test hooks for Step 4: quest log + popup, and rebirth state. */
