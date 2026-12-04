@@ -408,6 +408,27 @@ refused, skills fire from the tip.
   absorbs, joystick cancels, too-far refused) and 10d2 / 10d3 (skill bar above the joystick, Razor
   Leaves grows a branch into range and hits).
 
+### Queued work (user-approved order, 2026-12-04)
+1. **Fruit** (approved earlier): fruit card Eat (+12 Nutrients, +8 Energy) / Take (stock on the Life
+   Essence card) / Drop (falls below the branch); drop from stock at any branch tip or "Give fruit" on a
+   creature card; eating heals + trust (normal 1); reach by height (hares ≤ ~0.5 m above ground,
+   glowmoths any); wild creatures lured to ground fruit; normal ground fruit rots after 1 in-game day,
+   spirit fruit never (+2 levels when eaten); spirit fruit on the ground → Plant → Spirit Bloom after 2
+   days (fills with Life Essence, roots connect / absorb).
+2. **Unlimited upgrades + new upgrades** (user, after tap-to-act; source = the novel *Evolution Begins
+   With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
+   Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
+   - No level cap on any upgrade. Scaling chosen: **steep cost (×1.6 per level), full effect every level**.
+   - New upgrades (all chosen): **Mutated Branches** (+1 branch tip cap, faster growth, strikes paralyse
+     briefly), **Mutated Roots** (stronger Wrap / Impale drain, Mana from touched creatures, +1 root tip
+     cap), **Taproot** (one main root: deeper = absorbs more, tougher), **Regrowth** (limbs / tree heal
+     faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
+     Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
+     grow into helper trees over days, each adds regen).
+   - The upgrade list is in the shared `tuning.json` (identical to Unreal's); plan is to move the web
+     list to a web-only tuning file so the shared file stays untouched. Needs a file-by-file plan first.
+3. Step 6b Possession / Shared Sight, 4. Step 6c creature abilities (as approved earlier).
+
 ### Intentional quirks — do not "fix"
 - Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
   tip): almost always the tapped target, not guaranteed when two things touch. Auto-grow steers in a
