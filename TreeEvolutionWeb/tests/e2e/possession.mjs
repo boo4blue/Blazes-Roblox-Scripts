@@ -65,6 +65,12 @@ try {
     g.beast.grant('possession');
     g.beast.grant('shared_sight');
     g.resources.restore({ Mana: g.resources.capacity('Mana') });
+    // Wild creatures stay Lv 1, so none attacks the pet on its own (mortal friends) and breaks the run.
+    for (const o of g.forest.interactables) {
+      if (o === it || !o.levelDef() || !o.isCreatureForm()) continue;
+      o.setLevel(1);
+      o.heal();
+    }
     return i;
   });
   if (pet < 0) throw new Error('no hare');

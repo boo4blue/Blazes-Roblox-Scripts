@@ -92,7 +92,7 @@ export class CreatureCombat {
   }
 
   private validFoe(it: Interactable, friend: boolean, foe: Interactable | undefined, f: Fight): foe is Interactable {
-    if (!foe || foe === it || !foe.isCreatureForm() || !foe.isAvailable()) return false;
+    if (!foe || foe === it || !foe.isCreatureForm() || !foe.isAvailable() || foe.untouchable?.()) return false;
     if (this.host.isFriendly(foe) === friend) return false;
     if (!friend && this.resting.has(foe.index)) return false; // the tree shelters a resting friend
     return foe.horizontalDistanceFrom(f.ax, f.az) <= this.c.ChaseRadius;
@@ -139,7 +139,7 @@ export class CreatureCombat {
     let best = this.c.AggroRadius;
     let out: Interactable | undefined;
     for (const f of this.host.creatures()) {
-      if (f === it || !this.host.isFriendly(f) || this.resting.has(f.index) || f.getLevel() >= it.getLevel()) continue;
+      if (f === it || !this.host.isFriendly(f) || this.resting.has(f.index) || f.untouchable?.() || f.getLevel() >= it.getLevel()) continue;
       const d = f.horizontalDistanceFrom(x, z);
       if (d <= best) {
         best = d;

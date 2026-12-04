@@ -15,6 +15,7 @@ const POND_KEEP_OUT = 0.4;
 const CLEARING_FRACTION = 0.92;
 const FLEE_HOP_SCALE = 1.3;
 const FLEE_HOP_TIME = 0.7;
+const SHOVE_HOP_TIME = 0.5; // a kicked hare is thrown in a hop this fraction of a normal one
 const CHAINED_HOP_PAUSE = 0.05;
 const MOTH_FOLLOW = 0.08; // s, smoothing toward the orbit point
 const MOTH_SHELTER_HEIGHT = 1.7; // m above the trunk base
@@ -86,6 +87,16 @@ export interface CreatureWorld {
   food?: { task(it: Interactable, x: number, z: number): CreatureTask | null };
   /** Step 6b: player input for a possessed creature (game/possession.ts), or null to let its AI run. */
   drive?: (it: Interactable) => DriveInput | null;
+  /** Step 6c: creature abilities (game/creatureAbilities.ts). */
+  abilities?: {
+    /** Burrowed: the body is hidden and the AI waits. */
+    hidden(it: Interactable): boolean;
+    busy(it: Interactable): boolean;
+    /** m above its normal flying height (Soar). */
+    lift(it: Interactable): number;
+    /** A Lure Light drawing it there, or null. */
+    lureFor(it: Interactable, x: number, z: number): { x: number; z: number } | null;
+  };
   /** Fights between creatures (game/creatureCombat.ts); beat orders, fruit and drinking. */
   combat?: OrderHook & {
     /** True while a hit should not make it flee (it is fighting, or going to rest). */
@@ -263,6 +274,8 @@ export class Creature extends InteractableProp {
   private currentTask(it: Interactable, x: number, z: number): CreatureTask | null {
     const fight = this.world.combat?.task(it, x, z);
     if (fight) return fight;
+    const lure = this.world.abilities?.lureFor(it, x, z);
+    if (lure) return { x: lure.x, z: lure.z, reach: 0.01, act: () => false };
     const order = this.world.orders?.task(it, x, z);
     if (order) return order;
     const food = this.world.food?.task(it, x, z);
@@ -372,7 +385,8 @@ export class Creature extends InteractableProp {
     let centre: THREE.Vector3;
     if (shelter) centre = this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0));
     else if (goal) centre = new THREE.Vector3(goal.x, this.world.ground(goal.x, goal.z) + MOTH_DRINK_HEIGHT, goal.z);
-    else centre = lure ?? this.home;
+    else centre = (lure ?? this.home).clone();
+    centre.y += this.world.abilities?.lift(it) ?? 0; // Soar
     this.orbitAngle += this.t.MothOrbitSpeed * this.speed * dt;
     this.flapTime += dt;
     const r = this.t.MothOrbitRadius * UE_TO_M * (goal ? MOTH_DRINK_ORBIT : 1);
@@ -424,7 +438,8 @@ export class Creature extends InteractableProp {
     if (this.isMoth) {
       this.flapTime += dt;
       const bob = this.t.MothBobHeight * UE_TO_M * Math.sin(this.flapTime * MOTH_BOB_FREQ);
-      p.y += (g + d.hover + bob - p.y) * smoothingAlpha(dt, MOTH_FOLLOW);
+      const lift = this.interactable ? (this.world.abilities?.lift(this.interactable) ?? 0) : 0;
+      p.y += (g + d.hover + lift + bob - p.y) * smoothingAlpha(dt, MOTH_FOLLOW);
       const flap = this.t.MothWingFlapDegrees * DEG * Math.sin(2 * Math.PI * this.t.MothWingFlapHz * this.flapTime);
       const left = this.slotMeshes[SLOT.wingLeft];
       const right = this.slotMeshes[SLOT.wingRight];
@@ -437,6 +452,26 @@ export class Creature extends InteractableProp {
       p.y = g + this.t.HareHopHeight * UE_TO_M * Math.sin(Math.PI * this.hopPhase);
     }
     this.applyTransform();
+  }
+
+  /** Step 6c: knocked back by (dx, dz) metres (Kick). A hare is thrown in a quick hop; a moth or a
+   *  creature the player drives just slides. Nothing happens if the spot is blocked. */
+  shove(dx: number, dz: number): void {
+    if (this.state === 'dead') return;
+    const p = this.root.position;
+    const tx = p.x + dx;
+    const tz = p.z + dz;
+    const ok = this.isMoth ? this.flyable(tx, tz) : this.walkable(tx, tz);
+    if (!ok) return;
+    if (this.isMoth || this.driven) {
+      p.x = tx;
+      p.z = tz;
+      this.applyTransform();
+      return;
+    }
+    this.acting = null;
+    this.fleeHopsLeft = 0;
+    this.startHop(new THREE.Vector2(tx, tz), this.t.HareHopSeconds * SHOVE_HOP_TIME);
   }
 
   /** Back to its own AI after possession: rests a moment, then carries on (or flees if it was hurt). */
@@ -455,7 +490,10 @@ export class Creature extends InteractableProp {
   override update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     super.update(worldDt, worldTime, realDt, realTime);
     if (this.state === 'dead' || this.interactable?.isConsumed()) return;
-    this.visual.visible = !this.interactable?.away && !this.bodyHidden; // Step 6: away on an adventure
+    const it = this.interactable;
+    // Away on an adventure (Step 6), seen through its eyes (6b), burrowed (6c).
+    this.visual.visible = !it?.away && !this.bodyHidden && !(it && this.world.abilities?.hidden(it));
+    if (it && this.world.abilities?.busy(it)) return; // underground: it waits
     if (this.interactable && this.world.aura) this.world.aura(this.interactable, this.root.position.x, this.root.position.z, worldDt);
     if (this.interactable && paralysis.isStunned(this.interactable)) return; // Wild Boughs: frozen
     const drive = this.interactable ? (this.world.drive?.(this.interactable) ?? null) : null;

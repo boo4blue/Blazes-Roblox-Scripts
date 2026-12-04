@@ -14,7 +14,8 @@ import type { Interactable } from './interactable';
 
 export type LinkKind = 'possess' | 'sight';
 export type EndReason = 'return' | 'mana' | 'hurt' | 'lost';
-export type PossessActionId = 'eat' | 'drink' | 'attack';
+/** 'eat' | 'drink' | 'attack', or a creature ability id (Step 6c). */
+export type PossessActionId = string;
 
 export const LINK_POWER: Record<LinkKind, PowerId> = { possess: 'possession', sight: 'shared_sight' };
 
@@ -73,6 +74,12 @@ export interface PossessionHost {
   /** Other things around (creatures, plants, rocks, ponds) for the Shared Sight label. */
   around(it: Interactable): SeenThing[];
   now(): number;
+  /** Step 6c: buttons for the creature's abilities. */
+  abilityActions?(it: Interactable): PossessAction[];
+  /** Step 6c: uses one; returns a toast message ('' for none). */
+  useAbility?(it: Interactable, id: string): string;
+  /** Step 6c: its own Stamina / Mana line. */
+  energyText?(it: Interactable): string;
 }
 
 export function creatureName(it: Interactable): string {
@@ -236,6 +243,7 @@ export class Possession {
         icon: 'Attack',
         enabled: !!prey && wait <= 0,
       },
+      ...(this.h.abilityActions?.(it) ?? []),
     ];
   }
 
@@ -265,6 +273,7 @@ export class Possession {
       this.moveX = this.moveZ = 0;
       return '';
     }
+    if (id !== 'attack') return this.h.useAbility?.(it, id) ?? '';
     const prey = this.h.preyNear(it, p.x, p.z, r);
     if (!prey) return 'No wild creature in reach';
     if (this.h.now() < this.cd.nextStrike) return '';
@@ -303,7 +312,8 @@ export class Possession {
     const rate = this.rate();
     const mana = this.h.mana();
     const title = `${l.kind === 'possess' ? 'Possessing' : 'Shared Sight'} · ${creatureName(it)}`;
-    const line = `Mana ${mana.toFixed(1)} · −${rate.toFixed(2)}/s · ${this.distance(it).toFixed(1)} m from the trunk`;
+    const energy = this.h.energyText?.(it);
+    const line = `Mana ${mana.toFixed(1)} · −${rate.toFixed(2)}/s · ${this.distance(it).toFixed(1)} m from the trunk${energy ? `\n${energy}` : ''}`;
     let warn = '';
     if (rate > 0 && mana < rate * LOW_MANA_SECONDS) warn = `Low Mana: ${(mana / rate).toFixed(0)} s left`;
     else if (l.kind === 'possess') {

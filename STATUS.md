@@ -548,6 +548,36 @@ weaker prey only, anywhere in the clearing; retreat at low health. Defaults appr
   `tests/e2e/mortal.mjs` shots m1–m6.
 - Fixed on the way: kill toasts named the remains ("killed the Hare Remains") because the name was read after the hit.
 
+### Step 6c — Creature abilities (web only, after mortal friends)
+User answers: creatures use their own abilities, and the player can use them from the card and while possessing;
+each ability costs Stamina, Mana or both from the CREATURE's own pools; while possessed, a friend spends its own
+Mana first, then the tree's; wild creatures use abilities too; card buttons need root reach, and a long-range
+ability adds its Range to that reach; wild cards show Stamina / Mana; simple visual effects.
+- **Energy** (`game/creatureEnergy.ts`): every creature has Stamina and Mana that grow with level
+  (`Energy.StaminaBase/PerLevel`, `ManaBase/PerLevel`) and refill over time (Mana ×`PondManaRegenFactor` while
+  drinking at a pond). Saved (`GameSave.energy`, by layout index); a respawned creature starts full.
+- **Abilities** (`game/creatureAbilities.ts`, list in `beastTuning.json` `Abilities.List`), unlocked at Lv 1 / 5 / 10:
+  - Hare: **Kick** (hit ×Power + knockback, needs a foe within Range), **Dash** (faster for Seconds),
+    **Burrow** (underground: hidden, cannot be hit or targeted; a FRIEND brings up Nutrients
+    `Power + PerLevel × level` and, with `Chance`, a seed into the seed stock).
+  - Glowmoth: **Glow Dust** (foes within Range move ×Power for Seconds), **Soar** (Power m higher, cannot be hit
+    or targeted), **Lure Light** (creatures of the other side within Range walk to it; friends with an order are
+    not drawn).
+- **Own choice** (`think`, every `ThinkSeconds`, not while possessed): Soar when hurt with a foe in `DangerRadius`;
+  a wild hare burrows to escape below `EscapeHealthFraction`; Kick / Glow Dust in fights; Dash back to the trunk
+  when resting, or to catch a foe beyond `DashChaseDistance`; a friend on hunt / guard shines Lure Light when no
+  foe is within `IdleClearRadius`; a wild moth lures a lower-level friend; an idle friend burrows to dig.
+- **Player use**: friend cards list all three (locked ones say "Unlocks at Lv N"; out of reach = "Out of root
+  reach", reach = root reach + Range). While possessed, the HUD shows "Stamina x / y · Mana a / b" and one
+  button per ability next to Eat / Drink / Attack. Button text puts cost and cooldown first.
+- **Hooks**: `Interactable.untouchable` (no damage at all), `CreatureCombat` / `MonsterOrders` skip untouchable
+  targets, `CreatureWorld.abilities` (hidden body, burrow pause, Soar lift, lure task after fights),
+  `Creature.shove` (knockback), `MonsterOrders.strike(..., scale)`. Effects: `world/abilityFx.ts` (puff, ring,
+  hole; sizes and real-time durations `FxRadius` / `FxSeconds`).
+- Tests: `tests/unit/creatureAbilities.test.ts` (8); `tests/e2e/abilities.mjs` shots a1–a7.
+- Test fix on the way: `tests/e2e/possession.mjs` sets other creatures to Lv 1 (a wild Lv 6 moth sometimes attacked
+  the Lv 2 pet under the mortal-friends rules and ended the possession; failed on the old build too).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -560,7 +590,7 @@ weaker prey only, anywhere in the clearing; retreat at low health. Defaults appr
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. Step 6c creature abilities (as approved earlier).
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done.
 
 ### Intentional quirks — do not "fix"
 - Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
@@ -636,3 +666,9 @@ weaker prey only, anywhere in the clearing; retreat at low health. Defaults appr
   targets prey at or BELOW the hunter's level. Revive loses round(25%) of levels with JS rounding (Lv 6 → 4).
 - Mortal friends: a friend with an order (other than attack / guard / hunt) does not fight back when attacked; it
   flees as before. Wild creatures never chase a friend resting at the trunk (the tree shelters it).
+- Step 6c: Burrow and Soar make a creature untouchable but still `isAvailable()` — that keeps a possession running
+  (possession ends when its creature is not available). Do not swap it for `away` / `isAvailable`.
+- Step 6c: only a FRIEND's Burrow pays Nutrients / seeds; a wild hare's Burrow is only an escape. Glow Dust does
+  not mark the moth "active" (its Seconds is how long the foes stay drowsy), so its button shows the cooldown.
+- Step 6c: a creature's Mana does not jump to a new maximum when it levels up; it fills up over time.
+- Step 6c: ability cooldowns / active effects are not saved (a reload ends them); Stamina / Mana are saved.

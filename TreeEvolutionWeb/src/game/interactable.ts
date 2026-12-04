@@ -57,6 +57,8 @@ export class Interactable {
   floor?: () => number;
   /** Max-health multiplier (a revived friend is weakened for a while); 1 = normal. */
   healthScale?: () => number;
+  /** Step 6c: underground (Burrow) or high in the air (Soar): no hit lands and nothing targets it. */
+  untouchable?: () => boolean;
   /** Why the tree may not take resources from it ('' = it may): a fallen friend's body. */
   locked?: () => string;
   /** Step 6: a friendly creature away on an adventure (hidden, cannot be picked or targeted). */
@@ -185,6 +187,7 @@ export class Interactable {
    */
   applyDamage(amount: number, fromCreature = false): DamageResult {
     if (!fromCreature && this.guard?.()) return { dealt: 0, killed: false };
+    if (this.untouchable?.()) return { dealt: 0, killed: false };
     if (this.dead || amount <= 0 || this.health <= 0) return { dealt: 0, killed: false };
     const floor = Math.min(this.floor?.() ?? 0, this.health);
     const dealt = Math.min(this.health - floor, damageAfterDefense(amount, this.stats()?.defense ?? 0));

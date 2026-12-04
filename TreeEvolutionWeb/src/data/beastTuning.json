@@ -98,5 +98,170 @@
 		"LevelLossFraction": 0.25,
 		"WeakDays": 2,
 		"WeakFactor": 0.8
+	},
+	"Energy": {
+		"StaminaBase": 5,
+		"StaminaPerLevel": 0.5,
+		"ManaBase": 2,
+		"ManaPerLevel": 0.4,
+		"StaminaRegenPerSecond": 0.4,
+		"ManaRegenPerSecond": 0.03,
+		"PondManaRegenFactor": 5
+	},
+	"Abilities": {
+		"ThinkSeconds": 0.5,
+		"DashTrunkDistance": 4,
+		"DashChaseDistance": 3,
+		"EscapeHealthFraction": 0.35,
+		"SoarHealthFraction": 0.5,
+		"DangerRadius": 4,
+		"IdleClearRadius": 8,
+		"LureReach": 1.2,
+		"List": [
+			{
+				"Id": "kick",
+				"Species": "animal_hare",
+				"UnlockLevel": 1,
+				"DisplayName": "Kick",
+				"Description": "A hit for double damage that knocks the foe back",
+				"Icon": "Attack",
+				"Stamina": 2,
+				"Mana": 0,
+				"CooldownSeconds": 4,
+				"Range": 1.5,
+				"Seconds": 0,
+				"Power": 2,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 1.0,
+				"Color": [
+					0.85,
+					0.75,
+					0.55
+				],
+				"FxRadius": 0.6,
+				"FxSeconds": 0.8
+			},
+			{
+				"Id": "dash",
+				"Species": "animal_hare",
+				"UnlockLevel": 5,
+				"DisplayName": "Dash",
+				"Description": "Twice as fast for a moment",
+				"Icon": "Seed",
+				"Stamina": 3,
+				"Mana": 0,
+				"CooldownSeconds": 12,
+				"Range": 0,
+				"Seconds": 3,
+				"Power": 2,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.9,
+					0.9,
+					0.8
+				],
+				"FxRadius": 0.5,
+				"FxSeconds": 0.6
+			},
+			{
+				"Id": "burrow",
+				"Species": "animal_hare",
+				"UnlockLevel": 10,
+				"DisplayName": "Burrow",
+				"Description": "Digs in: nothing can hit it, and it brings up Nutrients",
+				"Icon": "Nutrients",
+				"Stamina": 3,
+				"Mana": 2,
+				"CooldownSeconds": 60,
+				"Range": 0,
+				"Seconds": 4,
+				"Power": 4,
+				"PerLevel": 0.5,
+				"Chance": 0.1,
+				"Knockback": 0,
+				"Color": [
+					0.25,
+					0.18,
+					0.1
+				],
+				"FxRadius": 0.45,
+				"FxSeconds": 4
+			},
+			{
+				"Id": "glow_dust",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 1,
+				"DisplayName": "Glow Dust",
+				"Description": "Foes close by grow drowsy and slow",
+				"Icon": "Mana",
+				"Stamina": 0,
+				"Mana": 1.5,
+				"CooldownSeconds": 8,
+				"Range": 2.5,
+				"Seconds": 4,
+				"Power": 0.5,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					1.0,
+					0.9,
+					0.45
+				],
+				"FxRadius": 2.5,
+				"FxSeconds": 1.2
+			},
+			{
+				"Id": "soar",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 5,
+				"DisplayName": "Soar",
+				"Description": "Flies high out of reach for a while",
+				"Icon": "View",
+				"Stamina": 3,
+				"Mana": 0,
+				"CooldownSeconds": 15,
+				"Range": 0,
+				"Seconds": 6,
+				"Power": 3,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.7,
+					0.9,
+					1.0
+				],
+				"FxRadius": 0.8,
+				"FxSeconds": 0.8
+			},
+			{
+				"Id": "lure_light",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 10,
+				"DisplayName": "Lure Light",
+				"Description": "Draws creatures of the other side to it",
+				"Icon": "Influence",
+				"Stamina": 2,
+				"Mana": 3,
+				"CooldownSeconds": 40,
+				"Range": 10,
+				"Seconds": 8,
+				"Power": 0,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.6,
+					1.0,
+					0.7
+				],
+				"FxRadius": 10,
+				"FxSeconds": 8
+			}
+		]
 	}
 }

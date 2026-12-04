@@ -94,12 +94,63 @@ export interface FallenTuning {
   WeakFactor: number; // health and attack while weakened
 }
 
+/** Step 6c: every creature's own Stamina and Mana (abilities spend them). */
+export interface EnergyTuning {
+  StaminaBase: number;
+  StaminaPerLevel: number;
+  ManaBase: number;
+  ManaPerLevel: number;
+  StaminaRegenPerSecond: number;
+  ManaRegenPerSecond: number;
+  PondManaRegenFactor: number; // Mana refills this much faster while it drinks at a pond
+}
+
+export type AbilityId = 'kick' | 'dash' | 'burrow' | 'glow_dust' | 'soar' | 'lure_light';
+
+export interface AbilityDef {
+  Id: AbilityId;
+  Species: string; // creature object id
+  UnlockLevel: number;
+  DisplayName: string;
+  Description: string;
+  Icon: IconName;
+  Stamina: number;
+  Mana: number;
+  CooldownSeconds: number;
+  Range: number; // m (0 = itself)
+  Seconds: number; // how long it lasts
+  /** kick: damage ×; dash: speed ×; burrow: Nutrients; glow_dust: speed × of foes; soar: m higher. */
+  Power: number;
+  PerLevel: number; // burrow: Nutrients per level
+  Chance: number; // burrow: chance of a seed
+  Knockback: number; // kick: m
+  Color: [number, number, number];
+  /** Effect size (m) and how long it shows (real s). */
+  FxRadius: number;
+  FxSeconds: number;
+}
+
+/** Step 6c: creature abilities. The AI looks every ThinkSeconds; the rest are its rules of thumb. */
+export interface AbilityTuning {
+  ThinkSeconds: number;
+  DashTrunkDistance: number; // m: dash back to rest when farther than this from the trunk
+  DashChaseDistance: number; // m: dash after a foe farther than this
+  EscapeHealthFraction: number; // a wild hare this hurt burrows away from a foe in DangerRadius
+  SoarHealthFraction: number; // a moth this hurt soars away from a foe in DangerRadius
+  DangerRadius: number;
+  IdleClearRadius: number; // m: a friend only digs / lures when no foe is this close (dig) or near (lure)
+  LureReach: number; // m: lured creatures stop this close to the light
+  List: AbilityDef[];
+}
+
 export interface BeastTuning {
   Powers: PowerDef[];
   Orders: OrderTuning;
   Possession: PossessionTuning;
   Combat: CombatTuning;
   Fallen: FallenTuning;
+  Energy: EnergyTuning;
+  Abilities: AbilityTuning;
 }
 
 export function validateBeastTuning(b: BeastTuning): BeastTuning {
@@ -137,6 +188,14 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
   if (!(c.RestHealFractionPerSecond > 0)) fail('Combat.RestHealFractionPerSecond must be > 0');
   const f = b.Fallen;
   if (!(f.BodyDays > 0 && f.ReviveEssence >= 0 && f.WeakDays >= 0)) fail('Fallen: BodyDays > 0, ReviveEssence and WeakDays >= 0');
+  const e = b.Energy;
+  if (!(e.StaminaBase > 0 && e.ManaBase > 0 && e.StaminaRegenPerSecond >= 0 && e.ManaRegenPerSecond >= 0)) fail('Energy: bases > 0, regen >= 0');
+  const abilityIds = new Set<string>();
+  for (const a of b.Abilities.List) {
+    if (abilityIds.has(a.Id)) fail(`Abilities: duplicate ${a.Id}`);
+    abilityIds.add(a.Id);
+    if (!(a.UnlockLevel >= 1 && a.CooldownSeconds >= 0 && a.Stamina >= 0 && a.Mana >= 0 && a.Range >= 0 && a.Seconds >= 0 && a.FxRadius > 0 && a.FxSeconds > 0)) fail(`Abilities.${a.Id}: bad numbers`);
+  }
   if (!(f.LevelLossFraction >= 0 && f.LevelLossFraction < 1 && f.WeakFactor > 0 && f.WeakFactor <= 1)) fail('Fallen: LevelLossFraction in [0, 1), WeakFactor in (0, 1]');
   return b;
 }

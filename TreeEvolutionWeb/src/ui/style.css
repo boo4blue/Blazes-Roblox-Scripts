@@ -207,6 +207,7 @@ html, body {
 #possess { position: absolute; inset: 0; display: none; }
 #possess.open { display: block; }
 #pos-status { position: absolute; padding: 12px 22px; min-width: 520px; }
+#pos-status .pos-line { white-space: pre-line; } /* Step 6c: a second line with Stamina / Mana */
 #pos-seen { position: absolute; transform: translateX(-50%); padding: 10px 24px; font-size: 26px; font-weight: 700; white-space: nowrap; }
 #pos-return { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #hud.possessing #skillbar, #hud.possessing #essence-open, #hud.possessing #net-open { display: none !important; }

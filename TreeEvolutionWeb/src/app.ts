@@ -67,6 +67,10 @@ import { BeastPowers } from './game/beastPowers';
 import { MonsterOrders } from './game/monsterOrders';
 import { CreatureCombat } from './game/creatureCombat';
 import { FallenFriends } from './game/fallenFriends';
+import { CreatureEnergy } from './game/creatureEnergy';
+import { CreatureAbilities } from './game/creatureAbilities';
+import { AbilityFx } from './world/abilityFx';
+import type { AbilityId } from './data/beastTypes';
 import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
@@ -80,6 +84,7 @@ const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
 const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
 const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the command sheet
+const ABILITY_PREFIX = 'ability_'; // Step 6c: a friend's ability buttons on its card
 const REVIVE_ACTION = 'revive_friend'; // mortal friends: a fallen friend's body
 const LINK_ACTIONS: Record<string, LinkKind> = { beast_possess: 'possess', beast_sight: 'sight' }; // Step 6b
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
@@ -140,6 +145,10 @@ export class TreeGame {
   /** Mortal friends: fights between creatures, fallen friends and reviving them. */
   combat!: CreatureCombat;
   fallen!: FallenFriends;
+  /** Step 6c: creature Stamina / Mana and abilities. */
+  energy!: CreatureEnergy;
+  abilities!: CreatureAbilities;
+  abilityFx!: AbilityFx;
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
   private commandSlow = -1;
@@ -401,7 +410,7 @@ export class TreeGame {
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
-    this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it);
+    this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it) * (it && this.abilities ? this.abilities.speed(it) : 1);
     this.forest.creatureWorld.aura = (it, x, z, dt) => this.aura.tend(it, x, z, dt);
 
     // ---- Step 5: Life Essence
@@ -435,6 +444,8 @@ export class TreeGame {
         this.orders.forget(it);
         this.combat.forget(it);
         this.fallen.forget(it);
+        this.energy.forget(it);
+        this.abilities.forget(it);
         prev?.();
       };
     }
@@ -603,7 +614,7 @@ export class TreeGame {
           return { label: pondInfo[p.index]?.name ?? 'pond', essence: p.essence, sip: (dt) => this.drinking.sipFrom(x, p, dt) };
         },
         preyNear: (x, px, pz, reach) =>
-          nearest(bodies.keys(), px, pz, reach, (o) => (o !== x && o.isCreatureForm() && o.isAvailable() && !o.away && !this.bonds.isFriendly(o) ? bodyOf(o)!.root.position : null)),
+          nearest(bodies.keys(), px, pz, reach, (o) => (o !== x && o.isCreatureForm() && o.isAvailable() && !o.away && !o.untouchable?.() && !this.bonds.isFriendly(o) ? bodyOf(o)!.root.position : null)),
         strike: (x, prey, cd) => {
           const killed = this.orders.strike(x, prey, cd);
           if (killed) this.saveNow();
@@ -618,6 +629,13 @@ export class TreeGame {
             return [{ label: name, x: p.root.position.x, z: p.root.position.z }];
           }),
         now: () => this.clock.worldTime,
+        abilityActions: (x) =>
+          this.abilities.list(x).map((a) => {
+            const why = this.abilities.block(x, a.Id);
+            return { id: a.Id, label: a.DisplayName, detail: why || this.abilities.detail(a), icon: a.Icon, enabled: !why };
+          }),
+        useAbility: (x, id) => this.useAbility(x, id as AbilityId),
+        energyText: (x) => this.energy.text(x),
       },
       modeChanged: (on) => {
         this.touch.reset();
@@ -630,6 +648,46 @@ export class TreeGame {
       save: () => this.saveNow(),
     });
     cw.drive = (x) => this.possession.link.drive(x);
+    // ---- Step 6c: creature Stamina / Mana and abilities
+    this.energy = new CreatureEnergy(BEAST.Energy, (x) => this.drinking.isDrinking(x));
+    this.abilityFx = new AbilityFx((x, z) => this.forest.ground(x, z));
+    this.scene.add(this.abilityFx.group);
+    const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
+    this.abilities = new CreatureAbilities(BEAST.Abilities, this.energy, {
+      creatures: living,
+      isFriendly: (x) => this.bonds.isFriendly(x),
+      where: (x) => bodyOf(x)?.root.position ?? null,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      now: () => this.clock.worldTime,
+      isPossessed: (x) => this.possession.link.isHost(x),
+      treeMana: () => this.resources.get('Mana'),
+      spendTreeMana: (n) => this.resources.spend([{ Resource: 'Mana', Amount: n }]),
+      hit: (x, tg, scale) => {
+        if (this.bonds.isFriendly(x)) {
+          const killed = this.orders.strike(x, tg, { nextStrike: 0 }, scale);
+          if (killed) this.saveNow();
+          return killed;
+        }
+        const dmg = this.orders.damageAgainst(x, tg) * scale;
+        this.combat.provoked(tg, x);
+        return tg.applyDamage(dmg, true).killed;
+      },
+      shove: (x, dx, dz) => bodyOf(x)?.shove(dx, dz),
+      order: (x) => this.orders.get(x),
+      fighting: (x) => this.combat.stands(x),
+      resting: (x) => this.combat.isResting(x),
+      nutrients: (n) => {
+        const got = this.resources.add('Nutrients', n);
+        if (got > 0) questBus.emit({ type: 'absorb', resource: 'Nutrients', amount: got });
+        return got;
+      },
+      seed: () => this.seeds.keepSeed(),
+      fx: (def, x, y, z, radius, seconds) => this.abilityFx.play(def, x, y, z, radius, seconds),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+      rand: Math.random,
+    });
+    cw.abilities = this.abilities;
+    for (const it of all) if (it.levelDef()) it.untouchable = () => this.abilities.untouchable(it);
     this.helperView = new HelperTreesView(this.seeds, (x, z) => this.forest.ground(x, z));
     this.scene.add(this.helperView.group);
     this.panel.extras = {
@@ -655,6 +713,7 @@ export class TreeGame {
             if (why.startsWith('Needs the')) out.push({ actionId, label, description: '', icon: 'Lock', state: 'locked', statusText: why });
             else out.push({ actionId, label, description: drain, icon: kind === 'possess' ? 'Animal' : 'View', state: why ? 'unavailable' : 'available', statusText: why });
           }
+          out.push(...this.abilityButtons(it));
           const order = this.drinking.order(it);
           const noPond = order !== 'command' && !this.ponds.ponds.some((p) => p.essence > 0);
           out.push(
@@ -695,6 +754,8 @@ export class TreeGame {
         }
         const xp = `XP ${Math.floor(this.drinking.xpOf(it))} / ${ESSENCE.Pond.XpPerLevel}`;
         lines.push(this.drinking.isDrinking(it) ? `${xp} · drinking essence` : xp);
+        const doing = this.abilities.status(it);
+        lines.push(this.energy.text(it) + (doing ? ` · ${doing}` : ''));
         return lines.join('\n');
       },
     };
@@ -778,7 +839,14 @@ export class TreeGame {
     if (id === FEED_ACTION) this.feedSelected();
     else if (id === REVIVE_ACTION) this.reviveSelected();
     else if (this.interaction.selection && this.fruit.give(id, this.interaction.selection, this.inRootReach(this.interaction.selection))) this.refreshPanel();
-    else if (LINK_ACTIONS[id]) {
+    else if (id.startsWith(ABILITY_PREFIX)) {
+      const it = this.interaction.selection;
+      if (!it) return true;
+      const why = this.abilityReach(it, id.slice(ABILITY_PREFIX.length) as AbilityId);
+      const msg = why || this.useAbility(it, id.slice(ABILITY_PREFIX.length) as AbilityId);
+      if (msg) this.toast.show(msg, this.data.tuning.Interaction.ToastSeconds);
+      this.refreshPanel();
+    } else if (LINK_ACTIONS[id]) {
       const it = this.interaction.selection;
       if (it && !this.limbs.controlling) this.possession.start(LINK_ACTIONS[id], it);
     } else if (id === COMMAND_ACTION) {
@@ -804,6 +872,30 @@ export class TreeGame {
       this.refreshPanel();
     } else return false;
     return true;
+  }
+
+  /** Step 6c: '' when the tree's roots reach far enough to call the ability (Range adds reach). */
+  private abilityReach(it: Interactable, id: AbilityId): string {
+    const tree = this.treeContext();
+    const reach = rootReachM(this.data, tree) + this.abilities.def(id).Range;
+    return it.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) <= reach ? '' : 'Out of root reach';
+  }
+
+  /** Step 6c: the ability buttons on a friend's card. */
+  private abilityButtons(it: Interactable): ActionView[] {
+    return this.abilities.list(it).map((a) => {
+      const actionId = ABILITY_PREFIX + a.Id;
+      if (it.getLevel() < a.UnlockLevel) return { actionId, label: a.DisplayName, description: '', icon: 'Lock', state: 'locked', statusText: `Unlocks at Lv ${a.UnlockLevel}` };
+      const why = this.abilityReach(it, a.Id) || this.abilities.block(it, a.Id);
+      return { actionId, label: a.DisplayName, description: this.abilities.detail(a), icon: a.Icon, state: why ? 'unavailable' : 'available', statusText: why };
+    });
+  }
+
+  /** Step 6c: uses a friend's ability (card or possession); returns the toast text. */
+  private useAbility(it: Interactable, id: AbilityId): string {
+    const r = this.abilities.use(it, id);
+    if (r.ok) this.saveNow();
+    return r.message;
   }
 
   /** Feed Essence on the selected creature (its card button). */
@@ -1093,6 +1185,7 @@ export class TreeGame {
       fruit: this.fruit.toSave(),
       seeds: this.seeds.toSave(),
       fallen: this.fallen.toSave(),
+      energy: this.energy.toSave(),
     };
   }
 
@@ -1137,6 +1230,7 @@ export class TreeGame {
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
     this.fruit.restore(s.fruit);
     this.seeds.restore(s.seeds);
+    this.energy.restore(s.energy);
     this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
@@ -1197,6 +1291,9 @@ export class TreeGame {
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.drinking.tick();
     this.fallen.tick();
+    this.energy.tick(this.forest.interactables, c.worldDt);
+    this.abilities.tick();
+    this.abilityFx.update(c.realDt);
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
@@ -1270,6 +1367,23 @@ export class TreeGame {
       fallen: this.fallen.toSave(),
       fighting: list.filter((x) => this.combat.fighting(x)).map((x) => x.index),
       resting: list.filter((x) => this.combat.isResting(x)).map((x) => x.index),
+    };
+  }
+
+  /** Test hook for Step 6c: creature energy, abilities and effects. */
+  debugAbilities(): object {
+    const list = this.forest.interactables.filter((x) => x.levelDef() && x.isCreatureForm());
+    return {
+      fx: this.abilityFx.count,
+      creatures: list.map((x) => ({
+        index: x.index,
+        species: x.originalId,
+        level: x.getLevel(),
+        stamina: this.energy.stamina(x),
+        mana: this.energy.mana(x),
+        status: this.abilities.status(x),
+        untouchable: this.abilities.untouchable(x),
+      })),
     };
   }
 

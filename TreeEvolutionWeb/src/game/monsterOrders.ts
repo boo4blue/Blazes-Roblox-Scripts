@@ -109,6 +109,7 @@ export class MonsterOrders {
     if (kind === 'attack') {
       if (!target.isCreatureForm()) return 'Only creatures can be attacked';
       if (this.host.isFriendly(target)) return 'It will not attack a friend';
+      if (target.untouchable?.()) return 'It cannot be reached right now';
     }
     if (kind === 'gather' && (target.isCreatureForm() || !holdsSomething(target))) return 'There is nothing to gather there';
     return '';
@@ -250,7 +251,7 @@ export class MonsterOrders {
   }
 
   /** One strike (orders, and a possessed creature's Attack); true when the target died. */
-  strike(it: Interactable, tg: Interactable, o: { nextStrike: number }): boolean {
+  strike(it: Interactable, tg: Interactable, o: { nextStrike: number }, scale = 1): boolean {
     const now = this.host.now();
     if (now < o.nextStrike) return false;
     o.nextStrike = now + this.o.AttackIntervalSeconds;
@@ -259,7 +260,7 @@ export class MonsterOrders {
     const preyName = tg.definition?.DisplayName ?? kind;
     const lv = tg.getLevel();
     const def = tg.levelDef();
-    const dmg = this.damageAgainst(it, tg);
+    const dmg = this.damageAgainst(it, tg) * scale; // scale: an ability's power (Step 6c)
     this.host.provoked?.(tg, it); // first, so a victim that fights back does not flee from the hit
     const hit = tg.applyDamage(dmg, true);
     if (!hit.killed) return false;
