@@ -14,6 +14,8 @@ export interface InteractableEvents {
   protected?: () => void;
   definitionChanged?: () => void;
   collected?: (amount: number) => void;
+  /** A fallen friend brought back where it lies (fallenFriends.ts). */
+  revived?: () => void;
 }
 
 /** What the save file stores per object. */
@@ -53,6 +55,10 @@ export class Interactable {
   guard?: () => boolean;
   /** Step 6b: health a hit may not take this below (a possessed creature snaps back instead of dying). */
   floor?: () => number;
+  /** Max-health multiplier (a revived friend is weakened for a while); 1 = normal. */
+  healthScale?: () => number;
+  /** Why the tree may not take resources from it ('' = it may): a fallen friend's body. */
+  locked?: () => string;
   /** Step 6: a friendly creature away on an adventure (hidden, cannot be picked or targeted). */
   away = false;
 
@@ -135,7 +141,7 @@ export class Interactable {
   }
   maxHealth(): number {
     const st = this.stats();
-    return st ? st.maxHealth : (this.definition?.MaxHealth ?? 0);
+    return st ? st.maxHealth * (this.healthScale?.() ?? 1) : (this.definition?.MaxHealth ?? 0);
   }
   amount(id: ResourceId): number {
     return this.pool.getAmount(id);
@@ -173,8 +179,12 @@ export class Interactable {
     this.events.consumed?.();
   }
 
-  applyDamage(amount: number): DamageResult {
-    if (this.guard?.()) return { dealt: 0, killed: false };
+  /**
+   * fromCreature: a hit by another creature (fights, wild attacks). The friend guard only stops the
+   * tree's own attacks: friendly creatures can be hurt and killed by creatures.
+   */
+  applyDamage(amount: number, fromCreature = false): DamageResult {
+    if (!fromCreature && this.guard?.()) return { dealt: 0, killed: false };
     if (this.dead || amount <= 0 || this.health <= 0) return { dealt: 0, killed: false };
     const floor = Math.min(this.floor?.() ?? 0, this.health);
     const dealt = Math.min(this.health - floor, damageAfterDefense(amount, this.stats()?.defense ?? 0));
@@ -225,6 +235,23 @@ export class Interactable {
     const timeout = this.definition?.RemainsTimeoutSeconds ?? 0;
     this.expireAt = timeout > 0 ? this.clock.worldTime + timeout : -1;
     this.events.definitionChanged?.();
+  }
+
+  /** Keeps remains around for `seconds` from now (a fallen friend's body waits to be revived). */
+  holdRemains(seconds: number): void {
+    if (this.definitionId !== this.originalId && !this.consumed) this.expireAt = this.clock.worldTime + Math.max(0, seconds);
+  }
+
+  /** Brings a dead creature back where it lies (its remains turn back into it) at `level`, full health. */
+  revive(level: number): boolean {
+    if (this.consumed || this.definitionId === this.originalId || !this.data.findObject(this.originalId)) return false;
+    this.changeDefinition(this.originalId);
+    this.dead = false;
+    this.analyzed = false;
+    this.level = Math.max(1, Math.round(level));
+    this.health = this.maxHealth();
+    this.events.revived?.();
+    return true;
   }
 
   /** Seconds until remains disappear (-1 = never). */

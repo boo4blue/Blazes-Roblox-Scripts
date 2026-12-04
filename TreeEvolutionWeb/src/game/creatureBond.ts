@@ -1,6 +1,7 @@
 // Bonds with creatures through Life Essence. Feeding a creature heals it fully. The first
-// TrustToBefriend feedings build trust; then it is friendly: it no longer flees and nothing can hurt
-// it (Interactable.guard). Feeding a friendly creature makes it evolve (+EvolveLevels; levels have no cap).
+// TrustToBefriend feedings build trust; then it is friendly: it no longer flees from the tree and the
+// tree's own attacks cannot hurt it (Interactable.guard). Other creatures can still hurt and kill it
+// (creatureCombat.ts, fallenFriends.ts). Feeding a friendly creature makes it evolve (+EvolveLevels).
 // Levels only rise once a creature is friendly, so essence cannot fatten up prey for the kill.
 import type { EssenceTuning } from '../data/essenceTypes';
 import type { Interactable } from './interactable';
@@ -18,7 +19,7 @@ export class CreatureBonds {
 
   constructor(private t: EssenceTuning) {}
 
-  /** Lets befriended creatures ignore damage. Call once per creature interactable. */
+  /** Lets befriended creatures ignore the tree's attacks. Call once per creature interactable. */
   attach(it: Interactable): void {
     it.guard = () => this.isFriendly(it);
   }

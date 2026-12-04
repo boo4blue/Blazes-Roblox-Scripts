@@ -65,6 +65,8 @@ import { PondGlow } from './world/pondGlow';
 import { BEAST, type PowerId } from './data/beastTypes';
 import { BeastPowers } from './game/beastPowers';
 import { MonsterOrders } from './game/monsterOrders';
+import { CreatureCombat } from './game/creatureCombat';
+import { FallenFriends } from './game/fallenFriends';
 import { CommandController } from './game/commandController';
 import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
@@ -78,6 +80,7 @@ const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
 const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
 const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the command sheet
+const REVIVE_ACTION = 'revive_friend'; // mortal friends: a fallen friend's body
 const LINK_ACTIONS: Record<string, LinkKind> = { beast_possess: 'possess', beast_sight: 'sight' }; // Step 6b
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
@@ -134,6 +137,9 @@ export class TreeGame {
   /** Step 6: beast powers and orders for friendly creatures. */
   readonly beast = new BeastPowers(BEAST);
   orders!: MonsterOrders;
+  /** Mortal friends: fights between creatures, fallen friends and reviving them. */
+  combat!: CreatureCombat;
+  fallen!: FallenFriends;
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
   private commandSlow = -1;
@@ -399,18 +405,36 @@ export class TreeGame {
     this.forest.creatureWorld.aura = (it, x, z, dt) => this.aura.tend(it, x, z, dt);
 
     // ---- Step 5: Life Essence
+    this.fallen = new FallenFriends(BEAST.Fallen, {
+      byIndex: (i) => this.forest.interactables.find((x) => x.index === i),
+      now: () => this.clock.worldTime,
+      daySeconds: () => t.DayNight.DaySeconds + t.DayNight.NightSeconds,
+      essence: this.essence,
+      inReach: (x) => this.inRootReach(x),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
     for (const it of this.forest.interactables) {
       if (!it.levelDef()) continue;
       this.bonds.attach(it);
+      this.fallen.attach(it);
       // Step 6b: a possessed creature can be hurt, but a hit stops at the snap-back health.
       const friendGuard = it.guard;
       it.guard = () => !!friendGuard?.() && !this.possession?.link.isHost(it);
       it.floor = () => this.possession?.link.floor(it) ?? 0;
+      const prevDied = it.events.died;
+      it.events.died = () => {
+        // Still in creature form here: a friend killed by a creature leaves a body to revive.
+        if (this.bonds.isFriendly(it)) this.fallen.died(it, it.getLevel());
+        this.combat.forget(it);
+        prevDied?.();
+      };
       const prev = it.events.respawned;
       it.events.respawned = () => {
         this.bonds.forget(it); // a creature that died comes back as a new one
         this.drinking.forget(it);
         this.orders.forget(it);
+        this.combat.forget(it);
+        this.fallen.forget(it);
         prev?.();
       };
     }
@@ -451,8 +475,26 @@ export class TreeGame {
       now: () => this.clock.worldTime,
       rand: Math.random,
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+      attackScale: (x) => this.fallen.attackScale(x),
+      provoked: (victim, attacker) => this.combat.provoked(victim, attacker),
     });
     cw.orders = this.orders;
+    this.combat = new CreatureCombat(BEAST, {
+      creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
+      byIndex: (i) => all.find((x) => x.index === i),
+      isFriendly: (x) => this.bonds.isFriendly(x),
+      order: (x) => this.orders.get(x),
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      now: () => this.clock.worldTime,
+      friendStrike: (x, tg, cd) => {
+        const killed = this.orders.strike(x, tg, cd);
+        if (killed) this.saveNow();
+        return killed;
+      },
+      damage: (x, tg) => this.orders.damageAgainst(x, tg),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
+    cw.combat = this.combat;
     this.rank.extraChoices = () => (this.beast.unlearned().length > 0 ? 1 : 0);
     this.commandMenu = new CommandMenu(this.hud.element, {
       pick: (id) => this.commands.pick(id),
@@ -592,6 +634,10 @@ export class TreeGame {
     this.scene.add(this.helperView.group);
     this.panel.extras = {
       actions: (it) => {
+        if (this.fallen.isFallen(it)) {
+          const why = this.fallen.reviveBlock(it);
+          return [{ actionId: REVIVE_ACTION, label: 'Revive', description: this.fallen.reviveDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
+        }
         if (!this.bonds.feedable(it)) return [];
         const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
         const out: ActionView[] = [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
@@ -599,7 +645,7 @@ export class TreeGame {
         if (this.bonds.isFriendly(it)) {
           out.push(
             this.beast.has('beast_command')
-              ? { actionId: COMMAND_ACTION, label: 'Command', description: 'Stay, go, gather, attack, guard, adventure', icon: 'Influence', state: 'available', statusText: '' }
+              ? { actionId: COMMAND_ACTION, label: 'Command', description: 'Stay, go, gather, attack, guard, hunt, adventure', icon: 'Influence', state: 'available', statusText: '' }
               : { actionId: COMMAND_ACTION, label: 'Command', description: '', icon: 'Lock', state: 'locked', statusText: 'Needs the Beast Command power' },
           );
           for (const [actionId, kind] of Object.entries(LINK_ACTIONS)) {
@@ -628,8 +674,9 @@ export class TreeGame {
         return out;
       },
       hidden: (it) => (this.bonds.isFriendly(it) ? ['attack'] : []),
-      tag: (it) => (this.bonds.isFriendly(it) ? 'Friendly' : ''),
+      tag: (it) => (this.fallen.isFallen(it) ? 'Fallen friend' : this.bonds.isFriendly(it) ? 'Friendly' : ''),
       note: (it) => {
+        if (this.fallen.isFallen(it)) return this.fallen.note(it);
         if (it.id.startsWith('water_')) {
           const o = it.origin();
           const p = this.ponds.nearest(o[0], o[2]);
@@ -637,7 +684,11 @@ export class TreeGame {
         }
         if (!it.isCreatureForm()) return '';
         const lines: string[] = [];
-        if (this.bonds.isFriendly(it)) lines.push(this.orders.describe(it) || 'Friendly: it will not flee, and nothing can hurt it');
+        if (this.bonds.isFriendly(it)) {
+          lines.push(this.combat.describe(it) || this.orders.describe(it) || 'Friendly: it trusts you and will not flee from you');
+          const weak = this.fallen.note(it);
+          if (weak) lines.push(weak);
+        }
         else {
           const trust = this.bonds.get(it).trust;
           if (trust > 0) lines.push(`Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}`);
@@ -725,6 +776,7 @@ export class TreeGame {
   /** Step 5 / 5b creature-card buttons; false = not one of them. */
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
+    else if (id === REVIVE_ACTION) this.reviveSelected();
     else if (this.interaction.selection && this.fruit.give(id, this.interaction.selection, this.inRootReach(this.interaction.selection))) this.refreshPanel();
     else if (LINK_ACTIONS[id]) {
       const it = this.interaction.selection;
@@ -764,6 +816,20 @@ export class TreeGame {
       const c = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
       if (r.befriended) this.onBefriended();
+      this.saveNow();
+    }
+    this.refreshPanel();
+  }
+
+  /** Revive on a fallen friend's card. */
+  private reviveSelected(): void {
+    const it = this.interaction.selection;
+    if (!it) return;
+    const r = this.fallen.revive(it);
+    this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
+    if (r.ok) {
+      const c = this.data.tuning.Interaction.HighlightColor;
+      this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
       this.saveNow();
     }
     this.refreshPanel();
@@ -1026,6 +1092,7 @@ export class TreeGame {
       orders: this.orders.toSave(),
       fruit: this.fruit.toSave(),
       seeds: this.seeds.toSave(),
+      fallen: this.fallen.toSave(),
     };
   }
 
@@ -1070,6 +1137,7 @@ export class TreeGame {
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
     this.fruit.restore(s.fruit);
     this.seeds.restore(s.seeds);
+    this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
     if (s.rebirth?.pending) {
@@ -1128,6 +1196,7 @@ export class TreeGame {
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.drinking.tick();
+    this.fallen.tick();
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
@@ -1192,6 +1261,16 @@ export class TreeGame {
   debugPossession(): object {
     const l = this.possession.link.active;
     return { kind: l?.kind ?? null, index: l?.it.index ?? -1, rate: this.possession.link.rate(), view: this.possession.viewMode, drinking: this.possession.link.drinking, mana: this.resources.get('Mana') };
+  }
+
+  /** Test hook for mortal friends: fights, resting, fallen and weakened friends. */
+  debugCombat(): object {
+    const list = this.forest.interactables.filter((x) => x.levelDef());
+    return {
+      fallen: this.fallen.toSave(),
+      fighting: list.filter((x) => this.combat.fighting(x)).map((x) => x.index),
+      resting: list.filter((x) => this.combat.isResting(x)).map((x) => x.index),
+    };
   }
 
   /** Test hook for Step 6a: beast powers and orders. */

@@ -83,5 +83,20 @@
 			"GlideSeconds": 0.6,
 			"AboveGround": 0.15
 		}
+	},
+	"Combat": {
+		"AggroRadius": 6,
+		"ChaseRadius": 12,
+		"WildGiveUpFraction": 0.25,
+		"RetreatFraction": 0.3,
+		"ResumeFraction": 0.7,
+		"RestHealFractionPerSecond": 0.02
+	},
+	"Fallen": {
+		"BodyDays": 3,
+		"ReviveEssence": 2,
+		"LevelLossFraction": 0.25,
+		"WeakDays": 2,
+		"WeakFactor": 0.8
 	}
 }

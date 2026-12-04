@@ -4,10 +4,12 @@
 //  - gather: carry up to CarryAmount resource units from an object to the trunk, again and again;
 //  - attack: strike a wild creature until it dies (kills pay the tree Evolution, the attacker XP);
 //  - guard: hold a spot and attack wild creatures that come within GuardRadius;
+//  - hunt: attack the nearest wild creature anywhere in the clearing at or below its own level, again
+//    and again; waits where it is while there is none;
 //  - adventure: walk to the clearing edge, leave for AdventureSeconds, come back with loot and XP.
 // Orders beat drinking (pondDrinking.ts). The creature AI (world/creature.ts) asks task() where to go
-// and calls act() while it is there. World time throughout. Friendly creatures cannot be hurt, so
-// fights and adventures are safe.
+// and calls act() while it is there. World time throughout. Fights are real: wild creatures fight back
+// and can kill a friend (creatureCombat.ts); a badly hurt fighter goes to rest at the trunk first.
 import type { BeastTuning } from '../data/beastTypes';
 import { RANK } from '../data/rankTypes';
 import type { ResourceId } from '../core/resourceLedger';
@@ -17,7 +19,9 @@ import type { Interactable } from './interactable';
 import { questBus } from './questEvents';
 import { monsterTier, rankDamageFactor } from './treeRank';
 
-export type OrderKind = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'adventure';
+export type OrderKind = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'hunt' | 'adventure';
+/** Orders that put a creature in fights (it retreats to the trunk when badly hurt). */
+export const FIGHT_ORDERS: readonly OrderKind[] = ['attack', 'guard', 'hunt'];
 /** Orders that need a tapped spot or object first. */
 export type SpotOrder = 'move' | 'guard';
 export type TargetOrder = 'follow' | 'gather' | 'attack';
@@ -33,7 +37,7 @@ interface Order {
   carry: Partial<Record<ResourceId, number>>;
   until: number; // adventure: world time it comes back
   nextStrike: number;
-  foe: number; // guard: creature being chased, -1 = none
+  foe: number; // guard / hunt: creature being chased, -1 = none
 }
 
 /** What the creature AI is asked to do (see world/creature.ts). */
@@ -58,11 +62,15 @@ export interface OrderHost {
   now(): number;
   rand(): number;
   notify(text: string): void;
+  /** Attack multiplier of a creature (a revived friend is weakened for a while); 1 = normal. */
+  attackScale?(it: Interactable): number;
+  /** `victim` is about to be hit by `attacker` (it may fight back: creatureCombat.ts). */
+  provoked?(victim: Interactable, attacker: Interactable): void;
 }
 
 export type OrderSave = Record<string, { k: OrderKind; x: number; z: number; t: number; p: Phase; c: Partial<Record<ResourceId, number>>; u: number }>;
 
-const KINDS: OrderKind[] = ['stay', 'move', 'follow', 'gather', 'attack', 'guard', 'adventure'];
+const KINDS: OrderKind[] = ['stay', 'move', 'follow', 'gather', 'attack', 'guard', 'hunt', 'adventure'];
 
 export function nameOf(it: Interactable): string {
   const name = it.definition?.DisplayName ?? 'thing';
@@ -106,8 +114,8 @@ export class MonsterOrders {
     return '';
   }
 
-  /** Gives an order that needs no target ('stay' / 'adventure'). */
-  give(it: Interactable, kind: 'stay' | 'adventure'): void {
+  /** Gives an order that needs no target ('stay' / 'hunt' / 'adventure'). */
+  give(it: Interactable, kind: 'stay' | 'hunt' | 'adventure'): void {
     const [x, , z] = it.origin();
     this.set(it, kind, x, z, -1);
   }
@@ -211,6 +219,8 @@ export class MonsterOrders {
         return this.gatherTask(it, o);
       case 'guard':
         return this.guardTask(it, o);
+      case 'hunt':
+        return this.huntTask(it, o, x, z);
       case 'adventure':
         return this.adventureTask(it, o, x, z);
     }
@@ -236,7 +246,7 @@ export class MonsterOrders {
   /** Damage one strike by `it` deals to `tg`, before tg's defence (rank tiers scale it). */
   damageAgainst(it: Interactable, tg: Interactable): number {
     const lv = tg.getLevel();
-    return this.attackDamage(it.getLevel()) * rankDamageFactor(RANK, monsterTier(RANK, it.getLevel()), lv > 0 ? monsterTier(RANK, lv) : 0);
+    return this.attackDamage(it.getLevel()) * rankDamageFactor(RANK, monsterTier(RANK, it.getLevel()), lv > 0 ? monsterTier(RANK, lv) : 0) * (this.host.attackScale?.(it) ?? 1);
   }
 
   /** One strike (orders, and a possessed creature's Attack); true when the target died. */
@@ -244,14 +254,18 @@ export class MonsterOrders {
     const now = this.host.now();
     if (now < o.nextStrike) return false;
     o.nextStrike = now + this.o.AttackIntervalSeconds;
-    const kind = tg.id; // read before the hit: a killed creature turns into its remains
+    // Read before the hit: a killed creature turns into its remains.
+    const kind = tg.id;
+    const preyName = tg.definition?.DisplayName ?? kind;
     const lv = tg.getLevel();
     const def = tg.levelDef();
-    const hit = tg.applyDamage(this.damageAgainst(it, tg));
+    const dmg = this.damageAgainst(it, tg);
+    this.host.provoked?.(tg, it); // first, so a victim that fights back does not flee from the hit
+    const hit = tg.applyDamage(dmg, true);
     if (!hit.killed) return false;
     questBus.emit({ type: 'kill', target: kind });
     const name = it.definition?.DisplayName ?? 'creature';
-    const prey = `${tg.definition?.DisplayName ?? kind}${lv > 0 ? ` Lv ${lv}` : ''}`;
+    const prey = `${preyName}${lv > 0 ? ` Lv ${lv}` : ''}`;
     let text = `Your ${name} killed the ${prey}`;
     if (def) {
       const pts = killPoints(def, lv);
@@ -348,6 +362,47 @@ export class MonsterOrders {
     };
   }
 
+  /** Prey for Auto Hunt: a wild creature at or below the hunter's level. */
+  private huntable(it: Interactable, c: Interactable): boolean {
+    return c !== it && !this.targetBlock('attack', it, c) && c.getLevel() <= it.getLevel();
+  }
+
+  private huntTask(it: Interactable, o: Order, x: number, z: number): OrderTask {
+    let prey = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
+    if (prey && !this.huntable(it, prey)) prey = undefined;
+    if (!prey) {
+      let best = Infinity;
+      for (const c of this.host.creatures()) {
+        if (!this.huntable(it, c)) continue;
+        const d = c.horizontalDistanceFrom(x, z);
+        if (d < best) {
+          best = d;
+          prey = c;
+        }
+      }
+    }
+    o.foe = prey ? prey.index : -1;
+    if (!prey) {
+      // Nothing to hunt: wait where it is until something shows up.
+      o.x = x;
+      o.z = z;
+      return { x, z, reach: this.o.ArriveReach, act: () => !this.host.creatures().some((c) => this.huntable(it, c)) };
+    }
+    const f = prey;
+    const [fx, , fz] = f.origin();
+    const reach = this.reachOf(f);
+    return {
+      x: fx,
+      z: fz,
+      reach,
+      act: (_dt, cx, cz) => {
+        if (f.horizontalDistanceFrom(cx, cz) > reach + this.o.ArriveReach) return false;
+        if (!this.huntable(it, f) || this.strike(it, f, o)) o.foe = -1;
+        return o.foe === f.index;
+      },
+    };
+  }
+
   /** A wild creature inside the guarded circle. */
   private intruder(it: Interactable, o: Order): boolean {
     return this.host.creatures().some((c) => c !== it && !this.targetBlock('attack', it, c) && c.horizontalDistanceFrom(o.x, o.z) <= this.o.GuardRadius);
@@ -431,10 +486,14 @@ export class MonsterOrders {
         return `Order: gather from the ${tn} · carrying ${c} / ${this.o.CarryAmount}`;
       }
       case 'attack':
-        return `Order: attack the ${tn} · ${this.attackDamage(it.getLevel()).toFixed(2)} damage per hit`;
+        return `Order: attack the ${tn} · ${(this.attackDamage(it.getLevel()) * (this.host.attackScale?.(it) ?? 1)).toFixed(2)} damage per hit`;
       case 'guard': {
         const f = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
         return f ? `Order: guard a spot · fighting the ${nameOf(f)}` : `Order: guard a spot (${this.o.GuardRadius} m)`;
+      }
+      case 'hunt': {
+        const f = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
+        return f ? `Order: auto hunt · fighting the ${nameOf(f)}` : `Order: auto hunt · looking for prey up to Lv ${it.getLevel()}`;
       }
       case 'adventure': {
         if (o.phase !== 'away') return 'Order: adventure · heading out';

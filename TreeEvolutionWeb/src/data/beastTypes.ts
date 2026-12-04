@@ -75,10 +75,31 @@ export interface PossessionTuning {
   };
 }
 
+/** Mortal friends: wild creatures fight back and attack weaker friends; fighters retreat when hurt. */
+export interface CombatTuning {
+  AggroRadius: number; // m: a wild creature attacks a lower-level friend this close
+  ChaseRadius: number; // m: it gives up when the foe gets this far away
+  WildGiveUpFraction: number; // a wild fighter this hurt (of max health) gives up and flees
+  RetreatFraction: number; // a fighting friend this hurt goes back to the trunk...
+  ResumeFraction: number; // ...and fights again once healed to this
+  RestHealFractionPerSecond: number; // of max health, resting at the trunk
+}
+
+/** A friend that died can be revived from its body, weaker. */
+export interface FallenTuning {
+  BodyDays: number; // in-game days the body waits before it returns to the soil
+  ReviveEssence: number; // Life Essence to revive (root reach, like Feed)
+  LevelLossFraction: number; // of its levels lost (at least 1, never below Lv 1)
+  WeakDays: number; // in-game days it stays weakened after
+  WeakFactor: number; // health and attack while weakened
+}
+
 export interface BeastTuning {
   Powers: PowerDef[];
   Orders: OrderTuning;
   Possession: PossessionTuning;
+  Combat: CombatTuning;
+  Fallen: FallenTuning;
 }
 
 export function validateBeastTuning(b: BeastTuning): BeastTuning {
@@ -110,6 +131,13 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
   }
   if (!(p.SnapHealthFraction > 0 && p.SnapHealthFraction < 1)) fail('Possession.SnapHealthFraction must be in (0, 1)');
   if (!(p.Camera.GlideSeconds > 0 && p.Camera.FieldOfView > 0)) fail('Possession.Camera: GlideSeconds and FieldOfView must be > 0');
+  const c = b.Combat;
+  if (!(c.AggroRadius > 0 && c.ChaseRadius >= c.AggroRadius)) fail('Combat: need 0 < AggroRadius <= ChaseRadius');
+  if (!(c.RetreatFraction > 0 && c.ResumeFraction > c.RetreatFraction && c.ResumeFraction <= 1)) fail('Combat: need 0 < RetreatFraction < ResumeFraction <= 1');
+  if (!(c.RestHealFractionPerSecond > 0)) fail('Combat.RestHealFractionPerSecond must be > 0');
+  const f = b.Fallen;
+  if (!(f.BodyDays > 0 && f.ReviveEssence >= 0 && f.WeakDays >= 0)) fail('Fallen: BodyDays > 0, ReviveEssence and WeakDays >= 0');
+  if (!(f.LevelLossFraction >= 0 && f.LevelLossFraction < 1 && f.WeakFactor > 0 && f.WeakFactor <= 1)) fail('Fallen: LevelLossFraction in [0, 1), WeakFactor in (0, 1]');
   return b;
 }
 

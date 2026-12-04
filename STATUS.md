@@ -513,7 +513,7 @@ drain "Mana −x/s here" (locked with "Needs the … power" until learned; greye
 - Snap back to the tree when: Mana runs out, the creature is lost (dies, leaves, stops being friendly), or a
   possessed creature is badly hurt. While possessed the friend guard is **off** (it can be hurt; the user
   allowed this), but `Interactable.floor` stops any hit at 20 % health, so you always return first and it flees.
-  Nothing attacks friendly creatures yet, so this mostly matters later.
+  Since mortal friends, wild creatures do attack friends, so this snap-back matters in fights.
 - Files: logic `game/possession.ts` (drain, gating, snap-back, actions, Shared Sight label), camera
   `game/possessionCamera.ts`, mode glue `game/possessionMode.ts` (camera + HUD + input), HUD
   `ui/possessionHud.ts` + `ui/joystick.ts`, creature hook `CreatureWorld.drive` → `Creature.tickDriven`
@@ -521,6 +521,32 @@ drain "Mana −x/s here" (locked with "Needs the … power" until learned; greye
   `FruitFeeding.nearestFor`, `PondDrinking.sipFrom`. Tuning: `beastTuning.json` `Possession`.
 - Not saved: a reload while possessing starts back at the tree (the powers themselves are saved).
 - Tests: `tests/unit/possession.test.ts` (7); `tests/e2e/possession.mjs` shots p1–p9.
+
+### Mortal friends + Auto Hunt (web only, after Step 6b)
+User: "my monsters can die" + "add auto hunt to the command skill". Answers: mortal but revivable, weaker after;
+damage from prey fighting back and wild creatures attacking friends (NOT the tree's own skills); Auto Hunt =
+weaker prey only, anywhere in the clearing; retreat at low health. Defaults approved ("Go").
+- **Damage**: `Interactable.applyDamage(amount, fromCreature)`. The friend guard only stops the tree's attacks;
+  creature hits (`fromCreature = true`: orders, possessed Attack, wild attacks) get through.
+- **Fights** (`game/creatureCombat.ts`, hooked as `CreatureWorld.combat`, asked before orders / fruit / drinking):
+  a wild creature hit by a creature fights back until below `WildGiveUpFraction` (25%), then flees. A wild
+  creature attacks a friend of a LOWER level within `AggroRadius` (6 m) and gives up when the friend is
+  `ChaseRadius` (12 m) from where the fight started. A friend with no order defends itself; one with an order
+  follows the order. `combat.stands(it)` stops a fighter fleeing from hits.
+- **Retreat**: a friend in fights (attack / guard / hunt order, or defending itself) below `RetreatFraction`
+  (30%) goes to the trunk and rests (`RestHealFractionPerSecond` 2%/s) until `ResumeFraction` (70%), then
+  resumes its order. Wild creatures leave a resting friend alone.
+- **Auto Hunt** (`MonsterOrders` kind `hunt`, Command sheet entry): attacks the nearest wild creature at or below
+  its own level anywhere; waits where it is when there is none. Saved like other orders.
+- **Fallen friends** (`game/fallenFriends.ts`): a friend that dies keeps its body for `BodyDays` (3 in-game days,
+  `Interactable.holdRemains`); `Interactable.locked` blocks absorbing it ("A fallen friend: revive it instead").
+  Card: tag "Fallen friend", **Revive** (2 Life Essence, root reach). Comes back where it lies, at full health,
+  levels − max(1, round(25%)) (min Lv 1), still friendly, **Weakened** 2 days (×0.8 max health via
+  `Interactable.healthScale`, ×0.8 attack via `OrderHost.attackScale`). If the body fades it respawns later as a
+  new wild creature (bond forgotten, as before). Saved (`GameSave.fallen`); fights / resting are not saved.
+- Tuning: `beastTuning.json` `Combat`, `Fallen`. Tests: `tests/unit/mortalFriends.test.ts` (8);
+  `tests/e2e/mortal.mjs` shots m1–m6.
+- Fixed on the way: kill toasts named the remains ("killed the Hare Remains") because the name was read after the hit.
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
@@ -534,7 +560,7 @@ drain "Mana −x/s here" (locked with "Needs the … power" until learned; greye
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 4. Step 6c creature abilities (as approved earlier).
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. Step 6c creature abilities (as approved earlier).
 
 ### Intentional quirks — do not "fix"
 - Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
@@ -575,7 +601,8 @@ drain "Mana −x/s here" (locked with "Needs the … power" until learned; greye
   pagehide save cannot overwrite the new life. The `pending` flag is cleared by the first save after
   `start()`, so a reload never counts a rebirth twice.
 - Step 5: levels rise from essence only once a creature is friendly, so essence cannot fatten prey for the kill.
-- Step 5: a friendly creature is not "protected" (no protection timer); it is guarded forever via `Interactable.guard`.
+- Step 5: a friendly creature is not "protected" (no protection timer); it is guarded via `Interactable.guard`
+  against the TREE's attacks only. Since mortal friends, creature hits (`applyDamage(.., true)`) do hurt and can kill it.
   Remains of a creature are not guarded (guard checks `isCreatureForm()`).
 - Step 5: the old lure still pulls every creature (friendly too) toward ripe fruit; only wild ones eat it.
 - Fruit: a glowmoth reaches fruit at any height, so it usually beats a hare to a high fruit; hares only
@@ -605,3 +632,7 @@ drain "Mana −x/s here" (locked with "Needs the … power" until learned; greye
 - Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.
 - Step 4: e2e parks the main quests (`restore({ mainIndex: 999 })`) during Steps 1–3 so their rewards don't
   shift the exact Evolution checks. Step 4's own e2e section restores them.
+- Mortal friends: wild creatures only attack friends of a LOWER level (equal level is left alone). Auto Hunt only
+  targets prey at or BELOW the hunter's level. Revive loses round(25%) of levels with JS rounding (Lv 6 → 4).
+- Mortal friends: a friend with an order (other than attack / guard / hunt) does not fight back when attacked; it
+  flees as before. Wild creatures never chase a friend resting at the trunk (the tree shelters it).

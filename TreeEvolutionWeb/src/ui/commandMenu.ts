@@ -4,7 +4,7 @@ import type { IconName } from '../data/types';
 import { el, onTap, setText } from './dom';
 import { createIcon, setIcon } from './icons';
 
-export type CommandId = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'adventure' | 'free';
+export type CommandId = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'hunt' | 'adventure' | 'free';
 
 export interface CommandView {
   id: CommandId;

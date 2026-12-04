@@ -82,6 +82,8 @@ export function evaluateOne(data: DataStore, action: ActionDef, target: Interact
       break;
   }
   const result = evaluateActionRule(input);
+  const lock = action.Effect === 'Collect' && result.state === 'available' ? target.locked?.() ?? '' : '';
+  if (lock) return { state: 'unavailable', status: lock };
   let status: string;
   if (result.state === 'locked') {
     const ability = data.findAbility(action.RequiredAbility ?? '');

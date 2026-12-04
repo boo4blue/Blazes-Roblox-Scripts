@@ -53,6 +53,7 @@ export class CommandController {
       { id: 'gather', label: 'Gather', detail: `Carries ${o.CarryAmount} at a time to the trunk`, icon: 'Harvest', enabled: true },
       { id: 'attack', label: 'Attack', detail: 'Tap a wild creature', icon: 'Attack', enabled: true },
       { id: 'guard', label: 'Guard', detail: `Fights wild ones in ${o.GuardRadius} m`, icon: 'Protect', enabled: true },
+      { id: 'hunt', label: 'Auto Hunt', detail: `Hunts wild ones up to Lv ${this.subject?.getLevel() ?? 1}`, icon: 'Attack', enabled: true },
       { id: 'adventure', label: 'Adventure', detail: `Away ${Math.round(o.AdventureSeconds / 60)} min, brings loot`, icon: 'Seed', enabled: true },
       { id: 'free', label: 'Free', detail: 'No order: it does as it likes', icon: 'Close', enabled: this.subject ? this.h.orders.get(this.subject) !== null : false },
     ];
@@ -80,13 +81,13 @@ export class CommandController {
     const it = this.subject;
     if (!it) return;
     const name = it.definition?.DisplayName ?? 'creature';
-    if (id === 'stay' || id === 'adventure' || id === 'free') {
+    if (id === 'stay' || id === 'adventure' || id === 'hunt' || id === 'free') {
       if (id === 'free') this.h.orders.clear(it);
       else {
         this.h.stopDrinking(it);
         this.h.orders.give(it, id);
       }
-      this.h.toast(id === 'stay' ? `Your ${name} stays put` : id === 'adventure' ? `Your ${name} sets off on an adventure` : `Your ${name} is free to roam`);
+      this.h.toast(id === 'stay' ? `Your ${name} stays put` : id === 'adventure' ? `Your ${name} sets off on an adventure` : id === 'hunt' ? `Your ${name} goes hunting` : `Your ${name} is free to roam`);
       this.subject = null;
       this.menu.close();
       this.h.save();

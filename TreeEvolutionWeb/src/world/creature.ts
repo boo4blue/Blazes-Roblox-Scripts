@@ -86,6 +86,11 @@ export interface CreatureWorld {
   food?: { task(it: Interactable, x: number, z: number): CreatureTask | null };
   /** Step 6b: player input for a possessed creature (game/possession.ts), or null to let its AI run. */
   drive?: (it: Interactable) => DriveInput | null;
+  /** Fights between creatures (game/creatureCombat.ts); beat orders, fruit and drinking. */
+  combat?: OrderHook & {
+    /** True while a hit should not make it flee (it is fighting, or going to rest). */
+    stands(it: Interactable): boolean;
+  };
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -136,11 +141,30 @@ export class Creature extends InteractableProp {
     super.bind(...args);
     const it = this.interactable!;
     it.events.damaged = () => {
-      if (this.state === 'dead' || this.world.calm?.()) return;
+      if (this.state === 'dead') return;
+      if (this.world.combat?.stands(it)) {
+        // Stands its ground: stop what it was doing and ask what to do now (fight, or rest).
+        this.fleeHopsLeft = 0;
+        if (this.state === 'rest') {
+          this.acting = null;
+          this.timer = 0;
+        }
+        return;
+      }
+      if (this.world.calm?.()) return;
       this.fleeHopsLeft = Math.round(this.t.HareFleeHops);
       if (this.state === 'rest') this.timer = 0;
     };
     it.events.died = () => this.die();
+    // A fallen friend revived where it lies: it gets up and rests a moment.
+    it.events.revived = () => {
+      this.state = 'rest';
+      this.acting = null;
+      this.toTask = false;
+      this.fleeHopsLeft = 0;
+      this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+      this.applyTransform();
+    };
     const baseRespawned = it.events.respawned;
     it.events.respawned = () => {
       this.resetAtHome();
@@ -235,8 +259,10 @@ export class Creature extends InteractableProp {
     return cur;
   }
 
-  /** What to do now: an order, else fruit it can reach, else drinking, else nothing. */
+  /** What to do now: a fight (or resting from one), else an order, else fruit it can reach, else drinking. */
   private currentTask(it: Interactable, x: number, z: number): CreatureTask | null {
+    const fight = this.world.combat?.task(it, x, z);
+    if (fight) return fight;
     const order = this.world.orders?.task(it, x, z);
     if (order) return order;
     const food = this.world.food?.task(it, x, z);
