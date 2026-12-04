@@ -1260,6 +1260,10 @@ try {
     const g = window.__tree;
     const i = g.forest.interactables.findIndex((it) => it.isAvailable() && g.bonds.isFriendly(it));
     if (i < 0) return null;
+    // Mortal friends: wild creatures attack lower-level friends (tested in mortal.mjs). Keep them at or
+    // below the friend's level here so this script's drinking / command checks are not turned into fights.
+    const lv = g.forest.interactables[i].getLevel();
+    for (const it of g.forest.interactables) if (it.isCreatureForm() && !g.bonds.isFriendly(it) && it.getLevel() > lv) it.setLevel(lv);
     g.interaction.select(g.forest.interactables[i]);
     return { i, lv: g.forest.interactables[i].getLevel() };
   });
