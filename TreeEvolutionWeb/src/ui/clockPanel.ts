@@ -13,6 +13,7 @@ export class ClockPanel {
   private phase: HTMLElement;
   private points: HTMLElement;
   private delta: HTMLElement;
+  private rank: HTMLElement;
   private deltaRemaining = 0;
 
   constructor(parent: HTMLElement, private clock: DayNightClock, private evolution: Evolution, onOpen: () => void) {
@@ -27,6 +28,8 @@ export class ClockPanel {
     el('div', 'clk-label', bottom, 'Evolution');
     this.points = el('div', 'clk-points', bottom);
     el('div', 'clk-more', bottom, '›');
+    const rank = el('div', 'clk-line', this.element);
+    this.rank = el('div', 'clk-rank', rank);
     this.delta = el('div', 'res-delta', this.element);
     evolution.onGain((amount) => {
       this.delta.textContent = `+${formatPoints(amount)}`;
@@ -34,6 +37,12 @@ export class ClockPanel {
       this.deltaRemaining = Ui.deltaLabelSeconds;
     });
     this.update(0);
+  }
+
+  /** "Tier 0 · Life 3.4 / 20 yrs"; warn turns it orange (lifespan nearly / fully spent). */
+  setRank(text: string, warn: boolean): void {
+    setText(this.rank, text);
+    this.rank.classList.toggle('warn', warn);
   }
 
   place(x: number, y: number, w: number): void {

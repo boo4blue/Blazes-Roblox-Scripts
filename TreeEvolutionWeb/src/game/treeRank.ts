@@ -1,0 +1,129 @@
+// The tree's Tier rank: breaking through to the next Tier costs Evolution points, raises the
+// lifespan cap and the Tier bonuses, and (from Tier 1) offers a choice of one new active skill
+// out of those not learned yet. Also the monster-tier rules (tier from level, rank suppression).
+import type { RankTuning, SkillId, TierDef } from '../data/rankTypes';
+import type { UpgradeEffect } from '../data/types';
+import type { Evolution } from './evolution';
+
+export interface RankSave {
+  tier: number;
+  skills: SkillId[];
+  choosing: boolean;
+}
+
+export type BreakthroughResult = 'ok' | 'max' | 'points' | 'choosing';
+
+export class TreeRank {
+  private tierValue = 0;
+  private learned: SkillId[] = [];
+  /** A breakthrough happened and the skill choice is still open. */
+  choosing = false;
+  private listeners: (() => void)[] = [];
+
+  constructor(readonly t: RankTuning) {}
+
+  get tier(): number {
+    return this.tierValue;
+  }
+
+  get def(): TierDef {
+    return this.t.Tiers[this.tierValue];
+  }
+
+  get isMax(): boolean {
+    return this.tierValue >= this.t.Tiers.length - 1;
+  }
+
+  get skills(): readonly SkillId[] {
+    return this.learned;
+  }
+
+  /** Cost of the next breakthrough (0 at the highest tier). */
+  get nextCost(): number {
+    return this.isMax ? 0 : this.def.BreakthroughCost;
+  }
+
+  check(evolution: Evolution): BreakthroughResult {
+    if (this.isMax) return 'max';
+    if (this.choosing) return 'choosing';
+    return evolution.points + 1e-9 >= this.nextCost ? 'ok' : 'points';
+  }
+
+  breakthrough(evolution: Evolution): BreakthroughResult {
+    const r = this.check(evolution);
+    if (r !== 'ok' || !evolution.spend(this.nextCost)) return r === 'ok' ? 'points' : r;
+    this.tierValue++;
+    this.choosing = this.def.SkillChoices > 0 && this.choices().length > 0;
+    this.changed();
+    return 'ok';
+  }
+
+  /** Skills offered by the open choice (those not learned yet, up to SkillChoices). */
+  choices(): SkillId[] {
+    return this.t.Skills.map((s) => s.Id)
+      .filter((id) => !this.learned.includes(id))
+      .slice(0, Math.max(0, this.def.SkillChoices));
+  }
+
+  choose(id: SkillId): boolean {
+    if (!this.choosing || !this.choices().includes(id)) return false;
+    this.learned.push(id);
+    this.choosing = false;
+    this.changed();
+    return true;
+  }
+
+  has(id: SkillId): boolean {
+    return this.learned.includes(id);
+  }
+
+  /** Tier bonus for an upgrade effect (added to the upgrade bonuses). */
+  bonus(effect: UpgradeEffect): number {
+    const d = this.def;
+    switch (effect) {
+      case 'EnergyRegen':
+        return d.EnergyRegenBonus;
+      case 'AttackDamage':
+        return d.AttackDamageBonus;
+      case 'Capacity':
+        return d.CapacityBonus;
+      case 'RootReach':
+        return d.RootReachBonus;
+    }
+  }
+
+  onChange(l: () => void): void {
+    this.listeners.push(l);
+  }
+
+  private changed(): void {
+    for (const l of this.listeners) l();
+  }
+
+  toSave(): RankSave {
+    return { tier: this.tierValue, skills: [...this.learned], choosing: this.choosing };
+  }
+
+  restore(s: RankSave | undefined): void {
+    if (!s) return;
+    if (Number.isFinite(s.tier)) this.tierValue = Math.min(Math.max(Math.round(s.tier), 0), this.t.Tiers.length - 1);
+    const known = new Set(this.t.Skills.map((k) => k.Id));
+    this.learned = Array.isArray(s.skills) ? s.skills.filter((id, i, a) => known.has(id) && a.indexOf(id) === i) : [];
+    this.choosing = !!s.choosing && this.choices().length > 0;
+    this.changed();
+  }
+}
+
+/** Monster tier from its level (index into MonsterTierMinLevels). */
+export function monsterTier(t: RankTuning, level: number): number {
+  let tier = 0;
+  t.MonsterTierMinLevels.forEach((min, i) => {
+    if (level >= min) tier = i;
+  });
+  return tier;
+}
+
+/** Damage multiplier for the tree hitting a monster of `targetTier`. */
+export function rankDamageFactor(t: RankTuning, treeTier: number, targetTier: number): number {
+  return targetTier > treeTier ? t.RankSuppressionDamage : 1;
+}

@@ -35,6 +35,11 @@ import { Creature } from './world/creature';
 import { Forest } from './world/forestDirector';
 import { WispSystem } from './world/wisp';
 import { LimbControl } from './game/limbControl';
+import { RANK, type SkillId } from './data/rankTypes';
+import { TreeRank } from './game/treeRank';
+import { ActiveSkills } from './game/activeSkills';
+import { ageYears, formatLife, lifeState, type LifeState } from './game/lifespan';
+import { SkillBar } from './ui/skillBar';
 
 export function resolveSettings(data: DataStore): SettingsSave {
   const s = loadSettings();
@@ -55,6 +60,11 @@ export class TreeGame {
   readonly progress = new TreeProgress();
   readonly evolution = new Evolution();
   readonly upgrades: TreeUpgrades;
+  /** Step 3: Tier rank, lifespan and active skills. */
+  readonly rank = new TreeRank(RANK);
+  readonly skills = new ActiveSkills(RANK, this.rank);
+  private withered = false;
+  private skillBar!: SkillBar;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
   readonly dayClock: DayNightClock;
@@ -105,6 +115,9 @@ export class TreeGame {
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(t.Upgrades ?? []);
     this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
+    // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
+    this.upgrades.addSource((e) => this.rank.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.rank.onChange(() => this.upgrades.notifyChanged());
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
     this.resources.onChange((id, _v, delta) => {
@@ -125,6 +138,7 @@ export class TreeGame {
     this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
     this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution, () => this.openStatus());
     this.toast = new Toast(this.hud.element);
+    this.skillBar = new SkillBar(this.hud.element, (id) => this.useSkill(id));
     this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
       sensitivity: (v) => {
@@ -165,7 +179,13 @@ export class TreeGame {
       },
     });
 
-    this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, () => this.treeContext(), {
+    const statusSource = {
+      tree: () => this.treeContext(),
+      rank: this.rank,
+      life: () => this.life(),
+      limbCounts: () => ({ roots: this.limbs?.network.ofKind('root').length ?? 0, branches: this.limbs?.network.ofKind('branch').length ?? 0 }),
+    };
+    this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
         const def = (t.Upgrades ?? []).find((u) => u.Id === id);
         if (!def) return;
@@ -176,6 +196,27 @@ export class TreeGame {
           this.saveNow();
         } else if (this.upgrades.isMaxed(id)) this.toast.show(`${def.DisplayName} is at max level`, t.Interaction.ToastSeconds);
         else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
+        this.statusPanel.refresh();
+      },
+      breakthrough: () => {
+        const cost = this.rank.nextCost;
+        const r = this.rank.breakthrough(this.evolution);
+        if (r === 'ok') {
+          const d = this.rank.def;
+          this.toast.show(`Breakthrough! Tier ${this.rank.tier} · ${d.Name} · lifespan ${d.LifespanYears} yrs · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds * 1.5);
+          sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+          if (this.rank.choosing) this.statusPanel.show('skills');
+          this.saveNow();
+        } else if (r === 'max') this.toast.show('You are at the highest tier', t.Interaction.ToastSeconds);
+        else if (r === 'choosing') this.toast.show('Choose your new skill first', t.Interaction.ToastSeconds);
+        else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
+        this.statusPanel.refresh();
+      },
+      choose: (id) => {
+        if (this.rank.choose(id)) {
+          this.toast.show(`Learned ${this.skills.def(id).Name} — use it from the bottom-left buttons`, t.Interaction.ToastSeconds);
+          this.saveNow();
+        }
         this.statusPanel.refresh();
       },
       closed: () => this.closeStatus(),
@@ -205,6 +246,10 @@ export class TreeGame {
       save: () => this.saveNow(),
     });
 
+    const trunk = this.forest.sapling.trunk;
+    this.forest.creatureWorld.calm = () => this.skills.calm();
+    this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x - trunk[0], z - trunk[2]);
+
     const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.limbs.modalOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
@@ -226,7 +271,38 @@ export class TreeGame {
   }
 
   treeContext(): TreeContext {
-    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk };
+    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk, tier: this.rank.tier };
+  }
+
+  life(): LifeState {
+    const dn = this.data.tuning.DayNight;
+    return lifeState(RANK, this.rank.tier, ageYears(RANK, this.dayClock.seconds, dn.DaySeconds + dn.NightSeconds));
+  }
+
+  private useSkill(id: SkillId): void {
+    const target = this.interaction.selection;
+    const r = this.skills.use(id, this.treeContext(), target);
+    this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
+    if (!r.ok || !target) return;
+    if (!target.isAvailable()) this.interaction.deselect();
+    else this.refreshPanel();
+  }
+
+  /** Withering starts / ends with the lifespan cap; the skill bar and rank line follow the state. */
+  private updateRank(): void {
+    const life = this.life();
+    if (life.withered !== this.withered) {
+      this.withered = life.withered;
+      this.upgrades.notifyChanged();
+      if (this.withered) this.toast.show('Your lifespan is spent — the tree withers. Break through to live on.', this.data.tuning.Interaction.ToastSeconds * 1.5);
+    }
+    const c = this.clock;
+    this.skills.tick(c.realTime, c.worldTime);
+    const lifeText = life.withered ? 'Withering' : `Life ${formatLife(life)}`;
+    this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
+    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen;
+    this.skillBar.show(show);
+    if (show) this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
   }
 
   private tapAt(x: number, y: number): void {
@@ -292,6 +368,8 @@ export class TreeGame {
     const r = this.hud.layout.resourcePanel;
     this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
     this.limbs.layout(r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight);
+    const L = this.hud.layout;
+    this.skillBar.place(r.x, L.safe.y + L.safe.h - HudMetrics.margin);
   }
 
   // ---- Save
@@ -318,6 +396,7 @@ export class TreeGame {
       daySeconds: this.dayClock.seconds,
       upgrades: this.upgrades.toSave(),
       growth: this.limbs.toSave(),
+      rank: this.rank.toSave(),
     };
   }
 
@@ -329,6 +408,7 @@ export class TreeGame {
   private loadSave(): void {
     const s = loadGame(this.forest.layoutSignature);
     if (!s) return;
+    this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
     if (Array.isArray(s.abilities)) this.progress.setUnlocked(s.abilities);
@@ -392,6 +472,7 @@ export class TreeGame {
     // HUD (real time)
     this.resourcePanel.update(c.realDt);
     this.clockPanel.update(c.realDt);
+    this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
     this.toast.update(c.realDt);
     this.settingsPanel.update(c.realDt);
@@ -416,6 +497,11 @@ export class TreeGame {
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
     this.gfx.renderer.render(this.scene, this.camera);
+  }
+
+  /** Test hook for Step 3: rank, skills and lifespan. */
+  debugRank(): object {
+    return { tier: this.rank.tier, skills: [...this.rank.skills], choosing: this.rank.choosing, life: this.life(), evolution: this.evolution.points, withered: this.withered };
   }
 
   /** Test hooks for Step 2 (tests/e2e): state, screen points, and a shortcut to reach an object. */

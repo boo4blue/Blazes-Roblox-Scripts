@@ -151,8 +151,11 @@ try {
   await wait(600);
   if (!(await page.evaluate(() => document.getElementById('status').classList.contains('open')))) problems.push('status sheet did not open');
   await shot('3e-status');
+  const upTab = await page.locator('#status [data-tab="upgrades"]').boundingBox();
+  await page.touchscreen.tap(upTab.x + upTab.width / 2, upTab.y + upTab.height / 2);
+  await wait(400);
   const evoBefore = await page.evaluate(() => window.__tree.evolution.points);
-  const buy = await page.locator('.st-buy').first().boundingBox();
+  const buy = await page.locator('[data-upgrade="deep_roots"]').boundingBox();
   await page.touchscreen.tap(buy.x + buy.width / 2, buy.y + buy.height / 2);
   await wait(500);
   const bought = await page.evaluate(() => ({ lv: window.__tree.upgrades.level('deep_roots'), pts: window.__tree.evolution.points }));
@@ -405,6 +408,69 @@ try {
   await wait(400);
   growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(',');
 
+  // ---------------- Step 3: lifespan, breakthrough, skill choice, active skill
+  const R = () => page.evaluate(() => window.__tree.debugRank());
+  await page.evaluate(() => window.__tree.debugAdvanceDay(25 * 1200)); // 25 years: past the Tier 0 lifespan
+  await wait(600);
+  let rank = await R();
+  if (!rank.withered || rank.life.age < rank.life.cap) problems.push(`tree not withered after 25 days: ${JSON.stringify(rank.life)}`);
+  const witherText = await page.locator('#clock').innerText();
+  if (!/Withering/.test(witherText)) problems.push(`clock does not show withering: ${witherText}`);
+  const regenWithered = await page.evaluate(() => window.__tree.upgrades.bonus('EnergyRegen'));
+  await page.evaluate(() => window.__tree.evolution.add(Math.max(0, 3.2 - window.__tree.evolution.points), 'dawn'));
+  await wait(3500);
+  await tapSel('#clock');
+  await wait(600);
+  await shot('10-status-withered');
+  const evoBeforeBt = (await R()).evolution;
+  await tapSel('#breakthrough');
+  await wait(600);
+  rank = await R();
+  if (rank.tier !== 1 || !rank.choosing || Math.abs(evoBeforeBt - rank.evolution - 3) > 1e-6) problems.push(`breakthrough failed: ${JSON.stringify(rank)}`);
+  if (rank.withered) problems.push('still withered after breakthrough');
+  const regenAfter = await page.evaluate(() => window.__tree.upgrades.bonus('EnergyRegen'));
+  if (!(regenAfter > regenWithered)) problems.push(`regen bonus did not recover: ${regenWithered} -> ${regenAfter}`);
+  console.log(`breakthrough to Tier 1: life ${rank.life.age.toFixed(1)} / ${rank.life.cap}, regen bonus ${regenWithered.toFixed(2)} -> ${regenAfter.toFixed(2)}`);
+  await shot('10b-skill-choice');
+  await tapSel('#status [data-skill="razor_leaves"] .st-buy');
+  await wait(500);
+  rank = await R();
+  if (rank.choosing || rank.skills.join() !== 'razor_leaves') problems.push(`skill not learned: ${JSON.stringify(rank)}`);
+  await shot('10c-skills-learned');
+  await tapSel('button[aria-label="Close status"]');
+  await wait(600);
+  // Razor Leaves on a hare at range (out of root reach), by tapping the skill button.
+  const target = await page.evaluate(() => {
+    const g = window.__tree;
+    const i = g.forest.interactables.findIndex((it) => it.id === 'animal_hare' && it.isAvailable());
+    if (i < 0) return null;
+    const it = g.forest.interactables[i];
+    const prop = g.forest.props[i];
+    const trunk = g.forest.sapling.trunk;
+    prop.root.position.set(trunk[0] + 9, prop.root.position.y, trunk[2] + 6);
+    prop.root.updateMatrixWorld(true);
+    g.resources.ledger.setValue('NatureEnergy', g.resources.capacity('NatureEnergy'));
+    g.interaction.select(it);
+    return { i, health: it.health, level: it.getLevel() };
+  });
+  if (!target) problems.push('no live hare for Razor Leaves');
+  else {
+    await wait(900);
+    const energyBefore = await page.evaluate(() => window.__tree.resources.get('NatureEnergy'));
+    await tapSel('#skillbar [data-skill="razor_leaves"]');
+    await wait(500);
+    const res = await page.evaluate((i) => {
+      const it = window.__tree.forest.interactables[i];
+      return { id: it.id, health: it.health, energy: window.__tree.resources.get('NatureEnergy'), toast: document.getElementById('toast').textContent };
+    }, target.i);
+    if (!(res.id !== 'animal_hare' || res.health < target.health)) problems.push(`Razor Leaves did no damage: ${JSON.stringify(res)}`);
+    if (Math.abs(energyBefore - res.energy - 8) > 0.5) problems.push(`Razor Leaves cost wrong: ${energyBefore} -> ${res.energy}`);
+    console.log(`Razor Leaves on hare Lv ${target.level}: ${res.toast}`);
+    await shot('10d-razor-leaves');
+  }
+  await page.evaluate(() => window.__tree.interaction.deselect());
+  await wait(400);
+
   // Close the popup, switch to canopy view.
   await page.evaluate(() => window.__tree.interaction.deselect());
   const view = await page.locator('button[aria-label="Toggle canopy view"]').boundingBox();
@@ -422,6 +488,7 @@ try {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
   if (!saved || !saved.objects) problems.push('no save written');
   else if (!(saved.evolution > 0) || !(saved.daySeconds > 1200)) problems.push(`evolution/day not saved: ${saved.evolution} ${saved.daySeconds}`);
+  else if (saved.rank?.tier !== 1 || saved.rank?.skills?.[0] !== 'razor_leaves') problems.push(`rank not saved: ${JSON.stringify(saved.rank)}`);
   else if (saved.upgrades?.deep_roots !== 1) problems.push(`upgrade not saved: ${JSON.stringify(saved.upgrades)}`);
   else console.log(`save: ${Object.keys(saved.objects).length} objects, resources ${JSON.stringify(saved.resources)}`);
 
@@ -437,6 +504,9 @@ try {
   if (Math.abs(restoredEvo - saved.evolution) > 1e-6) problems.push(`evolution not restored: ${restoredEvo} vs ${saved.evolution}`);
   if (Math.abs(restored - saved.resources.Nutrients) > 0.5) problems.push(`save not restored: Nutrients ${restored} vs ${saved.resources.Nutrients}`);
   else console.log(`reload restored Nutrients = ${restored.toFixed(1)}`);
+  const rankAfter = await reloaded.evaluate(() => window.__tree.debugRank());
+  if (rankAfter.tier !== 1 || rankAfter.skills.join() !== 'razor_leaves') problems.push(`rank not restored: ${JSON.stringify(rankAfter)}`);
+  else console.log(`reload restored Tier ${rankAfter.tier} + ${rankAfter.skills.join()}`);
   await reloaded.close();
 
   // Portrait: the rotate-your-phone overlay (fresh page; the first one went fullscreen).

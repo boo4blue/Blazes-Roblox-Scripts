@@ -5,6 +5,8 @@ import type { ActionDef, ResourceAmount } from '../data/types';
 import { collectedResources, evaluateOne, formatAmounts, type TreeContext } from './actionEvaluator';
 import type { Interactable } from './interactable';
 import { formatPoints, killPoints, remainsPoints } from './creatureStats';
+import { RANK } from '../data/rankTypes';
+import { monsterTier, rankDamageFactor } from './treeRank';
 
 export interface ActionOutcome {
   succeeded: boolean;
@@ -81,17 +83,9 @@ export function executeAction(data: DataStore, actionId: string, target: Interac
       executeCollect(data, action, target, tree, out);
       break;
     case 'Attack': {
-      const level = target.getLevel();
-      const levelDef = target.levelDef();
-      const hit = target.applyDamage((action.Damage ?? 0) + tree.upgrades.bonus('AttackDamage'));
-      const tag = level > 0 ? `${name} Lv ${level}` : name;
-      if (!hit.killed) {
-        out.message = `Your roots lash the ${tag} (-${hit.dealt.toFixed(1)} health) - it flees!`;
-      } else if (levelDef) {
-        out.evolution = killPoints(levelDef, level);
-        tree.evolution.add(out.evolution, 'kill');
-        out.message = `Killed ${tag} · Evolution +${formatPoints(out.evolution)}`;
-      } else out.message = `The ${name} falls still`;
+      const r = strikeCreature(target, action.Damage ?? 0, tree, 'Your roots lash');
+      out.message = r.message;
+      out.evolution = r.evolution;
       break;
     }
     case 'Protect':
@@ -100,4 +94,30 @@ export function executeAction(data: DataStore, actionId: string, target: Interac
       break;
   }
   return out;
+}
+
+export interface StrikeResult {
+  message: string;
+  evolution: number;
+  killed: boolean;
+}
+
+/**
+ * Hits a creature with `baseDamage` + the AttackDamage bonus, reduced by rank suppression when the
+ * creature's tier is above the tree's. A kill pays Evolution by the creature's level.
+ */
+export function strikeCreature(target: Interactable, baseDamage: number, tree: TreeContext, verb: string): StrikeResult {
+  const name = target.definition?.DisplayName ?? '';
+  const level = target.getLevel();
+  const levelDef = target.levelDef();
+  const tier = level > 0 ? monsterTier(RANK, level) : 0;
+  const factor = rankDamageFactor(RANK, tree.tier ?? 0, tier);
+  const hit = target.applyDamage((baseDamage + tree.upgrades.bonus('AttackDamage')) * factor);
+  const tag = level > 0 ? `${name} Lv ${level}` : name;
+  const suppressed = factor < 1 ? ' (higher tier: half damage)' : '';
+  if (!hit.killed) return { message: `${verb} the ${tag} (-${hit.dealt.toFixed(1)} health)${suppressed} - it flees!`, evolution: 0, killed: false };
+  if (!levelDef) return { message: `The ${name} falls still`, evolution: 0, killed: true };
+  const evolution = killPoints(levelDef, level);
+  tree.evolution.add(evolution, 'kill');
+  return { message: `Killed ${tag} · Evolution +${formatPoints(evolution)}`, evolution, killed: true };
 }

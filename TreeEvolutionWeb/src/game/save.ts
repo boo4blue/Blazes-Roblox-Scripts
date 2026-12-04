@@ -8,6 +8,7 @@ import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
 import type { CameraMode } from './cameraRig';
 import type { InteractableSave } from './interactable';
 import type { CreatureSave } from '../world/creature';
+import type { RankSave } from './treeRank';
 
 export const SAVE_VERSION = 1;
 
@@ -30,6 +31,7 @@ export interface GameSave {
   daySeconds?: number; // in-game seconds since dawn of day 1
   upgrades?: Record<string, number>; // upgrade id -> level
   growth?: { limbs: LimbSave[]; underground: UndergroundSave }; // Step 2: roots / branches + buried world
+  rank?: RankSave; // Step 3: Tier, learned skills, open skill choice
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

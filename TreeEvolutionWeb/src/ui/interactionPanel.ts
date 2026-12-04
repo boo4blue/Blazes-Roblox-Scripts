@@ -2,6 +2,8 @@
 // name, category, description or Inspect / Analyze details, close button and a 2-column grid of
 // the actions that apply. Greyed buttons stay tappable and say why they cannot run.
 import type { DataStore } from '../data/dataStore';
+import { RANK } from '../data/rankTypes';
+import { monsterTier } from '../game/treeRank';
 import { evaluateActions, rootReachM, type ActionView, type TreeContext } from '../game/actionEvaluator';
 import type { Interactable } from '../game/interactable';
 import { formatPoints, killPoints, remainsPoints } from '../game/creatureStats';
@@ -108,7 +110,8 @@ export class InteractionPanel {
     const def = target.definition;
     if (!def) return;
     setIcon(this.categoryIcon, def.CategoryIcon);
-    setText(this.name, target.getLevel() > 0 ? `${def.DisplayName} · Lv ${target.getLevel()}` : def.DisplayName);
+    const lv = target.getLevel();
+    setText(this.name, lv > 0 ? `${def.DisplayName} · Lv ${lv} · Tier ${monsterTier(RANK, lv)}` : def.DisplayName);
     setText(this.category, def.Category.toUpperCase());
     setText(this.body, buildBodyText(this.data, target, tree, details));
     const views = evaluateActions(this.data, target, tree);

@@ -16,6 +16,8 @@ export interface TreeContext {
   evolution: Evolution;
   upgrades: TreeUpgrades;
   trunk: [number, number, number];
+  /** The tree's Tier rank (Step 3); 0 when absent. */
+  tier?: number;
 }
 
 export interface ActionView {

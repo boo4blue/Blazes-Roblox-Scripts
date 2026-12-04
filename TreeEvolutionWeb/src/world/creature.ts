@@ -29,6 +29,10 @@ export interface CreatureWorld {
   tree: THREE.Vector3;
   /** Something that draws creatures to it (a ripe fruit branch), or null. */
   lure?: (x: number, z: number) => THREE.Vector3 | null;
+  /** True while creatures that are hurt should not flee (Step 3: a hiding mist). */
+  calm?: () => boolean;
+  /** Movement multiplier at a spot (Step 3: drowsy spores); 1 = normal. */
+  speedFactor?: (x: number, z: number) => number;
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -73,7 +77,7 @@ export class Creature extends InteractableProp {
     super.bind(...args);
     const it = this.interactable!;
     it.events.damaged = () => {
-      if (this.state === 'dead') return;
+      if (this.state === 'dead' || this.world.calm?.()) return;
       this.fleeHopsLeft = Math.round(this.t.HareFleeHops);
       if (this.state === 'rest') this.timer = 0;
     };
@@ -114,7 +118,8 @@ export class Creature extends InteractableProp {
 
   /** Movement multiplier from the creature's level (1 for creatures without levels). */
   private get speed(): number {
-    return this.interactable?.stats()?.speed ?? 1;
+    const p = this.root.position;
+    return (this.interactable?.stats()?.speed ?? 1) * (this.world.speedFactor?.(p.x, p.z) ?? 1);
   }
 
   private die(): void {

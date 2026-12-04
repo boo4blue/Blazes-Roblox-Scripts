@@ -1,4 +1,4 @@
-# Tree Evolution — browser build (Steps 1–2)
+# Tree Evolution — browser build (Steps 1–3)
 
 The Step 1 slice of Tree Evolution, playable in a phone browser (landscape). Same world, data and
 rules as the Unreal project in `../TreeEvolution`: the C++ core (terrain, forest layout, all meshes,
@@ -45,6 +45,19 @@ Under the clearing are water pockets, mineral veins, mana crystals, buried seeds
 trunk for Evolution), bones, dead roots, rocks (cracked ones can be broken) and grubs / beetles that bite
 roots. Branches grow leaves (more energy regen) and can become Thorn (needs Thorned Roots), Fruit, Mana or
 Sensory branches. Desktop: WASD / arrows + R / F.
+
+### Rank, lifespan and skills (Step 3)
+The status sheet has three tabs: **Status**, **Upgrades** and **Skills**.
+- Your tree ages 1 year per in-game day. At Tier 0 it lives 20 years, and past that it **withers** (much less Nature Energy regen) until you **Break through** on the Status tab (3.00 Evolution).
+- Tier 1 lives 200 years, is stronger, and lets you **choose one skill**. The skill buttons sit at the bottom left:
+
+| Skill | Effect |
+|---|---|
+| Razor Leaves | Hit the selected creature from up to 30 m (8 Energy, 6 s cooldown) |
+| Morning Mist | For 30 s, creatures you hurt do not flee (5 Mana) |
+| Drowse Spores | For 20 s, creatures within 12 m of the trunk move slowly (10 Energy) |
+
+Monsters have a Tier by level (Lv 1–4 = Tier 0, 5–8 = Tier 1, 9+ = Tier 2). Hitting one above your own Tier does half damage. Numbers live in `src/data/rankTuning.json`.
 
 Progress saves on the phone every 5 s and when the app goes to the background.
 

@@ -1,14 +1,23 @@
-// Tree status sheet: species, Evolution points, day, how points are earned, and the upgrades
-// bought with Evolution points (level, current -> next value, cost). Opens from the day clock box.
+// Tree Status sheet, opened from the day clock box. Three tabs: Status (rank, lifespan, stats,
+// breakthrough — statusOverview.ts), Upgrades (bought with Evolution points: level, current -> next
+// value, cost) and Skills (breakthrough choice + learned skills — skillsTab.ts).
 import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef } from '../data/types';
-import { rootReachM, type TreeContext } from '../game/actionEvaluator';
+import { rootReachM } from '../game/actionEvaluator';
 import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
+import type { SkillId } from '../data/rankTypes';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
+import { SkillsTab } from './skillsTab';
+import { StatusOverview, type StatusSource } from './statusOverview';
 
-const SPECIES = 'Sapling';
+export type StatusTab = 'status' | 'upgrades' | 'skills';
+const TABS: { id: StatusTab; label: string }[] = [
+  { id: 'status', label: 'Status' },
+  { id: 'upgrades', label: 'Upgrades' },
+  { id: 'skills', label: 'Skills' },
+];
 
 interface UpgradeRow {
   def: UpgradeDef;
@@ -19,17 +28,24 @@ interface UpgradeRow {
 
 export interface StatusHandlers {
   buy(id: string): void;
+  breakthrough(): void;
+  choose(id: SkillId): void;
   closed(): void;
 }
 
 export class StatusPanel {
   readonly element: HTMLElement;
   private points: HTMLElement;
-  private day: HTMLElement;
   private rows: UpgradeRow[] = [];
+  private overview: StatusOverview;
+  private skills: SkillsTab;
+  private bodies = new Map<StatusTab, HTMLElement>();
+  private tabButtons = new Map<StatusTab, HTMLElement>();
+  private skillsDot: HTMLElement;
+  tab: StatusTab = 'status';
   isOpen = false;
 
-  constructor(parent: HTMLElement, private data: DataStore, private clock: DayNightClock, private tree: () => TreeContext, private h: StatusHandlers) {
+  constructor(parent: HTMLElement, private data: DataStore, clock: DayNightClock, private src: StatusSource, private h: StatusHandlers) {
     this.element = el('div', 'hit modal', parent);
     this.element.id = 'status';
     const backdrop = el('div', 'backdrop', this.element);
@@ -47,21 +63,28 @@ export class StatusPanel {
     close.appendChild(createIcon('Close', 40));
     onTap(close, () => this.close());
 
-    const info = el('div', 'st-info', panel);
-    const line = (label: string) => {
-      const row = el('div', 'st-line', info);
-      el('div', 'st-key', row, label);
-      return el('div', 'st-val', row);
-    };
-    setText(line('Species'), SPECIES);
-    this.points = line('Evolution');
-    this.day = line('Day');
-    const ev = data.tuning.Evolution;
-    el('div', 's-note', info, `Earn: +${formatPoints(ev.PointsPerDay)} each sunrise · kills and remains pay by monster level`);
+    const tabs = el('div', 'st-tabs', panel);
+    for (const t of TABS) {
+      const b = el('button', 'pill st-tab', tabs, t.label);
+      b.dataset.tab = t.id;
+      onTap(b, () => this.show(t.id));
+      this.tabButtons.set(t.id, b);
+    }
+    this.skillsDot = el('span', 'st-dot', this.tabButtons.get('skills')!);
 
-    el('div', 'st-section', panel, 'Upgrades');
+    this.overview = new StatusOverview(panel, data, clock, src, () => this.h.breakthrough());
+    this.bodies.set('status', this.overview.element);
+    const upBody = el('div', 'st-body', panel);
+    this.bodies.set('upgrades', upBody);
+    this.skills = new SkillsTab(panel, src.rank, (id) => this.h.choose(id));
+    this.bodies.set('skills', this.skills.element);
+
+    const info = el('div', 'st-info', upBody);
+    const line = el('div', 'st-line', info);
+    el('div', 'st-key', line, 'Evolution');
+    this.points = el('div', 'st-val', line);
     for (const def of data.tuning.Upgrades ?? []) {
-      const row = el('div', 'st-row', panel);
+      const row = el('div', 'st-row', upBody);
       const icon = createIcon(def.Icon, 52);
       icon.style.color = 'var(--accent)';
       row.appendChild(icon);
@@ -71,6 +94,7 @@ export class StatusPanel {
       const level = el('span', 'st-level', title);
       const effect = el('div', 'st-effect', mid);
       const buy = el('button', 'pill st-buy', row);
+      buy.dataset.upgrade = def.Id;
       onTap(buy, () => this.h.buy(def.Id));
       this.rows.push({ def, level, effect, buy });
     }
@@ -78,7 +102,7 @@ export class StatusPanel {
 
   /** "Root reach 16.0 m -> 18.4 m" etc. Uses the live tree so other bonuses are included. */
   private effectText(def: UpgradeDef, maxed: boolean): string {
-    const tree = this.tree();
+    const tree = this.src.tree();
     const up = tree.upgrades;
     const fmt = (now: string, next: string) => (maxed ? now : `${now} → ${next}`);
     switch (def.Effect) {
@@ -104,10 +128,19 @@ export class StatusPanel {
     }
   }
 
+  show(tab: StatusTab): void {
+    this.tab = tab;
+    for (const [id, body] of this.bodies) body.style.display = id === tab ? '' : 'none';
+    for (const [id, b] of this.tabButtons) b.classList.toggle('on', id === tab);
+    this.refresh();
+  }
+
   refresh(): void {
-    const tree = this.tree();
+    const tree = this.src.tree();
+    this.skillsDot.style.display = this.src.rank.choosing ? '' : 'none';
+    if (this.tab === 'status') this.overview.refresh();
+    if (this.tab === 'skills') this.skills.refresh();
     setText(this.points, formatPoints(tree.evolution.points));
-    setText(this.day, `${this.clock.dayNumber} · ${this.clock.isDay ? 'day' : 'night'}`);
     for (const r of this.rows) {
       const lv = tree.upgrades.level(r.def.Id);
       const maxed = tree.upgrades.isMaxed(r.def.Id);
@@ -120,9 +153,9 @@ export class StatusPanel {
     }
   }
 
-  open(): void {
+  open(tab: StatusTab = 'status'): void {
     this.isOpen = true;
-    this.refresh();
+    this.show(tab);
     this.element.classList.add('open');
   }
 

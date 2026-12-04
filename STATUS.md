@@ -29,6 +29,9 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 - Missing-function warning checks the same globals the tabs call (not `getgenv()`).
 
 ### Intentional quirks — do not "fix"
+- Step 3: age is computed from the day clock (`daySeconds`), not stored. Debug-advancing days ages the tree.
+- Step 3: withering lowers regen through a negative EnergyRegen bonus source, so the status sheet's Energy can read +0.08/s.
+- Step 3: the breakthrough has no YES/NO confirm (buy-on-tap, as agreed for upgrades).
 - Blocked RemoteFunctions return `nil` to the game's caller (the server is never asked).
 - Our own fires (`checkcaller()` true) are never blocked or logged.
 - Custom args stay locked even as new calls are captured, until "Use captured args".
@@ -112,7 +115,7 @@ cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
 | `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, `clockPanel.ts` (day clock + Evolution under the resources; tap = status), `statusPanel.ts` (tree status + upgrades), icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
 | `app.ts` / `main.ts` | Wiring + frame loop / boot. |
 
-Tests: `npm test` (71 vitest: core ports, WASM geometry, data parity, actions, growth, levels / rewards /
+Tests: `npm test` (79 vitest: core ports, WASM geometry, data parity, actions, growth, levels / rewards /
 remains / respawn, day clock) and `npm run shots` (headless Galaxy Note 10 landscape run with real
 touch input: eye view, popup, action, hare kill + absorb Evolution check, night, dawn payout, status sheet + buying an upgrade by tap, canopy,
 settings, save + reload incl. Evolution, portrait overlay; fails on any console error or warning).
@@ -181,8 +184,42 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
   root card, Control dive, joystick grow / turn, ▼ dig, Absorb, Grab seed → Evolution, no-energy stop,
   Split, ‹ › switch, overview, Exit, branch control / grow / retract / grab pod → trunk, branch types
   (Thorn locked, Fruit set), save + reload of the network.
-- Not built (deferred, agreed): Monster Tier / talents, tree rank / lifespan / quests, inventory and
-  spirit fruits, beast taming, tabbed status sheet.
+- Deferred to Step 3+ (see below).
+
+### Step 3 — Tier rank, lifespan, breakthrough skills, monster tiers (web only)
+Mechanics are taken from the real source the user pointed to: the web novel *Evolution Begins With a Big Tree*
+(ch. 1, 18, 302 status screens). The five reference images were AI mock-ups and are **not** the source:
+quests and the grid inventory are not in the novel, so they were not built. Only the mechanics are used;
+names, characters and ability names are original.
+- **Tuning**: `src/data/rankTuning.json`, validated in `src/data/rankTypes.ts` (`RANK`).
+- **Rank** (`game/treeRank.ts`): Tier 0 Mortal (life 20 yrs) → Tier 1 Awakened (200) → Tier 2 Ascendant
+  (1000). A breakthrough costs Evolution (3.00, then 12.00) and adds Tier bonuses (energy regen,
+  attack, storage, root reach). These come in through `TreeUpgrades.addSource`, so every system that reads
+  `upgrades.bonus()` sees them. At Tier 1 and Tier 2 you pick 1 new skill out of those not learned yet. The next
+  breakthrough is blocked until you choose.
+- **Lifespan** (`game/lifespan.ts`): age = 0.4 + in-game days × 1 yr (derived from the day clock, so
+  there's no extra save). At the cap the tree **withers**: Nature Energy regen bonus −0.6 until a
+  breakthrough raises the cap. It warns 3 years before the cap. There's no permadeath.
+- **Active skills** (`game/activeSkills.ts`, buttons in `ui/skillBar.ts` at the bottom left of the tree view):
+  - Razor Leaves: ranged hit on the selected creature, ≤30 m, 8 Energy, cooldown 6 s.
+  - Morning Mist: hurt creatures do not flee for 30 s, 5 Mana.
+  - Drowse Spores: creatures within 12 m move at 0.35× for 20 s, 10 Energy.
+
+  Cooldowns run on real time and effects on world time. The creature hooks are `CreatureWorld.calm` and `speedFactor`.
+- **Monster tiers**: Lv 1–4 = Tier 0, Lv 5–8 = Tier 1, Lv 9+ = Tier 2. The popup shows "Hare · Lv 4 · Tier 0".
+  **Rank suppression**: hits on a monster of a higher tier than the tree do half damage. This applies to
+  `strikeCreature` in `actionExecutor.ts`, which Attack and Razor Leaves both use. Root Impale is not affected yet.
+- **Status sheet** is now tabbed (`ui/statusPanel.ts`):
+  - Status (`ui/statusOverview.ts`): race, title, rank, life bar, Evolution, day, talent, root and branch counts, live stats, Break through.
+  - Upgrades: unchanged.
+  - Skills (`ui/skillsTab.ts`): the open choice plus the learned skills.
+
+  The clock box gets a third line, "Tier 1 · Life 3.4 / 200 yrs", which turns orange when withering or a choice is open.
+- **Save**: `GameSave.rank = { tier, skills, choosing }`. It is restored before upgrades and resources, because Tier storage bonuses raise capacities.
+- Tests:
+  - 8 unit tests (`tests/unit/rank.test.ts`).
+  - e2e covers 25 days → withered, status sheet, breakthrough by tap, skill choice by tap, Razor Leaves by tap at 10 m on a hare, and save + reload of the rank.
+- **Next** (from the novel): Life Essence (a healing liquid that makes beasts evolve and grow loyal); spirit fruits grown on Fruit branches; a first pet raised with essence, then pacts with beasts; spending Evolution on single body parts (mutating one branch or root); gaining a new ability by absorbing special creatures.
 
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /

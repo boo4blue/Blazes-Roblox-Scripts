@@ -210,3 +210,32 @@ html, body {
 .mk-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
 .mk-label { font-size: 22px; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; margin-top: -9px; }
 .marker.edge .mk-dot { opacity: 0.6; }
+
+/* ---- Step 3: status tabs, lifespan bar, rank line, skills */
+.st-tabs { display: flex; gap: 14px; margin: 4px 0 12px; }
+.st-tab { position: relative; min-width: 190px; }
+.st-tab.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
+.st-dot { position: absolute; top: 10px; right: 14px; width: 16px; height: 16px; border-radius: 50%; background: var(--warning); }
+.st-body { max-height: 700px; overflow-y: auto; }
+.st-life-val { width: 250px; flex: none; }
+.st-bar { flex: 1; height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-right: 8px; }
+.st-bar-fill { height: 100%; background: var(--accent); border-radius: 8px; }
+.st-bar-fill.warn { background: var(--warning); }
+.st-life-note.warn { color: var(--warning); }
+.st-wrap { white-space: normal; font-size: 23px; line-height: 1.25; }
+.st-line .st-wrap { color: var(--text); font-weight: 600; }
+.st-skill { height: auto; min-height: 120px; padding: 10px 4px; }
+.clk-rank { font-size: 22px; font-weight: 700; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.clk-rank.warn { color: var(--warning); }
+#skillbar { position: absolute; display: flex; gap: 16px; }
+.skill-btn { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 16px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.skill-btn:active, .skill-btn.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+.skill-btn.disabled { opacity: 0.6; }
+.skill-btn.active { border-color: var(--accent); box-shadow: 0 0 18px rgba(158, 255, 173, 0.45); }
+.skill-top { display: flex; align-items: center; gap: 10px; }
+.skill-top > .icon { color: var(--accent); flex: none; }
+.skill-name { font-size: 25px; font-weight: 700; white-space: nowrap; }
+.skill-state { font-size: 21px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.st-key { flex: none; }
+.st-line.st-line-tall { height: auto; min-height: 42px; align-items: flex-start; padding: 6px 0; }
+.st-line-tall .st-key { line-height: 30px; }

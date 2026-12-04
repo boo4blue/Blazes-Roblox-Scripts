@@ -7,6 +7,8 @@ import type { Evolution } from './evolution';
 export class TreeUpgrades {
   private levels = new Map<string, number>();
   private listeners: (() => void)[] = [];
+  /** Extra bonuses from outside the upgrades (Tier rank, withering), summed into bonus(). */
+  private sources: ((effect: UpgradeEffect) => number)[] = [];
 
   constructor(readonly defs: UpgradeDef[]) {
     for (const d of defs) this.levels.set(d.Id, 0);
@@ -43,9 +45,15 @@ export class TreeUpgrades {
     return true;
   }
 
+  /** Adds an outside bonus source; call notifyChanged() whenever what it returns changes. */
+  addSource(source: (effect: UpgradeEffect) => number): void {
+    this.sources.push(source);
+  }
+
   /** Total bonus of an effect at the current levels (optionally with one upgrade one level higher). */
   bonus(effect: UpgradeEffect, previewId?: string): number {
     let total = 0;
+    for (const s of this.sources) total += s(effect);
     for (const d of this.defs) {
       if (d.Effect !== effect) continue;
       const lv = this.level(d.Id) + (d.Id === previewId && !this.isMaxed(d.Id) ? 1 : 0);
@@ -56,6 +64,10 @@ export class TreeUpgrades {
 
   onChange(listener: () => void): void {
     this.listeners.push(listener);
+  }
+
+  notifyChanged(): void {
+    this.changed();
   }
 
   private changed(): void {
