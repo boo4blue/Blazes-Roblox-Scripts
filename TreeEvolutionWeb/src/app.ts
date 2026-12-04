@@ -68,6 +68,8 @@ import { MonsterOrders } from './game/monsterOrders';
 import { CreatureCombat } from './game/creatureCombat';
 import { FallenFriends } from './game/fallenFriends';
 import { CreatureEnergy } from './game/creatureEnergy';
+import { CreatureSkillTree } from './game/creatureSkillTree';
+import { CreatureSkillMenu } from './ui/creatureSkillMenu';
 import { CreatureAbilities } from './game/creatureAbilities';
 import { AbilityFx } from './world/abilityFx';
 import type { AbilityId } from './data/beastTypes';
@@ -85,6 +87,7 @@ const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop 
 const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
 const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the command sheet
 const ABILITY_PREFIX = 'ability_'; // Step 6c: a friend's ability buttons on its card
+const SKILL_TREE_ACTION = 'skill_tree'; // friend skill tree: opens the friend's own menu
 const REVIVE_ACTION = 'revive_friend'; // mortal friends: a fallen friend's body
 const LINK_ACTIONS: Record<string, LinkKind> = { beast_possess: 'possess', beast_sight: 'sight' }; // Step 6b
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
@@ -147,6 +150,9 @@ export class TreeGame {
   fallen!: FallenFriends;
   /** Step 6c: creature Stamina / Mana and abilities. */
   energy!: CreatureEnergy;
+  skillTree!: CreatureSkillTree;
+  private skillMenu!: CreatureSkillMenu;
+  private skillSlow = -1;
   abilities!: CreatureAbilities;
   abilityFx!: AbilityFx;
   private commands!: CommandController;
@@ -446,6 +452,7 @@ export class TreeGame {
         this.fallen.forget(it);
         this.energy.forget(it);
         this.abilities.forget(it);
+        this.skillTree.forget(it);
         prev?.();
       };
     }
@@ -486,7 +493,7 @@ export class TreeGame {
       now: () => this.clock.worldTime,
       rand: Math.random,
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
-      attackScale: (x) => this.fallen.attackScale(x),
+      attackScale: (x) => this.fallen.attackScale(x) * this.skillTree.scale(x, 'attack'),
       provoked: (victim, attacker) => this.combat.provoked(victim, attacker),
     });
     cw.orders = this.orders;
@@ -632,7 +639,7 @@ export class TreeGame {
         abilityActions: (x) =>
           this.abilities.list(x).map((a) => {
             const why = this.abilities.block(x, a.Id);
-            return { id: a.Id, label: a.DisplayName, detail: why || this.abilities.detail(a), icon: a.Icon, enabled: !why };
+            return { id: a.Id, label: a.DisplayName, detail: why || this.abilities.detail(a, x), icon: a.Icon, enabled: !why };
           }),
         useAbility: (x, id) => this.useAbility(x, id as AbilityId),
         energyText: (x) => this.energy.text(x),
@@ -649,7 +656,10 @@ export class TreeGame {
     });
     cw.drive = (x) => this.possession.link.drive(x);
     // ---- Step 6c: creature Stamina / Mana and abilities
-    this.energy = new CreatureEnergy(BEAST.Energy, (x) => this.drinking.isDrinking(x));
+    // Friend skill tree: points per level go into stats and abilities (created first: energy reads its bonus).
+    this.skillTree = new CreatureSkillTree(BEAST.SkillTree, { isFriendly: (x) => this.bonds.isFriendly(x), abilities: (x) => this.abilities.list(x), rand: Math.random });
+    const tree = this.skillTree;
+    this.energy = new CreatureEnergy(BEAST.Energy, (x) => this.drinking.isDrinking(x), (x) => ({ stamina: tree.flat(x, 'stamina'), mana: tree.flat(x, 'mana') }));
     this.abilityFx = new AbilityFx((x, z) => this.forest.ground(x, z));
     this.scene.add(this.abilityFx.group);
     const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
@@ -685,9 +695,36 @@ export class TreeGame {
       fx: (def, x, y, z, radius, seconds) => this.abilityFx.play(def, x, y, z, radius, seconds),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
       rand: Math.random,
+      stun: (x, s) => paralysis.stun(x, s),
     });
+    this.abilities.attachTree(BEAST.SkillTree, tree);
     cw.abilities = this.abilities;
-    for (const it of all) if (it.levelDef()) it.untouchable = () => this.abilities.untouchable(it);
+    for (const it of all) {
+      if (!it.levelDef()) continue;
+      it.untouchable = () => this.abilities.untouchable(it);
+      it.statScale = () => ({ health: tree.scale(it, 'health'), defense: tree.scale(it, 'defense'), speed: tree.scale(it, 'speed') });
+    }
+    this.skillMenu = new CreatureSkillMenu(this.hud.element, BEAST.SkillTree, {
+      tree,
+      abilities: this.abilities,
+      energy: this.energy,
+      name: (x) => creatureName(x),
+      valid: (x) => x.isCreatureForm() && x.isAvailable() && this.bonds.isFriendly(x),
+      essence: () => this.essence.amount,
+      reset: (x) => this.resetSkills(x),
+      changed: () => {
+        this.saveNow();
+        this.refreshPanel();
+      },
+      opened: () => {
+        this.touch.reset();
+        if (this.skillSlow < 0) this.skillSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+      },
+      closed: () => {
+        if (this.skillSlow >= 0) this.clock.timeScale.release(this.skillSlow);
+        this.skillSlow = -1;
+      },
+    });
     this.helperView = new HelperTreesView(this.seeds, (x, z) => this.forest.ground(x, z));
     this.scene.add(this.helperView.group);
     this.panel.extras = {
@@ -713,6 +750,8 @@ export class TreeGame {
             if (why.startsWith('Needs the')) out.push({ actionId, label, description: '', icon: 'Lock', state: 'locked', statusText: why });
             else out.push({ actionId, label, description: drain, icon: kind === 'possess' ? 'Animal' : 'View', state: why ? 'unavailable' : 'available', statusText: why });
           }
+          const pts = this.skillTree.points(it);
+          out.push({ actionId: SKILL_TREE_ACTION, label: pts > 0 ? `Skill Tree · ${pts} pt${pts === 1 ? '' : 's'}` : 'Skill Tree', description: this.skillTree.isAuto(it) ? 'Auto spends its points' : 'Spend its skill points on stats and skills', icon: 'Analyze', state: 'available', statusText: '' });
           out.push(...this.abilityButtons(it));
           const order = this.drinking.order(it);
           const noPond = order !== 'command' && !this.ponds.ponds.some((p) => p.essence > 0);
@@ -790,7 +829,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -838,6 +877,10 @@ export class TreeGame {
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
     else if (id === REVIVE_ACTION) this.reviveSelected();
+    else if (id === SKILL_TREE_ACTION) {
+      const it = this.interaction.selection;
+      if (it) this.skillMenu.open(it);
+    }
     else if (this.interaction.selection && this.fruit.give(id, this.interaction.selection, this.inRootReach(this.interaction.selection))) this.refreshPanel();
     else if (id.startsWith(ABILITY_PREFIX)) {
       const it = this.interaction.selection;
@@ -874,6 +917,16 @@ export class TreeGame {
     return true;
   }
 
+  /** Friend skill tree: Reset refunds every point for Life Essence; returns the toast text. */
+  private resetSkills(it: Interactable): string {
+    const cost = BEAST.SkillTree.ResetEssence;
+    if (this.skillTree.spent(it) <= 0) return 'No points spent yet';
+    if (!this.essence.spend(cost)) return `Needs ${cost} Life Essence`;
+    this.skillTree.reset(it);
+    this.saveNow();
+    return `Points refunded · Life Essence −${cost}`;
+  }
+
   /** Step 6c: '' when the tree's roots reach far enough to call the ability (Range adds reach). */
   private abilityReach(it: Interactable, id: AbilityId): string {
     const tree = this.treeContext();
@@ -885,9 +938,9 @@ export class TreeGame {
   private abilityButtons(it: Interactable): ActionView[] {
     return this.abilities.list(it).map((a) => {
       const actionId = ABILITY_PREFIX + a.Id;
-      if (it.getLevel() < a.UnlockLevel) return { actionId, label: a.DisplayName, description: '', icon: 'Lock', state: 'locked', statusText: `Unlocks at Lv ${a.UnlockLevel}` };
+      if (!this.abilities.isUnlocked(it, a)) return { actionId, label: a.DisplayName, description: '', icon: 'Lock', state: 'locked', statusText: `Unlocks at Lv ${a.UnlockLevel}` };
       const why = this.abilityReach(it, a.Id) || this.abilities.block(it, a.Id);
-      return { actionId, label: a.DisplayName, description: this.abilities.detail(a), icon: a.Icon, state: why ? 'unavailable' : 'available', statusText: why };
+      return { actionId, label: a.DisplayName, description: this.abilities.detail(a, it), icon: a.Icon, state: why ? 'unavailable' : 'available', statusText: why };
     });
   }
 
@@ -1007,7 +1060,7 @@ export class TreeGame {
     this.skills.tick(c.realTime, c.worldTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
-    const show = this.rank.skills.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen;
+    const show = this.rank.skills.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -1186,6 +1239,7 @@ export class TreeGame {
       seeds: this.seeds.toSave(),
       fallen: this.fallen.toSave(),
       energy: this.energy.toSave(),
+      skills: this.skillTree.toSave(),
     };
   }
 
@@ -1230,6 +1284,7 @@ export class TreeGame {
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
     this.fruit.restore(s.fruit);
     this.seeds.restore(s.seeds);
+    this.skillTree.restore(s.skills); // before energy: Stamina / Mana points raise the pools
     this.energy.restore(s.energy);
     this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
     this.upgrades.notifyChanged(); // grown helper trees add regen
@@ -1291,6 +1346,8 @@ export class TreeGame {
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.drinking.tick();
     this.fallen.tick();
+    this.skillTree.tick(this.forest.interactables, c.worldTime);
+    this.skillMenu.update();
     this.energy.tick(this.forest.interactables, c.worldDt);
     this.abilities.tick();
     this.abilityFx.update(c.realDt);
@@ -1371,6 +1428,15 @@ export class TreeGame {
   }
 
   /** Test hook for Step 6c: creature energy, abilities and effects. */
+  debugSkills(): object {
+    const list = this.forest.interactables.filter((x) => x.levelDef() && x.isCreatureForm());
+    return {
+      menu: this.skillMenu.isOpen,
+      save: this.skillTree.toSave(),
+      creatures: list.map((x) => ({ index: x.index, id: x.originalId, level: x.getLevel(), friendly: this.bonds.isFriendly(x), points: this.skillTree.points(x), spent: this.skillTree.spent(x), auto: this.skillTree.isAuto(x), maxHealth: x.stats()?.maxHealth, speed: x.stats()?.speed, defense: x.stats()?.defense })),
+    };
+  }
+
   debugAbilities(): object {
     const list = this.forest.interactables.filter((x) => x.levelDef() && x.isCreatureForm());
     return {

@@ -306,3 +306,41 @@ html, body {
 .tc-grid .action > .icon { margin-right: 12px; }
 .tc-grid .a-label { font-size: 27px; }
 .tc-grid .a-detail { font-size: 22px; }
+/* Friend skill tree: a friend's own full-screen menu (Skill Tree button on its card) */
+#skilltree { position: absolute; inset: 0; display: none; }
+#skilltree.open { display: block; }
+#skilltree .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#skilltree .panel { width: min(1420px, 96%); max-height: 1040px; overflow-y: auto; padding: 20px 26px 24px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#skilltree .s-header { gap: 14px; }
+#skilltree .s-header > .icon { margin-right: 0; }
+#skilltree .s-title { font-size: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sk-points { font-size: 26px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sk-points.has { color: var(--accent); }
+.sk-auto.on { color: var(--accent); border-color: var(--accent); }
+.sk-line { font-size: 24px; margin: 0 0 6px; color: var(--text-dim); min-height: 30px; }
+#skilltree .st-section { margin: 8px 0 8px; }
+.sk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sk-skills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sk-col { display: flex; flex-direction: column; align-items: stretch; }
+.sk-cell { position: relative; border-radius: 14px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); padding: 8px 76px 8px 12px; min-height: 92px; box-sizing: border-box; }
+.sk-cell.done { border-color: var(--accent); }
+.sk-cell.locked { background: var(--cell-disabled); }
+.sk-cell.locked .sk-name { color: var(--text-disabled); }
+.sk-top { display: flex; align-items: center; gap: 8px; }
+.sk-top > .icon { color: var(--accent); flex: none; }
+.sk-name { font-size: 25px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-value { font-size: 23px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sk-info { font-size: 20px; line-height: 1.15; color: var(--text-dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sk-plus { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 58px; height: 58px; font: inherit; font-size: 38px; font-weight: 700; color: var(--accent); padding: 0; }
+.sk-plus.disabled { color: var(--text-disabled); opacity: 0.6; }
+.sk-main { min-height: 104px; }
+.sk-wires { height: 26px; margin: 0 25%; border: 2px solid var(--panel-outline); border-bottom: none; border-radius: 10px 10px 0 0; margin-top: 12px; }
+.sk-col { position: relative; }
+.sk-col::before { content: ''; position: absolute; left: 50%; top: 104px; width: 2px; height: 12px; background: var(--panel-outline); }
+.sk-nodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; }
+.sk-node { padding: 8px 8px 66px; min-height: 168px; }
+.sk-node .sk-plus { top: auto; bottom: 8px; right: 50%; transform: translateX(50%); width: 52px; height: 52px; font-size: 34px; }
+.sk-node .sk-top > .icon { display: none; }
+.sk-node .sk-name { font-size: 22px; white-space: normal; }
+.sk-node .sk-value { font-size: 20px; }
+.sk-node .sk-info { font-size: 18px; }

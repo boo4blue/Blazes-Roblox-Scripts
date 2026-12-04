@@ -263,5 +263,255 @@
 				"FxSeconds": 8
 			}
 		]
+	},
+	"SkillTree": {
+		"PointsPerLevel": 1,
+		"MaxRank": 10,
+		"RankSecondsStep": 0.06,
+		"RankCostStep": 0.04,
+		"MinCostFraction": 0.5,
+		"EarlyUnlockPoints": {
+			"5": 3,
+			"10": 6
+		},
+		"ResetEssence": 1,
+		"AutoSeconds": 1,
+		"Stats": [
+			{
+				"Id": "health",
+				"DisplayName": "Health",
+				"Description": "More max health",
+				"Icon": "Protect",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "attack",
+				"DisplayName": "Attack",
+				"Description": "Hits harder",
+				"Icon": "Attack",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "defense",
+				"DisplayName": "Defense",
+				"Description": "Takes less damage",
+				"Icon": "Rock",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "speed",
+				"DisplayName": "Speed",
+				"Description": "Moves faster",
+				"Icon": "Seed",
+				"PerPoint": 0.03,
+				"Percent": true
+			},
+			{
+				"Id": "stamina",
+				"DisplayName": "Stamina",
+				"Description": "More Stamina for abilities",
+				"Icon": "NatureEnergy",
+				"PerPoint": 0.5,
+				"Percent": false
+			},
+			{
+				"Id": "mana",
+				"DisplayName": "Mana",
+				"Description": "More Mana for abilities",
+				"Icon": "Mana",
+				"PerPoint": 0.5,
+				"Percent": false
+			}
+		],
+		"RankPower": {
+			"kick": 0.12,
+			"dash": 0.06,
+			"burrow": 0.6,
+			"glow_dust": -0.03,
+			"soar": 0.25,
+			"lure_light": 0
+		},
+		"Nodes": [
+			{
+				"Id": "stunning_kick",
+				"Ability": "kick",
+				"DisplayName": "Stunning Kick",
+				"Description": "The target is frozen for a moment",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 1,
+				"Value2": 0,
+				"ValueText": "Stun {v} s"
+			},
+			{
+				"Id": "double_kick",
+				"Ability": "kick",
+				"DisplayName": "Double Kick",
+				"Description": "A second hit at half strength",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 0,
+				"ValueText": "2nd hit {p}%"
+			},
+			{
+				"Id": "long_dash",
+				"Ability": "dash",
+				"DisplayName": "Long Dash",
+				"Description": "Dash lasts longer",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 2,
+				"Value2": 0,
+				"ValueText": "+{v} s"
+			},
+			{
+				"Id": "second_wind",
+				"Ability": "dash",
+				"DisplayName": "Second Wind",
+				"Description": "Dashing heals some health",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.1,
+				"Value2": 0,
+				"ValueText": "Heals {p}% health"
+			},
+			{
+				"Id": "deep_dig",
+				"Ability": "burrow",
+				"DisplayName": "Deep Dig",
+				"Description": "More Nutrients, twice the seed chance",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 2,
+				"ValueText": "+{p}% Nutrients · seed ×{v2}"
+			},
+			{
+				"Id": "ambush",
+				"Ability": "burrow",
+				"DisplayName": "Ambush",
+				"Description": "Coming up hits the nearest foe",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 1.5,
+				"Value2": 1.5,
+				"ValueText": "Hit ×{v} within {v2} m"
+			},
+			{
+				"Id": "heavy_dust",
+				"Ability": "glow_dust",
+				"DisplayName": "Heavy Dust",
+				"Description": "Foes are slowed even more",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.7,
+				"Value2": 0,
+				"ValueText": "Slow ×{v}"
+			},
+			{
+				"Id": "sleep_dust",
+				"Ability": "glow_dust",
+				"DisplayName": "Sleep Dust",
+				"Description": "Foes fall asleep for a moment",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 1.5,
+				"Value2": 0,
+				"ValueText": "Sleep {v} s"
+			},
+			{
+				"Id": "long_soar",
+				"Ability": "soar",
+				"DisplayName": "Long Soar",
+				"Description": "Soar lasts longer",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 3,
+				"Value2": 0,
+				"ValueText": "+{v} s"
+			},
+			{
+				"Id": "healing_wind",
+				"Ability": "soar",
+				"DisplayName": "Healing Wind",
+				"Description": "Heals while high up",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.03,
+				"Value2": 0,
+				"ValueText": "Heals {p}%/s"
+			},
+			{
+				"Id": "wide_lure",
+				"Ability": "lure_light",
+				"DisplayName": "Wide Lure",
+				"Description": "Lure Light reaches farther",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 0,
+				"ValueText": "+{p}% reach"
+			},
+			{
+				"Id": "bright_lure",
+				"Ability": "lure_light",
+				"DisplayName": "Bright Lure",
+				"Description": "Friends near the light heal",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.02,
+				"Value2": 0,
+				"ValueText": "Heals {p}%/s"
+			}
+		],
+		"Auto": {
+			"animal_hare": [
+				"attack",
+				"kick",
+				"speed",
+				"kick",
+				"health",
+				"dash",
+				"stunning_kick",
+				"attack",
+				"burrow",
+				"double_kick",
+				"defense",
+				"long_dash",
+				"stamina",
+				"second_wind",
+				"deep_dig",
+				"ambush"
+			],
+			"animal_glowmoth": [
+				"mana",
+				"glow_dust",
+				"soar",
+				"mana",
+				"heavy_dust",
+				"health",
+				"lure_light",
+				"sleep_dust",
+				"speed",
+				"long_soar",
+				"wide_lure",
+				"defense",
+				"healing_wind",
+				"bright_lure",
+				"stamina"
+			]
+		},
+		"PowerText": {
+			"kick": "Hit ×{v}",
+			"dash": "Speed ×{v}",
+			"burrow": "{v} Nutrients",
+			"glow_dust": "Slow ×{v}",
+			"soar": "Height {v} m",
+			"lure_light": ""
+		}
 	}
 }

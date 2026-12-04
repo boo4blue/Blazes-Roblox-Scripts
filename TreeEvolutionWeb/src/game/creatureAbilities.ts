@@ -7,7 +7,14 @@
 // luring prey for a hunt). The player can also trigger a friend's abilities from its card and while
 // possessing it. Abilities cost the creature's own Stamina / Mana (creatureEnergy.ts); while possessed,
 // Mana it does not have comes from the tree. World time throughout; active effects are not saved.
-import type { AbilityDef, AbilityId, AbilityTuning } from '../data/beastTypes';
+// Skill tree (creatureSkillTree.ts, optional): early unlocks, ranks (Power + RankPower × rank, Seconds ×
+// (1 + RankSecondsStep × rank), costs × (1 − RankCostStep × rank)) and branch nodes:
+//   stunning_kick (target frozen Value s), double_kick (second hit × Value), long_dash (+Value s),
+//   second_wind (heals Value × max health), deep_dig (Nutrients × (1 + Value), seed chance × Value2),
+//   ambush (coming up hits the nearest foe within Value2 m × Value), heavy_dust (slow × Value),
+//   sleep_dust (foes frozen Value s), long_soar (+Value s), healing_wind (Value × max health / s while
+//   up), wide_lure (Range × (1 + Value)), bright_lure (friends of its side in range heal Value × max / s).
+import type { AbilityDef, AbilityId, AbilityTuning, SkillNodeDef, SkillTreeTuning } from '../data/beastTypes';
 import type { CreatureEnergy } from './creatureEnergy';
 import type { Interactable } from './interactable';
 import type { OrderKind } from './monsterOrders';
@@ -38,6 +45,15 @@ export interface AbilityHost {
   fx(def: AbilityDef, x: number, y: number, z: number, radius: number, seconds: number): void;
   notify(text: string): void;
   rand(): number;
+  /** Freezes a creature for `seconds` (Stunning Kick, Sleep Dust). */
+  stun?(it: Interactable, seconds: number): void;
+}
+
+/** What the skill tree tells the abilities (creatureSkillTree.ts implements it). */
+export interface AbilityBoosts {
+  unlocked(it: Interactable, def: AbilityDef): boolean;
+  rank(it: Interactable, id: AbilityId): number;
+  hasNode(it: Interactable, id: string): boolean;
 }
 
 interface Foe {
@@ -45,17 +61,29 @@ interface Foe {
   d: number;
 }
 
+const MAX_TICK_DT = 1; // world s: a long pause does not heal in one lump
+const MIN_SLOW_FACTOR = 0.1; // Glow Dust never freezes a creature by slowing alone
+
 export class CreatureAbilities {
   private ready = new Map<number, Map<AbilityId, number>>(); // world time it can be used again
   private active = new Map<number, Map<AbilityId, number>>(); // world time the effect ends
   private slowed = new Map<number, { until: number; factor: number }>();
   private nextThink = 0;
+  private lastTick = -1;
+  private tree: SkillTreeTuning | null = null;
+  private boosts: AbilityBoosts | null = null;
 
   constructor(
     private t: AbilityTuning,
     private energy: CreatureEnergy,
     private host: AbilityHost,
   ) {}
+
+  /** Hooks up the skill tree (ranks, early unlocks, branch nodes). */
+  attachTree(t: SkillTreeTuning, boosts: AbilityBoosts): void {
+    this.tree = t;
+    this.boosts = boosts;
+  }
 
   def(id: AbilityId): AbilityDef {
     return this.t.List.find((a) => a.Id === id)!;
@@ -66,8 +94,45 @@ export class CreatureAbilities {
     return this.t.List.filter((a) => a.Species === it.originalId).sort((a, b) => a.UnlockLevel - b.UnlockLevel);
   }
 
+  isUnlocked(it: Interactable, def: AbilityDef): boolean {
+    return this.boosts ? this.boosts.unlocked(it, def) : it.getLevel() >= def.UnlockLevel;
+  }
+
   unlocked(it: Interactable): AbilityDef[] {
-    return this.list(it).filter((a) => it.getLevel() >= a.UnlockLevel);
+    return this.list(it).filter((a) => this.isUnlocked(it, a));
+  }
+
+  // ---- numbers after the skill tree
+
+  rank(it: Interactable, id: AbilityId): number {
+    return this.boosts?.rank(it, id) ?? 0;
+  }
+
+  /** A branch node `it` has learned, or null. */
+  private node(it: Interactable, id: string): SkillNodeDef | null {
+    if (!this.boosts?.hasNode(it, id)) return null;
+    return this.tree?.Nodes.find((n) => n.Id === id) ?? null;
+  }
+
+  power(it: Interactable, def: AbilityDef): number {
+    let p = def.Power + (this.tree?.RankPower[def.Id] ?? 0) * this.rank(it, def.Id);
+    if (def.Id === 'glow_dust') p = Math.max(MIN_SLOW_FACTOR, p * (this.node(it, 'heavy_dust')?.Value ?? 1));
+    return p;
+  }
+
+  seconds(it: Interactable, def: AbilityDef): number {
+    const extra = def.Id === 'dash' ? this.node(it, 'long_dash')?.Value : def.Id === 'soar' ? this.node(it, 'long_soar')?.Value : 0;
+    return def.Seconds * (1 + (this.tree?.RankSecondsStep ?? 0) * this.rank(it, def.Id)) + (extra ?? 0);
+  }
+
+  range(it: Interactable, def: AbilityDef): number {
+    return def.Id === 'lure_light' ? def.Range * (1 + (this.node(it, 'wide_lure')?.Value ?? 0)) : def.Range;
+  }
+
+  /** Stamina / Mana it pays (ranks make it cheaper). */
+  cost(it: Interactable, def: AbilityDef): { stamina: number; mana: number } {
+    const k = this.tree ? Math.max(this.tree.MinCostFraction, 1 - this.tree.RankCostStep * this.rank(it, def.Id)) : 1;
+    return { stamina: def.Stamina * k, mana: def.Mana * k };
   }
 
   private isActive(it: Interactable, id: AbilityId): boolean {
@@ -90,12 +155,12 @@ export class CreatureAbilities {
 
   /** m above its normal flying height (Soar). */
   lift(it: Interactable): number {
-    return this.isActive(it, 'soar') ? this.def('soar').Power : 0;
+    return this.isActive(it, 'soar') ? this.power(it, this.def('soar')) : 0;
   }
 
   /** Movement multiplier: Dash, and Glow Dust drowsiness. */
   speed(it: Interactable): number {
-    let k = this.isActive(it, 'dash') ? this.def('dash').Power : 1;
+    let k = this.isActive(it, 'dash') ? this.power(it, this.def('dash')) : 1;
     const s = this.slowed.get(it.index);
     if (s && s.until > this.host.now()) k *= s.factor;
     return k;
@@ -111,7 +176,7 @@ export class CreatureAbilities {
       const p = this.host.where(c);
       if (!p) continue;
       const d = Math.hypot(p.x - x, p.z - z);
-      if (d <= def.Range && d > this.t.LureReach) return { x: p.x, z: p.z };
+      if (d <= this.range(c, def) && d > this.t.LureReach) return { x: p.x, z: p.z };
     }
     return null;
   }
@@ -155,13 +220,14 @@ export class CreatureAbilities {
     const def = this.def(id);
     if (def.Species !== it.originalId) return 'Not its ability';
     if (!it.isCreatureForm() || !it.isAvailable()) return 'Only living creatures';
-    if (it.getLevel() < def.UnlockLevel) return `Unlocks at Lv ${def.UnlockLevel}`;
+    if (!this.isUnlocked(it, def)) return `Unlocks at Lv ${def.UnlockLevel}`;
     if (this.busy(it)) return 'Underground';
     if (this.isActive(it, id)) return `Active · ${Math.ceil(this.activeLeft(it, id))} s left`;
     const cd = this.cooldownLeft(it, id);
     if (cd > 0) return `Ready in ${Math.ceil(cd)} s`;
-    if (this.energy.stamina(it) + 1e-9 < def.Stamina) return `Needs ${def.Stamina} Stamina`;
-    if (this.manaFor(it) + 1e-9 < def.Mana) return `Needs ${def.Mana} Mana`;
+    const c = this.cost(it, def);
+    if (this.energy.stamina(it) + 1e-9 < c.stamina) return `Needs ${fmt(c.stamina)} Stamina`;
+    if (this.manaFor(it) + 1e-9 < c.mana) return `Needs ${fmt(c.mana)} Mana`;
     if (id === 'kick' || id === 'glow_dust') {
       const p = this.host.where(it);
       const f = p ? this.foes(it, p.x, p.z)[0] : undefined;
@@ -170,17 +236,19 @@ export class CreatureAbilities {
     return '';
   }
 
-  /** Button text: costs and cooldown. */
-  detail(def: AbilityDef): string {
-    const cost = [def.Stamina > 0 ? `${def.Stamina} Stamina` : '', def.Mana > 0 ? `${def.Mana} Mana` : ''].filter(Boolean).join(' + ');
+  /** Button text: costs and cooldown (after `it`'s ranks when given). */
+  detail(def: AbilityDef, it?: Interactable): string {
+    const c = it ? this.cost(it, def) : { stamina: def.Stamina, mana: def.Mana };
+    const cost = [c.stamina > 0 ? `${fmt(c.stamina)} Stamina` : '', c.mana > 0 ? `${fmt(c.mana)} Mana` : ''].filter(Boolean).join(' + ');
     return `${cost} · ${def.CooldownSeconds} s · ${def.Description}`; // costs first: buttons cut long text
   }
 
   private pay(it: Interactable, def: AbilityDef): boolean {
+    const c = this.cost(it, def);
     const own = this.energy.mana(it);
-    const fromTree = this.host.isPossessed(it) ? Math.max(0, def.Mana - own) : 0;
+    const fromTree = this.host.isPossessed(it) ? Math.max(0, c.mana - own) : 0;
     if (fromTree > 0 && this.host.treeMana() + 1e-9 < fromTree) return false;
-    if (!this.energy.spend(it, def.Stamina, def.Mana - fromTree)) return false;
+    if (!this.energy.spend(it, c.stamina, c.mana - fromTree)) return false;
     if (fromTree > 0) this.host.spendTreeMana(fromTree);
     return true;
   }
@@ -191,14 +259,15 @@ export class CreatureAbilities {
     if (why) return { ok: false, message: why };
     const def = this.def(id);
     const p = this.host.where(it);
-    if (!p || !this.pay(it, def)) return { ok: false, message: `Needs ${def.Mana} Mana` };
+    if (!p || !this.pay(it, def)) return { ok: false, message: `Needs ${fmt(this.cost(it, def).mana)} Mana` };
     const now = this.host.now();
     if (!this.ready.has(it.index)) this.ready.set(it.index, new Map());
     this.ready.get(it.index)!.set(id, now + def.CooldownSeconds);
+    const seconds = this.seconds(it, def);
     // Glow Dust's Seconds is how long its foes stay drowsy, not an effect on the moth itself.
-    if (def.Seconds > 0 && id !== 'glow_dust') {
+    if (seconds > 0 && id !== 'glow_dust') {
       if (!this.active.has(it.index)) this.active.set(it.index, new Map());
-      this.active.get(it.index)!.set(id, now + def.Seconds);
+      this.active.get(it.index)!.set(id, now + seconds);
     }
     const name = `${this.host.isFriendly(it) ? 'Your' : 'The'} ${it.definition?.DisplayName ?? 'creature'}`;
     switch (id) {
@@ -206,39 +275,55 @@ export class CreatureAbilities {
         const f = this.foes(it, p.x, p.z)[0];
         const fp = this.host.where(f.c)!;
         const d = Math.max(f.d, 1e-3);
-        const killed = this.host.hit(it, f.c, def.Power);
-        if (!killed) this.host.shove(f.c, ((fp.x - p.x) / d) * def.Knockback, ((fp.z - p.z) / d) * def.Knockback);
+        let killed = this.host.hit(it, f.c, this.power(it, def));
+        const twice = this.node(it, 'double_kick');
+        if (!killed && twice) killed = this.host.hit(it, f.c, this.power(it, def) * twice.Value);
+        if (!killed) {
+          this.host.shove(f.c, ((fp.x - p.x) / d) * def.Knockback, ((fp.z - p.z) / d) * def.Knockback);
+          const stun = this.node(it, 'stunning_kick');
+          if (stun) this.host.stun?.(f.c, stun.Value);
+        }
         this.host.fx(def, fp.x, fp.y, fp.z, def.FxRadius, def.FxSeconds);
-        return { ok: true, message: `${name} kicks the ${f.c.definition?.DisplayName ?? 'creature'}` };
+        return { ok: true, message: `${name} kicks the ${f.c.definition?.DisplayName ?? 'creature'}${twice ? ' twice' : ''}` };
       }
       case 'glow_dust': {
         let n = 0;
+        const sleep = this.node(it, 'sleep_dust');
         for (const f of this.foes(it, p.x, p.z)) {
           if (f.d > def.Range) break;
-          this.slowed.set(f.c.index, { until: now + def.Seconds, factor: def.Power });
+          this.slowed.set(f.c.index, { until: now + seconds, factor: this.power(it, def) });
+          if (sleep) this.host.stun?.(f.c, sleep.Value);
           n++;
         }
         this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
-        return { ok: true, message: `${name} scatters Glow Dust · ${n} drowsy` };
+        return { ok: true, message: `${name} scatters Glow Dust · ${n} ${sleep ? 'asleep' : 'drowsy'}` };
       }
-      case 'dash':
+      case 'dash': {
+        const wind = this.node(it, 'second_wind');
+        if (wind) it.healBy(wind.Value * it.maxHealth());
         this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} dashes` };
+      }
       case 'burrow':
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
+        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, Math.max(def.FxSeconds, seconds));
         return { ok: true, message: `${name} burrows into the ground` };
       case 'soar':
         this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
         return { ok: true, message: `${name} soars out of reach` };
-      case 'lure_light':
-        this.host.fx(def, p.x, p.y, p.z, def.FxRadius, def.FxSeconds);
+      case 'lure_light': {
+        const r = this.range(it, def);
+        this.host.fx(def, p.x, p.y, p.z, def.FxRadius * (r / Math.max(def.Range, 1e-6)), Math.max(def.FxSeconds, seconds));
         return { ok: true, message: `${name} shines its Lure Light` };
+      }
     }
   }
 
-  /** World time: ends effects (a friend's Burrow pays its find) and lets creatures choose abilities. */
+  /** World time: ends effects (a Burrow pays its find / ambush), heals (Healing Wind, Bright Lure) and
+   *  lets creatures choose abilities. */
   tick(): void {
     const now = this.host.now();
+    const dt = this.lastTick < 0 ? 0 : Math.min(MAX_TICK_DT, Math.max(0, now - this.lastTick));
+    this.lastTick = now;
     for (const [i, m] of this.active) {
       for (const [id, until] of m) {
         if (until > now) continue;
@@ -248,18 +333,49 @@ export class CreatureAbilities {
       if (!m.size) this.active.delete(i);
     }
     for (const [i, s] of this.slowed) if (s.until <= now) this.slowed.delete(i);
+    if (dt > 0) this.heal(dt);
     if (now < this.nextThink) return;
     this.nextThink = now + this.t.ThinkSeconds;
     for (const it of this.host.creatures()) if (!this.host.isPossessed(it)) this.think(it);
   }
 
-  /** A burrow ended: a friend brings up Nutrients (and sometimes a seed) for the tree. */
+  /** Healing Wind (while soaring) and Bright Lure (friends of its side near the light). */
+  private heal(dt: number): void {
+    const list = this.host.creatures();
+    for (const it of list) {
+      const wind = this.isActive(it, 'soar') ? this.node(it, 'healing_wind') : null;
+      if (wind) it.healBy(wind.Value * it.maxHealth() * dt);
+      const bright = this.isActive(it, 'lure_light') ? this.node(it, 'bright_lure') : null;
+      const p = bright ? this.host.where(it) : null;
+      if (!bright || !p) continue;
+      const r = this.range(it, this.def('lure_light'));
+      const side = this.host.isFriendly(it);
+      for (const c of list) {
+        const q = this.host.where(c);
+        if (q && this.host.isFriendly(c) === side && Math.hypot(q.x - p.x, q.z - p.z) <= r) c.healBy(bright.Value * c.maxHealth() * dt);
+      }
+    }
+  }
+
+  /** A burrow ended: an ambusher hits the nearest foe; a friend brings up Nutrients (and sometimes a seed). */
   private dug(index: number): void {
     const it = this.host.creatures().find((c) => c.index === index);
-    if (!it || !this.host.isFriendly(it)) return;
+    if (!it) return;
     const def = this.def('burrow');
-    const got = this.host.nutrients(def.Power + def.PerLevel * it.getLevel());
-    const seed = this.host.rand() < def.Chance && this.host.seed();
+    const ambush = this.node(it, 'ambush');
+    const p = this.host.where(it);
+    if (ambush && p) {
+      const f = this.foes(it, p.x, p.z)[0];
+      if (f && f.d <= ambush.Value2) {
+        this.host.hit(it, f.c, ambush.Value);
+        const fp = this.host.where(f.c);
+        if (fp) this.host.fx(def, fp.x, fp.y, fp.z, def.FxRadius, this.def('kick').FxSeconds);
+      }
+    }
+    if (!this.host.isFriendly(it)) return;
+    const deep = this.node(it, 'deep_dig');
+    const got = this.host.nutrients((this.power(it, def) + def.PerLevel * it.getLevel()) * (1 + (deep?.Value ?? 0)));
+    const seed = this.host.rand() < def.Chance * (deep?.Value2 ?? 1) && this.host.seed();
     if (got > 0 || seed) this.host.notify(`Your ${it.definition?.DisplayName ?? 'creature'} dug up ${got > 0 ? `Nutrients +${Math.round(got)}` : ''}${got > 0 && seed ? ' and ' : ''}${seed ? 'a seed' : ''}`);
   }
 
@@ -289,7 +405,7 @@ export class CreatureAbilities {
     const order = friend ? this.host.order(it) : null;
     const lure = this.def('lure_light');
     if (friend && (order === 'hunt' || order === 'guard') && (!near || near.d > this.t.IdleClearRadius) && this.try(it, 'lure_light')) return;
-    if (!friend && near && near.d <= lure.Range && near.d > this.t.DangerRadius && near.c.getLevel() < it.getLevel() && this.try(it, 'lure_light')) return;
+    if (!friend && near && near.d <= this.range(it, lure) && near.d > this.t.DangerRadius && near.c.getLevel() < it.getLevel() && this.try(it, 'lure_light')) return;
     if (friend && !order && !fight && !this.host.resting(it) && (!near || near.d > this.t.IdleClearRadius)) this.try(it, 'burrow');
   }
 
@@ -299,4 +415,9 @@ export class CreatureAbilities {
     this.active.delete(it.index);
     this.slowed.delete(it.index);
   }
+}
+
+/** Costs after ranks are fractional: show one decimal only when needed. */
+function fmt(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }

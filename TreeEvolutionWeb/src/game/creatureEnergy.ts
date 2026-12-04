@@ -18,14 +18,16 @@ export class CreatureEnergy {
     private t: EnergyTuning,
     /** True while it drinks at a pond (faster Mana). */
     private drinking: (it: Interactable) => boolean = () => false,
+    /** Skill tree: Stamina / Mana points on top of the level value. */
+    private bonus: (it: Interactable) => { stamina: number; mana: number } = () => ({ stamina: 0, mana: 0 }),
   ) {}
 
   maxStamina(it: Interactable): number {
-    return this.t.StaminaBase + this.t.StaminaPerLevel * Math.max(0, it.getLevel() - 1);
+    return this.t.StaminaBase + this.t.StaminaPerLevel * Math.max(0, it.getLevel() - 1) + this.bonus(it).stamina;
   }
 
   maxMana(it: Interactable): number {
-    return this.t.ManaBase + this.t.ManaPerLevel * Math.max(0, it.getLevel() - 1);
+    return this.t.ManaBase + this.t.ManaPerLevel * Math.max(0, it.getLevel() - 1) + this.bonus(it).mana;
   }
 
   private pool(it: Interactable): Pools {

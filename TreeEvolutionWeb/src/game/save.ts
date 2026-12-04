@@ -6,6 +6,7 @@ import type { FruitSave } from './fruit/fruitStore';
 import type { SeedSave } from './seedNurture';
 import type { FallenSave } from './fallenFriends';
 import type { EnergySave } from './creatureEnergy';
+import type { SkillTreeSave } from './creatureSkillTree';
 import type { LimbSave } from './growth/limb';
 import type { UndergroundSave } from '../world/underground/undergroundField';
 import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
@@ -57,6 +58,7 @@ export interface GameSave {
   fruit?: FruitSave; // fruit stock, fruit on the ground, Spirit Blooms
   seeds?: SeedSave; // Seed Nurture: seed stock and helper trees
   energy?: EnergySave; // Step 6c: creatures' Stamina / Mana (layout index)
+  skills?: SkillTreeSave; // friend skill tree: each creature's spends, in order (layout index)
   fallen?: FallenSave; // mortal friends: bodies waiting to be revived, weakened friends (layout index)
 }
 

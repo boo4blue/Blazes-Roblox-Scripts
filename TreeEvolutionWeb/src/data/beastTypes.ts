@@ -143,6 +143,52 @@ export interface AbilityTuning {
   List: AbilityDef[];
 }
 
+/** Friend skill tree: points per level, stats and skill ranks / early unlocks / branch nodes. */
+export type StatId = 'health' | 'attack' | 'defense' | 'speed' | 'stamina' | 'mana';
+
+export interface StatDef {
+  Id: StatId;
+  DisplayName: string;
+  Description: string;
+  Icon: IconName;
+  /** Percent: a fraction of the level value per point (0.05 = +5%); otherwise a flat amount. */
+  PerPoint: number;
+  Percent: boolean;
+}
+
+export interface SkillNodeDef {
+  Id: string;
+  Ability: AbilityId;
+  DisplayName: string;
+  Description: string;
+  NeedRank: number; // the ability's rank needed first
+  Cost: number; // points
+  Value: number; // the node's main number (seconds, fraction, factor...: see creatureAbilities.ts)
+  Value2: number; // a second number where a node needs one
+  /** Menu text: {v} = Value, {v2} = Value2, {p} = Value as a percent. */
+  ValueText: string;
+}
+
+export interface SkillTreeTuning {
+  PointsPerLevel: number;
+  MaxRank: number;
+  RankSecondsStep: number; // each rank: Seconds × (1 + step × rank)
+  RankCostStep: number; // each rank: Stamina / Mana cost × (1 − step × rank)
+  MinCostFraction: number; // ...but never below this fraction
+  /** Points to unlock an ability before its level, by its UnlockLevel ("5": 3). */
+  EarlyUnlockPoints: Record<string, number>;
+  ResetEssence: number; // Life Essence to refund every point
+  AutoSeconds: number; // how often Auto / wild creatures spend points (world s)
+  Stats: StatDef[];
+  /** Change of an ability's Power per rank (added). */
+  RankPower: Record<AbilityId, number>;
+  /** Menu text for an ability's power: {v} = power after ranks ('' = none shown). */
+  PowerText: Record<AbilityId, string>;
+  Nodes: SkillNodeDef[];
+  /** Auto spending order by species: stat ids, ability ids (a rank, or the unlock) and node ids, repeated. */
+  Auto: Record<string, string[]>;
+}
+
 export interface BeastTuning {
   Powers: PowerDef[];
   Orders: OrderTuning;
@@ -151,6 +197,7 @@ export interface BeastTuning {
   Fallen: FallenTuning;
   Energy: EnergyTuning;
   Abilities: AbilityTuning;
+  SkillTree: SkillTreeTuning;
 }
 
 export function validateBeastTuning(b: BeastTuning): BeastTuning {
@@ -196,8 +243,16 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
     abilityIds.add(a.Id);
     if (!(a.UnlockLevel >= 1 && a.CooldownSeconds >= 0 && a.Stamina >= 0 && a.Mana >= 0 && a.Range >= 0 && a.Seconds >= 0 && a.FxRadius > 0 && a.FxSeconds > 0)) fail(`Abilities.${a.Id}: bad numbers`);
   }
+  const st = b.SkillTree;
+  if (!(st.PointsPerLevel > 0 && st.MaxRank >= 1 && st.RankCostStep >= 0 && st.MinCostFraction > 0 && st.AutoSeconds > 0 && st.ResetEssence >= 0)) fail('SkillTree: bad numbers');
+  for (const n of st.Nodes) {
+    if (!abilityIds.has(n.Ability)) fail(`SkillTree node ${n.Id}: unknown ability ${n.Ability}`);
+    if (!(n.NeedRank >= 0 && n.NeedRank <= st.MaxRank && n.Cost > 0)) fail(`SkillTree node ${n.Id}: bad numbers`);
+  }
+  const known = new Set<string>([...st.Stats.map((x) => x.Id), ...abilityIds, ...st.Nodes.map((n) => n.Id)]);
+  for (const [sp, list] of Object.entries(st.Auto)) for (const k of list) if (!known.has(k)) fail(`SkillTree.Auto.${sp}: unknown ${k}`);
   if (!(f.LevelLossFraction >= 0 && f.LevelLossFraction < 1 && f.WeakFactor > 0 && f.WeakFactor <= 1)) fail('Fallen: LevelLossFraction in [0, 1), WeakFactor in (0, 1]');
   return b;
 }
 
-export const BEAST: BeastTuning = validateBeastTuning(raw as BeastTuning);
+export const BEAST: BeastTuning = validateBeastTuning(raw as unknown as BeastTuning);

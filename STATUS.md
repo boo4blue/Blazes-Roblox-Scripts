@@ -578,6 +578,35 @@ ability adds its Range to that reach; wild cards show Stamina / Mana; simple vis
 - Test fix on the way: `tests/e2e/possession.mjs` sets other creatures to Lv 1 (a wild Lv 6 moth sometimes attacked
   the Lv 2 pet under the mortal-friends rules and ended the possession; failed on the old build too).
 
+### Friend skill tree (web only, after Step 6c)
+User answers: every level a friend gains gives a skill point; the player spends it on one of six stats or on the
+friend's skills (rank up, early unlock, branch nodes: "all of them"), or sets the friend to Auto (fixed spending
+order by species); wild creatures spend theirs at random; its own menu, opened from a Skill Tree button on the
+friend's card, NOT a tab of the tree's sheets. Then "do whatever you want" for the details.
+- **Rules** (`game/creatureSkillTree.ts`, tuning `beastTuning.json` `SkillTree`): `PointsPerLevel` per level above 1
+  (retroactive). Every spend is kept in order (`'stat:health'`, `'unlock:dash'`, `'rank:kick'`, `'node:double_kick'`).
+  - Stats: Health / Attack / Defense +5% per point, Speed +3% (of the level value); Stamina / Mana +0.5 flat.
+    Health / Defense / Speed through `Interactable.statScale` (Defense: damage taken ÷ scale); Attack through the
+    orders host's `attackScale`; Stamina / Mana through `CreatureEnergy`'s bonus argument.
+  - Early unlock: a Lv 5 ability for 3 points, a Lv 10 one for 6 (`EarlyUnlockPoints`).
+  - Ranks 0–`MaxRank` (10), 1 point each: Power + `RankPower` × rank, Seconds × (1 + 0.06 × rank), cost ×
+    max(0.5, 1 − 0.04 × rank).
+  - Two branch nodes per ability, 2 points each, need rank 3 / 6: Stunning Kick, Double Kick, Long Dash, Second
+    Wind, Deep Dig, Ambush, Heavy Dust, Sleep Dust, Long Soar, Healing Wind, Wide Lure, Bright Lure (effects in
+    `creatureAbilities.ts`; stuns use `paralysis.stun`).
+  - Auto (per friend, off by default): spends by `SkillTree.Auto[species]`, one pass of the list at a time, then any
+    stat. Wild creatures spend at random on stats, ranks of unlocked abilities and nodes they qualify for
+    (never early unlocks). Both every `AutoSeconds` of world time.
+  - Refunds: level loss (a revive) pops the newest spends until it fits; Reset in the menu refunds all for
+    `ResetEssence` (1) Life Essence; points spent while wild are refunded when the creature becomes a friend.
+- **Menu** (`ui/creatureSkillMenu.ts`, `#skilltree`): name + level, "Points N · spent a / b", Auto On/Off, Reset ·
+  1 Essence, close; a message line; six stat cells (bonus, points, value now, per-point step, +); one column per
+  ability (rank / unlock cost, power · seconds · cost) with its two nodes under it, joined by lines (cost,
+  effect numbers, needed rank, Learned). Slows world time like the other sheets; closes if the friend dies or
+  stops being a friend. Card button "Skill Tree · N pts" when points are unspent.
+- Saved as `GameSave.skills` (layout index → spends, Auto, wild flag). Debug: `window.__tree.debugSkills()`.
+- Tests: `tests/unit/creatureSkillTree.test.ts` (10); `tests/e2e/skilltree.mjs` shots k1–k6b.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -590,9 +619,13 @@ ability adds its Range to that reach; wild cards show Stamina / Mana; simple vis
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done.
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done.
 
 ### Intentional quirks — do not "fix"
+- Skill tree: an early-unlock spend stays spent after the creature reaches that level (it bought the ability
+  sooner, not for free); ranks / nodes of an ability that a level loss locks again stay in the log until the
+  LIFO refund reaches them (they do nothing while locked). Wild creatures never buy early unlocks.
+- Skill tree: friends do not spend on their own unless Auto is on (unspent points wait for the player).
 - Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
   tip): almost always the tapped target, not guaranteed when two things touch. Auto-grow steers in a
   straight line (slides around rocks like manual growth, gives up when stuck).

@@ -57,6 +57,8 @@ export class Interactable {
   floor?: () => number;
   /** Max-health multiplier (a revived friend is weakened for a while); 1 = normal. */
   healthScale?: () => number;
+  /** Skill tree: stat points on top of the level stats (health / speed ×; defense: damage taken ÷). */
+  statScale?: () => { health: number; defense: number; speed: number } | null;
   /** Step 6c: underground (Burrow) or high in the air (Soar): no hit lands and nothing targets it. */
   untouchable?: () => boolean;
   /** Why the tree may not take resources from it ('' = it may): a fallen friend's body. */
@@ -108,7 +110,12 @@ export class Interactable {
   /** Stats of the living creature, or null for plants, rocks and remains. */
   stats(): CreatureStats | null {
     const def = this.levelDef();
-    return def && this.isCreatureForm() ? statsFor(def, this.level) : null;
+    if (!def || !this.isCreatureForm()) return null;
+    const st = statsFor(def, this.level);
+    const k = this.statScale?.();
+    if (!k) return st;
+    // Defense points divide the damage that gets through: never reaches 100%.
+    return { ...st, maxHealth: st.maxHealth * k.health, defense: 1 - (1 - st.defense) / k.defense, speed: st.speed * k.speed };
   }
 
   get definition(): ObjectDef | undefined {
