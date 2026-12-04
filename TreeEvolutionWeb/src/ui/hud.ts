@@ -91,8 +91,10 @@ export class HudRoot {
       const ex = (edge.x * 0.5 + 0.5) * this.widthUnits;
       gap += Math.min(Math.abs(ex - ax), Ui.maxAnchorEdgeOffset);
     }
+    // A card with more buttons than fit (a friendly creature) scrolls instead of running off the screen.
+    panel.style.maxHeight = `${L.panelArea.h}px`;
     const w = panel.offsetWidth || HudMetrics.panelWidth;
-    const h = panel.offsetHeight || interactionPanelHeight(actionCount);
+    const h = Math.min(panel.offsetHeight || interactionPanelHeight(actionCount), L.panelArea.h);
     const r = placeFloatingPanel(ax, ay, w, h, L.panelArea, gap);
     const eased = 1 - Math.pow(1 - openAlpha, 2);
     panel.style.left = `${r.x}px`;

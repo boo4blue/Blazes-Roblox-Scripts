@@ -92,7 +92,7 @@ html, body {
   overflow: hidden; text-overflow: ellipsis; }
 
 /* Interaction panel */
-#panel { width: 860px; padding: 28px; display: none; transform-origin: 50% 50%; }
+#panel { width: 860px; padding: 28px; display: none; transform-origin: 50% 50%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
 #panel.open { display: block; }
 .p-header { height: 112px; display: flex; align-items: center; }
 .p-header > .icon { margin-right: 20px; color: var(--accent); }
