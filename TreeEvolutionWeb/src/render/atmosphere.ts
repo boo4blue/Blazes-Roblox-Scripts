@@ -17,6 +17,15 @@ export interface Atmosphere {
   skyDome: THREE.Mesh;
   setShadows(enabled: boolean, mapSize: number): void;
   setDrawDistance(metres: number): void;
+  /** Centres the sun's shadow box on (x, y, z) (the sun keeps its direction). */
+  centreShadows(x: number, y: number, z: number): void;
+}
+
+/** Where the shadow box goes for a camera at (x, z): on the clearing's centre until the camera is
+ *  `followBeyond` m out (the open world), then under the camera in `snap` m steps (fewer jumps). */
+export function shadowCentre(x: number, z: number, followBeyond: number, snap: number): [number, number] {
+  if (Math.hypot(x, z) <= followBeyond) return [0, 0];
+  return [Math.round(x / snap) * snap, Math.round(z / snap) * snap];
 }
 
 const DEG = Math.PI / 180;
@@ -87,6 +96,15 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
     },
     setDrawDistance(metres) {
       (scene.fog as THREE.Fog).far = metres;
+    },
+    centreShadows(x, y, z) {
+      const t = sun.target.position;
+      if (t.x === x && t.y === y && t.z === z) return;
+      sun.position.x += x - t.x;
+      sun.position.y += y - t.y;
+      sun.position.z += z - t.z;
+      t.set(x, y, z);
+      sun.target.updateMatrixWorld();
     },
   };
 }

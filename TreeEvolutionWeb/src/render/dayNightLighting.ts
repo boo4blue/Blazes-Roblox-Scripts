@@ -53,7 +53,7 @@ export class DayNightLighting {
     const pitch = -elevation;
     this.dir.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
     const sun = this.atmosphere.sun;
-    sun.position.copy(this.dir).multiplyScalar(-Render.sunDistanceM);
+    sun.position.copy(this.dir).multiplyScalar(-Render.sunDistanceM).add(sun.target.position); // around the shadow centre
     sun.color.copy(d.isDay ? this.sunColor : this.moonColor);
     sun.intensity = (d.isDay ? this.a.SunIntensityLux : t.MoonIntensityLux) * Render.luxToIntensity * d.strength;
 

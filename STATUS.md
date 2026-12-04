@@ -668,6 +668,29 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
 - Influence has no effect: its card action has `Effect: "None"` (does nothing yet), so there is nothing to show.
 - Tests: `tests/unit/fx.test.ts` (36); `tests/e2e/moments.mjs` shots n1–n7.
 
+### Open world — step A (web only): 2 km land, chunked terrain, the Greenwood, border, fog
+User asked for "a crapton bigger" map with all forest areas of the source story. Chosen: ~16x (about 2 km
+across), land first, creatures later, web only. Step A = the land itself; step B (area shapes + decor) and
+step C (water, Glowdeep underground river, spread objects / creatures, area banners) are still to come.
+- Files (under `TreeEvolutionWeb/src/`): `data/worldTuning.json` + `data/worldTypes.ts` (all open-world
+  numbers, validated at load), `world/terrain/noise2.ts` (hash / value noise / fbm / ridged),
+  `world/terrain/worldHeight.ts` (land height + colour), `world/terrain/terrainPatches.ts` (pure patch
+  selection + mesh build), `world/terrain/terrainChunks.ts` (lazy chunk builds, LRU), `world/terrain/treeModels.ts`
+  + `world/terrain/worldDecor.ts` (Greenwood trees, instanced), `render/fogCurve.ts` (split fog curve).
+- Land: ground = core ground + `landExtra`, which is exactly 0 within `HollowStart` (86 m, past the core
+  square's corners at 60·sqrt2), so the clearing is unchanged. Outside: a hollow that rises into canyon walls
+  (higher east / west), fbm hills, and a ridged snow-capped mountain border from 780 to 1060 m.
+- Grid: chunk 120 m (= the core square), tile 360 m (3x3 chunks), 7x7 tiles (half extent 1260 m). Far tiles
+  10 m cells (prebuilt), chunks within 60 m of the camera split to 4 m, 1.5 m near chunk edges. Skirts hide
+  seams. One chunk built per frame; up to 40 kept.
+- Greenwood: seeded scatter per chunk (conifers + broadleaves, glades, tree line, slope limit), drawn as 4
+  instanced meshes (kind x near/far), regathered every 15 m of camera movement.
+- Creatures: a possessed creature may walk out to 880 m (slope limit 38 deg); AI creatures that end up
+  outside the clearing may walk until they are back inside.
+- Tests: `tests/unit/world.test.ts` (18); `tests/e2e/world.mjs` shots w1–w8.
+- Cost (headless, medium): clearing view 160 calls / 346k triangles without the open world, 174 / 467k with
+  it. Not yet measured on a real phone.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -683,6 +706,16 @@ batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend)
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
 
 ### Intentional quirks — do not "fix"
+- Open world: the web world diverges from Unreal (Unreal still has only the 120 m core square). Inside the
+  core square the ground is exactly the core's ground. World numbers live in `worldTuning.json`, never in
+  `tuning.json` (parity file).
+- Open world: fog uses a split curve (haze to `Render.fogHaze` by `fogHazeFraction` of the way, then solid at
+  the draw distance, 700 / 560 / 420 m by quality) so the clearing keeps its haze with a far draw distance.
+- Open world: the sun's shadow box follows the camera only beyond 16 m from the centre (snapped to 4 m);
+  Greenwood trees cast shadows only then (on the clearing the low sun would shade it all).
+- Open world: the frame runs `forest.update` -> `possession.updateCamera` -> `forest.updateView(camera)`;
+  view work (terrain LOD, trees, culling) must use the final camera, not the crown.
+- Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.
 - Visuals: particles, numbers and flashes run on real time (they do not slow while a creature is selected);
   body motions run on world time. Particles past the pool size are dropped, never grown. Recipe colours are
   0..1 and brightness comes from `Intensity` (keep it ≤ ~1.4 or additive glow washes out to white).

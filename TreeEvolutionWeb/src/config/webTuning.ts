@@ -9,13 +9,13 @@ export interface QualityPreset {
   shadowMapSize: number;
   grassFraction: number; // fraction of World.GrassClumps / SmallFerns / TinyFlowerPatches
   antialias: boolean;
-  drawDistance: number; // metres; also the fog/camera far plane
+  drawDistance: number; // metres; the fog's far end (camera far plane 1.5×) and how far open-world terrain is drawn
 }
 
 export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
-  high: { pixelRatioCap: 1.5, shadows: true, shadowMapSize: 2048, grassFraction: 1, antialias: true, drawDistance: 75 },
-  medium: { pixelRatioCap: 1.25, shadows: true, shadowMapSize: 1024, grassFraction: 0.65, antialias: false, drawDistance: 65 },
-  low: { pixelRatioCap: 1, shadows: false, shadowMapSize: 512, grassFraction: 0.35, antialias: false, drawDistance: 55 },
+  high: { pixelRatioCap: 1.5, shadows: true, shadowMapSize: 2048, grassFraction: 1, antialias: true, drawDistance: 700 },
+  medium: { pixelRatioCap: 1.25, shadows: true, shadowMapSize: 1024, grassFraction: 0.65, antialias: false, drawDistance: 560 },
+  low: { pixelRatioCap: 1, shadows: false, shadowMapSize: 512, grassFraction: 0.35, antialias: false, drawDistance: 420 },
 };
 
 /** Galaxy Note 10 class phones start here; the auto step-down lowers it if needed. */
@@ -50,6 +50,8 @@ export const Render = {
   emissiveStrength: 2.2,
   waterOpacity: 0.72,
   moteGlowScale: 3, // a mote point is drawn this many times its Unreal sphere size (soft glow halo)
+  fogHaze: 0.45, // open world (render/fogCurve.ts): fog close by rises to this ...
+  fogHazeFraction: 0.12, // ... by this fraction of the way to the far end, then to solid at the far end
 };
 
 export const Save = {

@@ -75,6 +75,10 @@ export interface DriveInput {
 export interface CreatureWorld {
   ground(x: number, z: number): number;
   clearingRadius: number; // m
+  /** The open world (web): a creature the player drives may leave the clearing, up to `radius` m from
+   *  the centre, over ground no steeper than `maxClimb` (rise per metre, up or down). One left outside
+   *  the clearing may walk anywhere inside `radius` until it is back in. */
+  roam?: { radius: number; maxClimb: number };
   ponds: { x: number; z: number; radius: number }[];
   tree: THREE.Vector3;
   /** Something that draws creatures to it (a ripe fruit branch), or null. */
@@ -239,14 +243,32 @@ export class Creature extends InteractableProp {
     this.root.updateMatrixWorld(true);
   }
 
-  /** A flying creature may go over water, but not out of the clearing or into the tree. */
+  /** Inside the clearing; or, in the open world, inside its walk radius while driven or already outside. */
+  private inBounds(x: number, z: number): boolean {
+    const clearing = this.world.clearingRadius * CLEARING_FRACTION;
+    if (Math.hypot(x, z) <= clearing) return true;
+    const roam = this.world.roam;
+    if (!roam || Math.hypot(x, z) > roam.radius) return false;
+    const p = this.root.position;
+    return this.driven || Math.hypot(p.x, p.z) > clearing;
+  }
+
+  /** In the open world, the ground from (x0, z0) to (x1, z1) is not too steep to walk (up or down). */
+  private climbable(x0: number, z0: number, x1: number, z1: number): boolean {
+    const roam = this.world.roam;
+    if (!roam) return true;
+    const rise = Math.abs(this.world.ground(x1, z1) - this.world.ground(x0, z0));
+    return rise <= Math.hypot(x1 - x0, z1 - z0) * roam.maxClimb + 1e-6;
+  }
+
+  /** A flying creature may go over water, but not out of bounds or into the tree. */
   private flyable(x: number, z: number): boolean {
-    if (Math.hypot(x, z) > this.world.clearingRadius * CLEARING_FRACTION) return false;
+    if (!this.inBounds(x, z)) return false;
     return Math.hypot(x - this.world.tree.x, z - this.world.tree.z) >= TREE_KEEP_OUT;
   }
 
   private walkable(x: number, z: number): boolean {
-    if (Math.hypot(x, z) > this.world.clearingRadius * CLEARING_FRACTION) return false;
+    if (!this.inBounds(x, z)) return false;
     if (Math.hypot(x - this.world.tree.x, z - this.world.tree.z) < TREE_KEEP_OUT) return false;
     return this.world.ponds.every((p) => Math.hypot(x - p.x, z - p.z) >= p.radius + POND_KEEP_OUT);
   }
@@ -433,7 +455,7 @@ export class Creature extends InteractableProp {
     if (moving) {
       this.heading = Math.atan2(d.z, d.x);
       const step = (d.speed * this.speed * dt) / Math.max(Math.hypot(d.x, d.z), 1);
-      const ok = (x: number, z: number) => (this.isMoth ? this.flyable(x, z) : this.walkable(x, z));
+      const ok = (x: number, z: number) => (this.isMoth ? this.flyable(x, z) : this.walkable(x, z) && this.climbable(p.x, p.z, x, z));
       const nx = p.x + d.x * step;
       const nz = p.z + d.z * step;
       // Slide along whatever is in the way (the shore, the trunk, the clearing's edge).

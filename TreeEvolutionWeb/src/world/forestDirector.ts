@@ -1,9 +1,12 @@
 // Builds the clearing (port of AForestDirector): terrain, merged decor chunks, interactable props,
-// creatures, the sapling and magic motes. Geometry comes from the C++ core via WebAssembly.
+// creatures, the sapling and magic motes. Geometry comes from the C++ core via WebAssembly. Web only:
+// the open world around it (terrain/*: the land, its terrain chunks and the Greenwood trees), whose
+// ground matches the core's exactly inside the core terrain square.
 import * as THREE from 'three';
-import type { QualityPreset } from '../config/webTuning';
+import type { QualityLevel, QualityPreset } from '../config/webTuning';
 import { Render } from '../config/webTuning';
 import type { DataStore } from '../data/dataStore';
+import { CORE_HALF, WORLD, worldGrid } from '../data/worldTypes';
 import type { GameClock } from '../game/clock';
 import { Interactable } from '../game/interactable';
 import { staticMesh } from '../render/meshAdapter';
@@ -12,6 +15,9 @@ import { Creature, type CreatureWorld } from './creature';
 import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
+import { TerrainChunks } from './terrain/terrainChunks';
+import { WorldTrees } from './terrain/worldDecor';
+import { createLand } from './terrain/worldHeight';
 
 /** Decor kinds thinned out on weaker quality presets (they never affect prop positions). */
 const THINNED_DECOR: LayoutKey[] = ['GrassClumps', 'SmallFerns', 'TinyFlowerPatches'];
@@ -32,18 +38,27 @@ export class Forest {
   readonly ground: (x: number, z: number) => number;
   /** Shared with every creature (Step 2 sets its lure hook). */
   readonly creatureWorld: CreatureWorld;
+  /** Web: the open-world terrain and trees around the core square. */
+  readonly terrain: TerrainChunks;
+  readonly trees: WorldTrees;
   private culled: CulledChunk[] = [];
   private motes: ReturnType<typeof createMoteField>;
 
-  constructor(core: TreeCoreWasm, private data: DataStore, clock: GameClock, quality: QualityPreset) {
+  constructor(core: TreeCoreWasm, private data: DataStore, clock: GameClock, quality: QualityPreset, level: QualityLevel) {
     const w = data.tuning.World;
     const values = {} as Record<LayoutKey, number>;
     for (const key of Object.keys(w) as (keyof typeof w)[]) (values as Record<string, number>)[key] = w[key];
     for (const key of THINNED_DECOR) values[key] = Math.round(w[key] * quality.grassFraction);
     const placements = core.generateLayout(values);
     this.layoutSignature = `${w.Seed}:${placements.length}`;
-    const ground = (x: number, z: number) => core.groundHeight(x, z);
+    const land = createLand((x, z) => core.groundHeight(x, z), WORLD);
+    const ground = land.height;
     this.ground = ground;
+    const grid = worldGrid(WORLD, CORE_HALF);
+    this.terrain = new TerrainChunks(grid, WORLD.Grid, land, quality.drawDistance);
+    this.root.add(this.terrain.group);
+    this.trees = new WorldTrees(WORLD.Trees, land, grid, level, quality.shadows);
+    this.root.add(this.trees.group);
 
     // Terrain (receives shadows, casts none).
     const terrainMesh = core.buildTerrain();
@@ -84,6 +99,7 @@ export class Forest {
       clearingRadius: w.ClearingRadius * UE_TO_M,
       ponds: core.ponds(),
       tree: this.sapling.group.position.clone(),
+      roam: { radius: WORLD.Walk.Radius, maxClimb: Math.tan((WORLD.Walk.MaxSlopeDeg * Math.PI) / 180) },
     });
     const propCull = w.PropCullDistance * UE_TO_M;
     for (const p of placements) {
@@ -138,16 +154,22 @@ export class Forest {
     this.motes.uniforms.uScale.value = Render.moteGlowScale * 2 * UE_TO_M * focalPx;
   }
 
-  update(camera: THREE.Camera, worldDt: number, worldTime: number, realDt: number, realTime: number): void {
-    const cam = camera.position;
-    for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
+  update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     for (let i = 0; i < this.props.length; i++) {
-      const prop = this.props[i];
       this.interactables[i].tick(worldDt);
-      prop.update(worldDt, worldTime, realDt, realTime);
-      prop.root.visible = prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
+      this.props[i].update(worldDt, worldTime, realDt, realTime);
     }
     this.sapling.update(realDt);
     this.motes.uniforms.uTime.value = worldTime;
+  }
+
+  /** Once the camera has its final place this frame (after a possessed creature moved and the camera
+   *  followed): distance culling, terrain detail and the trees near it. */
+  updateView(camera: THREE.Camera): void {
+    const cam = camera.position;
+    this.terrain.update(cam.x, cam.z);
+    this.trees.update(cam.x, cam.z);
+    for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
+    for (const prop of this.props) prop.root.visible = prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
   }
 }

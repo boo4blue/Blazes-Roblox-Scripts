@@ -115,7 +115,9 @@ try {
   await wait(200);
   await shot('a1b-card-abilities');
 
-  // 2. Kick from the card: double hit, knockback, an effect.
+  // 2. Kick from the card: double hit, knockback, an effect. Both put back first: the idle pet may
+  // have hopped while the card was open.
+  await put(pet, 3, 0);
   await put(prey, 3, 1.1);
   const hp0 = await hpOf(prey);
   await page.locator('#panel').getByText('Kick', { exact: true }).first().tap();

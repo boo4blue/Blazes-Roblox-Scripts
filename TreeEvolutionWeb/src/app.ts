@@ -17,7 +17,9 @@ import { clearGame, loadGame, loadSettings, writeGame, writeSettings, type GameS
 import { pickAtScreen } from './game/selection';
 import { TouchInput } from './game/touchInput';
 import { TreeResources } from './game/treeResources';
-import { createAtmosphere } from './render/atmosphere';
+import { createAtmosphere, shadowCentre, type Atmosphere } from './render/atmosphere';
+import { installFogCurve } from './render/fogCurve';
+import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
 import { ClockPanel } from './ui/clockPanel';
 import { StatusPanel } from './ui/statusPanel';
@@ -198,6 +200,7 @@ export class TreeGame {
   /** Step 2: roots, branches and the world under the clearing. */
   readonly limbs: LimbControl;
   private settings: SettingsSave;
+  private atmosphere!: Atmosphere;
   private settingsSlow = -1;
   private panelAlpha = 0;
   private panelRefresh = 0;
@@ -213,9 +216,10 @@ export class TreeGame {
     this.clock = new GameClock(t.Time.RestoreEaseSeconds);
     paralysis.now = () => this.clock.worldTime;
 
+    installFogCurve(); // before any material compiles
     this.gfx = new GameRenderer(canvas, this.settings.quality);
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
-    const atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance);
+    const atmosphere = (this.atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance));
     atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
     this.dayClock = new DayNightClock(t.DayNight);
     this.lighting = new DayNightLighting(this.scene, atmosphere, t.Atmosphere, t.DayNight);
@@ -227,7 +231,7 @@ export class TreeGame {
       });
     };
 
-    this.forest = new Forest(core, data, this.clock, preset);
+    this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
     this.scene.add(this.forest.root);
 
     this.resources.configure(t.Resources);
@@ -1431,8 +1435,9 @@ export class TreeGame {
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
     this.possession.updateWorld(c.worldDt);
-    this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
+    this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
+    this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
     this.fallen.tick();
     this.skillTree.tick(this.forest.interactables, c.worldTime);
@@ -1490,7 +1495,17 @@ export class TreeGame {
 
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
+    this.followShadows();
     this.gfx.render(this.scene, this.camera);
+  }
+
+  /** Web open world: the sun's shadow box goes with the camera once it leaves the clearing. */
+  private followShadows(): void {
+    const s = WORLD.Shadows;
+    const [x, z] = shadowCentre(this.camera.position.x, this.camera.position.z, s.FollowBeyond, s.Snap);
+    const home = x === 0 && z === 0;
+    this.atmosphere.centreShadows(x, home ? 0 : this.forest.ground(x, z), z);
+    this.forest.trees.setShadows(!home);
   }
 
   /** Test hooks for Step 4: quest log + popup, and rebirth state. */
