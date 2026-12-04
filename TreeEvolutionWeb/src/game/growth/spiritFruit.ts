@@ -112,7 +112,7 @@ export class SpiritFruitSystem {
       if (l.type === 'fruit') l.spirit = false;
       l.changed();
       const before = it.getLevel();
-      const lv = Math.min(before + this.s.StealLevels, Math.max(before, this.t.Bond.MaxLevel));
+      const lv = before + this.s.StealLevels;
       it.setLevel(lv);
       it.heal();
       this.world.message(`A ${it.definition?.DisplayName ?? 'creature'} ate the spirit fruit on ${l.name}! Lv ${before} → ${lv}`);

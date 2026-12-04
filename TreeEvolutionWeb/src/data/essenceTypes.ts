@@ -7,8 +7,8 @@ import type { ResourceAmount } from './types';
 export interface EssenceTuning {
   Essence: { Capacity: number; StartAmount: number; RegenPerDay: number; BrewCost: ResourceAmount[]; BrewAmount: number };
   HealTree: { Cost: number; YearsPerUse: number; MaxYearsPerLife: number };
-  /** Feeding a creature: TrustToBefriend feedings make it friendly; later feedings evolve it. */
-  Bond: { FeedCost: number; TrustToBefriend: number; EvolveLevels: number; MaxLevel: number };
+  /** Feeding a creature: TrustToBefriend feedings make it friendly; later feedings evolve it (no level cap). */
+  Bond: { FeedCost: number; TrustToBefriend: number; EvolveLevels: number };
   SpiritFruit: {
     UnlockTier: number; // Spirit branch type
     PourCost: number; // essence poured into a Fruit branch: its fruit becomes a spirit fruit
@@ -22,6 +22,25 @@ export interface EssenceTuning {
     AttackDamage: number;
     Capacity: number;
     Radius: number; // m, drawn size of a ripe spirit fruit
+  };
+  /** Essence ponds: drip essence from a branch over the water; creatures that drink there heal and level (no cap). */
+  Pond: {
+    DripCost: number; // Life Essence per drip
+    DripAmount: number; // essence added to the pond per drip (no limit)
+    DrainPerSecond: number; // essence used per drinking creature per world second
+    XpPerLevel: number;
+    XpBase: number; // XP per second = XpBase * (1 + XpPerEssence * pond essence) / level
+    XpPerEssence: number;
+    HealFractionPerSecond: number; // of max health
+    LureRadius: number; // m: wild / free-drinking creatures this close come to drink
+    VisitMinSeconds: number; // world s between visits
+    VisitMaxSeconds: number;
+    DrinkMinSeconds: number; // world s spent drinking per visit
+    DrinkMaxSeconds: number;
+    TravelTimeoutSeconds: number; // a visit that never reaches the water is given up
+    EdgeGap: number; // m: drinking spot is this far outside the water's edge
+    DrinkReach: number; // m: how close to the drinking spot counts as there
+    GlowFullEssence: number; // pond essence at which the glow is brightest
   };
 }
 
@@ -44,10 +63,13 @@ export function validateEssenceTuning(e: EssenceTuning): EssenceTuning {
   pos(e.Bond.FeedCost, 'Bond.FeedCost');
   if (!(Number.isInteger(e.Bond.TrustToBefriend) && e.Bond.TrustToBefriend >= 1)) fail('Bond.TrustToBefriend must be a whole number >= 1');
   if (!(Number.isInteger(e.Bond.EvolveLevels) && e.Bond.EvolveLevels >= 1)) fail('Bond.EvolveLevels must be a whole number >= 1');
-  pos(e.Bond.MaxLevel, 'Bond.MaxLevel');
   const s = e.SpiritFruit;
   for (const k of ['PourCost', 'SpiritBranchGrowSeconds', 'LureRadius', 'StealDistance', 'StealLevels', 'YearsPerFruit', 'EnergyRegen', 'AttackDamage', 'Capacity', 'Radius'] as const) pos(s[k], `SpiritFruit.${k}`);
   if (!(s.UnlockTier >= 0) || !(s.MaxYearsPerLife >= 0)) fail('SpiritFruit.UnlockTier / MaxYearsPerLife must be >= 0');
+  const p = e.Pond;
+  for (const k of ['DripCost', 'DripAmount', 'DrainPerSecond', 'XpPerLevel', 'XpBase', 'LureRadius', 'VisitMinSeconds', 'DrinkMinSeconds', 'TravelTimeoutSeconds', 'EdgeGap', 'DrinkReach', 'GlowFullEssence', 'HealFractionPerSecond'] as const) pos(p[k], `Pond.${k}`);
+  if (!(p.XpPerEssence >= 0)) fail('Pond.XpPerEssence must be >= 0');
+  if (!(p.VisitMaxSeconds >= p.VisitMinSeconds) || !(p.DrinkMaxSeconds >= p.DrinkMinSeconds)) fail('Pond Max seconds must be >= Min');
   return e;
 }
 

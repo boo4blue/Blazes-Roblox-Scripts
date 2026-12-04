@@ -195,6 +195,11 @@ export class Interactable {
     if (!this.dead && this.isCreatureForm()) this.health = this.maxHealth();
   }
 
+  /** Heals a living creature by `amount` health, up to full (essence pond). */
+  healBy(amount: number): void {
+    if (!this.dead && this.isCreatureForm() && amount > 0) this.health = Math.min(this.maxHealth(), this.health + amount);
+  }
+
   /** Sets a living creature's level (essence evolution / eating a spirit fruit); health scales with it. */
   setLevel(level: number): void {
     if (!this.isCreatureForm()) return;

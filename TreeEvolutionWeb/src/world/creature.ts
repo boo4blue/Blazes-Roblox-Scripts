@@ -6,6 +6,7 @@ import { smoothingAlpha } from '../core/lookMath';
 import { SLOT, UE_TO_M, type Placement, type PropMeshes } from '../wasm/coreBridge';
 import { InteractableProp } from './interactableProp';
 import { SeededRandom } from './random';
+import type { Interactable } from '../game/interactable';
 
 const TREE_KEEP_OUT = 1.5; // m, never hop into the sapling
 const SHELTER_DISTANCE = 1.9; // m, protected hares rest this far from the trunk
@@ -21,6 +22,19 @@ const FLEE_FAN = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
 const MOTH_BOB_FREQ = 2.3;
 const DEG = Math.PI / 180;
 const LURE_STOP_DISTANCE = 0.6; // m: hares stop wandering toward a lure this close to it
+const DRINK_HOP_PAUSE = 0.25; // s between hops while heading for a pond
+const MOTH_DRINK_HEIGHT = 0.35; // m above the water's edge
+const MOTH_DRINK_ORBIT = 0.4; // fraction of the normal orbit radius while drinking
+
+/** Step 5b: essence ponds (game/pondDrinking.ts). */
+export interface DrinkHook {
+  /** m: this close to the drinking spot counts as there. */
+  reach: number;
+  /** Drinking spot to head for, or null. */
+  goal(it: Interactable, x: number, z: number): { x: number; z: number } | null;
+  /** Drink for dt world seconds; false = done. */
+  sip(it: Interactable, dt: number): boolean;
+}
 
 export interface CreatureWorld {
   ground(x: number, z: number): number;
@@ -33,6 +47,8 @@ export interface CreatureWorld {
   calm?: () => boolean;
   /** Movement multiplier at a spot (Step 3: drowsy spores); 1 = normal. */
   speedFactor?: (x: number, z: number) => number;
+  /** Step 5b: drinking from essence ponds. */
+  drink?: DrinkHook;
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -57,6 +73,8 @@ export class Creature extends InteractableProp {
   private heading: number; // radians, Unreal-style yaw in the (x, z) plane: atan2(z, x)
   private orbitAngle: number;
   private flapTime = 0;
+  private drinking = false;
+  private toDrink = false; // the current hop heads for a pond
 
   constructor(placement: Placement, meshes: PropMeshes, private t: CreatureTuning, private world: CreatureWorld, cullDistance: number) {
     super(placement, meshes, 0, cullDistance);
@@ -109,6 +127,8 @@ export class Creature extends InteractableProp {
   /** A new creature appears at its home spot, upright and calm. */
   private resetAtHome(): void {
     this.state = 'rest';
+    this.drinking = false;
+    this.toDrink = false;
     this.fleeHopsLeft = 0;
     this.heading = -this.placement.rotationY;
     this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
@@ -168,6 +188,22 @@ export class Creature extends InteractableProp {
     return cur;
   }
 
+  /** One hop (or less) toward a drinking spot. */
+  private pickToward(goal: { x: number; z: number }): THREE.Vector2 {
+    const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+    const to = new THREE.Vector2(goal.x - cur.x, goal.z - cur.y);
+    const dist = to.length();
+    const hop = this.t.HareHopDistance * UE_TO_M;
+    if (dist <= hop && this.walkable(goal.x, goal.z)) return new THREE.Vector2(goal.x, goal.z);
+    const step = Math.min(hop, dist);
+    for (let i = 0; i < WANDER_ATTEMPTS; i++) {
+      const angle = Math.atan2(to.y, to.x) + (i === 0 ? 0 : this.rng.range(-1, 1));
+      const c = new THREE.Vector2(cur.x + Math.cos(angle) * step, cur.y + Math.sin(angle) * step);
+      if (this.walkable(c.x, c.y)) return c;
+    }
+    return cur;
+  }
+
   private pickShelter(): THREE.Vector2 {
     const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
     const to = new THREE.Vector2(this.world.tree.x - cur.x, this.world.tree.z - cur.y);
@@ -192,14 +228,28 @@ export class Creature extends InteractableProp {
     const it = this.interactable!;
     if (this.state === 'dead') return;
     if (this.state === 'rest') {
+      if (this.drinking) {
+        if (this.fleeHopsLeft <= 0 && this.world.drink?.sip(it, dt)) return;
+        this.drinking = false;
+        if (this.fleeHopsLeft <= 0) this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+      }
       this.timer -= dt;
       if (this.timer > 0) return;
       const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
       let target: THREE.Vector2;
       let seconds = this.t.HareHopSeconds / this.speed;
+      this.toDrink = false;
+      const goal = this.fleeHopsLeft > 0 ? null : (this.world.drink?.goal(it, cur.x, cur.y) ?? null);
       if (this.fleeHopsLeft > 0) {
         target = this.pickFlee();
         seconds *= FLEE_HOP_TIME;
+      } else if (goal) {
+        if (Math.hypot(goal.x - cur.x, goal.z - cur.y) <= this.world.drink!.reach) {
+          this.drinking = true;
+          return;
+        }
+        target = this.pickToward(goal);
+        this.toDrink = true;
       } else if (it.isProtected()) target = this.pickShelter();
       else target = this.pickWander();
       if (target.distanceTo(cur) < 0.01) {
@@ -221,19 +271,27 @@ export class Creature extends InteractableProp {
       if (this.fleeHopsLeft > 0) {
         this.fleeHopsLeft--;
         this.timer = CHAINED_HOP_PAUSE;
-      } else {
+      } else if (this.toDrink) this.timer = DRINK_HOP_PAUSE;
+      else {
         this.timer = it.isProtected() ? CHAINED_HOP_PAUSE : this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
       }
     }
   }
 
   private tickMoth(dt: number): void {
-    const shelter = this.interactable!.isProtected();
-    const lure = shelter ? null : this.world.lure?.(this.root.position.x, this.root.position.z);
-    const centre = shelter ? this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0)) : (lure ?? this.home);
+    const it = this.interactable!;
+    const shelter = it.isProtected();
+    const pos = this.root.position;
+    const goal = shelter ? null : (this.world.drink?.goal(it, pos.x, pos.z) ?? null);
+    const lure = shelter || goal ? null : this.world.lure?.(pos.x, pos.z);
+    let centre: THREE.Vector3;
+    if (shelter) centre = this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0));
+    else if (goal) centre = new THREE.Vector3(goal.x, this.world.ground(goal.x, goal.z) + MOTH_DRINK_HEIGHT, goal.z);
+    else centre = lure ?? this.home;
     this.orbitAngle += this.t.MothOrbitSpeed * this.speed * dt;
     this.flapTime += dt;
-    const r = this.t.MothOrbitRadius * UE_TO_M;
+    const r = this.t.MothOrbitRadius * UE_TO_M * (goal ? MOTH_DRINK_ORBIT : 1);
+    if (goal && Math.hypot(pos.x - centre.x, pos.z - centre.z) <= r + this.world.drink!.reach) this.world.drink!.sip(it, dt);
     const desired = new THREE.Vector3(
       centre.x + Math.cos(this.orbitAngle) * r,
       centre.y + this.t.MothBobHeight * UE_TO_M * Math.sin(this.orbitAngle * MOTH_BOB_FREQ),

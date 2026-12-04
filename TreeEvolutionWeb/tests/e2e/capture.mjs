@@ -806,6 +806,133 @@ try {
   await esWait(300);
   if ((await es.locator('#limbcard [data-action="type:spirit"].unavailable').count()) > 0) problems.push('Spirit type still locked at Tier 1');
   await esShot('14e-spirit-unlocked');
+  await esTap('#limbcard button[aria-label="Close"]');
+  await esWait(400);
+
+  // ---------------- Step 5b: essence pond (drip from a branch above it; creatures drink, heal, level)
+  const PD = () => es.evaluate(() => window.__tree.debugPonds());
+  // Lay the branch out straight so its tip hangs 0.8 m inside the Still Pond's edge.
+  await es.evaluate((id) => {
+    const g = window.__tree;
+    const l = g.limbs.network.limbs.find((x) => x.id === id);
+    const pond = g.ponds.ponds[0];
+    const base = l.points[0].clone();
+    const dx = pond.x - base.x;
+    const dz = pond.z - base.z;
+    const d = Math.hypot(dx, dz);
+    const reach = d - pond.radius + 0.8;
+    const n = Math.max(l.points.length, 12);
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      pts.push(base.clone().set(base.x + (dx / d) * reach * k, base.y + 1.2 * Math.sin((k * Math.PI) / 2), base.z + (dz / d) * reach * k));
+    }
+    l.points.length = 0;
+    l.points.push(...pts);
+    l.changed();
+    g.essence.amount = 10;
+  }, br);
+  await esTap('#net-open');
+  await esWait(800);
+  await esTap(`#network .net-row[data-limb="${br}"]`);
+  await esWait(900);
+  if ((await es.locator('#limbcard [data-action="drip_essence"]').count()) === 0) problems.push('no Drip Essence on a branch over the pond');
+  await esShot('15-drip-card');
+  for (let k = 0; k < 3; k++) {
+    await esTap('#limbcard [data-action="drip_essence"]');
+    await esWait(250);
+  }
+  let pd = await PD();
+  if (Math.abs(pd.ponds[0].essence - 3) > 1e-6) problems.push(`drip did not fill the pond: ${JSON.stringify(pd.ponds[0])}`);
+  await esTap('#limbcard button[aria-label="Close"]');
+  await esWait(400);
+  // The pond card: one essence number, and the glow on the water.
+  await es.evaluate(() => {
+    const g = window.__tree;
+    g.interaction.select(g.forest.interactables.find((it) => it.id === 'water_pond'));
+  });
+  await esWait(1500);
+  const pondNote = await es.evaluate(() => document.querySelector('#panel')?.textContent ?? '');
+  if (!/Essence 3\.00/.test(pondNote)) problems.push(`pond card has no essence line: "${pondNote.slice(0, 160)}"`);
+  await esShot('15b-pond-glow');
+  await es.evaluate(() => window.__tree.interaction.deselect());
+  await esWait(300);
+  // Command the friendly hare to drink; send a wild one on a visit too.
+  const friend = await es.evaluate(() => {
+    const g = window.__tree;
+    const i = g.forest.interactables.findIndex((it) => it.isAvailable() && g.bonds.isFriendly(it));
+    if (i < 0) return null;
+    g.interaction.select(g.forest.interactables[i]);
+    return { i, lv: g.forest.interactables[i].getLevel() };
+  });
+  if (!friend) problems.push('no friendly creature to command');
+  else {
+    await esWait(700);
+    await es.getByText('Drink', { exact: true }).first().tap();
+    await esWait(400);
+    await esShot('15c-drink-command');
+    const wild = await es.evaluate(() => {
+      const g = window.__tree;
+      g.interaction.deselect();
+      const i = g.forest.interactables.findIndex((it) => it.id === 'animal_hare' && it.isAvailable() && !g.bonds.isFriendly(it));
+      if (i < 0) return -1;
+      const pond = g.ponds.ponds[0];
+      const prop = g.forest.props[i];
+      const ang = Math.atan2(-pond.z, -pond.x) + 0.6;
+      prop.root.position.set(pond.x + Math.cos(ang) * (pond.radius + 3), prop.root.position.y, pond.z + Math.sin(ang) * (pond.radius + 3));
+      prop.root.updateMatrixWorld(true);
+      g.drinking.visitNow(g.forest.interactables[i]);
+      return i;
+    });
+    let drinking = null;
+    for (let k = 0; k < 40; k++) {
+      await esWait(500);
+      drinking = await es.evaluate(([f, w]) => {
+        const g = window.__tree;
+        const it = g.forest.interactables;
+        return { friend: g.drinking.isDrinking(it[f]), wild: w >= 0 && g.drinking.isDrinking(it[w]) };
+      }, [friend.i, wild]);
+      if (drinking.friend && drinking.wild) break;
+    }
+    pd = await PD();
+    if (!drinking.friend || !drinking.wild || pd.ponds[0].drinkers < 2) problems.push(`creatures not drinking: ${JSON.stringify(drinking)} ponds ${JSON.stringify(pd.ponds[0])}`);
+    else console.log(`2 creatures drinking at the Still Pond; essence ${pd.ponds[0].essence.toFixed(3)}`);
+    // Look at them drinking (select the pond: the camera turns to it).
+    await es.evaluate(() => {
+      const g = window.__tree;
+      g.interaction.select(g.forest.interactables.find((it) => it.id === 'water_pond'));
+    });
+    await esWait(1200);
+    await esShot('15d-pond-drinkers');
+    await es.evaluate(() => window.__tree.interaction.deselect());
+    // Drinking for a few world seconds: XP rises, the pond drains slowly.
+    const xp0 = await es.evaluate((f) => window.__tree.drinking.xpOf(window.__tree.forest.interactables[f]), friend.i);
+    const e0 = pd.ponds[0].essence;
+    await esWait(3000);
+    const after = await es.evaluate((f) => {
+      const g = window.__tree;
+      const it = g.forest.interactables[f];
+      return { xp: g.drinking.xpOf(it), lv: it.getLevel(), essence: g.ponds.ponds[0].essence };
+    }, friend.i);
+    if (!(after.lv > friend.lv || after.xp > xp0) || !(after.essence < e0) || e0 - after.essence > 0.2) problems.push(`drinking did nothing sensible: ${JSON.stringify({ xp0, e0, after })}`);
+    else console.log(`friendly drinker: Lv ${friend.lv} -> ${after.lv}, XP ${xp0.toFixed(1)} -> ${after.xp.toFixed(1)}; pond ${e0.toFixed(3)} -> ${after.essence.toFixed(3)}`);
+    // Its card: XP line, Stop drinking, Drinks on its own.
+    await es.evaluate((f) => window.__tree.interaction.select(window.__tree.forest.interactables[f]), friend.i);
+    await esWait(900);
+    await esShot('15e-drinker-card');
+    await es.getByText('Stop drinking', { exact: true }).first().tap();
+    await esWait(300);
+    await es.getByText('Drinks on its own: Off', { exact: true }).first().tap();
+    await esWait(300);
+    const ord = await es.evaluate(() => window.__tree.debugPonds().orders);
+    if (!Object.values(ord).includes('auto') || Object.values(ord).includes('command')) problems.push(`drink orders wrong: ${JSON.stringify(ord)}`);
+    await es.evaluate(() => window.__tree.interaction.deselect());
+    await esWait(300);
+  }
+  await es.evaluate(() => window.__tree.saveNow());
+  const pSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));
+  if (!(pSave?.ponds?.[0] > 0) || !pSave?.drinking) problems.push(`ponds not saved: ${JSON.stringify({ ponds: pSave?.ponds, drinking: pSave?.drinking })}`);
+
   // Saved: essence, gifts and bonds round-trip.
   await es.evaluate(() => window.__tree.saveNow());
   const esSave = await es.evaluate(() => JSON.parse(localStorage.getItem('tree-evolution.save.v1') || 'null'));

@@ -28,6 +28,7 @@ import type { CameraRig } from './cameraRig';
 import type { GameClock } from './clock';
 import { ControlCamera } from './controlCamera';
 import { SpiritFruitSystem, type SpiritHost } from './growth/spiritFruit';
+import { PondDripSystem, type PondDripHost } from './growth/pondDrip';
 import type { EssenceTuning } from '../data/essenceTypes';
 import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, typeLockReason, type BranchWorld } from './growth/branchTypes';
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
@@ -340,7 +341,8 @@ export class LimbControl {
   private runAction(id: LimbActionId): void {
     const l = this.controlled;
     if (!l) return;
-    this.result(TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world));
+    if (id === 'drip_essence' && this.pondDrip) this.result(this.pondDrip.run(l, id));
+    else this.result(TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world));
   }
 
   private cardAction(id: string): void {
@@ -384,6 +386,9 @@ export class LimbControl {
         break;
       case 'back':
         this.card.choosingType = false;
+        break;
+      case 'drip_essence':
+        if (this.pondDrip) this.result(this.pondDrip.run(l, id));
         break;
       default:
         break;
@@ -452,6 +457,7 @@ export class LimbControl {
       }
       actions.push({ id: 'inspect', label: this.card.showDetails ? 'Less' : 'Inspect', detail: this.card.showDetails ? 'Hide details' : 'More numbers', icon: 'Inspect', enabled: true });
       if (l.kind === 'branch') actions.push({ id: 'type', label: 'Type', detail: `Now: ${BRANCH_TYPE_LABEL[l.type]}`, icon: BRANCH_TYPE_ICON[l.type], enabled: true });
+      if (this.pondDrip) actions.push(...this.pondDrip.actions(l));
     }
     this.card.render({
       title: l.name,
@@ -474,7 +480,7 @@ export class LimbControl {
     const splitWhy = this.network.splitBlock(l, res);
     const tips = `${this.network.tipCount(l.kind)}/${t.MaxTips} tips`;
     this.controlHud.setStatus(`${this.fullName(l)} · ${tips}`, line, warn, !splitWhy, splitWhy);
-    const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l)];
+    const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
     this.controlHud.setActions(list);
   }
@@ -637,6 +643,12 @@ export class LimbControl {
   /** Step 5: spirit fruit on Fruit / Spirit branches (needs Life Essence, so app.ts attaches it). */
   attachSpirit(t: EssenceTuning, host: SpiritHost): void {
     this.branchTypes.spirit = new SpiritFruitSystem(this.world, t, host);
+  }
+
+  /** Step 5b: Drip Essence from a branch over a pond. */
+  pondDrip: PondDripSystem | null = null;
+  attachPondDrip(t: EssenceTuning, host: PondDripHost): void {
+    this.pondDrip = new PondDripSystem(t, host);
   }
 
   // ---------------------------------------------------------------- save

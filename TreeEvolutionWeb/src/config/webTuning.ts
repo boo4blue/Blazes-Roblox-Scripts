@@ -120,3 +120,16 @@ export const GrowthLook = {
   senseMarkerColor: '#c9b8ff',
   creatureMarkerColor: '#ffc773',
 };
+
+/** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
+export const PondGlowLook = {
+  color: 0xffd36b,
+  discOpacity: 0.42, // at full glow
+  discLift: 0.03, // m above the water
+  motes: 36, // rising light motes per pond
+  moteSize: 0.09, // m
+  moteRise: 1.6, // m they rise before fading
+  moteSpeed: 0.35, // m/s
+  pulseHz: 0.35,
+  pulseDepth: 0.18,
+};

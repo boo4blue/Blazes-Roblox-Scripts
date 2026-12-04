@@ -36,7 +36,8 @@ export type LimbActionId =
   | 'pick_fruit'
   | 'send_mana'
   | 'pour_essence'
-  | 'eat_spirit';
+  | 'eat_spirit'
+  | 'drip_essence';
 
 export interface LimbActionView {
   id: LimbActionId;

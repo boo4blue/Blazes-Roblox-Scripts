@@ -50,10 +50,15 @@ import { ESSENCE } from './data/essenceTypes';
 import { LifeEssence } from './game/lifeEssence';
 import { CreatureBonds } from './game/creatureBond';
 import { EssencePanel } from './ui/essencePanel';
-import { rootReachM } from './game/actionEvaluator';
+import { rootReachM, type ActionView } from './game/actionEvaluator';
 import type { Interactable } from './game/interactable';
+import { EssencePonds, pondEssenceText } from './game/essencePond';
+import { PondDrinking } from './game/pondDrinking';
+import { PondGlow } from './world/pondGlow';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
+const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
+const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
 export function resolveSettings(data: DataStore): SettingsSave {
@@ -92,6 +97,10 @@ export class TreeGame {
   readonly bonds = new CreatureBonds(ESSENCE);
   private essencePanel!: EssencePanel;
   private essenceSlow = -1;
+  /** Step 5b: essence ponds and the creatures drinking from them. */
+  ponds!: EssencePonds;
+  drinking!: PondDrinking;
+  private pondGlow!: PondGlow;
   private skillBar!: SkillBar;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
@@ -182,7 +191,7 @@ export class TreeGame {
       this.quests.handle(e);
       if (this.statusPanel?.isOpen) this.statusPanel.refresh();
     });
-    this.panel = new InteractionPanel(this.hud.element, data, (id) => (id === FEED_ACTION ? this.feedSelected() : this.interaction.execute(id)), () => this.interaction.deselect());
+    this.panel = new InteractionPanel(this.hud.element, data, (id) => this.extraAction(id) || this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
       sensitivity: (v) => {
         this.rig.setSensitivity(v);
@@ -324,22 +333,77 @@ export class TreeGame {
       const prev = it.events.respawned;
       it.events.respawned = () => {
         this.bonds.forget(it); // a creature that died comes back as a new one
+        this.drinking.forget(it);
         prev?.();
       };
     }
     this.limbs.attachSpirit(ESSENCE, { essence: this.essence, bonds: this.bonds, eaten: () => this.saveNow() });
+    // ---- Step 5b: essence ponds (one per water disc; names and water height from the pond objects)
+    const discs = this.forest.creatureWorld.ponds;
+    this.ponds = new EssencePonds(ESSENCE, discs);
+    const waterProps = this.forest.props.map((p, i) => ({ p, it: this.forest.interactables[i] })).filter((x) => x.it.id.startsWith('water_'));
+    const pondInfo = discs.map((d) => {
+      let best = waterProps[0];
+      let bestD = Infinity;
+      for (const w of waterProps) {
+        const dd = Math.hypot(w.p.root.position.x - d.x, w.p.root.position.z - d.z);
+        if (dd < bestD) {
+          bestD = dd;
+          best = w;
+        }
+      }
+      return { name: best?.it.definition?.DisplayName ?? 'pond', y: best ? best.p.root.position.y : this.forest.ground(d.x, d.z) };
+    });
+    this.drinking = new PondDrinking(ESSENCE, this.ponds, this.bonds, () => this.clock.worldTime);
+    this.drinking.onLevel = (it, lv) => {
+      if (this.bonds.isFriendly(it)) this.toast.show(`Your ${it.definition?.DisplayName ?? 'creature'} grows at the pond · Lv ${lv}`, t.Interaction.ToastSeconds);
+    };
+    this.forest.creatureWorld.drink = this.drinking;
+    this.pondGlow = new PondGlow(discs.map((d, i) => ({ ...d, y: pondInfo[i].y })));
+    this.scene.add(this.pondGlow.group);
+    this.limbs.attachPondDrip(ESSENCE, { essence: this.essence, ponds: this.ponds, pondName: (p) => pondInfo[p.index]?.name ?? 'pond', dripped: () => this.saveNow() });
     this.panel.extras = {
       actions: (it) => {
         if (!this.bonds.feedable(it)) return [];
         const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
-        return [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
+        const out: ActionView[] = [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
+        if (this.bonds.isFriendly(it)) {
+          const order = this.drinking.order(it);
+          const noPond = order !== 'command' && !this.ponds.ponds.some((p) => p.essence > 0);
+          out.push(
+            order === 'command'
+              ? { actionId: DRINK_ACTION, label: 'Stop drinking', description: 'It drinks at the pond until you say stop', icon: 'Close', state: 'available', statusText: '' }
+              : { actionId: DRINK_ACTION, label: 'Drink', description: 'Drink at the nearest essence pond and keep drinking', icon: 'Water', state: noPond ? 'unavailable' : 'available', statusText: noPond ? 'No pond holds essence' : '' },
+            {
+              actionId: AUTO_DRINK_ACTION,
+              label: `Drinks on its own: ${order === 'auto' ? 'On' : 'Off'}`,
+              description: order === 'auto' ? 'Tap to stop it visiting the pond' : 'Let it visit the pond by itself',
+              icon: 'Water',
+              state: 'available',
+              statusText: '',
+            },
+          );
+        }
+        return out;
       },
       hidden: (it) => (this.bonds.isFriendly(it) ? ['attack'] : []),
       tag: (it) => (this.bonds.isFriendly(it) ? 'Friendly' : ''),
       note: (it) => {
-        if (this.bonds.isFriendly(it)) return 'Friendly: it will not flee, and nothing can hurt it';
-        const trust = this.bonds.get(it).trust;
-        return trust > 0 && it.isCreatureForm() ? `Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}` : '';
+        if (it.id.startsWith('water_')) {
+          const o = it.origin();
+          const p = this.ponds.nearest(o[0], o[2]);
+          return p ? `Essence ${pondEssenceText(p.essence)} · ${p.drinkers} drinking${p.essence > 0 ? '' : ' (drip essence from a branch above it)'}` : '';
+        }
+        if (!it.isCreatureForm()) return '';
+        const lines: string[] = [];
+        if (this.bonds.isFriendly(it)) lines.push('Friendly: it will not flee, and nothing can hurt it');
+        else {
+          const trust = this.bonds.get(it).trust;
+          if (trust > 0) lines.push(`Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}`);
+        }
+        const xp = `XP ${Math.floor(this.drinking.xpOf(it))} / ${ESSENCE.Pond.XpPerLevel}`;
+        lines.push(this.drinking.isDrinking(it) ? `${xp} · drinking essence` : xp);
+        return lines.join('\n');
       },
     };
     this.essencePanel = new EssencePanel(
@@ -407,6 +471,27 @@ export class TreeGame {
   private inRootReach(it: Interactable): boolean {
     const tree = this.treeContext();
     return it.horizontalDistanceFrom(tree.trunk[0], tree.trunk[2]) <= rootReachM(this.data, tree);
+  }
+
+  /** Step 5 / 5b creature-card buttons; false = not one of them. */
+  private extraAction(id: string): boolean {
+    if (id === FEED_ACTION) this.feedSelected();
+    else if (id === DRINK_ACTION || id === AUTO_DRINK_ACTION) {
+      const it = this.interaction.selection;
+      if (!it) return true;
+      const name = it.definition?.DisplayName ?? 'creature';
+      const order = this.drinking.order(it);
+      if (id === DRINK_ACTION) {
+        this.drinking.setCommand(it, order !== 'command');
+        this.toast.show(order === 'command' ? `The ${name} stops drinking` : `The ${name} heads for the essence pond`, this.data.tuning.Interaction.ToastSeconds);
+      } else {
+        this.drinking.setAuto(it, order !== 'auto');
+        this.toast.show(order === 'auto' ? `The ${name} will only drink when you tell it` : `The ${name} may drink at the pond on its own`, this.data.tuning.Interaction.ToastSeconds);
+      }
+      this.saveNow();
+      this.refreshPanel();
+    } else return false;
+    return true;
   }
 
   /** Feed Essence on the selected creature (its card button). */
@@ -595,6 +680,8 @@ export class TreeGame {
       rebirth: this.rebirths.toSave(),
       essence: this.essence.toSave(),
       bonds: this.bonds.toSave(),
+      ponds: this.ponds.toSave(),
+      drinking: this.drinking.toSave(),
     };
   }
 
@@ -612,6 +699,8 @@ export class TreeGame {
     this.rebirths.restore(s.rebirth); // before upgrades: Legacy bonuses raise capacities too
     this.essence.restore(s.essence); // before resources: spirit fruit gifts raise capacities too
     this.bonds.restore(s.bonds);
+    this.ponds.restore(s.ponds);
+    this.drinking.restore(s.drinking);
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
@@ -681,6 +770,8 @@ export class TreeGame {
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
+    this.drinking.tick();
+    this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
     this.limbs.updateVisual(c.realDt, c.realTime, this.gfx.renderer.domElement.height);
     this.wisps.update(c.realDt);
@@ -731,6 +822,11 @@ export class TreeGame {
   /** Test hook for Step 5: essence, gifts and bonds. */
   debugEssence(): object {
     return { ...this.essence.toSave(), bonusYears: this.essence.bonusYears, bonds: this.bonds.toSave(), friendly: this.bonds.friendlyCount };
+  }
+
+  /** Test hook for Step 5b: ponds, drinkers, XP and orders. */
+  debugPonds(): object {
+    return { ponds: this.ponds.ponds.map((p) => ({ essence: p.essence, drinkers: p.drinkers, x: p.x, z: p.z, radius: p.radius })), ...this.drinking.toSave() };
   }
 
   debugQuestPopupClear(): void {

@@ -79,6 +79,9 @@ Numbers live in `src/data/questTuning.json` and the `Rebirth` block of `rankTuni
 - **Spirit fruit**: pour 2 essence into a Fruit branch (from its card) and its fruit becomes a gold spirit fruit. From Tier 1 a **Spirit** branch grows one by itself (about one a day). Eating a ripe one gives a random permanent bonus for this life (+5% Nature Energy regen, +0.05 attack or +5 storage) and +1 year of life (at most +20 per life).
 - Creatures smell ripe spirit fruit from 30 m away. A wild creature that reaches it eats it and gains 2 levels. Friendly creatures leave it alone. Fruit close to the trunk is safer: hares will not come within 1.5 m of it.
 - Rebirth resets essence and its gifts; friendships with creatures carry on.
+- **Essence pond**: grow a branch until its tip hangs over a pond, tap the branch and tap **Drip Essence** (1 essence each, no limit to how much the pond holds). The pond glows gold, brighter with more essence.
+- Creatures that drink from it heal and level up (no level cap). More essence = faster; stronger creatures level slower (never zero). Each drinker uses 0.01 essence per second.
+- Wild creatures wander over now and then. Your friendly ones only drink when you tap **Drink** (they keep drinking until **Stop drinking**) or when **Drinks on its own** is On.
 
 Numbers live in `src/data/essenceTuning.json`.
 

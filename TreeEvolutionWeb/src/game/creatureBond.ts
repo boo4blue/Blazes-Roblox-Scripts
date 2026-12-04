@@ -1,6 +1,6 @@
 // Bonds with creatures through Life Essence. Feeding a creature heals it fully. The first
 // TrustToBefriend feedings build trust; then it is friendly: it no longer flees and nothing can hurt
-// it (Interactable.guard). Feeding a friendly creature makes it evolve (+EvolveLevels, up to MaxLevel).
+// it (Interactable.guard). Feeding a friendly creature makes it evolve (+EvolveLevels; levels have no cap).
 // Levels only rise once a creature is friendly, so essence cannot fatten up prey for the kill.
 import type { EssenceTuning } from '../data/essenceTypes';
 import type { Interactable } from './interactable';
@@ -40,7 +40,6 @@ export class CreatureBonds {
   feedBlock(it: Interactable, essence: LifeEssence, inReach: boolean): string {
     if (!this.feedable(it)) return 'Only living creatures';
     const b = this.t.Bond;
-    if (this.isFriendly(it) && it.getLevel() >= b.MaxLevel) return `Already at Lv ${b.MaxLevel}`;
     if (!inReach) return 'Out of root reach';
     if (!essence.has(b.FeedCost)) return `Needs ${b.FeedCost} Life Essence`;
     return '';
@@ -49,7 +48,7 @@ export class CreatureBonds {
   /** What the next feeding does (button text). */
   feedDetail(it: Interactable): string {
     const b = this.t.Bond;
-    if (this.isFriendly(it)) return `Evolve to Lv ${Math.min(it.getLevel() + b.EvolveLevels, b.MaxLevel)} · ${b.FeedCost} Essence`;
+    if (this.isFriendly(it)) return `Evolve to Lv ${it.getLevel() + b.EvolveLevels} · ${b.FeedCost} Essence`;
     return `Heal + trust ${this.get(it).trust + 1}/${b.TrustToBefriend} · ${b.FeedCost} Essence`;
   }
 
@@ -62,7 +61,7 @@ export class CreatureBonds {
     const name = it.definition?.DisplayName ?? 'creature';
     const bond = this.get(it);
     if (bond.friendly) {
-      const lv = Math.min(it.getLevel() + b.EvolveLevels, b.MaxLevel);
+      const lv = it.getLevel() + b.EvolveLevels;
       it.setLevel(lv);
       it.heal();
       return { ok: true, message: `The ${name} evolves · Lv ${lv}`, befriended: false };

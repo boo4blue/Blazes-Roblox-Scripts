@@ -28,6 +28,9 @@ import { SpiritFruitSystem, isSpirit, spiritRipe } from '../../src/game/growth/s
 import { UndergroundField } from '../../src/world/underground/undergroundField';
 import { SoilCreatures } from '../../src/world/underground/soilCreatures';
 import type { Limb } from '../../src/game/growth/limb';
+import { EssencePonds, pondEssenceText } from '../../src/game/essencePond';
+import { PondDrinking } from '../../src/game/pondDrinking';
+import { PondDripSystem } from '../../src/game/growth/pondDrip';
 
 const data = new DataStore(tuningJson as unknown as Tuning);
 const E = ESSENCE;
@@ -205,7 +208,7 @@ describe('life essence', () => {
 });
 
 describe('creature bonds', () => {
-  it('three feedings make a creature friendly; then feedings evolve it, up to MaxLevel', () => {
+  it('three feedings make a creature friendly; then feedings evolve it with no level cap', () => {
     const e = new LifeEssence(E);
     const bonds = new CreatureBonds(E);
     const h = hare();
@@ -230,8 +233,10 @@ describe('creature bonds', () => {
     e.amount = e.capacity;
     expect(bonds.feed(h, e, true).message).toContain(`Lv ${lv + E.Bond.EvolveLevels}`);
     expect(h.getLevel()).toBe(lv + E.Bond.EvolveLevels);
-    h.setLevel(E.Bond.MaxLevel);
-    expect(bonds.feedBlock(h, e, true)).toBe(`Already at Lv ${E.Bond.MaxLevel}`);
+    h.setLevel(200); // no cap
+    expect(bonds.feedBlock(h, e, true)).toBe('');
+    bonds.feed(h, e, true);
+    expect(h.getLevel()).toBe(201);
   });
 
   it('a friendly creature cannot be hurt, and attacking it is refused', () => {
@@ -334,5 +339,128 @@ describe('spirit fruit', () => {
     expect(spiritRipe(b)).toBe(false);
     expect(h.getLevel()).toBe(lv + E.SpiritFruit.StealLevels);
     expect(messages.some((m) => m.includes('ate the spirit fruit'))).toBe(true);
+  });
+});
+
+describe('essence ponds', () => {
+  const P = E.Pond;
+  function pondSetup() {
+    let now = 0;
+    const ponds = new EssencePonds(E, [{ x: 8, z: 0, radius: 3.2 }, { x: -11, z: 0, radius: 1.2 }]);
+    const bonds = new CreatureBonds(E);
+    const drink = new PondDrinking(E, ponds, bonds, () => now, () => 0);
+    const advance = (s: number) => (now += s);
+    return { ponds, bonds, drink, advance, pond: ponds.ponds[0] };
+  }
+
+  it('a branch over the water drips essence in (no limit); the pond card shows one number', () => {
+    const { b, world } = branchWorld(0);
+    const ponds = new EssencePonds(E, [{ x: 0, z: 0, radius: 50 }]);
+    const essence = new LifeEssence(E);
+    essence.amount = essence.capacity;
+    const drip = new PondDripSystem(E, { essence, ponds, pondName: () => 'Still Pond' });
+    setBranchType(b, 'fruit', world);
+    expect(drip.actions(b).map((v) => v.id)).toEqual(['drip_essence']);
+    for (let i = 0; i < 10; i++) drip.run(b, 'drip_essence');
+    expect(ponds.ponds[0].essence).toBeCloseTo(10 * P.DripAmount, 6);
+    expect(essence.amount).toBeCloseTo(0, 6);
+    expect(drip.run(b, 'drip_essence').ok).toBe(false);
+    essence.amount = essence.capacity;
+    for (let i = 0; i < 10; i++) drip.run(b, 'drip_essence');
+    expect(ponds.ponds[0].essence).toBeCloseTo(20, 6); // past the essence store's own capacity
+    expect(pondEssenceText(3.2)).toBe('3.20');
+    const far = new PondDripSystem(E, { essence, ponds: new EssencePonds(E, [{ x: 500, z: 0, radius: 1 }]), pondName: () => 'x' });
+    expect(far.actions(b)).toEqual([]);
+  });
+
+  it('XP per second: more essence is faster, higher levels slower, never 0', () => {
+    const { drink } = pondSetup();
+    expect(drink.xpRate(1, 5)).toBeCloseTo(P.XpBase * (1 + P.XpPerEssence * 5), 6);
+    expect(drink.xpRate(1, 50)).toBeGreaterThan(drink.xpRate(1, 5));
+    expect(drink.xpRate(10, 5)).toBeCloseTo(drink.xpRate(1, 5) / 10, 6);
+    expect(drink.xpRate(10000, 0)).toBeGreaterThan(0);
+  });
+
+  it('drinking drains 0.01/s, heals and levels with no cap; wild visits end and come back', () => {
+    const { drink, ponds, pond, advance } = pondSetup();
+    const h = hare();
+    h.applyDamage(0.5);
+    // Nothing in the pond: nobody comes.
+    expect(drink.goal(h, 3, 0)).toBeNull();
+    ponds.add(pond, 5);
+    drink.visitNow(h);
+    const g = drink.goal(h, 3, 0)!;
+    expect(Math.hypot(g.x - pond.x, g.z - pond.z)).toBeCloseTo(pond.radius + P.EdgeGap, 6);
+    const lv = h.getLevel();
+    const e0 = pond.essence;
+    let t = 0;
+    while (drink.sip(h, 0.1)) {
+      advance(0.1);
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThanOrEqual(P.DrinkMinSeconds - 0.11); // rand 0 -> shortest drink
+    expect(pond.essence).toBeCloseTo(e0 - P.DrainPerSecond * (t + 0.1), 4);
+    expect(h.getHealth()).toBeCloseTo(h.maxHealth(), 6);
+    const gained = drink.xpRate(lv, 5) * (t + 0.1);
+    expect(h.getLevel()).toBe(lv + Math.floor(gained / P.XpPerLevel));
+    // Visit over: not again until the next visit is due.
+    expect(drink.goal(h, 3, 0)).toBeNull();
+    advance(P.VisitMinSeconds + 1);
+    expect(drink.goal(h, 3, 0)).not.toBeNull();
+    // Out of LureRadius: wild creatures do not come.
+    drink.visitNow(h);
+    expect(drink.goal(h, pond.x + pond.radius + P.LureRadius + 5, 0)).toBeNull();
+  });
+
+  it('levels keep climbing with a full pond (no cap), and a dry pond stops everyone', () => {
+    const { drink, ponds, pond, bonds } = pondSetup();
+    const h = hare();
+    const essence = new LifeEssence(E);
+    essence.amount = essence.capacity;
+    bonds.attach(h);
+    for (let i = 0; i < E.Bond.TrustToBefriend; i++) bonds.feed(h, essence, true);
+    ponds.add(pond, 100000);
+    drink.setCommand(h, true);
+    expect(drink.goal(h, -50, 0)).not.toBeNull(); // commanded: any distance
+    for (let i = 0; i < 20000; i++) drink.sip(h, 1);
+    expect(h.getLevel()).toBeGreaterThan(40);
+    expect(drink.order(h)).toBe('command'); // still drinking until told to stop
+    drink.setCommand(h, false);
+    expect(drink.goal(h, 3, 0)).toBeNull(); // friendly, no order: never drinks
+    drink.setAuto(h, true);
+    expect(drink.mode(h)).toBe('free');
+    drink.setCommand(h, true);
+    pond.essence = 0.001;
+    drink.goal(h, 3, 0);
+    drink.sip(h, 1);
+    expect(pond.essence).toBe(0);
+    expect(drink.sip(h, 1)).toBe(false);
+    expect(drink.goal(h, 3, 0)).toBeNull();
+  });
+
+  it('drinkers are counted per pond; save / restore round-trips; glow scales', () => {
+    const { drink, ponds, pond, advance } = pondSetup();
+    const h = hare();
+    ponds.add(pond, 3);
+    drink.visitNow(h);
+    drink.goal(h, 3, 0);
+    drink.sip(h, 0.1);
+    drink.tick();
+    expect(pond.drinkers).toBe(1);
+    expect(drink.isDrinking(h)).toBe(true);
+    advance(5);
+    drink.tick();
+    expect(pond.drinkers).toBe(0);
+    const s = { ponds: ponds.toSave(), drink: drink.toSave() };
+    const p2 = new EssencePonds(E, [{ x: 8, z: 0, radius: 3.2 }, { x: -11, z: 0, radius: 1.2 }]);
+    p2.restore(s.ponds);
+    expect(p2.ponds[0].essence).toBeCloseTo(pond.essence, 9);
+    const d2 = new PondDrinking(E, p2, new CreatureBonds(E), () => 0);
+    d2.restore(s.drink);
+    expect(d2.xpOf(h)).toBeCloseTo(drink.xpOf(h), 9);
+    expect(ponds.glow(ponds.ponds[1])).toBe(0);
+    expect(ponds.glow(pond)).toBeGreaterThan(0);
+    ponds.add(pond, 1000);
+    expect(ponds.glow(pond)).toBe(1);
   });
 });

@@ -18,8 +18,7 @@
 	"Bond": {
 		"FeedCost": 1,
 		"TrustToBefriend": 3,
-		"EvolveLevels": 1,
-		"MaxLevel": 15
+		"EvolveLevels": 1
 	},
 	"SpiritFruit": {
 		"UnlockTier": 1,
@@ -34,5 +33,23 @@
 		"AttackDamage": 0.05,
 		"Capacity": 5,
 		"Radius": 0.11
+	},
+	"Pond": {
+		"DripCost": 1,
+		"DripAmount": 1,
+		"DrainPerSecond": 0.01,
+		"XpPerLevel": 100,
+		"XpBase": 2,
+		"XpPerEssence": 0.2,
+		"HealFractionPerSecond": 0.05,
+		"LureRadius": 25,
+		"VisitMinSeconds": 120,
+		"VisitMaxSeconds": 240,
+		"DrinkMinSeconds": 10,
+		"DrinkMaxSeconds": 30,
+		"TravelTimeoutSeconds": 60,
+		"EdgeGap": 0.45,
+		"DrinkReach": 0.35,
+		"GlowFullEssence": 10
 	}
 }
