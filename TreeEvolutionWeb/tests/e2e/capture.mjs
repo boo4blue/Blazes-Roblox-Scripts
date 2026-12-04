@@ -1262,8 +1262,11 @@ try {
     if (i < 0) return null;
     // Mortal friends: wild creatures attack lower-level friends (tested in mortal.mjs). Keep them at or
     // below the friend's level here so this script's drinking / command checks are not turned into fights.
-    const lv = g.forest.interactables[i].getLevel();
-    for (const it of g.forest.interactables) if (it.isCreatureForm() && !g.bonds.isFriendly(it) && it.getLevel() > lv) it.setLevel(lv);
+    // Lv 1 (not just "at most the friend's level"): a hurt friend in any fight goes to rest instead of drinking.
+    const friendIt = g.forest.interactables[i];
+    for (const it of g.forest.interactables) if (it.isCreatureForm() && !g.bonds.isFriendly(it)) it.setLevel(1);
+    friendIt.heal();
+    g.combat.forget(friendIt);
     g.interaction.select(g.forest.interactables[i]);
     return { i, lv: g.forest.interactables[i].getLevel() };
   });
@@ -1297,7 +1300,14 @@ try {
       if (drinking.friend && drinking.wild) break;
     }
     pd = await PD();
-    if (!drinking.friend || !drinking.wild || pd.ponds[0].drinkers < 2) problems.push(`creatures not drinking: ${JSON.stringify(drinking)} ponds ${JSON.stringify(pd.ponds[0])}`);
+    if (!drinking.friend || !drinking.wild || pd.ponds[0].drinkers < 2) {
+      const why = await es.evaluate((f) => {
+        const g = window.__tree;
+        const it = g.forest.interactables[f];
+        return { hp: it.getHealth(), max: it.maxHealth(), combat: g.combat.describe(it), abilities: g.abilities.status(it), order: g.orders.get(it) };
+      }, friend.i);
+      problems.push(`creatures not drinking: ${JSON.stringify(drinking)} ponds ${JSON.stringify(pd.ponds[0])} friend ${JSON.stringify(why)}`);
+    }
     else console.log(`2 creatures drinking at the Still Pond; essence ${pd.ponds[0].essence.toFixed(3)}`);
     // Look at them drinking (select the pond: the camera turns to it).
     await es.evaluate(() => {
@@ -1447,7 +1457,15 @@ try {
       if (!(hp < prey.hp)) problems.push(`attack order did no damage: ${prey.hp} -> ${hp}`);
       else console.log(`attack: wild hare health ${prey.hp.toFixed(1)} -> ${hp.toFixed(1)}`);
     }
-    // Adventure: walk to the edge, vanish, come back with loot.
+    // Adventure: walk to the edge, vanish, come back with loot. The attacked hare may have hurt the pet:
+    // heal it and end its fights, or it rests at the tree instead of leaving.
+    await es.evaluate((f) => {
+      const g = window.__tree;
+      const it = g.forest.interactables[f];
+      it.heal();
+      g.combat.forget(it);
+      for (const o of g.forest.interactables) if (o !== it && o.isCreatureForm()) g.combat.forget(o);
+    }, pet);
     await openCmd();
     await esTap('#command [data-cmd="adventure"]');
     await esWait(300);
@@ -1469,7 +1487,7 @@ try {
         const it = g.forest.interactables[f];
         const p = g.forest.props[f].root.position;
         const t = g.orders.task(it, p.x, p.z);
-        return { order: g.orders.get(it), task: t && { x: t.x, z: t.z, reach: t.reach }, pos: [p.x, p.z], state: g.forest.props[f].state, hp: it.getHealth(), avail: it.isAvailable(), menu: g.debugBeast().menu, toast: document.getElementById('toast').textContent };
+        return { combat: g.combat.describe(it), abilities: g.abilities.status(it), order: g.orders.get(it), task: t && { x: t.x, z: t.z, reach: t.reach }, pos: [p.x, p.z], state: g.forest.props[f].state, hp: it.getHealth(), avail: it.isAvailable(), menu: g.debugBeast().menu, toast: document.getElementById('toast').textContent };
       }, pet);
       problems.push(`adventurer never left: ${JSON.stringify(why)}`);
     }
