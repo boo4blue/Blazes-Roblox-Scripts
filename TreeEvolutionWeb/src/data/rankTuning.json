@@ -71,7 +71,9 @@
 			"Damage": 1.0,
 			"RangeMetres": 30,
 			"Radius": 0,
-			"SlowFactor": 1
+			"SlowFactor": 1,
+			"EvolutionCost": 2.0,
+			"Reveal": { "Kind": "always" }
 		},
 		{
 			"Id": "morning_mist",
@@ -85,7 +87,9 @@
 			"Damage": 0,
 			"RangeMetres": 0,
 			"Radius": 0,
-			"SlowFactor": 1
+			"SlowFactor": 1,
+			"EvolutionCost": 2.0,
+			"Reveal": { "Kind": "event", "Event": "hit", "Count": 5 }
 		},
 		{
 			"Id": "drowse_spores",
@@ -99,7 +103,9 @@
 			"Damage": 0,
 			"RangeMetres": 0,
 			"Radius": 12,
-			"SlowFactor": 0.35
+			"SlowFactor": 0.35,
+			"EvolutionCost": 2.5,
+			"Reveal": { "Kind": "tier", "Tier": 1 }
 		}
 	]
 }

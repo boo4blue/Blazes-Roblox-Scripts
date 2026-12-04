@@ -353,7 +353,29 @@ monster, from breakthrough choices, or from quests). Possession / Shared Sight (
 - Tests: `tests/unit/beast.test.ts` (10), 2 quest-save tests; e2e 16–16h (locked Command, buy the power, the
   sheet, Gather banner + gathering, Go here by a real ground tap, Attack damage, Adventure away/back, save).
 
+### Skill reveal (web only, after Step 6a)
+User: skills show up "when you do things related to them, some just show, some only at a tier"; hidden ones
+are fully invisible; a revealed skill can be learned for Evolution or as the free breakthrough pick.
+- **Tuning**: each skill in `rankTuning.json` has `EvolutionCost` and `Reveal`: Razor Leaves `always`
+  (2.00), Morning Mist `event` `hit` ×5 (2.00), Drowse Spores `tier` 1 (2.50). Validated in `rankTypes.ts`.
+- **`game/skillReveal.ts`** (`SkillReveal`): counts reveal events (`hit` = questBus `hit`, emitted by
+  `strikeCreature` when damage is dealt and by root Impale), keeps the set of revealed skills, `update()`
+  returns newly revealed ones. `TreeRank.isRevealed` filters breakthrough `choices()` and `learnable()`;
+  `TreeRank.learn(id, evolution)` buys one ('ok' / 'known' / 'hidden' / 'points'; closes an open choice
+  that has nothing left to offer).
+- **Beast powers** are hidden the same way: `BeastPowers.unlearned()` is empty until the first friendly
+  creature, so a breakthrough never offers a locked power; the Beast powers section is hidden until then.
+  Befriending the first creature queues "New power revealed: Beast Command".
+- **UI**: Skills tab sections: breakthrough choice · **Ready to learn** (revealed, "Learn 2.00", greyed when
+  short) · Learned skills · Beast powers. Reveal news uses `Toast.queue` (shown after the current message).
+- **Save**: `GameSave.reveal = {counts, seen}`. Kept by `rebornSave` (`...s`): reveals carry over a rebirth.
+  New games and loads mark already-met rules quietly (no toast for Razor Leaves at start).
+- Tests: `tests/unit/reveal.test.ts` (7); e2e 10b checks the breakthrough offers only revealed skills,
+  10e reveal toast, 10f Ready to learn + buy Morning Mist, reload keeps reveals.
+
 ### Intentional quirks — do not "fix"
+- Skill reveal: a revealed skill stays revealed even if its rule is no longer met (Tier back to 0 after a
+  rebirth); quest rewards may still grant a power that is not revealed yet (`BeastPowers.grant`).
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
   regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
 - Unreal FOVs are horizontal at 16:9; they are converted once to three's vertical FOV

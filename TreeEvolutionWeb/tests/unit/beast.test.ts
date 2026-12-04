@@ -49,9 +49,11 @@ describe('beast powers', () => {
     rank.extraChoices = () => (b.unlearned().length ? 1 : 0);
     const ev = new Evolution();
     ev.restore(100);
+    expect(b.unlearned()).toEqual([]); // hidden until the first friendly creature
+    b.noteFriendly();
     expect(rank.breakthrough(ev)).toBe('ok');
     expect(rank.choosing).toBe(true);
-    expect(b.grant(b.unlearned()[0])).toBe(true); // no unlock needed for a free pick
+    expect(b.grant(b.unlearned()[0])).toBe(true);
     expect(rank.closeChoice()).toBe(true);
     expect(rank.choosing).toBe(false);
     expect(rank.skills).toEqual([]);

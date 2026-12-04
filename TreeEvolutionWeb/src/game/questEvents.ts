@@ -13,7 +13,9 @@ export type QuestEvent =
   | { type: 'tier'; tier: number }
   | { type: 'rebirth' }
   | { type: 'brew' }
-  | { type: 'befriend' };
+  | { type: 'befriend' }
+  /** The tree hurt a creature (a strike, an impale, Razor Leaves); counts toward skill reveals. */
+  | { type: 'hit' };
 
 type Listener = (e: QuestEvent) => void;
 

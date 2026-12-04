@@ -34,14 +34,18 @@ export class BeastPowers {
 
   /** Powers not learned yet, in tuning order. */
   unlearned(): PowerId[] {
+    // Hidden until the first friendly creature: not offered as a breakthrough pick before that.
+    if (!this.unlocked) return [];
     return this.t.Powers.map((p) => p.Id).filter((id) => !this.has(id));
   }
 
   /** Call whenever a creature becomes friendly. */
-  noteFriendly(): void {
-    if (this.unlocked) return;
+  /** Returns true when this revealed the powers (the first friendly). */
+  noteFriendly(): boolean {
+    if (this.unlocked) return false;
     this.unlocked = true;
     this.changed();
+    return true;
   }
 
   /** Buy with Evolution. */

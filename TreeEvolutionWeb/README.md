@@ -57,6 +57,8 @@ The status sheet has four tabs: **Status**, **Upgrades**, **Skills** and **Quest
 | Morning Mist | For 30 s, creatures you hurt do not flee (5 Mana) |
 | Drowse Spores | For 20 s, creatures within 12 m of the trunk move slowly (10 Energy) |
 
+Skills are **hidden until revealed**: Razor Leaves shows from the start, Morning Mist after the tree has hit creatures 5 times, Drowse Spores at Tier 1 (beast powers after the first friendly creature). A revealed skill can be the free breakthrough pick or bought in Tree Status › Skills › **Ready to learn** for Evolution (2.00 / 2.00 / 2.50).
+
 Monsters have a Tier by level (Lv 1–4 = Tier 0, 5–8 = Tier 1, 9+ = Tier 2). Hitting one above your own Tier does half damage. Numbers live in `src/data/rankTuning.json`.
 
 ### Quests and rebirth (Step 4)

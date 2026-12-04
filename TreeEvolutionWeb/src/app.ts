@@ -38,6 +38,7 @@ import { LimbControl } from './game/limbControl';
 import { RANK, type SkillId } from './data/rankTypes';
 import { TreeRank } from './game/treeRank';
 import { ActiveSkills } from './game/activeSkills';
+import { SkillReveal } from './game/skillReveal';
 import { ageYears, formatLife, lifeState, type LifeState } from './game/lifespan';
 import { SkillBar } from './ui/skillBar';
 import { QUESTS } from './data/questTypes';
@@ -90,6 +91,9 @@ export class TreeGame {
   /** Step 3: Tier rank, lifespan and active skills. */
   readonly rank = new TreeRank(RANK);
   readonly skills = new ActiveSkills(RANK, this.rank);
+  /** Which skills have shown up (hidden ones are invisible until revealed). */
+  readonly reveal = new SkillReveal(RANK, () => this.rank.tier, (id) => this.rank.has(id));
+  private restoring = false;
   private withered = false;
   /** Step 4: quests and rebirth. */
   readonly rebirths = new Rebirths(RANK);
@@ -167,7 +171,11 @@ export class TreeGame {
     this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
     this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
-    this.rank.onChange(() => this.upgrades.notifyChanged());
+    this.rank.isRevealed = (id) => this.reveal.isRevealed(id);
+    this.rank.onChange(() => {
+      this.upgrades.notifyChanged();
+      if (!this.restoring) this.announceReveals(this.reveal.update());
+    });
     this.essence.onChange(() => this.upgrades.notifyChanged());
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
@@ -208,6 +216,7 @@ export class TreeGame {
     });
     this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
     questBus.on((e) => {
+      if (e.type === 'hit') this.announceReveals(this.reveal.note('hit'));
       this.quests.handle(e);
       if (this.statusPanel?.isOpen) this.statusPanel.refresh();
     });
@@ -297,6 +306,7 @@ export class TreeGame {
         this.statusPanel.refresh();
       },
       learnPower: (id) => this.learnPower(id),
+      learnSkill: (id) => this.learnSkill(id),
       pickPower: (id) => {
         if (!this.rank.choosing || this.beast.unlearned()[0] !== id) return;
         if (this.beast.grant(id) && this.rank.closeChoice()) {
@@ -585,11 +595,33 @@ export class TreeGame {
       this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
       if (r.befriended) {
         questBus.emit({ type: 'befriend' });
-        this.beast.noteFriendly();
+        if (this.beast.noteFriendly()) for (const p of this.beast.t.Powers) this.toast.queue(`New power revealed: ${p.Name} — see Tree Status › Skills`, this.data.tuning.Interaction.ToastSeconds * 1.5);
       }
       this.saveNow();
     }
     this.refreshPanel();
+  }
+
+  /** Toasts each newly revealed skill (after the current message) and refreshes the Skills tab. */
+  private announceReveals(ids: SkillId[]): void {
+    const secs = this.data.tuning.Interaction.ToastSeconds * 1.5;
+    for (const id of ids) this.toast.queue(`New skill revealed: ${this.skills.def(id).Name} — see Tree Status › Skills`, secs);
+    if (ids.length) {
+      this.saveNow();
+      if (this.statusPanel?.isOpen) this.statusPanel.refresh();
+    }
+  }
+
+  /** Buys a revealed skill with Evolution (Skills tab, outside a breakthrough). */
+  private learnSkill(id: SkillId): void {
+    const d = this.skills.def(id);
+    const r = this.rank.learn(id, this.evolution);
+    const secs = this.data.tuning.Interaction.ToastSeconds;
+    if (r === 'ok') {
+      this.toast.show(`Learned ${d.Name} · Evolution -${formatPoints(d.EvolutionCost)} — use it from the bottom-left buttons`, secs);
+      this.saveNow();
+    } else if (r === 'points') this.toast.show(`Needs ${formatPoints(d.EvolutionCost)} Evolution (you have ${formatPoints(this.evolution.points)})`, secs);
+    this.statusPanel.refresh();
   }
 
   /** Buys a beast power with Evolution (Skills tab). */
@@ -782,6 +814,7 @@ export class TreeGame {
       ponds: this.ponds.toSave(),
       drinking: this.drinking.toSave(),
       beast: this.beast.toSave(),
+      reveal: this.reveal.toSave(),
       orders: this.orders.toSave(),
     };
   }
@@ -792,6 +825,7 @@ export class TreeGame {
   }
 
   private loadSave(): void {
+    this.reveal.update(); // skills shown from the start are not news
     const s = loadGame(this.forest.layoutSignature);
     if (!s) {
       this.quests.begin();
@@ -804,7 +838,11 @@ export class TreeGame {
     this.drinking.restore(s.drinking);
     this.beast.restore(s.beast); // before the rank: unlearned powers count as breakthrough picks
     if (this.bonds.friendlyCount > 0) this.beast.noteFriendly(); // saves from before Step 6
+    this.reveal.restore(s.reveal); // before the rank: only revealed skills can stay on offer
+    this.restoring = true;
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
+    this.restoring = false;
+    this.reveal.update(); // rules already met (old saves) are revealed quietly
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
     if (Array.isArray(s.abilities)) this.progress.setUnlocked(s.abilities);

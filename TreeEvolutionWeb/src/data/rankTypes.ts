@@ -37,7 +37,19 @@ export interface SkillDef {
   RangeMetres: number;
   Radius: number;
   SlowFactor: number;
+  /** Evolution points to learn it outside a breakthrough (once revealed). */
+  EvolutionCost: number;
+  /** When the skill shows up at all (hidden skills are invisible until then). */
+  Reveal: SkillReveal;
 }
+
+/** Reveal events counted by game/skillReveal.ts. */
+export type RevealEvent = 'hit';
+
+export type SkillReveal =
+  | { Kind: 'always' }
+  | { Kind: 'tier'; Tier: number }
+  | { Kind: 'event'; Event: RevealEvent; Count: number };
 
 export interface RankTuning {
   Race: string;
@@ -65,6 +77,7 @@ export interface RankTuning {
 }
 
 const SKILL_IDS: SkillId[] = ['razor_leaves', 'morning_mist', 'drowse_spores'];
+const REVEAL_EVENTS: RevealEvent[] = ['hit'];
 
 export function validateRankTuning(r: RankTuning): RankTuning {
   const fail = (msg: string) => {
@@ -95,6 +108,15 @@ export function validateRankTuning(r: RankTuning): RankTuning {
     if (!RESOURCE_IDS.includes(s.CostResource)) fail(`${s.Id}: unknown CostResource ${s.CostResource}`);
     if (!(s.Cost >= 0) || !(s.CooldownSeconds > 0)) fail(`${s.Id}: Cost / CooldownSeconds out of range`);
     if (!(s.SlowFactor > 0 && s.SlowFactor <= 1)) fail(`${s.Id}: SlowFactor must be in (0, 1]`);
+    if (!(s.EvolutionCost >= 0)) fail(`${s.Id}: EvolutionCost must be >= 0`);
+    const rv = s.Reveal;
+    if (!rv) fail(`${s.Id}: Reveal is missing`);
+    else if (rv.Kind === 'tier') {
+      if (!(rv.Tier >= 0 && rv.Tier < r.Tiers.length)) fail(`${s.Id}: Reveal.Tier out of range`);
+    } else if (rv.Kind === 'event') {
+      if (!REVEAL_EVENTS.includes(rv.Event)) fail(`${s.Id}: unknown Reveal.Event ${rv.Event}`);
+      if (!(rv.Count >= 1)) fail(`${s.Id}: Reveal.Count must be >= 1`);
+    } else if (rv.Kind !== 'always') fail(`${s.Id}: unknown Reveal.Kind`);
   }
   for (const id of SKILL_IDS) if (!r.Skills.some((s) => s.Id === id)) fail(`missing skill ${id}`);
   return r;

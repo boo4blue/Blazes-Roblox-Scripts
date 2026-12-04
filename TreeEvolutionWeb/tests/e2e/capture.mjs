@@ -446,6 +446,9 @@ try {
   if (!(regenAfter > regenWithered)) problems.push(`regen bonus did not recover: ${regenWithered} -> ${regenAfter}`);
   console.log(`breakthrough to Tier 1: life ${rank.life.age.toFixed(1)} / ${rank.life.cap}, regen bonus ${regenWithered.toFixed(2)} -> ${regenAfter.toFixed(2)}`);
   await shot('10b-skill-choice');
+  const offered = await page.evaluate(() => [...document.querySelectorAll('#status [data-skill]')].map((e) => e.dataset.skill));
+  const hitsAtChoice = await page.evaluate(() => window.__tree.reveal.count('hit'));
+  if (!offered.includes('drowse_spores') || (hitsAtChoice < 5 && offered.includes('morning_mist'))) problems.push(`breakthrough offered hidden / missed revealed skills: ${offered} (hits ${hitsAtChoice})`);
   await tapSel('#status [data-skill="razor_leaves"] .st-buy');
   await wait(500);
   rank = await R();
@@ -484,6 +487,39 @@ try {
   }
   await page.evaluate(() => window.__tree.interaction.deselect());
   await wait(400);
+
+  // Skill reveal: Morning Mist is hidden until the tree has hit creatures 5 times. The earlier steps
+  // already hit plenty, so the count is reset here to watch the reveal happen.
+  const hitsSoFar = await page.evaluate(() => window.__tree.reveal.count('hit'));
+  await page.evaluate(() => window.__tree.reveal.restore({ counts: { hit: 3 }, seen: ['razor_leaves', 'drowse_spores'] }));
+  const mistHidden = await page.evaluate(() => !window.__tree.reveal.isRevealed('morning_mist') && !window.__tree.rank.learnable().includes('morning_mist'));
+  if (!mistHidden) problems.push('Morning Mist visible after 3 hits');
+  await page.evaluate(() => {
+    for (let i = 0; i < 2; i++) window.__tree.debugQuestEvent({ type: 'hit' });
+  });
+  let revealToast = '';
+  for (let i = 0; i < 30 && !/New skill revealed: Morning Mist/.test(revealToast); i++) {
+    await wait(250);
+    revealToast = await page.evaluate(() => document.getElementById('toast').textContent);
+  }
+  if (mistHidden && !/New skill revealed: Morning Mist/.test(revealToast)) problems.push(`no reveal toast: "${revealToast}"`);
+  else console.log(`skill reveal at 5 hits (${hitsSoFar} real hits before the reset): "${revealToast}"`);
+  await shot('10e-skill-revealed');
+  await page.evaluate(() => {
+    const g = window.__tree;
+    g.evolution.restore(g.evolution.points + 3);
+    g.openStatus('skills');
+  });
+  await wait(700);
+  const ready = await page.evaluate(() => document.querySelector('#status [data-skill="morning_mist"] .st-buy')?.textContent ?? '');
+  if (!/Learn 2/.test(ready)) problems.push(`Morning Mist not in Ready to learn: "${ready}"`);
+  await shot('10f-ready-to-learn');
+  await tapSel('#status [data-skill="morning_mist"] .st-buy');
+  await wait(400);
+  rank = await R();
+  if (!rank.skills.includes('morning_mist')) problems.push(`Morning Mist not learned for Evolution: ${JSON.stringify(rank)}`);
+  await tapSel('button[aria-label="Close status"]');
+  await wait(600);
 
   // ---------------- Step 4: quests (popup, Quests tab, daily accept, auto rewards)
   const Q = () => page.evaluate(() => window.__tree.debugQuests());
@@ -573,7 +609,8 @@ try {
   if (Math.abs(restored - saved.resources.Nutrients) > 0.5) problems.push(`save not restored: Nutrients ${restored} vs ${saved.resources.Nutrients}`);
   else console.log(`reload restored Nutrients = ${restored.toFixed(1)}`);
   const rankAfter = await reloaded.evaluate(() => window.__tree.debugRank());
-  if (rankAfter.tier !== 1 || rankAfter.skills.join() !== 'razor_leaves') problems.push(`rank not restored: ${JSON.stringify(rankAfter)}`);
+  const revealAfter = await reloaded.evaluate(() => window.__tree.reveal.toSave());
+  if (rankAfter.tier !== 1 || rankAfter.skills.join() !== 'razor_leaves,morning_mist' || !revealAfter.seen.includes('morning_mist') || (revealAfter.counts.hit ?? 0) < 5) problems.push(`rank / reveals not restored: ${JSON.stringify(rankAfter)} ${JSON.stringify(revealAfter)}`);
   else console.log(`reload restored Tier ${rankAfter.tier} + ${rankAfter.skills.join()}`);
   await reloaded.close();
 
@@ -1065,7 +1102,16 @@ try {
       await esWait(400);
       away = await es.evaluate((f) => window.__tree.forest.interactables[f].away, pet);
     }
-    if (!away) problems.push('adventurer never left');
+    if (!away) {
+      const why = await es.evaluate((f) => {
+        const g = window.__tree;
+        const it = g.forest.interactables[f];
+        const p = g.forest.props[f].root.position;
+        const t = g.orders.task(it, p.x, p.z);
+        return { order: g.orders.get(it), task: t && { x: t.x, z: t.z, reach: t.reach }, pos: [p.x, p.z], state: g.forest.props[f].state, hp: it.getHealth(), avail: it.isAvailable(), menu: g.debugBeast().menu, toast: document.getElementById('toast').textContent };
+      }, pet);
+      problems.push(`adventurer never left: ${JSON.stringify(why)}`);
+    }
     else {
       await es.evaluate(() => {
         const g = window.__tree;

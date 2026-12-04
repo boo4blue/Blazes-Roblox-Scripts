@@ -34,6 +34,8 @@ export interface StatusHandlers {
   buy(id: string): void;
   breakthrough(): void;
   choose(id: SkillId): void;
+  /** Buy a revealed skill with Evolution outside a breakthrough. */
+  learnSkill(id: SkillId): void;
   /** Step 6: buy a beast power with Evolution / take one as the breakthrough pick. */
   learnPower(id: PowerId): void;
   pickPower(id: PowerId): void;
@@ -88,6 +90,7 @@ export class StatusPanel {
     this.bodies.set('upgrades', upBody);
     this.skills = new SkillsTab(panel, src.rank, src.beast, {
       choose: (id) => this.h.choose(id),
+      learnSkill: (id) => this.h.learnSkill(id),
       learnPower: (id) => this.h.learnPower(id),
       pickPower: (id) => this.h.pickPower(id),
     }, () => src.tree().evolution.points);

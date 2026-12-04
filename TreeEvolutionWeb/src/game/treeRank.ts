@@ -12,6 +12,7 @@ export interface RankSave {
 }
 
 export type BreakthroughResult = 'ok' | 'max' | 'points' | 'choosing';
+export type LearnResult = 'ok' | 'known' | 'hidden' | 'points';
 
 export class TreeRank {
   private tierValue = 0;
@@ -21,6 +22,8 @@ export class TreeRank {
   private listeners: (() => void)[] = [];
   /** Step 6: other picks a breakthrough offers besides skills (beast powers); counts them. */
   extraChoices: () => number = () => 0;
+  /** Skill reveal (game/skillReveal.ts): hidden skills are never offered or sold. */
+  isRevealed: (id: SkillId) => boolean = () => true;
 
   constructor(readonly t: RankTuning) {}
 
@@ -60,11 +63,28 @@ export class TreeRank {
     return 'ok';
   }
 
-  /** Skills offered by the open choice (those not learned yet, up to SkillChoices). */
+  /** Revealed skills not learned yet. */
+  learnable(): SkillId[] {
+    return this.t.Skills.map((s) => s.Id).filter((id) => !this.learned.includes(id) && this.isRevealed(id));
+  }
+
+  /** Skills offered by the open choice (revealed, not learned yet, up to SkillChoices). */
   choices(): SkillId[] {
-    return this.t.Skills.map((s) => s.Id)
-      .filter((id) => !this.learned.includes(id))
-      .slice(0, Math.max(0, this.def.SkillChoices));
+    return this.learnable().slice(0, Math.max(0, this.def.SkillChoices));
+  }
+
+  /** Learns a revealed skill for its Evolution cost, outside a breakthrough. */
+  learn(id: SkillId, evolution: Evolution): LearnResult {
+    const d = this.t.Skills.find((s) => s.Id === id);
+    if (!d) return 'hidden';
+    if (this.learned.includes(id)) return 'known';
+    if (!this.isRevealed(id)) return 'hidden';
+    if (d.EvolutionCost > 0 && !evolution.spend(d.EvolutionCost)) return 'points';
+    this.learned.push(id);
+    // Nothing left to pick: an open breakthrough choice closes by itself.
+    if (this.choosing && this.choices().length + this.extraChoices() === 0) this.choosing = false;
+    this.changed();
+    return 'ok';
   }
 
   choose(id: SkillId): boolean {

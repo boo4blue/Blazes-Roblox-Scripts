@@ -251,6 +251,7 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
       const c = creatureTarget(limb, world, (x) => x.wrappedBy === null)!.creature;
       if (!res.spend([{ Resource: 'NatureEnergy', Amount: sc.ImpaleEnergy }])) return { ok: false, message: `Needs ${sc.ImpaleEnergy} Nature Energy` };
       const dmg = sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage');
+      questBus.emit({ type: 'hit' });
       if (world.soil.damage(c, dmg)) return { ok: true, message: rewardKill(world, c) };
       return { ok: true, message: `Impaled the ${c.label} (-${dmg.toFixed(1)} health)` };
     }

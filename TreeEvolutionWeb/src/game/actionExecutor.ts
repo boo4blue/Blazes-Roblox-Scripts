@@ -117,6 +117,7 @@ export function strikeCreature(target: Interactable, baseDamage: number, tree: T
   const tier = level > 0 ? monsterTier(RANK, level) : 0;
   const factor = rankDamageFactor(RANK, tree.tier ?? 0, tier);
   const hit = target.applyDamage((baseDamage + tree.upgrades.bonus('AttackDamage')) * factor);
+  if (hit.dealt > 0) questBus.emit({ type: 'hit' });
   const tag = level > 0 ? `${name} Lv ${level}` : name;
   const suppressed = factor < 1 ? ' (higher tier: half damage)' : '';
   if (!hit.killed) return { message: `${verb} the ${tag} (-${hit.dealt.toFixed(1)} health)${suppressed} - it flees!`, evolution: 0, killed: false };

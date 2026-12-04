@@ -17,6 +17,7 @@ import type { PondSave } from './essencePond';
 import type { DrinkSave } from './pondDrinking';
 import type { BeastSave } from './beastPowers';
 import type { OrderSave } from './monsterOrders';
+import type { RevealSave } from './skillReveal';
 
 export const SAVE_VERSION = 1;
 
@@ -47,7 +48,8 @@ export interface GameSave {
   ponds?: PondSave; // Step 5b: essence in each pond (no limit)
   drinking?: DrinkSave; // Step 5b: creature XP and drink orders (layout index)
   beast?: BeastSave; // Step 6: beast powers learned / unlocked
-  orders?: OrderSave; // Step 6: orders of friendly creatures (layout index)
+  orders?: OrderSave;
+  reveal?: RevealSave; // which skills have shown up and the counts toward hidden ones // Step 6: orders of friendly creatures (layout index)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;
