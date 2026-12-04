@@ -472,12 +472,19 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
     `Limb.damage`, `growthSpeed` and `absorbEfficiency` read. Tip caps: `LimbNetwork.maxTips(kind)`.
   - Tests: `tests/unit/upgrades.test.ts` (5), `tests/unit/limbUpgrades.test.ts` (8); `tests/e2e/upgrades.mjs`
     (quick check: shots u1–u4, buys all five, Ironbark to Lv 2, Make Taproot).
-- **Next**: phase 3 Spirit Field (ring around the trunk, slows wild creatures, heals friends, +regen), phase 4
-  Seed Nurture (seed stock, Plant Seed, helper trees over 3 days, kept on rebirth).
+- **Phase 3 (done)**: **Verdant Aura** (1.0; effect `SpiritField` = its level; numbers in `upgradeTuning.json`
+  `SpiritField`, validated in `upgradeTypes.ts`). A ring around the trunk, radius 3 m + 0.5 m per level
+  (`world/spiritFieldRing.ts`: a pulsing green band on the ground plus a faint fill; look in `webTuning.ts`
+  `SpiritFieldLook`). Wild creatures inside move at max(30 %, 1 − 10 % × level); friendly creatures inside heal 2 %
+  of max health per world second; Mana and Nature Energy regen +10 % per level everywhere
+  (`TreeResources.applyBonuses` now takes a Mana regen scale). Logic: `game/spiritField.ts`; hooks
+  `CreatureWorld.speedFactor(x, z, it)` (now gets the creature) and the new `CreatureWorld.aura`.
+  Tests: `tests/unit/spiritField.test.ts` (5); `tests/e2e/upgrades.mjs` shots u5 / u6.
+- **Next**: phase 4 Seed Nurture (seed stock, Plant Seed, helper trees over 3 days, kept on rebirth).
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
-2. **Unlimited upgrades + new upgrades** — phases 1–2 done (section above); phases 3–4 to do (user, after tap-to-act; source = the novel *Evolution Begins
+2. **Unlimited upgrades + new upgrades** — phases 1–3 done (section above); phase 4 to do (user, after tap-to-act; source = the novel *Evolution Begins
    With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
    Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
    - No level cap on any upgrade. Scaling chosen: **steep cost (×1.6 per level), full effect every level**.

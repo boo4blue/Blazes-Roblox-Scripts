@@ -26,8 +26,9 @@ Tap the day / Evolution box to open **Tree Status** and spend Evolution on upgra
 (reach), Thorned Roots (attack), Broad Leaves (energy regen), Heartwood (storage), Wild Boughs (more
 branch tips, faster branches, thorn / Razor Leaves hits paralyse), Hungry Roots (more root tips, stronger
 Wrap / Impale that also give Mana), Taproot (tap **Make Taproot** on a root's card: tougher, absorbs more the
-deeper it goes), Regrowth (limbs heal faster; withered ones recover where they are) and Ironbark (limbs take
-less damage). **No upgrade has a level cap**: each level costs 1.6× the last and gives its full effect.
+deeper it goes), Regrowth (limbs heal faster; withered ones recover where they are), Ironbark (limbs take
+less damage) and Verdant Aura (a glowing ring around the trunk: wild creatures inside are slowed, friendly ones
+heal, Mana and Nature Energy regrow faster). **No upgrade has a level cap**: each level costs 1.6× the last and gives its full effect.
 The list is in `src/data/upgradeTuning.json`. Quick check: `npm run build && node tests/e2e/upgrades.mjs`.
 
 ### Roots & branches (Step 2)
