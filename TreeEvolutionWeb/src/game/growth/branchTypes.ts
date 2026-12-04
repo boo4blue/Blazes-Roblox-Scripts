@@ -242,7 +242,7 @@ export class BranchTypeSystem {
       if (l.type === 'sensory' && senseNow) {
         for (const c of w.surfaceCreatures()) {
           const d = c.pos.distanceTo(tip);
-          if (d > this.bt.Sensory.Range || seen.has(c.it.index)) continue;
+          if (d > this.bt.Sensory.Range * (1 + (w.tree().perk?.('SenseRange') ?? 0)) || seen.has(c.it.index)) continue;
           seen.add(c.it.index);
           this.sensed.push({ it: c.it, pos: c.pos, dist: d });
           const last = this.noticedAt.get(c.it.index) ?? -Infinity;

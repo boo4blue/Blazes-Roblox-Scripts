@@ -9,7 +9,7 @@ export const MATERIAL_IDS = ['AncientSeed', 'SpiritCore', 'BeastCore', 'Elementa
 export type MaterialId = (typeof MATERIAL_IDS)[number];
 
 /** What the play record counts (game/playRecord.ts); reveal conditions name these. */
-export const COUNTER_IDS = ['ManaAbsorbed', 'CrystalMana', 'DecayAbsorbed', 'TreeKills', 'HighTierKills', 'Befriended', 'RootMetres', 'BranchMetres', 'Brews'] as const;
+export const COUNTER_IDS = ['ManaAbsorbed', 'CrystalMana', 'DecayAbsorbed', 'TreeKills', 'HighTierKills', 'Befriended', 'RootMetres', 'BranchMetres', 'Brews', 'WaterAbsorbed', 'NutrientsAbsorbed', 'SkillsUsed', 'Hits'] as const;
 export type CounterId = (typeof COUNTER_IDS)[number];
 
 export const COUNTER_NAMES: Record<CounterId, string> = {
@@ -22,6 +22,10 @@ export const COUNTER_NAMES: Record<CounterId, string> = {
   RootMetres: 'Metres of root grown',
   BranchMetres: 'Metres of branch grown',
   Brews: 'Life Essence brewed',
+  WaterAbsorbed: 'Water absorbed',
+  NutrientsAbsorbed: 'Nutrients absorbed',
+  SkillsUsed: 'Skills used',
+  Hits: 'Creatures hit by the tree',
 };
 
 export interface MaterialDef {
@@ -103,7 +107,7 @@ export interface SpeciesSkillGrant {
 }
 
 /** Species-only mechanics that are not upgrade effects. */
-export const PERK_IDS = ['BondTrust', 'FriendHeal', 'FruitGrowth', 'BeastCores'] as const;
+export const PERK_IDS = ['BondTrust', 'FriendHeal', 'FruitGrowth', 'BeastCores', 'SenseRange'] as const;
 export type PerkId = (typeof PERK_IDS)[number];
 
 export interface SpeciesDef {

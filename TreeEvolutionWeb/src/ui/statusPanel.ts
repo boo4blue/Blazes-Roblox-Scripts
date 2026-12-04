@@ -45,6 +45,8 @@ export interface StatusHandlers {
   accept(questId: string): void;
   /** Advanced Tree Evolution: pick a species in the open Tier 1 / Tier 2 choice. */
   chooseSpecies(id: string): void;
+  /** Advanced Tree Evolution: buy a discovered mutation. */
+  takeMutation(id: string): void;
   closed(): void;
 }
 
@@ -106,8 +108,9 @@ export class StatusPanel {
     this.bodies.set('quests', this.quests.element);
     this.evolution = new EvolutionTab(
       panel,
-      { species: src.species, materials: src.materials, record: src.record, tier: () => src.rank.tier, points: () => src.tree().evolution.points },
+      { species: src.species, materials: src.materials, record: src.record, mutations: src.mutations, tier: () => src.rank.tier, points: () => src.tree().evolution.points },
       (id) => this.h.chooseSpecies(id),
+      (id) => this.h.takeMutation(id),
     );
     this.bodies.set('evolution', this.evolution.element);
 

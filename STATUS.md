@@ -770,6 +770,32 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
 - Tests: `tests/unit/speciesSkills.test.ts` (8); `tests/e2e/species.mjs` now also checks the Thornfang row text, the
   Spirit Pulse button and a live cast healing a hurt friend by 40% (shots sp8–sp9).
 
+### Advanced Tree Evolution — Part 3: mutations (web only)
+User choices (2026-12-04): **discover, then buy**; **no limit** on how many; **permanent for the life, rebirth
+clears**; **exclusive pairs + path-only rares**.
+- **Tuning**: `src/data/mutationTuning.json`, validated in `src/data/mutationTypes.ts` (`MUTATIONS`): 24 mutations, 4 per
+  category (Root, Trunk, Branch, Leaf, Heart, Sensory); Rarity (Common / Uncommon / Rare / Legendary), `MinTier`, `Paths`
+  (rare ones: Maw Roots + Hunter's Sense = Predator, Pillar Trunk = Worldroot, Orchard Boughs = Sacred, Lumen Canopy =
+  Spirit), `Excludes` (must be listed both ways: Ironroot / Questing Roots, Stone / Supple Bark, Broad / Silver Leaves,
+  Kindred / Hungry Heart), `Reveal` (play counters), `Effects` (upgrade effects), `Perks` (species perks), `Cost`
+  (Evolution + materials). `CostGrowthPerOwned` 0.25: each mutation owned makes the next ×1.25 more Evolution (my
+  balance choice for "no limit").
+- **System** (`game/mutations.ts`, `TreeMutations`): `options()` (owned / discovered / locked reason / price /
+  affordable), `take(id)`, `bonus(effect)` (added to `TreeUpgrades.addSource` next to species), `perk(id)` (app's
+  `perk()` = species + mutations, used by every perk hook), `newlyDiscovered()` (toast "Mutation discovered: …", once).
+- **New play counters**: Water absorbed, Nutrients absorbed, Skills used, Creatures hit by the tree. **New perk**
+  `SenseRange` (sensory branch notice range, `branchTypes.ts`).
+- **UI**: the Evolution tab has a **Species | Mutations** switch (`ui/mutationList.ts`): a summary line (owned,
+  discovered of 24, the price rule), then each category, owned → discovered → hidden. Hidden rows show only rarity and
+  "Discover: <counter> n / N"; discovered rows show description, benefits / drawbacks, requirements, why locked, cost
+  with "have", and **Take**.
+- **Save**: `GameSave.mutations {owned}`; restored after the species; already-discovered ones are not re-announced.
+  `rebornSave` drops it. `effectLines()` is shared by species and mutation rows.
+- Tests: `tests/unit/mutations.test.ts` (8); `tests/e2e/mutations.mjs` (discover → toast → Mutations view (24 rows) →
+  Take Stone Bark → Ironbark +0.1 → Supple Bark shows the clash, no Take → next price 0.63 → reload keeps it, no
+  re-toast; shots mu1–mu5). The species E2E's live Spirit Pulse cast now places and casts in one JS tick (a hopping
+  hare overwrote a moved position, and a nearby fight could replace the toast).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -783,7 +809,7 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
-7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–2 done; next Part 3 mutations (6 categories, 3–5 each), Part 4 physical
+7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–3 done; next Part 4 physical
    transformation + camera scale, Part 5 full evolution screen with rotatable 3D preview, Part 6 integration tests.
 8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
    props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
@@ -806,6 +832,8 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
   The hybrid takes the place of the advanced form; it does not add both paths' advanced bonuses.
 - Evolution: species skills are blocked (not wasted) when they would do nothing. Life Blossom heals withered limbs but
   they only recover once back at full health. Species skill cooldowns are not saved (same as Tier skills).
+- Evolution: mutations of a path the tree does not have stay listed (locked, with the reason). Requirements are not
+  re-checked on load. A negative perk (Hungry Heart's −1 trust) can cancel a species bonus; the trust bonus is floored at 0.
 - Open world: tree / decor scatter is deterministic per chunk; changing area tuning moves trees and rocks but
   never props or saves.
 - Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.

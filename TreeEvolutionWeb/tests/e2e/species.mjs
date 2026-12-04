@@ -125,27 +125,30 @@ try {
     if (!/Spirit Pulse/.test(txt) || !/Nobody hurt in 14 m/.test(txt)) problems.push(`Spirit Pulse button text wrong: ${txt}`);
   }
   await shot('sp8-skillbar');
-  // Live fire: a hurt friend next to the trunk, then tap Spirit Pulse.
+  // Live fire: a hurt friend next to the trunk, then Spirit Pulse. Placed and cast in the same JS tick (the
+  // handler the button calls): a hare in mid-hop would overwrite a moved position on the next frame.
   const before = await page.evaluate(() => {
     const t = window.__tree;
     const f = t.forest;
     const i = f.interactables.findIndex((x) => x.isCreatureForm() && x.isAvailable());
     const it = f.interactables[i];
     t.bonds.addTrust(it, 99);
-    const tr = f.sapling.trunk;
-    f.props[i].root.position.set(tr[0] + 3, f.ground(tr[0] + 3, tr[2]), tr[2]);
     it.applyDamage(it.maxHealth() * 0.6, true);
     t.resources.add('Mana', 50);
     window.__friend = it;
-    return { hp: it.getHealth(), max: it.maxHealth() };
+    const hp = it.getHealth();
+    const tr = f.sapling.trunk;
+    f.props[i].restoreCreature({ x: tr[0] + 3, y: f.ground(tr[0] + 3, tr[2]), z: tr[2], heading: 0 });
+    t.useSkill('spirit_pulse');
+    // Read at once: a wild creature may attack the friend by the trunk a moment later.
+    const toast = document.body.innerText.match(/Spirit Pulse: [^\n]*/)?.[0] ?? '';
+    return { hp, max: it.maxHealth(), after: it.getHealth(), toast };
   });
-  await wait(300);
-  await tapSel('#skillbar [data-skill="spirit_pulse"]');
-  await wait(600);
-  const after = await page.evaluate(() => ({ hp: window.__friend.getHealth(), toast: document.body.innerText.match(/Spirit Pulse: [^\n]*/)?.[0] ?? '' }));
-  console.log(`spirit pulse: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  const after = { hp: before.after, toast: before.toast };
+  console.log(`spirit pulse: ${JSON.stringify(before)}`);
   if (!(after.hp > before.hp + 1e-6)) problems.push(`Spirit Pulse did not heal the friend: ${before.hp} -> ${after.hp}`);
   if (!/healed 1 friend 40%/.test(after.toast)) problems.push(`Spirit Pulse toast wrong: ${after.toast}`);
+  await wait(300);
   await shot('sp9-spirit-pulse');
   await page.evaluate(() => window.__tree.saveNow());
   await page.close(); // no autosave from here on

@@ -24,6 +24,7 @@ import type { BeastSave } from './beastPowers';
 import type { OrderSave } from './monsterOrders';
 import type { RevealSave } from './skillReveal';
 import type { SpeciesSave } from './species';
+import type { MutationSave } from './mutations';
 import type { MaterialsSave } from './evolutionMaterials';
 import type { RecordSave } from './playRecord';
 
@@ -66,6 +67,7 @@ export interface GameSave {
   species?: SpeciesSave; // Advanced Tree Evolution: picked species (this life)
   materials?: MaterialsSave; // Advanced Tree Evolution: rare materials (this life)
   record?: RecordSave; // Advanced Tree Evolution: play counters that reveal paths (this life)
+  mutations?: MutationSave; // Advanced Tree Evolution: mutations bought (this life)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

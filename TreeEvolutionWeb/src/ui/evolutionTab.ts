@@ -9,6 +9,8 @@ import type { EvolutionMaterials } from '../game/evolutionMaterials';
 import type { PlayRecord } from '../game/playRecord';
 import type { SpeciesOption, TreeSpecies } from '../game/species';
 import { el, onTap, setText } from './dom';
+import { MutationList } from './mutationList';
+import type { TreeMutations } from '../game/mutations';
 import { createIcon } from './icons';
 
 const PATH_ICONS: Record<string, IconName> = { spirit: 'Mana', predator: 'Attack', worldroot: 'ConnectRoot', sacred: 'Plant', abyssal: 'Absorb', elemental: 'Crystal' };
@@ -51,6 +53,7 @@ export function speciesPerkText(id: PerkId, v: number): string {
     FriendHeal: `Aura heals friends ${pct(v)}`,
     FruitGrowth: `Fruit ripens ${pct(v)} faster`,
     BeastCores: `Beast Cores ${signed(v)} per Tier 1+ kill`,
+    SenseRange: `Sensory branch range ${pct(v)}`,
   };
   return map[id];
 }
@@ -68,10 +71,20 @@ export function speciesSkillText(d: SpeciesSkillDef, power: number): string {
   return `${d.Name}${power !== 1 ? ` (power ×${trim(power)})` : ''}: ${parts.join(', ')} within ${d.RadiusMetres} m · ${d.Cost} ${res} · ${d.CooldownSeconds} s cooldown`;
 }
 
+/** Benefits / drawbacks lines for effects and perks (species and mutations). */
+export function effectLines(parent: HTMLElement, effects: SpeciesEffect[], perks?: Partial<Record<PerkId, number>>): void {
+  const p = Object.entries(perks ?? {}) as [PerkId, number][];
+  const good = [...effects.filter((e) => e.Value > 0).map(speciesEffectText), ...p.filter(([, v]) => v > 0).map(([k, v]) => speciesPerkText(k, v))];
+  const bad = [...effects.filter((e) => e.Value < 0).map(speciesEffectText), ...p.filter(([, v]) => v < 0).map(([k, v]) => speciesPerkText(k, v))];
+  if (good.length) el('div', 'st-effect st-wrap', parent, `Benefits: ${good.join(' · ')}`);
+  if (bad.length) el('div', 'st-effect st-wrap warn', parent, `Drawbacks: ${bad.join(' · ')}`);
+}
+
 export interface EvolutionTabSource {
   species: TreeSpecies;
   materials: EvolutionMaterials;
   record: PlayRecord;
+  mutations: TreeMutations;
   tier(): number;
   points(): number;
 }
@@ -85,28 +98,48 @@ export class EvolutionTab {
   private pathList: HTMLElement;
   private materialList: HTMLElement;
   private shown = '';
+  private view: 'species' | 'mutations' = 'species';
+  private speciesView: HTMLElement;
+  private mutationList: MutationList;
+  private viewButtons = new Map<'species' | 'mutations', HTMLButtonElement>();
 
-  constructor(parent: HTMLElement, private src: EvolutionTabSource, private choose: (id: string) => void) {
+  constructor(parent: HTMLElement, private src: EvolutionTabSource, private choose: (id: string) => void, take: (id: string) => void) {
     this.element = el('div', 'st-body', parent);
     this.element.id = 'evolution-tab';
-    el('div', 'st-section', this.element, 'Your species');
-    this.current = el('div', '', this.element);
-    this.pickHead = el('div', 'st-section', this.element);
-    this.pickList = el('div', '', this.element);
-    this.nextNote = el('div', 's-note', this.element);
-    el('div', 'st-section', this.element, 'Evolution paths');
-    this.pathList = el('div', '', this.element);
-    el('div', 'st-section', this.element, 'Materials');
-    this.materialList = el('div', '', this.element);
+    const seg = el('div', 'seg evo-seg', this.element);
+    for (const [id, label] of [['species', 'Species'], ['mutations', 'Mutations']] as const) {
+      const b = el('button', '', seg, label) as HTMLButtonElement;
+      b.dataset.view = id;
+      onTap(b, () => this.setView(id));
+      this.viewButtons.set(id, b);
+    }
+    const sv = el('div', '', this.element);
+    this.speciesView = sv;
+    el('div', 'st-section', sv, 'Your species');
+    this.current = el('div', '', sv);
+    this.pickHead = el('div', 'st-section', sv);
+    this.pickList = el('div', '', sv);
+    this.nextNote = el('div', 's-note', sv);
+    el('div', 'st-section', sv, 'Evolution paths');
+    this.pathList = el('div', '', sv);
+    el('div', 'st-section', sv, 'Materials');
+    this.materialList = el('div', '', sv);
+    this.mutationList = new MutationList(this.element, src, take);
+    this.setView('species');
+  }
+
+  setView(v: 'species' | 'mutations'): void {
+    this.view = v;
+    this.speciesView.style.display = v === 'species' ? '' : 'none';
+    this.mutationList.element.style.display = v === 'mutations' ? '' : 'none';
+    for (const [id, b] of this.viewButtons) b.classList.toggle('on', id === v);
+    this.element.scrollTop = 0;
+    this.refresh();
   }
 
   private effects(parent: HTMLElement, def: SpeciesDef): void {
-    const perks = Object.entries(def.Perks ?? {}) as [PerkId, number][];
-    const good = [...def.Effects.filter((e) => e.Value > 0).map(speciesEffectText), ...perks.filter(([, v]) => v > 0).map(([k, v]) => speciesPerkText(k, v))];
-    const bad = [...def.Effects.filter((e) => e.Value < 0).map(speciesEffectText), ...perks.filter(([, v]) => v < 0).map(([k, v]) => speciesPerkText(k, v))];
     for (const g of def.Skills ?? []) el('div', 'st-effect st-wrap', parent, `Skill — ${speciesSkillText(SPECIES.Skills.find((k) => k.Id === g.Id)!, g.Power)}`);
-    if (good.length) el('div', 'st-effect st-wrap', parent, `Benefits: ${good.join(' · ')}`);
-    if (bad.length) el('div', 'st-effect st-wrap warn', parent, `Drawbacks: ${bad.join(' · ')}`);
+    effectLines(parent, def.Effects, def.Perks);
   }
 
   private costText(o: SpeciesOption): string {
@@ -146,6 +179,10 @@ export class EvolutionTab {
   }
 
   refresh(): void {
+    if (this.view === 'mutations') {
+      this.mutationList.refresh();
+      return;
+    }
     const s = this.src.species;
     const tier = this.src.tier();
     const pending = s.pending(tier);

@@ -31,6 +31,8 @@ export class PlayRecord {
     switch (e.type) {
       case 'absorb':
         if (e.resource === 'Mana') this.bump('ManaAbsorbed', e.amount);
+        if (e.resource === 'Water') this.bump('WaterAbsorbed', e.amount);
+        if (e.resource === 'Nutrients') this.bump('NutrientsAbsorbed', e.amount);
         if (e.resource === 'Mana' && e.source && CRYSTAL_SOURCES.includes(e.source)) this.bump('CrystalMana', e.amount);
         if (e.resource === 'Nutrients' && e.source && DECAY_SOURCES.includes(e.source)) this.bump('DecayAbsorbed', e.amount);
         break;
@@ -47,6 +49,12 @@ export class PlayRecord {
         break;
       case 'brew':
         this.bump('Brews', 1);
+        break;
+      case 'skill':
+        this.bump('SkillsUsed', 1);
+        break;
+      case 'hit':
+        this.bump('Hits', 1);
         break;
     }
   }

@@ -89,11 +89,13 @@ import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
 import { SEED_NURTURE, SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
 import { GROWTH } from './data/growthTypes';
-import { SPECIES } from './data/speciesTypes';
+import { SPECIES, type PerkId } from './data/speciesTypes';
 import { EvolutionMaterials } from './game/evolutionMaterials';
 import { PlayRecord } from './game/playRecord';
 import { TreeSpecies } from './game/species';
 import { SpeciesSkills } from './game/speciesSkills';
+import { TreeMutations } from './game/mutations';
+import { MUTATIONS } from './data/mutationTypes';
 import { PossessionMode } from './game/possessionMode';
 import { creatureName, type LinkKind } from './game/possession';
 
@@ -140,6 +142,8 @@ export class TreeGame {
   readonly species = new TreeSpecies(SPECIES, this.evolution, this.materials, this.record);
   /** Paths already announced as revealed (so each is announced once). */
   private revealedPaths = new Set<string>();
+  /** Mutations (Advanced Tree Evolution part 3). */
+  readonly mutations = new TreeMutations(MUTATIONS, this.evolution, this.materials, this.record, this.species, () => this.rank.tier);
   readonly skills = new ActiveSkills(RANK, this.rank);
   /** Species skills (Advanced Tree Evolution part 2); built once the forest and limbs exist. */
   speciesSkills!: SpeciesSkills;
@@ -253,10 +257,10 @@ export class TreeGame {
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);
     const tr = this.forest.sapling.trunk;
-    this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it), healBonus: () => this.species.perk('FriendHeal') });
+    this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it), healBonus: () => this.perk('FriendHeal') });
     // Species-only perks (Advanced Tree Evolution part 2).
-    this.materials.beastBonus = () => this.species.perk('BeastCores');
-    this.bonds.extraTrust = () => this.species.perk('BondTrust');
+    this.materials.beastBonus = () => this.perk('BeastCores');
+    this.bonds.extraTrust = () => this.perk('BondTrust');
     this.speciesSkills = new SpeciesSkills(SPECIES, this.species, {
       creatures: () => this.forest.interactables,
       isFriendly: (it) => this.bonds.isFriendly(it),
@@ -268,7 +272,7 @@ export class TreeGame {
       this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, Math.max(0, 1 + this.upgrades.bonus('ManaRegen') + extra));
     });
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
-    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + this.species.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + this.species.bonus(e) + this.mutations.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.isRevealed = (id) => this.reveal.isRevealed(id);
     this.rank.onChange(() => {
       this.upgrades.notifyChanged();
@@ -276,6 +280,7 @@ export class TreeGame {
     });
     this.essence.onChange(() => this.upgrades.notifyChanged());
     this.species.onChange(() => this.upgrades.notifyChanged());
+    this.mutations.onChange(() => this.upgrades.notifyChanged());
     this.rank.extraBlock = () => this.species.pending(this.rank.tier);
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
@@ -321,6 +326,7 @@ export class TreeGame {
       const gains = this.materials.note(e);
       if (gains.length && !this.restoring) this.toast.show(gains.map((g) => `+${g.amount} ${SPECIES.Materials.find((m) => m.Id === g.id)!.Name}`).join(' · '), t.Interaction.ToastSeconds);
       this.announcePaths();
+      this.announceMutations();
       this.quests.handle(e);
       if (this.statusPanel?.isOpen) this.statusPanel.refresh();
     });
@@ -376,6 +382,7 @@ export class TreeGame {
       species: this.species,
       materials: this.materials,
       record: this.record,
+      mutations: this.mutations,
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
@@ -445,6 +452,7 @@ export class TreeGame {
         this.statusPanel.refresh();
       },
       chooseSpecies: (id) => this.chooseSpecies(id),
+      takeMutation: (id) => this.takeMutation(id),
       closed: () => this.closeStatus(),
     });
     this.rebirthDialog = new RebirthDialog(this.hud.element, {
@@ -982,7 +990,7 @@ export class TreeGame {
   }
 
   treeContext(): TreeContext {
-    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk, tier: this.rank.tier, perk: (id) => this.species.perk(id) };
+    return { resources: this.resources, progress: this.progress, evolution: this.evolution, upgrades: this.upgrades, trunk: this.forest.sapling.trunk, tier: this.rank.tier, perk: (id) => this.perk(id) };
   }
 
   life(): LifeState {
@@ -1123,6 +1131,38 @@ export class TreeGame {
       if (!this.restoring) this.toast.queue(`Evolution path revealed: ${p.Name} — see Tree Status › Evolution`, this.data.tuning.Interaction.ToastSeconds * 1.5);
     }
     if (any && this.statusPanel?.isOpen) this.statusPanel.refresh();
+  }
+
+  /** Species-only perk: the species' value plus the mutations'. */
+  private perk(id: PerkId): number {
+    return this.species.perk(id) + this.mutations.perk(id);
+  }
+
+  /** Announces mutations whose reveal conditions were just reached (once each). */
+  private announceMutations(): void {
+    const found = this.mutations.newlyDiscovered();
+    if (!found.length) return;
+    if (!this.restoring) for (const m of found) this.toast.queue(`Mutation discovered: ${m.Name} (${m.Rarity} ${m.Category}) — see Tree Status › Evolution`, this.data.tuning.Interaction.ToastSeconds * 1.5);
+    if (this.statusPanel?.isOpen) this.statusPanel.refresh();
+  }
+
+  /** Buys a discovered mutation on the Evolution tab. */
+  private takeMutation(id: string): void {
+    const secs = this.data.tuning.Interaction.ToastSeconds;
+    const m = this.mutations.def(id);
+    const price = m ? this.mutations.evolutionPrice(m) : 0;
+    const r = this.mutations.take(id);
+    if (r === 'ok' && m) {
+      this.toast.show(`Mutation: ${m.Name} · Evolution -${formatPoints(price)}`, secs * 1.5);
+      const hl = this.data.tuning.Interaction.HighlightColor;
+      this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+      this.saveNow();
+    } else if (r === 'evolution') this.toast.show('Not enough Evolution for this mutation', secs);
+    else if (r === 'materials') this.toast.show('Not enough materials for this mutation', secs);
+    else if (r === 'hidden') this.toast.show('That mutation is not discovered yet', secs);
+    else if (r === 'owned') this.toast.show('Your tree already has that mutation', secs);
+    else this.toast.show('That mutation cannot be taken now', secs);
+    this.statusPanel.refresh();
   }
 
   /** Picks a species on the Evolution tab (an open Tier 1 / Tier 2 pick). */
@@ -1433,6 +1473,7 @@ export class TreeGame {
       species: this.species.toSave(),
       materials: this.materials.toSave(),
       record: this.record.toSave(),
+      mutations: this.mutations.toSave(),
     };
   }
 
@@ -1462,6 +1503,7 @@ export class TreeGame {
     this.materials.restore(s.materials);
     this.species.restore(s.species); // before resources: species bonuses raise capacities too
     this.announcePaths(); // paths revealed in an earlier session are not news
+    this.mutations.restore(s.mutations); // after the species (path requirements); also marks known discoveries
     this.restoring = false;
     this.reveal.update(); // rules already met (old saves) are revealed quietly
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
@@ -1700,6 +1742,17 @@ export class TreeGame {
   }
 
   /** Test hook for Advanced Tree Evolution: species, materials, counters and the open pick. */
+  /** Test hook for mutations: owned, discovered, affordable count. */
+  debugMutations(): object {
+    return {
+      owned: this.mutations.toSave().owned,
+      discovered: MUTATIONS.Mutations.filter((m) => this.mutations.discovered(m)).map((m) => m.Id),
+      affordable: this.mutations.affordableCount,
+      ironbark: this.upgrades.bonus('Ironbark'),
+      energyRegen: this.resources.regenPerSecond('NatureEnergy'),
+    };
+  }
+
   debugSpecies(): object {
     return {
       picks: this.species.toSave().picks,
