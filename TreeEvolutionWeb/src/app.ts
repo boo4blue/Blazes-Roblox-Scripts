@@ -40,6 +40,12 @@ import { TreeRank } from './game/treeRank';
 import { ActiveSkills } from './game/activeSkills';
 import { ageYears, formatLife, lifeState, type LifeState } from './game/lifespan';
 import { SkillBar } from './ui/skillBar';
+import { QUESTS } from './data/questTypes';
+import { QuestLog } from './game/quests';
+import { questBus } from './game/questEvents';
+import { Rebirths, rebornSave, type RebirthChoice } from './game/rebirth';
+import { QuestPopup } from './ui/questPopup';
+import { RebirthDialog } from './ui/rebirthDialog';
 
 export function resolveSettings(data: DataStore): SettingsSave {
   const s = loadSettings();
@@ -64,6 +70,14 @@ export class TreeGame {
   readonly rank = new TreeRank(RANK);
   readonly skills = new ActiveSkills(RANK, this.rank);
   private withered = false;
+  /** Step 4: quests and rebirth. */
+  readonly rebirths = new Rebirths(RANK);
+  readonly quests: QuestLog;
+  private questPopup: QuestPopup;
+  private rebirthDialog: RebirthDialog;
+  private grown = { root: 0, branch: 0 };
+  private grownPending = { root: 0, branch: 0 };
+  private dead = false;
   private skillBar!: SkillBar;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
@@ -116,7 +130,7 @@ export class TreeGame {
     this.upgrades = new TreeUpgrades(t.Upgrades ?? []);
     this.upgrades.onChange(() => this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen')));
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
-    this.upgrades.addSource((e) => this.rank.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.onChange(() => this.upgrades.notifyChanged());
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
@@ -139,6 +153,20 @@ export class TreeGame {
     this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution, () => this.openStatus());
     this.toast = new Toast(this.hud.element);
     this.skillBar = new SkillBar(this.hud.element, (id) => this.useSkill(id));
+    this.quests = new QuestLog(QUESTS, {
+      reward: (def) => {
+        this.evolution.add(def.Reward.Evolution, 'quest');
+        for (const r of def.Reward.Resources) this.resources.add(r.Resource, r.Amount);
+      },
+      notice: (kind, q) => this.questPopup.push(kind, q),
+      hasSkill: () => this.rank.skills.length > 0,
+      tier: () => this.rank.tier,
+    });
+    this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
+    questBus.on((e) => {
+      this.quests.handle(e);
+      if (this.statusPanel?.isOpen) this.statusPanel.refresh();
+    });
     this.panel = new InteractionPanel(this.hud.element, data, (id) => this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
       sensitivity: (v) => {
@@ -182,6 +210,8 @@ export class TreeGame {
     const statusSource = {
       tree: () => this.treeContext(),
       rank: this.rank,
+      rebirths: this.rebirths,
+      quests: this.quests,
       life: () => this.life(),
       limbCounts: () => ({ roots: this.limbs?.network.ofKind('root').length ?? 0, branches: this.limbs?.network.ofKind('branch').length ?? 0 }),
     };
@@ -193,6 +223,7 @@ export class TreeGame {
         if (this.upgrades.buy(id, this.evolution)) {
           this.toast.show(`${def.DisplayName} Lv ${this.upgrades.level(id)} · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds);
           sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+          questBus.emit({ type: 'upgrade' });
           this.saveNow();
         } else if (this.upgrades.isMaxed(id)) this.toast.show(`${def.DisplayName} is at max level`, t.Interaction.ToastSeconds);
         else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
@@ -206,6 +237,7 @@ export class TreeGame {
           this.toast.show(`Breakthrough! Tier ${this.rank.tier} · ${d.Name} · lifespan ${d.LifespanYears} yrs · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds * 1.5);
           sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
           if (this.rank.choosing) this.statusPanel.show('skills');
+          questBus.emit({ type: 'tier', tier: this.rank.tier });
           this.saveNow();
         } else if (r === 'max') this.toast.show('You are at the highest tier', t.Interaction.ToastSeconds);
         else if (r === 'choosing') this.toast.show('Choose your new skill first', t.Interaction.ToastSeconds);
@@ -219,7 +251,27 @@ export class TreeGame {
         }
         this.statusPanel.refresh();
       },
+      rebirth: () => {
+        if (!this.rebirths.canChoose(this.rank.tier)) {
+          this.toast.show(`Rebirth unlocks at Tier ${RANK.Rebirth.MinTier}`, t.Interaction.ToastSeconds);
+          return;
+        }
+        this.statusPanel.close();
+        this.openRebirth(false);
+      },
+      accept: (id) => {
+        if (this.quests.accept(id)) {
+          const q = this.quests.dailyViews().find((v) => v.def.Id === id);
+          if (q) this.toast.show(`Accepted: ${q.def.Title}`, t.Interaction.ToastSeconds);
+          this.saveNow();
+        }
+        this.statusPanel.refresh();
+      },
       closed: () => this.closeStatus(),
+    });
+    this.rebirthDialog = new RebirthDialog(this.hud.element, {
+      confirm: (choice) => this.rebirth(choice),
+      cancel: () => this.closeStatus(),
     });
 
     this.limbs = new LimbControl({
@@ -241,7 +293,7 @@ export class TreeGame {
       modeChanged: (controlling) => {
         this.touch.reset();
         this.interaction.deselect();
-        this.hud.topButtons.style.display = controlling ? 'none' : '';
+        this.hud.topButtons.style.display = controlling ? 'none' : 'flex'; // the row is a flex box (hud.ts)
       },
       save: () => this.saveNow(),
     });
@@ -250,13 +302,15 @@ export class TreeGame {
     this.forest.creatureWorld.calm = () => this.skills.calm();
     this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x - trunk[0], z - trunk[2]);
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.limbs.modalOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.limbs.modalOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => !blocked() && !this.limbs.controlling && this.tapAt(x, y),
     });
 
     this.loadSave();
+    // Growth counts from here: limbs restored from the save are not new growth.
+    for (const kind of ['root', 'branch'] as const) this.grown[kind] = this.limbs.network.ofKind(kind).reduce((n, l) => n + l.length, 0);
     this.lighting.apply(this.dayClock.daylight());
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
@@ -276,13 +330,14 @@ export class TreeGame {
 
   life(): LifeState {
     const dn = this.data.tuning.DayNight;
-    return lifeState(RANK, this.rank.tier, ageYears(RANK, this.dayClock.seconds, dn.DaySeconds + dn.NightSeconds));
+    return lifeState(RANK, this.rank.tier, ageYears(RANK, this.dayClock.seconds - this.rebirths.birthSeconds, dn.DaySeconds + dn.NightSeconds));
   }
 
   private useSkill(id: SkillId): void {
     const target = this.interaction.selection;
     const r = this.skills.use(id, this.treeContext(), target);
     this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
+    if (r.ok) questBus.emit({ type: 'skill' });
     if (!r.ok || !target) return;
     if (!target.isAvailable()) this.interaction.deselect();
     else this.refreshPanel();
@@ -294,15 +349,60 @@ export class TreeGame {
     if (life.withered !== this.withered) {
       this.withered = life.withered;
       this.upgrades.notifyChanged();
-      if (this.withered) this.toast.show('Your lifespan is spent — the tree withers. Break through to live on.', this.data.tuning.Interaction.ToastSeconds * 1.5);
+      if (this.withered && !life.dead) this.toast.show('Your lifespan is spent — the tree withers. Break through to live on.', this.data.tuning.Interaction.ToastSeconds * 1.5);
     }
     const c = this.clock;
     this.skills.tick(c.realTime, c.worldTime);
-    const lifeText = life.withered ? 'Withering' : `Life ${formatLife(life)}`;
+    const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
-    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen;
+    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen;
     this.skillBar.show(show);
     if (show) this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
+    if (life.dead && !this.dead) {
+      this.dead = true;
+      this.statusPanel.close();
+      if (this.settingsPanel.isOpen) this.settingsPanel.close();
+      this.limbs.exitControl();
+      this.interaction.deselect();
+      this.openRebirth(true);
+    }
+  }
+
+  /** Metres of root / branch grown since the last frame, reported to the quests in small steps. */
+  private trackGrowth(): void {
+    for (const kind of ['root', 'branch'] as const) {
+      const total = this.limbs.network.ofKind(kind).reduce((s, l) => s + l.length, 0);
+      const d = total - this.grown[kind];
+      this.grown[kind] = total;
+      if (d <= 0) continue; // pruning or withering does not count against quests
+      this.grownPending[kind] += d;
+      if (this.grownPending[kind] >= QUESTS.GrowReportMetres) {
+        questBus.emit({ type: 'grow', kind, metres: this.grownPending[kind] });
+        this.grownPending[kind] = 0;
+      }
+    }
+  }
+
+  private openRebirth(forced: boolean): void {
+    this.touch.reset();
+    if (this.statusSlow < 0) {
+      const t = this.data.tuning.Time;
+      this.statusSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
+    }
+    const opts = this.rebirths.options(this.evolution.points, this.rank.skills, (id) => this.skills.def(id).Name);
+    this.rebirthDialog.open(
+      forced,
+      opts,
+      'A new life starts as a young sapling: Tier, upgrades, roots and branches, stored resources and age reset. The forest, the day count and your quests carry on.',
+    );
+  }
+
+  /** Writes the new life's save and reloads (the world rebuilds from it, like a quality change). */
+  private rebirth(choice: RebirthChoice): void {
+    const next = rebornSave(RANK, this.buildSave(), choice);
+    this.saveDisabled = true; // keep pagehide from overwriting the new life with the old one
+    writeGame(next);
+    location.reload();
   }
 
   private tapAt(x: number, y: number): void {
@@ -332,13 +432,13 @@ export class TreeGame {
     this.settingsPanel.open(this.settings);
   }
 
-  private openStatus(): void {
+  private openStatus(tab: 'status' | 'quests' = 'status'): void {
     if (this.statusPanel.isOpen || this.settingsPanel.isOpen || this.limbs.controlling) return;
     this.touch.reset();
     this.interaction.deselect();
     const t = this.data.tuning.Time;
     this.statusSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
-    this.statusPanel.open();
+    this.statusPanel.open(tab);
   }
 
   private closeStatus(): void {
@@ -370,6 +470,7 @@ export class TreeGame {
     this.limbs.layout(r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight);
     const L = this.hud.layout;
     this.skillBar.place(r.x, L.safe.y + L.safe.h - HudMetrics.margin);
+    this.questPopup.place(L.safe);
   }
 
   // ---- Save
@@ -397,6 +498,8 @@ export class TreeGame {
       upgrades: this.upgrades.toSave(),
       growth: this.limbs.toSave(),
       rank: this.rank.toSave(),
+      quests: this.quests.toSave(),
+      rebirth: this.rebirths.toSave(),
     };
   }
 
@@ -407,7 +510,11 @@ export class TreeGame {
 
   private loadSave(): void {
     const s = loadGame(this.forest.layoutSignature);
-    if (!s) return;
+    if (!s) {
+      this.quests.begin();
+      return;
+    }
+    this.rebirths.restore(s.rebirth); // before upgrades: Legacy bonuses raise capacities too
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
     this.resources.restore(s.resources ?? {});
@@ -423,6 +530,13 @@ export class TreeGame {
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
     this.limbs.restore(s.growth);
+    if (!this.quests.restore(s.quests)) this.quests.begin();
+    if (s.rebirth?.pending) {
+      // First load of a new life: announce it once and let the quests count it.
+      const t = this.data.tuning.Interaction;
+      this.toast.show(`Reborn · life ${this.rebirths.count + 1} · Legacy ${this.rebirths.legacy}`, t.ToastSeconds * 1.5);
+      questBus.emit({ type: 'rebirth' });
+    }
     this.hud.viewButton.classList.toggle('on', this.rig.mode === 'canopy');
     this.resourcePanel.snap();
   }
@@ -435,6 +549,8 @@ export class TreeGame {
       const gained = dawns * ev.PointsPerDay;
       this.evolution.add(gained, 'dawn');
       this.toast.show(`Sunrise · Day ${this.dayClock.dayNumber} · Evolution +${formatPoints(gained)}`, ev.NoticeSeconds);
+      for (let i = 0; i < dawns; i++) questBus.emit({ type: 'dawn' });
+      this.quests.rollDailies();
     }
     this.lighting.apply(this.dayClock.daylight());
   }
@@ -448,6 +564,7 @@ export class TreeGame {
   start(): void {
     this.running = true;
     this.lastFrame = performance.now();
+    this.saveNow(); // clears a new life's one-time "pending" flag so a reload does not count it twice
     this.gfx.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
@@ -459,6 +576,7 @@ export class TreeGame {
 
     this.resources.tick(c.worldDt);
     this.limbs.updateWorld(c.worldDt);
+    this.trackGrowth();
     this.advanceDay(c.worldDt);
     this.interaction.update();
     this.rig.update(c.realDt);
@@ -475,6 +593,7 @@ export class TreeGame {
     this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
     this.toast.update(c.realDt);
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {
@@ -497,6 +616,24 @@ export class TreeGame {
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
     this.gfx.renderer.render(this.scene, this.camera);
+  }
+
+  /** Test hooks for Step 4: quest log + popup, and rebirth state. */
+  debugQuests(): object {
+    return { main: this.quests.main()?.def.Id ?? null, mainProgress: this.quests.main()?.progress ?? 0, mainNumber: this.quests.mainNumber, dailies: this.quests.dailyViews().map((d) => ({ id: d.def.Id, accepted: d.accepted, progress: d.progress, done: d.done })), popup: this.questPopup.showing };
+  }
+
+  debugRebirth(): object {
+    return { ...this.rebirths.toSave(), dead: this.dead, dialog: this.rebirthDialog.isOpen };
+  }
+
+  debugQuestPopupClear(): void {
+    this.questPopup.clear();
+  }
+
+  /** Test hook: reports a quest event as if it happened in play. */
+  debugQuestEvent(e: Parameters<typeof questBus.emit>[0]): void {
+    questBus.emit(e);
   }
 
   /** Test hook for Step 3: rank, skills and lifespan. */

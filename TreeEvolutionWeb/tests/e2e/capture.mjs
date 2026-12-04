@@ -62,6 +62,16 @@ try {
   await page.touchscreen.tap(400, 300);
   await wait(2500);
   await shot('1-eye-view');
+  // Step 4: a new game announces its first main quest in the popup.
+  const firstQuest = await page.evaluate(() => window.__tree.debugQuests());
+  if (firstQuest.main !== 'm_water' || firstQuest.popup !== 'new:m_water') problems.push(`first quest not announced: ${JSON.stringify(firstQuest)}`);
+  else console.log(`first quest announced: ${firstQuest.popup}; dailies ${firstQuest.dailies.map((d) => d.id).join(', ')}`);
+  // Park the main quests during Steps 1-3 so their rewards do not shift the exact Evolution checks.
+  await page.evaluate(() => {
+    const g = window.__tree;
+    g.quests.restore({ mainIndex: 999, mainProgress: 0, dailies: [] });
+    g.debugQuestPopupClear();
+  });
 
   // Look drag on the right side of the screen.
   await page.evaluate(async () => {
@@ -410,10 +420,10 @@ try {
 
   // ---------------- Step 3: lifespan, breakthrough, skill choice, active skill
   const R = () => page.evaluate(() => window.__tree.debugRank());
-  await page.evaluate(() => window.__tree.debugAdvanceDay(25 * 1200)); // 25 years: past the Tier 0 lifespan
+  await page.evaluate(() => window.__tree.debugAdvanceDay(20 * 1200)); // 20 years: past the Tier 0 lifespan, inside the grace years
   await wait(600);
   let rank = await R();
-  if (!rank.withered || rank.life.age < rank.life.cap) problems.push(`tree not withered after 25 days: ${JSON.stringify(rank.life)}`);
+  if (!rank.withered || rank.life.age < rank.life.cap || rank.life.dead) problems.push(`tree not withered (alive) after 20 days: ${JSON.stringify(rank.life)}`);
   const witherText = await page.locator('#clock').innerText();
   if (!/Withering/.test(witherText)) problems.push(`clock does not show withering: ${witherText}`);
   const regenWithered = await page.evaluate(() => window.__tree.upgrades.bonus('EnergyRegen'));
@@ -471,6 +481,60 @@ try {
   await page.evaluate(() => window.__tree.interaction.deselect());
   await wait(400);
 
+  // ---------------- Step 4: quests (popup, Quests tab, daily accept, auto rewards)
+  const Q = () => page.evaluate(() => window.__tree.debugQuests());
+  await page.evaluate(() => {
+    const g = window.__tree;
+    g.interaction.deselect();
+    g.quests.restore({ mainIndex: 0, mainProgress: 0, dailies: [] });
+    g.quests.rollDailies();
+    g.debugQuestPopupClear();
+  });
+  await page.evaluate(() => window.__tree.debugQuestEvent({ type: 'absorb', resource: 'Water', amount: 8 }));
+  await wait(500);
+  let q = await Q();
+  if (q.popup !== 'progress:m_water' || Math.round(q.mainProgress) !== 8) problems.push(`quest progress not shown: ${JSON.stringify(q)}`);
+  await shot('11-quest-progress');
+  const evoQ = await page.evaluate(() => window.__tree.evolution.points);
+  await page.evaluate(() => window.__tree.debugQuestEvent({ type: 'absorb', resource: 'Water', amount: 15 }));
+  await wait(500);
+  q = await Q();
+  const evoQ2 = await page.evaluate(() => window.__tree.evolution.points);
+  if (q.popup !== 'complete:m_water' || q.main !== 'm_hunt' || Math.abs(evoQ2 - evoQ - 0.2) > 1e-6) problems.push(`main quest not completed / paid: ${JSON.stringify(q)} evolution ${evoQ} -> ${evoQ2}`);
+  else console.log(`main quest 1 complete: Evolution ${evoQ.toFixed(2)} -> ${evoQ2.toFixed(2)}, next ${q.main}`);
+  await shot('11b-quest-complete');
+  await tapSel('#quest-popup'); // the popup opens the Quests tab
+  await wait(600);
+  const onQuests = await page.evaluate(() => document.getElementById('status').classList.contains('open') && document.querySelector('#status [data-tab="quests"]').classList.contains('on'));
+  if (!onQuests) problems.push('tapping the quest popup did not open the Quests tab');
+  await shot('11c-quests-tab');
+  const daily = q.dailies[0];
+  await tapSel(`#status .quest-card[data-quest="${daily.id}"] .st-buy`);
+  await wait(400);
+  q = await Q();
+  if (!q.dailies[0].accepted) problems.push(`daily not accepted: ${JSON.stringify(q.dailies)}`);
+  await shot('11d-daily-accepted');
+  // Finish the accepted daily with matching events; it pays without a claim step.
+  const dailyDone = await page.evaluate((id) => {
+    const g = window.__tree;
+    const def = g.quests.t.Daily.find((d) => d.Id === id);
+    const o = def.Objective;
+    const before = g.evolution.points;
+    for (let i = 0; i < o.Count; i++) {
+      const e =
+        o.Type === 'kill' ? { type: 'kill', target: o.Target } : o.Type === 'absorb' ? { type: 'absorb', resource: o.Target, amount: 1 } : o.Type === 'grow' ? { type: 'grow', kind: o.Target, metres: 1 } : { type: o.Type };
+      g.debugQuestEvent(e);
+    }
+    return { gained: g.evolution.points - before, reward: def.Reward.Evolution, done: g.quests.dailyViews().find((d) => d.def.Id === id).done };
+  }, daily.id);
+  // A dawn / absorb daily can also move the main quest; the daily's own reward must be in the gain.
+  if (!dailyDone.done || dailyDone.gained + 1e-6 < dailyDone.reward) problems.push(`daily not completed / paid: ${JSON.stringify(dailyDone)}`);
+  else console.log(`daily ${daily.id} done: Evolution +${dailyDone.gained.toFixed(2)}`);
+  await wait(300);
+  await shot('11e-daily-done');
+  await tapSel('button[aria-label="Close status"]');
+  await wait(500);
+
   // Close the popup, switch to canopy view.
   await page.evaluate(() => window.__tree.interaction.deselect());
   const view = await page.locator('button[aria-label="Toggle canopy view"]').boundingBox();
@@ -508,6 +572,60 @@ try {
   if (rankAfter.tier !== 1 || rankAfter.skills.join() !== 'razor_leaves') problems.push(`rank not restored: ${JSON.stringify(rankAfter)}`);
   else console.log(`reload restored Tier ${rankAfter.tier} + ${rankAfter.skills.join()}`);
   await reloaded.close();
+
+  // ---------------- Step 4: rebirth by choice (Tier 1) and forced by death
+  const rb = await context.newPage();
+  rb.on('console', (m) => {
+    if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`rebirth page console ${m.type()}: ${m.text()}`);
+  });
+  const rbTap = async (sel) => {
+    const b = await rb.locator(sel).first().boundingBox();
+    if (!b) throw new Error(`not visible: ${sel}`);
+    await rb.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const rbShot = async (name) => {
+    await rb.screenshot({ path: join(out, `${name}.png`) });
+    console.log(`saved ${name}.png`);
+  };
+  const rbStart = async () => {
+    await rb.getByText('Tap to start').waitFor({ timeout: 60000 });
+    await rb.touchscreen.tap(400, 300);
+    await rb.waitForTimeout(1500);
+  };
+  await rb.goto(url);
+  await rbStart();
+  await rb.evaluate(() => window.__tree.debugQuestPopupClear());
+  await rbTap('#clock');
+  await rb.waitForTimeout(500);
+  await rbTap('#rebirth-open');
+  await rb.waitForTimeout(500);
+  await rbShot('12-rebirth-choose');
+  await rbTap('#rebirth [data-option="0"] .st-buy'); // Legacy
+  await rb.waitForTimeout(400);
+  await rbShot('12b-rebirth-confirm');
+  await Promise.all([rb.waitForEvent('load'), rbTap('#rebirth-confirm')]);
+  await rbStart();
+  let rbs = await rb.evaluate(() => ({ r: window.__tree.debugRebirth(), k: window.__tree.debugRank(), regen: window.__tree.upgrades.bonus('EnergyRegen'), toast: document.getElementById('toast').textContent }));
+  if (rbs.r.count !== 1 || rbs.r.legacy !== 1 || rbs.k.tier !== 0 || rbs.k.skills.length || rbs.k.evolution > 1e-6 || rbs.k.life.age > 1 || Math.abs(rbs.regen - 0.1) > 1e-6)
+    problems.push(`voluntary rebirth wrong: ${JSON.stringify(rbs)}`);
+  else console.log(`reborn with Legacy 1: age ${rbs.k.life.age.toFixed(1)}, regen bonus ${rbs.regen.toFixed(2)}, toast "${rbs.toast}"`);
+  await rbShot('12c-reborn');
+  // Let the life run out: 20 yrs + 3 grace years -> death opens the rebirth dialog with no Cancel.
+  await rb.evaluate(() => window.__tree.debugAdvanceDay(24 * 1200));
+  await rb.waitForTimeout(800);
+  rbs = await rb.evaluate(() => ({ r: window.__tree.debugRebirth(), cancel: getComputedStyle(document.querySelector('button[aria-label="Cancel rebirth"]')).visibility }));
+  if (!rbs.r.dead || !rbs.r.dialog || rbs.cancel !== 'hidden') problems.push(`death did not force rebirth: ${JSON.stringify(rbs)}`);
+  await rbShot('12d-death');
+  const evDead = await rb.evaluate(() => window.__tree.evolution.points);
+  await rbTap('#rebirth [data-option="1"] .st-buy'); // Seed Memory
+  await rb.waitForTimeout(300);
+  await Promise.all([rb.waitForEvent('load'), rbTap('#rebirth-confirm')]);
+  await rbStart();
+  rbs = await rb.evaluate(() => ({ r: window.__tree.debugRebirth(), evo: window.__tree.evolution.points }));
+  if (rbs.r.count !== 2 || rbs.r.legacy !== 1 || Math.abs(rbs.evo - evDead * 0.25) > 1e-6) problems.push(`forced rebirth wrong: ${JSON.stringify(rbs)} from ${evDead}`);
+  else console.log(`forced rebirth kept ${rbs.evo.toFixed(2)} of ${evDead.toFixed(2)} Evolution (life 3)`);
+  await rb.close();
 
   // Portrait: the rotate-your-phone overlay (fresh page; the first one went fullscreen).
   const portrait = await context.newPage();

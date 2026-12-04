@@ -189,7 +189,8 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
 ### Step 3 — Tier rank, lifespan, breakthrough skills, monster tiers (web only)
 Mechanics are taken from the real source the user pointed to: the web novel *Evolution Begins With a Big Tree*
 (ch. 1, 18, 302 status screens). The five reference images were AI mock-ups and are **not** the source:
-quests and the grid inventory are not in the novel, so they were not built. Only the mechanics are used;
+quests and the grid inventory are not in the novel, so they were not built in Step 3 (quests were added in
+Step 4 because the user asked for them). Only the mechanics are used;
 names, characters and ability names are original.
 - **Tuning**: `src/data/rankTuning.json`, validated in `src/data/rankTypes.ts` (`RANK`).
 - **Rank** (`game/treeRank.ts`): Tier 0 Mortal (life 20 yrs) → Tier 1 Awakened (200) → Tier 2 Ascendant
@@ -199,7 +200,8 @@ names, characters and ability names are original.
   breakthrough is blocked until you choose.
 - **Lifespan** (`game/lifespan.ts`): age = 0.4 + in-game days × 1 yr (derived from the day clock, so
   there's no extra save). At the cap the tree **withers**: Nature Energy regen bonus −0.6 until a
-  breakthrough raises the cap. It warns 3 years before the cap. There's no permadeath.
+  breakthrough raises the cap. It warns 3 years before the cap. 3 years after the cap the tree dies and
+  must be reborn (Step 4).
 - **Active skills** (`game/activeSkills.ts`, buttons in `ui/skillBar.ts` at the bottom left of the tree view):
   - Razor Leaves: ranged hit on the selected creature, ≤30 m, 8 Energy, cooldown 6 s.
   - Morning Mist: hurt creatures do not flee for 30 s, 5 Mana.
@@ -220,6 +222,50 @@ names, characters and ability names are original.
   - 8 unit tests (`tests/unit/rank.test.ts`).
   - e2e covers 25 days → withered, status sheet, breakthrough by tap, skill choice by tap, Razor Leaves by tap at 10 m on a hare, and save + reload of the rank.
 - **Next** (from the novel): Life Essence (a healing liquid that makes beasts evolve and grow loyal); spirit fruits grown on Fruit branches; a first pet raised with essence, then pacts with beasts; spending Evolution on single body parts (mutating one branch or root); gaining a new ability by absorbing special creatures.
+
+### Step 4 — Quests + rebirth (web only)
+Asked for by the user; designed from their answers (rebirth both ways, pick ONE carry-over, main + daily
+quests, rewards paid automatically, a Quests tab plus a main-screen popup).
+- **Tuning**: `src/data/questTuning.json` (validated in `src/data/questTypes.ts`, `QUESTS`) and the
+  `Rebirth` block of `rankTuning.json` (MinTier 1, DeathGraceYears 3, KeepEvolutionFraction 0.25, Legacy
+  +10% regen / +0.10 attack / +10 storage per level).
+- **Quest events** (`game/questEvents.ts`, `questBus`): gameplay emits `kill` (creature id, or `soil_grub` /
+  `soil_beetle`), `absorb` (resource, amount actually stored), `grow` (root / branch metres, reported in
+  ≥ 0.5 m steps by `app.trackGrowth`), `deliver` (held item reaches the trunk), `upgrade`, `dawn`, `skill`
+  (an active skill used), `tier` (breakthrough) and `rebirth`. Emit points: `actionExecutor.ts`
+  (`strikeCreature`, `executeCollect`), `growth/limbActions.ts` (`addResource`, `rewardKill`, deliveries),
+  `growth/branchTypes.ts` (thorn barrier kills), `app.ts` (the rest).
+- **Quest log** (`game/quests.ts`, `QuestLog`): an 11-step main chain (always active, auto-advances) and
+  2 dailies rolled from a pool of 9 at each sunrise (old ones are replaced, done or not). Dailies count
+  only after **Accept**. Rewards (Evolution and/or resources, different per quest) pay the moment a quest
+  completes — there is no claim step. Skill dailies only roll once a skill is learned. A "reach Tier N" main
+  quest that is already met completes as soon as it appears.
+- **Popup** (`ui/questPopup.ts`): right side, under the top buttons. It shows "New …" for 10 s, progress for
+  4 s and "… complete! Got …" for 7 s. A newer progress update on the same quest replaces the one on screen,
+  and new / complete notices cut a progress notice short. Notices wait while a sheet covers the screen.
+  Tapping it opens the Quests tab.
+- **Quests tab** (`ui/questsTab.ts`): the 4th tab of Tree Status. Shows the main quest (n / 11) and the
+  dailies, each with a bar, numbers and the reward, plus Accept / Active / Done.
+- **Rebirth** (`game/rebirth.ts`, `ui/rebirthDialog.ts`):
+  - Voluntary from Tier 1 via **Rebirth…** on the Status tab.
+  - Forced when age ≥ lifespan + 3 years. The dialog then has no Cancel, and other sheets and limb control close.
+  - The player picks ONE thing to keep: **Legacy N** (permanent, stacking bonuses), **Seed Memory** (25% of
+    Evolution) or **Old Instinct** (one learned skill). Then a confirm step.
+  - `rebornSave()` (pure) writes the new life: Tier 0, no upgrades / resources / grown limbs, the chosen
+    carry-over, `rebirth = { count+1, legacy, birthSeconds = now, pending }`. Then the page reloads, the same
+    path as a quality change. The forest, creatures, day count and quests carry over.
+  - Age counts from `birthSeconds`. The Status tab shows "Lives: Reborn ×N · Legacy L". The clock line shows
+    "Withering · dies in X yrs".
+- **Save**: `GameSave.quests = { mainIndex, mainProgress, dailies[] }`, `GameSave.rebirth = { count, legacy,
+  birthSeconds, pending? }`. A save without quests starts the chain (older saves keep working).
+- **Bug fixed on the way** (Step 2): exiting limb control set the top-button row to `display: ''`, so the
+  buttons stacked vertically. It is now `'flex'` again. This mattered because the popup sits under the row.
+- Tests:
+  - 12 unit tests (`tests/unit/quest.test.ts`).
+  - e2e covers: first quest announced; progress and complete popups; auto reward; popup tap → Quests tab;
+    accepting a daily by tap and finishing it; rebirth by choice through the dialog (Legacy) with reload
+    checks; forced death after the grace years (no Cancel); Seed Memory keeping 25%.
+- Step 3's e2e now advances 20 days, not 25, because 25 would now kill the tree.
 
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
@@ -247,3 +293,11 @@ names, characters and ability names are original.
 - Step 2: a split tip pulled fully back merges into its parent (the parent can grow again); held items
   pass to the parent.
 - Step 2: `debugBringNear` (e2e only) moves an object next to the controlled tip; it is not reachable in play.
+- Step 4: rebirth works by writing the new save and reloading the page. `saveDisabled` is set first, so the
+  pagehide save cannot overwrite the new life. The `pending` flag is cleared by the first save after
+  `start()`, so a reload never counts a rebirth twice.
+- Step 4: quest progress counts only what actually happens after the quest is active. There is no backfill
+  (for example, water already stored does not count). Growth that was restored from the save is not new growth.
+- Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.
+- Step 4: e2e parks the main quests (`restore({ mainIndex: 999 })`) during Steps 1–3 so their rewards don't
+  shift the exact Evolution checks. Step 4's own e2e section restores them.

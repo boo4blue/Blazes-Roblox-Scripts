@@ -1,4 +1,4 @@
-# Tree Evolution — browser build (Steps 1–3)
+# Tree Evolution — browser build (Steps 1–4)
 
 The Step 1 slice of Tree Evolution, playable in a phone browser (landscape). Same world, data and
 rules as the Unreal project in `../TreeEvolution`: the C++ core (terrain, forest layout, all meshes,
@@ -47,7 +47,7 @@ roots. Branches grow leaves (more energy regen) and can become Thorn (needs Thor
 Sensory branches. Desktop: WASD / arrows + R / F.
 
 ### Rank, lifespan and skills (Step 3)
-The status sheet has three tabs: **Status**, **Upgrades** and **Skills**.
+The status sheet has four tabs: **Status**, **Upgrades**, **Skills** and **Quests**.
 - Your tree ages 1 year per in-game day. At Tier 0 it lives 20 years, and past that it **withers** (much less Nature Energy regen) until you **Break through** on the Status tab (3.00 Evolution).
 - Tier 1 lives 200 years, is stronger, and lets you **choose one skill**. The skill buttons sit at the bottom left:
 
@@ -58,6 +58,18 @@ The status sheet has three tabs: **Status**, **Upgrades** and **Skills**.
 | Drowse Spores | For 20 s, creatures within 12 m of the trunk move slowly (10 Energy) |
 
 Monsters have a Tier by level (Lv 1–4 = Tier 0, 5–8 = Tier 1, 9+ = Tier 2). Hitting one above your own Tier does half damage. Numbers live in `src/data/rankTuning.json`.
+
+### Quests and rebirth (Step 4)
+- **Main quests** run one after another and are always active. **Daily quests** arrive at every sunrise. Tap **Accept** to start one.
+- Rewards are paid the moment a quest is done; there is nothing to claim.
+- A popup on the right of the screen shows new quests, progress and completions. Tap it to open the Quests tab.
+- **Rebirth**: from Tier 1 you can start a new life (Status tab → Rebirth…). If you wither for 3 years, the tree dies and rebirth is forced.
+- When you are reborn, you keep **one** thing:
+  - **Legacy**: a permanent bonus that stacks with every rebirth.
+  - **Seed Memory**: 25% of your Evolution.
+  - **Old Instinct**: one skill you learned.
+
+Numbers live in `src/data/questTuning.json` and the `Rebirth` block of `rankTuning.json`.
 
 Progress saves on the phone every 5 s and when the app goes to the background.
 

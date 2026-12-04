@@ -1,6 +1,6 @@
 // Evolution points ledger: earned from each dawn, kills and absorbing remains; spent on tree
-// upgrades. Gain listeners get the amount and why it was gained.
-export type EvolutionReason = 'dawn' | 'kill' | 'absorb';
+// upgrades; quest rewards pay into it too. Gain listeners get the amount and why it was gained.
+export type EvolutionReason = 'dawn' | 'kill' | 'absorb' | 'quest';
 
 export class Evolution {
   private value = 0;

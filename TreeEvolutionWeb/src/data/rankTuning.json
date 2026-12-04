@@ -48,6 +48,14 @@
 			"SkillChoices": 3
 		}
 	],
+	"Rebirth": {
+		"MinTier": 1,
+		"DeathGraceYears": 3,
+		"KeepEvolutionFraction": 0.25,
+		"LegacyEnergyRegen": 0.1,
+		"LegacyAttackDamage": 0.1,
+		"LegacyCapacity": 10
+	},
 	"MonsterTierMinLevels": [1, 5, 9],
 	"RankSuppressionDamage": 0.5,
 	"Skills": [

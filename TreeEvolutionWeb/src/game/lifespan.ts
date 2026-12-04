@@ -1,6 +1,7 @@
 // The tree's age and lifespan. Age is derived from the in-game clock (1 day = YearsPerDay years),
 // so it needs no save of its own. The cap comes from the current Tier; reaching it makes the tree
-// wither (Nature Energy regeneration drops) until a breakthrough raises the cap.
+// wither (Nature Energy regeneration drops) until a breakthrough raises the cap; DeathGraceYears later
+// it dies and is reborn (rebirth.ts). Age counts from the current life's birth (rebirth resets it).
 import type { RankTuning } from '../data/rankTypes';
 
 export interface LifeState {
@@ -9,6 +10,10 @@ export interface LifeState {
   left: number;
   withered: boolean;
   warning: boolean;
+  /** The grace years after the cap are over: the tree dies and must be reborn. */
+  dead: boolean;
+  /** Years until death while withered (0 otherwise). */
+  graceLeft: number;
 }
 
 export function ageYears(rank: RankTuning, worldSecondsSinceStart: number, daySeconds: number): number {
@@ -20,7 +25,16 @@ export function lifeState(rank: RankTuning, tier: number, age: number): LifeStat
   const t = rank.Tiers[Math.min(Math.max(tier, 0), rank.Tiers.length - 1)];
   const cap = t.LifespanYears;
   const left = Math.max(0, cap - age);
-  return { age, cap, left, withered: age >= cap, warning: left > 0 && left <= rank.Lifespan.WarnYearsLeft };
+  const end = cap + rank.Rebirth.DeathGraceYears;
+  return {
+    age,
+    cap,
+    left,
+    withered: age >= cap,
+    warning: left > 0 && left <= rank.Lifespan.WarnYearsLeft,
+    dead: age >= end,
+    graceLeft: age >= cap ? Math.max(0, end - age) : 0,
+  };
 }
 
 /** "3.4 / 20 yrs" */

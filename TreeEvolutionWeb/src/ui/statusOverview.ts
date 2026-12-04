@@ -1,5 +1,6 @@
 // "Status" tab of the Tree Status sheet: race, title, Tier rank, lifespan (bar + numbers),
-// Evolution, innate talent, root / branch counts, the live stats, and the breakthrough button.
+// Evolution, innate talent, root / branch counts, the live stats, lives (rebirths + Legacy), and the
+// breakthrough and rebirth buttons.
 import type { DataStore } from '../data/dataStore';
 import { RANK } from '../data/rankTypes';
 import { rootReachM, type TreeContext } from '../game/actionEvaluator';
@@ -7,11 +8,15 @@ import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
 import { formatLife, type LifeState } from '../game/lifespan';
 import type { TreeRank } from '../game/treeRank';
+import type { Rebirths } from '../game/rebirth';
+import type { QuestLog } from '../game/quests';
 import { el, onTap, setText } from './dom';
 
 export interface StatusSource {
   tree(): TreeContext;
   rank: TreeRank;
+  rebirths: Rebirths;
+  quests: QuestLog;
   life(): LifeState;
   limbCounts(): { roots: number; branches: number };
 }
@@ -30,8 +35,11 @@ export class StatusOverview {
   private btTitle: HTMLElement;
   private btNote: HTMLElement;
   private btButton: HTMLButtonElement;
+  private lives: HTMLElement;
+  private rbNote: HTMLElement;
+  private rbButton: HTMLButtonElement;
 
-  constructor(parent: HTMLElement, private data: DataStore, private clock: DayNightClock, private src: StatusSource, onBreakthrough: () => void) {
+  constructor(parent: HTMLElement, private data: DataStore, private clock: DayNightClock, private src: StatusSource, onBreakthrough: () => void, onRebirth: () => void) {
     this.element = el('div', 'st-body', parent);
     const info = el('div', 'st-info', this.element);
     const line = (label: string) => {
@@ -55,6 +63,7 @@ export class StatusOverview {
     talent.classList.add('st-wrap');
     talent.parentElement!.classList.add('st-line-tall');
     this.limbs = line('Body');
+    this.lives = line('Lives');
     this.stats = el('div', 's-note', info);
     const ev = data.tuning.Evolution;
     el('div', 's-note', info, `Earn Evolution: +${formatPoints(ev.PointsPerDay)} each sunrise · kills and remains pay by monster level`);
@@ -66,6 +75,14 @@ export class StatusOverview {
     this.btButton = el('button', 'pill st-buy', row) as HTMLButtonElement;
     this.btButton.id = 'breakthrough';
     onTap(this.btButton, onBreakthrough);
+
+    const rb = el('div', 'st-row', this.element);
+    const rbMid = el('div', 'st-mid', rb);
+    el('div', 'st-title', rbMid, 'Rebirth');
+    this.rbNote = el('div', 'st-effect st-wrap', rbMid);
+    this.rbButton = el('button', 'pill st-buy', rb, 'Rebirth…') as HTMLButtonElement;
+    this.rbButton.id = 'rebirth-open';
+    onTap(this.rbButton, onRebirth);
   }
 
   refresh(): void {
@@ -81,7 +98,7 @@ export class StatusOverview {
     setText(
       this.lifeNote,
       life.withered
-        ? 'Your lifespan is spent: the tree withers (Nature Energy regen much lower) until you break through.'
+        ? `Your lifespan is spent: the tree withers (Nature Energy regen much lower) and dies in ${life.graceLeft.toFixed(1)} years unless you break through.`
         : life.warning
           ? `Only ${life.left.toFixed(1)} years left — break through to extend your life.`
           : `1 day = ${RANK.Lifespan.YearsPerDay} year · a breakthrough raises your lifespan`,
@@ -91,6 +108,17 @@ export class StatusOverview {
     setText(this.day, `${this.clock.dayNumber} · ${this.clock.isDay ? 'day' : 'night'}`);
     const c = this.src.limbCounts();
     setText(this.limbs, `Roots ×${c.roots} · Branches ×${c.branches}`);
+    const rbs = this.src.rebirths;
+    setText(this.lives, rbs.count > 0 ? `Reborn ×${rbs.count} · Legacy ${rbs.legacy}` : 'First life');
+    const canRebirth = rbs.canChoose(rank.tier);
+    setText(
+      this.rbNote,
+      canRebirth
+        ? 'Start a new life as a sapling and keep one thing: a Legacy bonus, part of your Evolution, or a skill.'
+        : `Unlocks at Tier ${RANK.Rebirth.MinTier}. If your life runs out, rebirth is forced.`,
+    );
+    this.rbButton.classList.toggle('disabled', !canRebirth);
+    this.rbButton.setAttribute('aria-disabled', String(!canRebirth));
     const up = tree.upgrades;
     const attack = (this.data.findAction('attack')?.Damage ?? 0) + up.bonus('AttackDamage');
     const regen = this.data.resource('NatureEnergy').RegenPerSecond * (1 + up.bonus('EnergyRegen'));

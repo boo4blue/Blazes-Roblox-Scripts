@@ -44,6 +44,19 @@ export interface RankTuning {
   Talent: { Name: string; Description: string };
   Lifespan: { StartAgeYears: number; YearsPerDay: number; WarnYearsLeft: number; WitherEnergyRegenBonus: number };
   Tiers: TierDef[];
+  /**
+   * Rebirth: allowed by choice from MinTier, forced DeathGraceYears after the lifespan runs out.
+   * One carry-over is picked: a Legacy level (permanent bonuses below, stacking), keeping
+   * KeepEvolutionFraction of Evolution, or keeping one learned skill.
+   */
+  Rebirth: {
+    MinTier: number;
+    DeathGraceYears: number;
+    KeepEvolutionFraction: number;
+    LegacyEnergyRegen: number;
+    LegacyAttackDamage: number;
+    LegacyCapacity: number;
+  };
   /** Lowest monster level of each monster tier, ascending (index = tier). */
   MonsterTierMinLevels: number[];
   /** Damage multiplier when hitting a monster of a higher tier than the tree. */
@@ -66,6 +79,10 @@ export function validateRankTuning(r: RankTuning): RankTuning {
     if (!last && !(t.BreakthroughCost > 0)) fail(`Tiers[${i}].BreakthroughCost must be > 0`);
     if (t.SkillChoices < 0) fail(`Tiers[${i}].SkillChoices must be >= 0`);
   });
+  const rb = r.Rebirth;
+  if (!rb || !(rb.MinTier >= 0 && rb.MinTier < r.Tiers.length)) fail('Rebirth.MinTier out of range');
+  if (!(rb.DeathGraceYears >= 0) || !(rb.KeepEvolutionFraction >= 0 && rb.KeepEvolutionFraction <= 1)) fail('Rebirth values out of range');
+  if (!(rb.LegacyEnergyRegen >= 0 && rb.LegacyAttackDamage >= 0 && rb.LegacyCapacity >= 0)) fail('Legacy bonuses must be >= 0');
   const lv = r.MonsterTierMinLevels;
   if (!lv?.length || lv[0] !== 1) fail('MonsterTierMinLevels must start at 1');
   for (let i = 1; i < lv.length; i++) if (lv[i] <= lv[i - 1]) fail('MonsterTierMinLevels must ascend');

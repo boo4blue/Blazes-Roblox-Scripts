@@ -14,6 +14,7 @@ import type { SoilCreature, SoilCreatures } from '../../world/underground/soilCr
 import type { TreeContext } from '../actionEvaluator';
 import { executeAction } from '../actionExecutor';
 import { formatPoints } from '../creatureStats';
+import { questBus } from '../questEvents';
 import type { Interactable } from '../interactable';
 import { absorbEfficiency } from './growthCosts';
 import type { Limb } from './limb';
@@ -183,7 +184,10 @@ export function branchGrabActions(limb: Limb, world: LimbWorld): LimbActionView[
 
 function addResource(world: LimbWorld, id: ResourceId, amount: number, from: THREE.Vector3): number {
   const stored = world.tree().resources.add(id, amount);
-  if (stored > 0) world.wisp(from, { Resource: id, Amount: stored });
+  if (stored > 0) {
+    world.wisp(from, { Resource: id, Amount: stored });
+    questBus.emit({ type: 'absorb', resource: id, amount: stored });
+  }
   return stored;
 }
 
@@ -191,6 +195,7 @@ function rewardKill(world: LimbWorld, c: SoilCreature): string {
   const sc = world.growth.SoilCreatures;
   const ev = c.kind === 'grub' ? sc.GrubEvolution : sc.BeetleEvolution;
   world.tree().evolution.add(ev, 'kill');
+  questBus.emit({ type: 'kill', target: `soil_${c.kind}` });
   const n = addResource(world, 'Nutrients', c.maxHealth * sc.NutrientsPerHealth * 0.5, c.pos);
   return `Killed ${c.label} · +${Math.round(n)} Nutrients · Evolution +${formatPoints(ev)}`;
 }
@@ -343,6 +348,7 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
         if (atTrunk(limb, world)) {
           limb.held = null;
           world.field.remove(held);
+          questBus.emit({ type: 'deliver' });
           if (held.kind === 'seed') {
             world.tree().evolution.add(ug.SeedEvolution, 'absorb');
             world.message(`The buried seed joins your roots · Evolution +${formatPoints(ug.SeedEvolution)}`);
@@ -364,6 +370,7 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
           surf.root.position.copy(surf.home);
           surf.root.updateMatrixWorld(true);
           limb.held = null;
+          questBus.emit({ type: 'deliver' });
           const out = executeAction(world.data, 'harvest', surf.interactable, world.tree());
           if (out.succeeded) {
             for (const g of out.gained) world.wisp(limb.tip(), g);

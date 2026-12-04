@@ -1,0 +1,163 @@
+{
+	"Popup": {
+		"NewSeconds": 10,
+		"ProgressSeconds": 4,
+		"CompleteSeconds": 7,
+		"ProgressMinIntervalSeconds": 1.5
+	},
+	"DailyCount": 2,
+	"GrowReportMetres": 0.5,
+	"Main": [
+		{
+			"Id": "m_water",
+			"Title": "Roots Seek Water",
+			"Description": "A sapling's first need. Absorb Water from the clearing or the soil.",
+			"Objective": { "Type": "absorb", "Target": "Water", "Count": 20 },
+			"Reward": { "Evolution": 0.2, "Resources": [] }
+		},
+		{
+			"Id": "m_hunt",
+			"Title": "First Hunt",
+			"Description": "Living things carry energy too. Kill a hare.",
+			"Objective": { "Type": "kill", "Target": "animal_hare", "Count": 1 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "Nutrients", "Amount": 20 }] }
+		},
+		{
+			"Id": "m_upgrade",
+			"Title": "Grow Stronger",
+			"Description": "Spend Evolution on any upgrade in the Tree Status sheet.",
+			"Objective": { "Type": "upgrade", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 0.2, "Resources": [] }
+		},
+		{
+			"Id": "m_dig",
+			"Title": "Dig Deep",
+			"Description": "Take control of a root and grow it 10 m through the soil.",
+			"Objective": { "Type": "grow", "Target": "root", "Count": 10 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "Water", "Amount": 20 }] }
+		},
+		{
+			"Id": "m_treasure",
+			"Title": "Buried Treasure",
+			"Description": "Grab something with a root or branch and bring it back to the trunk.",
+			"Objective": { "Type": "deliver", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 0.4, "Resources": [] }
+		},
+		{
+			"Id": "m_nights",
+			"Title": "Weather the Nights",
+			"Description": "Live through two nights and greet the sunrise.",
+			"Objective": { "Type": "dawn", "Target": "", "Count": 2 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "NatureEnergy", "Amount": 30 }] }
+		},
+		{
+			"Id": "m_breakthrough",
+			"Title": "Breakthrough",
+			"Description": "Gather enough Evolution and break through to Tier 1.",
+			"Objective": { "Type": "tier", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 1.0, "Resources": [{ "Resource": "Mana", "Amount": 20 }] }
+		},
+		{
+			"Id": "m_arts",
+			"Title": "Awakened Arts",
+			"Description": "Use your new skills three times.",
+			"Objective": { "Type": "skill", "Target": "", "Count": 3 },
+			"Reward": { "Evolution": 0.5, "Resources": [] }
+		},
+		{
+			"Id": "m_apex",
+			"Title": "Apex of the Clearing",
+			"Description": "Show the clearing who rules it. Kill six hares.",
+			"Objective": { "Type": "kill", "Target": "animal_hare", "Count": 6 },
+			"Reward": { "Evolution": 1.0, "Resources": [{ "Resource": "Nutrients", "Amount": 40 }] }
+		},
+		{
+			"Id": "m_ascend",
+			"Title": "Second Breakthrough",
+			"Description": "Break through to Tier 2.",
+			"Objective": { "Type": "tier", "Target": "", "Count": 2 },
+			"Reward": { "Evolution": 2.0, "Resources": [] }
+		},
+		{
+			"Id": "m_cycle",
+			"Title": "The Cycle of Life",
+			"Description": "Be reborn and carry something of this life into the next.",
+			"Objective": { "Type": "rebirth", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 3.0, "Resources": [] }
+		}
+	],
+	"Daily": [
+		{
+			"Id": "d_hares",
+			"Title": "Thin the Hares",
+			"Description": "Kill three hares.",
+			"Objective": { "Type": "kill", "Target": "animal_hare", "Count": 3 },
+			"Reward": { "Evolution": 0.4, "Resources": [] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_water",
+			"Title": "Deep Drink",
+			"Description": "Absorb 40 Water.",
+			"Objective": { "Type": "absorb", "Target": "Water", "Count": 40 },
+			"Reward": { "Evolution": 0.2, "Resources": [{ "Resource": "Nutrients", "Amount": 15 }] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_nutrients",
+			"Title": "Feed the Roots",
+			"Description": "Absorb 30 Nutrients.",
+			"Objective": { "Type": "absorb", "Target": "Nutrients", "Count": 30 },
+			"Reward": { "Evolution": 0.25, "Resources": [] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_mana",
+			"Title": "Gather Mana",
+			"Description": "Absorb 15 Mana from crystals, motes or mushrooms.",
+			"Objective": { "Type": "absorb", "Target": "Mana", "Count": 15 },
+			"Reward": { "Evolution": 0.3, "Resources": [] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_roots",
+			"Title": "Spread Out",
+			"Description": "Grow 15 m of root.",
+			"Objective": { "Type": "grow", "Target": "root", "Count": 15 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "Water", "Amount": 15 }] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_branches",
+			"Title": "Reach for the Sky",
+			"Description": "Grow 6 m of branch.",
+			"Objective": { "Type": "grow", "Target": "branch", "Count": 6 },
+			"Reward": { "Evolution": 0.25, "Resources": [{ "Resource": "NatureEnergy", "Amount": 20 }] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_haul",
+			"Title": "Hoarder",
+			"Description": "Bring two things back to the trunk.",
+			"Objective": { "Type": "deliver", "Target": "", "Count": 2 },
+			"Reward": { "Evolution": 0.4, "Resources": [] },
+			"NeedsSkill": false
+		},
+		{
+			"Id": "d_skills",
+			"Title": "Practice",
+			"Description": "Use your skills twice.",
+			"Objective": { "Type": "skill", "Target": "", "Count": 2 },
+			"Reward": { "Evolution": 0.3, "Resources": [{ "Resource": "Mana", "Amount": 10 }] },
+			"NeedsSkill": true
+		},
+		{
+			"Id": "d_night",
+			"Title": "Night Watch",
+			"Description": "Live until the next sunrise.",
+			"Objective": { "Type": "dawn", "Target": "", "Count": 1 },
+			"Reward": { "Evolution": 0.15, "Resources": [{ "Resource": "NatureEnergy", "Amount": 20 }] },
+			"NeedsSkill": false
+		}
+	]
+}

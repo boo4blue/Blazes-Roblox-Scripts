@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { IconName } from '../../data/types';
 import { executeAction } from '../actionExecutor';
 import { formatPoints, killPoints } from '../creatureStats';
+import { questBus } from '../questEvents';
 import type { Interactable } from '../interactable';
 import type { BranchType, Limb } from './limb';
 import type { LimbActionId, LimbActionResult, LimbActionView, LimbWorld } from './limbActions';
@@ -252,8 +253,10 @@ export class BranchTypeSystem {
       this.barrierDamage.set(c.it.index, 0);
       const level = c.it.getLevel();
       const def = c.it.levelDef();
+      const kind = c.it.id;
       const hit = c.it.applyDamage(acc);
       if (hit.killed) {
+        questBus.emit({ type: 'kill', target: kind });
         const pts = def ? killPoints(def, level) : 0;
         if (pts > 0) w.tree().evolution.add(pts, 'kill');
         w.message(`The thorn barrier killed a ${c.it.definition?.DisplayName ?? 'creature'}${level > 0 ? ` Lv ${level}` : ''}${pts > 0 ? ` · Evolution +${formatPoints(pts)}` : ''}`);

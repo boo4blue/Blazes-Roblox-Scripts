@@ -239,3 +239,24 @@ html, body {
 .st-key { flex: none; }
 .st-line.st-line-tall { height: auto; min-height: 42px; align-items: flex-start; padding: 6px 0; }
 .st-line-tall .st-key { line-height: 30px; }
+
+/* Step 4: Quests tab, quest popup, rebirth dialog */
+.quest-card { height: auto; min-height: 100px; padding: 12px 4px; }
+.quest-card.done .st-title { color: var(--accent); }
+.quest-prog { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.quest-count { font-size: 24px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 110px; text-align: right; }
+.quest-reward { color: var(--accent); opacity: 0.85; }
+#quest-popup { padding: 14px 20px; text-align: left; color: var(--text); font: inherit; cursor: pointer; transition: none; }
+#quest-popup.complete { border-color: var(--accent); }
+.qp-head { font-size: 21px; font-weight: 700; color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.qp-title { font-size: 28px; font-weight: 700; margin-top: 2px; }
+.qp-line { font-size: 23px; color: var(--text-dim); margin-top: 4px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.qp-bar { margin: 10px 0 0; height: 10px; flex: none; }
+#rebirth { position: absolute; inset: 0; display: none; }
+#rebirth.open { display: block; }
+#rebirth .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#rebirth .panel { width: 940px; padding: 24px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 960px; overflow-y: auto; }
+.rb-intro { font-size: 24px; line-height: 1.3; margin: 4px 0 10px; }
+.rb-option { height: auto; min-height: 100px; padding: 10px 4px; }
+.rb-confirm { padding: 18px 4px 4px; border-top: 1.5px solid var(--panel-outline); }
+.rb-buttons { display: flex; gap: 18px; justify-content: flex-end; margin-top: 20px; }

@@ -9,6 +9,8 @@ import type { CameraMode } from './cameraRig';
 import type { InteractableSave } from './interactable';
 import type { CreatureSave } from '../world/creature';
 import type { RankSave } from './treeRank';
+import type { QuestSave } from './quests';
+import type { RebirthSave } from './rebirth';
 
 export const SAVE_VERSION = 1;
 
@@ -32,6 +34,8 @@ export interface GameSave {
   upgrades?: Record<string, number>; // upgrade id -> level
   growth?: { limbs: LimbSave[]; underground: UndergroundSave }; // Step 2: roots / branches + buried world
   rank?: RankSave; // Step 3: Tier, learned skills, open skill choice
+  quests?: QuestSave; // Step 4: main quest index / progress, today's dailies
+  rebirth?: RebirthSave; // Step 4: rebirth count, Legacy level, when this life began
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

@@ -7,6 +7,7 @@ import type { Interactable } from './interactable';
 import { formatPoints, killPoints, remainsPoints } from './creatureStats';
 import { RANK } from '../data/rankTypes';
 import { monsterTier, rankDamageFactor } from './treeRank';
+import { questBus } from './questEvents';
 
 export interface ActionOutcome {
   succeeded: boolean;
@@ -32,6 +33,7 @@ function executeCollect(data: DataStore, action: ActionDef, target: Interactable
     const stored = tree.resources.add(id, moved);
     total += stored;
     out.gained.push({ Resource: id, Amount: stored });
+    if (stored > 0) questBus.emit({ type: 'absorb', resource: id, amount: stored });
   }
   const name = target.definition?.DisplayName ?? '';
   // Remains of a levelled creature pay Evolution in proportion to how much of them was absorbed.
@@ -108,6 +110,7 @@ export interface StrikeResult {
  */
 export function strikeCreature(target: Interactable, baseDamage: number, tree: TreeContext, verb: string): StrikeResult {
   const name = target.definition?.DisplayName ?? '';
+  const kind = target.id; // read before the hit: a killed creature turns into its remains
   const level = target.getLevel();
   const levelDef = target.levelDef();
   const tier = level > 0 ? monsterTier(RANK, level) : 0;
@@ -116,6 +119,7 @@ export function strikeCreature(target: Interactable, baseDamage: number, tree: T
   const tag = level > 0 ? `${name} Lv ${level}` : name;
   const suppressed = factor < 1 ? ' (higher tier: half damage)' : '';
   if (!hit.killed) return { message: `${verb} the ${tag} (-${hit.dealt.toFixed(1)} health)${suppressed} - it flees!`, evolution: 0, killed: false };
+  questBus.emit({ type: 'kill', target: kind });
   if (!levelDef) return { message: `The ${name} falls still`, evolution: 0, killed: true };
   const evolution = killPoints(levelDef, level);
   tree.evolution.add(evolution, 'kill');
