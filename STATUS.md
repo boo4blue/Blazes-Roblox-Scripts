@@ -309,17 +309,17 @@ up with no cap; more essence = faster; stronger creatures gain less (never 0); d
   100 XP per level; heals 5% max health / s; each drinker uses 0.01 essence / s.
   - Wild creatures: a visit every 120–240 world s if a pond with essence is within 25 m; drink 10–30 s.
   - Friendly creatures: **Drink** (go to the nearest pond with essence at any distance and drink until **Stop
-    drinking** or the pond is dry) or **Drinks on its own: On/Off** (visits like wild ones). Default: never.
+    drinking** or the pond is dry) or **Self-drink: On/Off** (visits like wild ones). Default: never.
   - `world/creature.ts` asks `drink.goal()` and calls `drink.sip()` at the shore (`DrinkHook`). Hares hop there
     (0.25 s pauses) and stand still while drinking; fleeing interrupts. Moths hover low over the shore.
 - **Look** (`world/pondGlow.ts`, `PondGlowLook` in `config/webTuning.ts`): additive gold sheen + rising motes,
   brightness 0.25 + 0.75 × essence / 10 (capped), pulsing; hidden at 0.
 - **UI**: the pond card shows "Essence 3.00 · 2 drinking"; every creature card shows "XP n / 100" (+ "drinking
-  essence"); friendly cards add Drink / Stop drinking and Drinks on its own. A friendly creature levelling at
+  essence"); friendly cards add Drink / Stop drinking and Self-drink. A friendly creature levelling at
   the pond shows a toast.
 - **Save**: `GameSave.ponds` (essence per pond), `GameSave.drinking = { xp, orders }`. Both carry over a rebirth.
 - Tests: 5 unit tests in `essence.test.ts`; e2e 15–15e (drip card, pond glow + number, Drink command, a friendly
-  and a wild hare drinking, XP / level up and slow drain, Stop drinking / Drinks on its own, save).
+  and a wild hare drinking, XP / level up and slow drain, Stop drinking / Self-drink, save).
 
 ### Intentional quirks — do not "fix"
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /

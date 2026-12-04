@@ -376,7 +376,7 @@ export class TreeGame {
               : { actionId: DRINK_ACTION, label: 'Drink', description: 'Drink at the nearest essence pond and keep drinking', icon: 'Water', state: noPond ? 'unavailable' : 'available', statusText: noPond ? 'No pond holds essence' : '' },
             {
               actionId: AUTO_DRINK_ACTION,
-              label: `Drinks on its own: ${order === 'auto' ? 'On' : 'Off'}`,
+              label: `Self-drink: ${order === 'auto' ? 'On' : 'Off'}`,
               description: order === 'auto' ? 'Tap to stop it visiting the pond' : 'Let it visit the pond by itself',
               icon: 'Water',
               state: 'available',

@@ -313,7 +313,12 @@ try {
   const lenE = limb(await G(), root0.id).length;
   const holdMs = 1200;
   const t0 = await page.evaluate(() => window.__tree.clock.worldTime);
-  await hold('#joystick', 0, -1, holdMs);
+  // The warning shows while growth is starved; once the stick is let go, regen refills energy past
+  // the warning line within a fraction of a second, so read it during the hold.
+  const holding = hold('#joystick', 0, -1, holdMs);
+  await wait(holdMs - 350);
+  const warnText = await page.locator('.ctl-warn').innerText();
+  await holding;
   const t1 = await page.evaluate(() => window.__tree.clock.worldTime);
   gs = await G();
   const regen = await page.evaluate(() => window.__tree.resources.regenPerSecond('NatureEnergy'));
@@ -322,7 +327,6 @@ try {
   const allowed = (regen * (t1 - t0)) / perMetre + 0.06;
   if (crept > allowed) problems.push(`root grew ${crept.toFixed(2)} m without energy (regen pays ${allowed.toFixed(2)} m)`);
   else console.log(`no energy: grew ${crept.toFixed(2)} m in ${(t1 - t0).toFixed(1)} s (regen ${regen.toFixed(2)}/s pays ${allowed.toFixed(2)} m)`);
-  const warnText = await page.locator('.ctl-warn').innerText();
   if (!/energy/i.test(warnText)) problems.push(`no out-of-energy warning: "${warnText}"`);
   await shot('7f-no-energy');
   await fill();
@@ -916,13 +920,13 @@ try {
     }, friend.i);
     if (!(after.lv > friend.lv || after.xp > xp0) || !(after.essence < e0) || e0 - after.essence > 0.2) problems.push(`drinking did nothing sensible: ${JSON.stringify({ xp0, e0, after })}`);
     else console.log(`friendly drinker: Lv ${friend.lv} -> ${after.lv}, XP ${xp0.toFixed(1)} -> ${after.xp.toFixed(1)}; pond ${e0.toFixed(3)} -> ${after.essence.toFixed(3)}`);
-    // Its card: XP line, Stop drinking, Drinks on its own.
+    // Its card: XP line, Stop drinking, Self-drink.
     await es.evaluate((f) => window.__tree.interaction.select(window.__tree.forest.interactables[f]), friend.i);
     await esWait(900);
     await esShot('15e-drinker-card');
     await es.getByText('Stop drinking', { exact: true }).first().tap();
     await esWait(300);
-    await es.getByText('Drinks on its own: Off', { exact: true }).first().tap();
+    await es.getByText('Self-drink: Off', { exact: true }).first().tap();
     await esWait(300);
     const ord = await es.evaluate(() => window.__tree.debugPonds().orders);
     if (!Object.values(ord).includes('auto') || Object.values(ord).includes('command')) problems.push(`drink orders wrong: ${JSON.stringify(ord)}`);

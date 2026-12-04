@@ -81,7 +81,7 @@ Numbers live in `src/data/questTuning.json` and the `Rebirth` block of `rankTuni
 - Rebirth resets essence and its gifts; friendships with creatures carry on.
 - **Essence pond**: grow a branch until its tip hangs over a pond, tap the branch and tap **Drip Essence** (1 essence each, no limit to how much the pond holds). The pond glows gold, brighter with more essence.
 - Creatures that drink from it heal and level up (no level cap). More essence = faster; stronger creatures level slower (never zero). Each drinker uses 0.01 essence per second.
-- Wild creatures wander over now and then. Your friendly ones only drink when you tap **Drink** (they keep drinking until **Stop drinking**) or when **Drinks on its own** is On.
+- Wild creatures wander over now and then. Your friendly ones only drink when you tap **Drink** (they keep drinking until **Stop drinking**) or when **Self-drink** is On.
 
 Numbers live in `src/data/essenceTuning.json`.
 
