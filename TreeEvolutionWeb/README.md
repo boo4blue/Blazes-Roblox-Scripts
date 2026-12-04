@@ -39,6 +39,8 @@ dives the camera to its tip:
 | Drag on the right | Look around; look down and grow to dig, look up to climb |
 | Buttons above the joystick | Actions for what is in reach: Absorb, Connect, Grab, Impale, Wrap, Break, Sense, Strike, Pick Fruit, Send Mana… |
 | X | Back to the tree view |
+| Tap something | Card with what this limb can do with it (distance, metres to grow, Energy); pick one and the limb grows there by itself and does it. Any joystick input stops it |
+| Skill bar (above the joystick) | Skills fire from the tip: Razor Leaves at the last tapped creature (grows into range first), Drowse Spores around the tip |
 
 Under the clearing are water pockets, mineral veins, mana crystals, buried seeds (bring them to the
 trunk for Evolution), bones, dead roots, rocks (cracked ones can be broken) and grubs / beetles that bite

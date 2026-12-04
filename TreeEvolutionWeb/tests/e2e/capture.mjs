@@ -285,6 +285,116 @@ try {
   console.log(`steered tip (${tipA.map((v) => v.toFixed(2))}) -> (${tipB.map((v) => v.toFixed(2))})`);
   await shot('7c-root-steered');
 
+  // 3b. Tap-to-act: face a water pocket the root can reach, tap it, pick Absorb on the card: the root
+  //     grows there by itself (energy as normal) and absorbs. Joystick input cancels; a pocket beyond
+  //     the root's max length is refused on the card.
+  const facePocket = (minNeed) =>
+    page.evaluate(
+      ([id, minNeed]) => {
+        const g = window.__tree;
+        const L = g.limbs;
+        const l = L.network.byId(id);
+        g.resources.ledger.setValue('NatureEnergy', g.resources.capacity('NatureEnergy'));
+        const left = L.network.maxLength(l, L.ctx.rootReachBonus) - l.length;
+        const tip = l.tip();
+        const list = L.field.objects
+          .filter((o) => o.kind === 'water' && !o.gone && o.amount > 1)
+          .map((o) => ({ o, d: L.field.surfaceDistance(o, tip) }))
+          .filter((e) => (minNeed < 0 ? e.d > left + 1 : e.d > minNeed && e.d < left - 0.3))
+          .sort((a, b) => a.d - b.d);
+        const e = list[0];
+        if (!e) return null;
+        const dir = e.o.pos.clone().sub(tip);
+        L.controlCamera.setView((Math.atan2(dir.z, dir.x) * 180) / Math.PI, (Math.asin(dir.y / dir.length()) * 180) / Math.PI);
+        return { id: e.o.id, d: e.d, left };
+      },
+      [root0.id, minNeed],
+    );
+  const pocketOnScreen = (oid) =>
+    page.evaluate((oid) => {
+      const g = window.__tree;
+      const o = g.limbs.field.byId(oid);
+      g.camera.updateMatrixWorld();
+      const p = o.pos.clone().project(g.camera);
+      const r = document.getElementById('scene').getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, z: p.z };
+    }, oid);
+  const tapAuto = () => page.evaluate(() => ({ active: window.__tree.limbs.tapAct.autoGrow.active, card: document.getElementById('tapcard').classList.contains('open') }));
+  const pk = await facePocket(0.6);
+  if (!pk) problems.push('tap-to-act: no water pocket within the root length');
+  else {
+    await wait(1500);
+    const sp = await pocketOnScreen(pk.id);
+    await page.touchscreen.tap(sp.x, sp.y);
+    await wait(500);
+    let st = await tapAuto();
+    const cardTitle = await page.evaluate(() => document.querySelector('#tapcard .tc-title')?.textContent);
+    if (!st.card || !/water/i.test(cardTitle ?? '')) problems.push(`tap-to-act: tapping the pocket did not open its card (${JSON.stringify(st)}, "${cardTitle}", at ${sp.x.toFixed(0)},${sp.y.toFixed(0)} z ${sp.z.toFixed(2)})`);
+    else console.log(`tap-to-act card: ${await page.evaluate(() => document.getElementById('tapcard').innerText.replace(/\n+/g, ' | '))}`);
+    await shot('7c1-tap-card');
+    const waterT0 = await page.evaluate(() => window.__tree.resources.get('Water'));
+    const eT0 = (await G()).energy;
+    await tapSel('#tapcard [data-tap="absorb"]');
+    await wait(700);
+    st = await tapAuto();
+    if (!st.active) problems.push(`tap-to-act: Absorb did not start auto-grow (${JSON.stringify(st)}, pocket ${pk.d.toFixed(2)} m)`);
+    await shot('7c2-auto-growing');
+    let waterT1 = waterT0;
+    for (let i = 0; i < 40 && waterT1 <= waterT0; i++) {
+      await wait(400);
+      waterT1 = await page.evaluate(() => window.__tree.resources.get('Water'));
+    }
+    const eT1 = (await G()).energy;
+    if (!(waterT1 > waterT0)) problems.push(`tap-to-act: grew but never absorbed (${JSON.stringify(await tapAuto())}, toast "${await page.evaluate(() => document.getElementById('toast').textContent)}")`);
+    else console.log(`tap-to-act: grew ${pk.d.toFixed(2)} m to the pocket, water ${waterT0.toFixed(1)} -> ${waterT1.toFixed(1)}, energy ${eT0.toFixed(1)} -> ${eT1.toFixed(1)}`);
+    await shot('7c3-auto-absorbed');
+  }
+  // Joystick cancels.
+  const pk2 = await facePocket(1.2);
+  if (pk2) {
+    await wait(1200);
+    const sp = await pocketOnScreen(pk2.id);
+    await page.touchscreen.tap(sp.x, sp.y);
+    await wait(500);
+    const plan = await page.evaluate(() => [...document.querySelectorAll('#tapcard [data-tap]')].find((b) => b.style.display !== 'none' && !b.classList.contains('unavailable'))?.dataset.tap);
+    if (!plan) problems.push('tap-to-act: second pocket card had no usable action');
+    else {
+      await tapSel(`#tapcard [data-tap="${plan}"]`);
+      await wait(400);
+      const before = await tapAuto();
+      await hold('#joystick', 0.9, 0, 300);
+      await wait(200);
+      const after = await tapAuto();
+      const toast = await page.evaluate(() => document.getElementById('toast').textContent);
+      if (!before.active || after.active || !/Stopped growing/.test(toast)) problems.push(`tap-to-act: joystick did not cancel (${before.active} -> ${after.active}, "${toast}")`);
+      else console.log(`tap-to-act cancel: "${toast}"`);
+    }
+  } else console.log('tap-to-act cancel: no second pocket in range, skipped');
+  // Out of reach: the card shows why and refuses.
+  const far = await page.evaluate((id) => {
+    const L = window.__tree.limbs;
+    const l = L.network.byId(id);
+    const left = L.network.maxLength(l, L.ctx.rootReachBonus) - l.length;
+    const o = L.field.objects.filter((o) => o.kind === 'water' && !o.gone && L.field.surfaceDistance(o, l.tip()) > left + 2)[0];
+    if (!o) return null;
+    L.tapAct.target = { kind: 'buried', obj: o };
+    L.tapAct.limb = l;
+    L.tapAct.card.open(o.label, '', [], '');
+    L.tapAct.refresh();
+    return o.id;
+  }, root0.id);
+  if (far === null) console.log('tap-to-act too far: no pocket beyond reach, skipped');
+  else {
+    await wait(300);
+    const detail = await page.evaluate(() => document.querySelector('#tapcard [data-tap="absorb"]')?.innerText ?? '');
+    const unavailable = await page.evaluate(() => document.querySelector('#tapcard [data-tap="absorb"]')?.classList.contains('unavailable'));
+    if (!unavailable || !/Too far/.test(detail)) problems.push(`tap-to-act: far pocket not refused ("${detail}")`);
+    else console.log(`tap-to-act too far: "${detail.replace(/\n/g, ' ')}"`);
+    await shot('7c4-too-far');
+    await tapSel('#tapcard button[aria-label="Close actions"]');
+    await wait(300);
+  }
+
   // 4. Something in reach: contextual Absorb appears, tapping it adds Water.
   await page.evaluate(() => window.__tree.debugBringNear('water'));
   await wait(700);
@@ -496,6 +606,63 @@ try {
   }
   await page.evaluate(() => window.__tree.interaction.deselect());
   await wait(400);
+
+  // Skills while controlling a branch: the skill bar sits above the joystick; Razor Leaves fires from
+  // the tip at the tapped creature, growing the branch into range first.
+  const skillCtl = await page.evaluate(() => {
+    const g = window.__tree;
+    const b = g.limbs.network.limbs.find((l) => l.kind === 'branch' && !l.sealed);
+    g.limbs.control(b);
+    return b.id;
+  });
+  await wait(2500);
+  const bars = await page.evaluate(() => {
+    const r = (id) => document.getElementById(id)?.getBoundingClientRect();
+    const sb = document.getElementById('skillbar');
+    return { visible: sb.style.display !== 'none', bar: r('skillbar'), btn: document.querySelector('#skillbar .skill-btn')?.getBoundingClientRect(), joy: r('joystick') };
+  });
+  if (!bars.visible || !bars.btn || !(bars.btn.bottom <= bars.joy.top + 1)) problems.push(`skill bar not shown above the joystick in control mode: ${JSON.stringify(bars)}`);
+  const victim = await page.evaluate((bid) => {
+    const g = window.__tree;
+    const i = g.forest.interactables.findIndex((it) => it.isCreatureForm() && it.isAvailable() && !it.guard?.());
+    if (i < 0) return null;
+    const it = g.forest.interactables[i];
+    const prop = g.forest.props[i];
+    const tip = g.limbs.network.byId(bid).tip();
+    const range = g.skills.def('razor_leaves').RangeMetres;
+    // Just outside Razor Leaves' range from the tip, toward the trunk's outside.
+    const dx = tip.x - g.forest.sapling.trunk[0];
+    const dz = tip.z - g.forest.sapling.trunk[2];
+    const n = Math.hypot(dx, dz) || 1;
+    prop.root.position.set(tip.x + (dx / n) * (range + 0.4), prop.root.position.y, tip.z + (dz / n) * (range + 0.4));
+    prop.root.updateMatrixWorld(true);
+    g.skills.readyAt.clear();
+    g.resources.ledger.setValue('NatureEnergy', g.resources.capacity('NatureEnergy'));
+    g.limbs.tapAct.target = { kind: 'surface', it, pos: prop.root.position, creature: true };
+    return { i, name: it.definition?.DisplayName, health: it.health };
+  }, skillCtl);
+  await shot('10d2-skills-in-control');
+  if (!victim) problems.push('no creature for Razor Leaves from the tip');
+  else {
+    await tapSel('#skillbar [data-skill="razor_leaves"]');
+    await wait(400);
+    const started = await page.evaluate(() => ({ active: window.__tree.limbs.tapAct.autoGrow.active, toast: document.getElementById('toast').textContent }));
+    let hp = victim.health;
+    for (let i = 0; i < 30 && hp >= victim.health; i++) {
+      await wait(300);
+      hp = await page.evaluate((i) => {
+        const it = window.__tree.forest.interactables[i];
+        return it.isCreatureForm() ? it.health : -1;
+      }, victim.i);
+    }
+    const toast = await page.evaluate(() => document.getElementById('toast').textContent);
+    if (!started.active || !(hp < victim.health)) problems.push(`Razor Leaves from the tip: grow ${started.active} ("${started.toast}"), hp ${victim.health} -> ${hp}, "${toast}"`);
+    else console.log(`Razor Leaves from the tip: grew into range of the ${victim.name}, hp ${victim.health} -> ${hp}: ${toast}`);
+    await shot('10d3-razor-from-tip');
+  }
+  await page.evaluate(() => window.__tree.limbs.exitControl());
+  await wait(2000);
+  growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(','); // the branch grew above
 
   // Skill reveal: Morning Mist is hidden until the tree has hit creatures 5 times. The earlier steps
   // already hit plenty, so the count is reset here to watch the reveal happen.

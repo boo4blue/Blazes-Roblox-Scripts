@@ -73,16 +73,17 @@ export interface LimbActionResult {
   message: string;
 }
 
-const GRABBABLE_SURFACE = new Set(['seed_windborne', 'mushroom_puffball']);
-const ABSORBABLE: BuriedObject['kind'][] = ['water', 'mineral', 'crystal', 'deadroot'];
-const CONNECTABLE: BuriedObject['kind'][] = ['water', 'mineral', 'crystal'];
-const GRABBABLE_BURIED: BuriedObject['kind'][] = ['seed', 'bone'];
+export const GRABBABLE_SURFACE = new Set(['seed_windborne', 'mushroom_puffball']);
+export const ABSORBABLE: BuriedObject['kind'][] = ['water', 'mineral', 'crystal', 'deadroot'];
+export const CONNECTABLE: BuriedObject['kind'][] = ['water', 'mineral', 'crystal'];
+export const GRABBABLE_BURIED: BuriedObject['kind'][] = ['seed', 'bone'];
 const DELIVER_HEIGHT = 1.6; // m: a held object counts as "at the trunk" within this height of the base
 const RESOURCE_NAME: Record<ResourceId, string> = { NatureEnergy: 'Energy', Mana: 'Mana', Water: 'Water', Nutrients: 'Nutrients' };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function reachOf(limb: Limb): number {
+/** How far from the tip a root reaches objects / soil creatures (to their surface). */
+export function reachOf(limb: Limb): number {
   return limb.t.ReachRadius + limb.tipRadius();
 }
 
@@ -94,7 +95,7 @@ function heldSurface(limb: Limb, world: LimbWorld): SurfaceItem | null {
   return limb.held?.source === 'surface' ? world.surfaceItems.find((s) => s.interactable.index === limb.held!.id) ?? null : null;
 }
 
-function isHeldByAny(world: LimbWorld, source: 'underground' | 'surface', id: number): boolean {
+export function isHeldByAny(world: LimbWorld, source: 'underground' | 'surface', id: number): boolean {
   return world.network.limbs.some((l) => l.held?.source === source && l.held.id === id);
 }
 

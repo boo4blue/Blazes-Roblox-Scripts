@@ -168,6 +168,28 @@ export interface GrowthTuning {
   Camera: ControlCameraTuning;
   Atmosphere: UndergroundAtmosphereTuning;
   Input: { JoystickDeadzone: number; JoystickRadius: number };
+  AutoGrow: AutoGrowTuning;
+}
+
+/** Tap-to-act in control mode: picking what was tapped and growing the tip to it. */
+export interface AutoGrowTuning {
+  /** Stops this fraction of the action's reach away from the target (so it is surely in reach). */
+  ArriveFraction: number;
+  /** Cap on reach * (1 - ArriveFraction), so long reaches (skills) do not over-grow. */
+  ArriveMarginMaxMetres: number;
+  /** The stuck timer only runs while the tip heads within this angle of the target (not while turning). */
+  AlignDegrees: number;
+  /** Gives up when the tip has not got closer for this long, even while still turning. */
+  TurnGraceSeconds: number;
+  /** Gives up when the tip got less than StuckProgressMetres closer in this many world seconds. */
+  StuckSeconds: number;
+  StuckProgressMetres: number;
+  /** Tap hit sphere: max(PickRadiusMin, object radius x PickRadiusScale). */
+  PickRadiusMin: number;
+  PickRadiusScale: number;
+  /** m from the camera: underground (fog) / above ground. */
+  PickMaxDistance: number;
+  SurfacePickMaxDistance: number;
 }
 
 /** Throws with the offending key if a number is missing or not finite / not positive where needed. */
@@ -194,6 +216,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('SoilCreatures', g.SoilCreatures, ['GrubHealth', 'BeetleHealth', 'BiteInterval', 'CheckInterval']);
   check('Camera', g.Camera, ['GlideSeconds', 'ControlFieldOfView']);
   check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
+  check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
+  if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;
 }
 

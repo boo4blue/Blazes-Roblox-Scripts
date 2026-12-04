@@ -37,6 +37,8 @@ import type { Limb, LimbKind, LimbSave } from './growth/limb';
 import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type SurfaceItem } from './growth/limbActions';
 import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
 import { LimbInput } from './limbInput';
+import { TapToAct } from './growth/tapToAct';
+import type { TapPlan, TapTarget } from './growth/tapTargets';
 import { UE_TO_M } from '../wasm/coreBridge';
 
 export interface LimbControlDeps {
@@ -56,6 +58,9 @@ export interface LimbControlDeps {
   /** Tree view <-> control (hide / show the tree-view HUD). */
   modeChanged(controlling: boolean): void;
   save(): void;
+  /** Tap-to-act: skills the limb could fire at a tapped target from its tip, and firing one. */
+  skillPlans(limb: Limb, target: TapTarget): TapPlan[];
+  runSkill(id: string, target: TapTarget, origin: [number, number]): void;
 }
 
 export interface GrowthSaveData {
@@ -101,6 +106,7 @@ export class LimbControl {
   private readonly controlHud: ControlHud;
   private readonly overview: NetworkOverview;
   private readonly markers: SenseMarkers;
+  readonly tapAct: TapToAct;
   readonly openButton: HTMLButtonElement;
   mode: 'tree' | 'control' = 'tree';
   selected: Limb | null = null;
@@ -188,6 +194,21 @@ export class LimbControl {
       },
       close: () => this.closeOverview(),
     });
+    this.tapAct = new TapToAct(
+      hudEl,
+      {
+        camera: d.camera,
+        world: this.world,
+        controlled: () => (this.mode === 'control' ? this.controlled : null),
+        lengthLeft: (l) => this.network.maxLength(l, this.ctx.rootReachBonus) - l.length,
+        runAction: (id) => this.runAction(id),
+        skillPlans: (l, t) => d.skillPlans(l, t),
+        runSkill: (id, t, o) => d.runSkill(id, t, o),
+        setView: (yaw, pitch) => this.controlCamera.setView(yaw, pitch),
+        toast: (text) => d.toast(text),
+      },
+      g.AutoGrow,
+    );
     this.openButton = el('button', 'panel hit', hudEl);
     this.openButton.id = 'net-open';
     this.openButton.setAttribute('aria-label', 'Roots and branches');
@@ -251,6 +272,7 @@ export class LimbControl {
     this.deselect();
     this.d.deselectObject();
     if (this.controlled !== limb) {
+      this.tapAct.reset();
       this.controlCamera.beginGlide();
       this.controlCamera.resetLook(limb);
     }
@@ -271,6 +293,7 @@ export class LimbControl {
     if (this.mode !== 'control') return;
     const l = this.controlled;
     if (l) l.autoRetract = false;
+    this.tapAct.reset();
     this.controlled = null;
     this.mode = 'tree';
     this.input.enabled = false;
@@ -312,6 +335,7 @@ export class LimbControl {
   private stopControlled(): void {
     const l = this.controlled;
     if (l) l.autoRetract = false;
+    this.tapAct.cancel(this.tapAct.autoGrow.active ? 'Stopped growing' : '');
     this.controlHud.releaseAll();
     this.input.reset();
   }
@@ -478,7 +502,9 @@ export class LimbControl {
     if (!warn && res.get('NatureEnergy') < 0.05) warn = 'No Nature Energy - growth stopped';
     const splitWhy = this.network.splitBlock(l, res);
     const tips = `${this.network.tipCount(l.kind)}/${t.MaxTips} tips`;
-    this.controlHud.setStatus(`${this.fullName(l)} · ${tips}`, line, warn, !splitWhy, splitWhy);
+    const auto = this.tapAct.status();
+    this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
+    this.tapAct.refresh();
     const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
     this.controlHud.setActions(list);
@@ -515,6 +541,16 @@ export class LimbControl {
     return this.visuals.pick(ray.ray);
   }
 
+  /** Control-mode tap: opens the tap-to-act card for what is under the finger. */
+  tapControl(x: number, y: number, w: number, h: number): boolean {
+    return this.mode === 'control' && this.tapAct.tap(x, y, w, h);
+  }
+
+  /** Top of the joystick (UI units), for placing the skill bar above it in control mode. */
+  get joystickTop(): number {
+    return this.controlHud.joystickTop;
+  }
+
   /** Returns true when the drag was used here (control mode). */
   look(dx: number, dy: number, h: number): boolean {
     if (this.mode !== 'control') return false;
@@ -538,7 +574,7 @@ export class LimbControl {
       const s = this.input.steer();
       const kt = this.controlled.t;
       this.controlCamera.turnView(s.turn, s.vertical, dt, kt.TurnRateDeg, kt.PitchRateDeg);
-      steer = { forward: s.forward, turn: 0, vertical: 0, aim: this.controlCamera.aim };
+      steer = this.tapAct.step(dt, s) ?? { forward: s.forward, turn: 0, vertical: 0, aim: this.controlCamera.aim };
     }
     for (const l of [...this.network.limbs]) {
       if (!this.network.limbs.includes(l)) continue;

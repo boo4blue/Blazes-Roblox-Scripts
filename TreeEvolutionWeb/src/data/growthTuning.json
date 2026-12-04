@@ -200,5 +200,17 @@
 	"Input": {
 		"JoystickDeadzone": 0.15,
 		"JoystickRadius": 120
+	},
+	"AutoGrow": {
+		"ArriveFraction": 0.8,
+		"ArriveMarginMaxMetres": 0.25,
+		"StuckSeconds": 1.5,
+		"AlignDegrees": 45,
+		"TurnGraceSeconds": 6,
+		"StuckProgressMetres": 0.03,
+		"PickRadiusMin": 0.3,
+		"PickRadiusScale": 1.4,
+		"PickMaxDistance": 14,
+		"SurfacePickMaxDistance": 30
 	}
 }

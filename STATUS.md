@@ -376,7 +376,42 @@ are fully invisible; a revealed skill can be learned for Evolution or as the fre
 - Tests: `tests/unit/reveal.test.ts` (7); e2e 10b checks the breakthrough offers only revealed skills,
   10e reveal toast, 10f Ready to learn + buy Morning Mist, reload keeps reveals.
 
+### Tap-to-act while controlling (web only, after skill reveal)
+User: tap an object while controlling a root / branch → a small card with what this limb can do → the
+limb grows there by itself and does it; skills fire from the tip. Limits the user chose: the joystick
+cancels, growing costs energy as normal and stops with a warning at 0, targets beyond max length are
+refused, skills fire from the tip.
+- **`game/growth/tapTargets.ts`**: `pickTapTarget` (ray vs pick spheres; underground camera → buried
+  objects / soil creatures, above ground → surface creatures / props) and `tapPlans(limb, target)` — the
+  same reach rules as the in-reach buttons (root `reachOf` vs `surfaceDistance`; branch Grab range;
+  Thorn Strike range), each plan with `reach` + `distance(tip)`.
+- **`game/growth/limbAutoGrow.ts`** (`LimbAutoGrow`): `start` → '' (growing) / 'now' (in reach) / refusal
+  ("Too far: needs about X m more, NAME can grow Y m", sealed, withered, connected, wrapping); `tick`
+  steers straight at the target (aim from `headingFromDirection`) through the normal `LimbNetwork.step`
+  until `arriveDistance` (reach − min(reach × 0.2, 0.25 m)), and fails on target gone / no energy / max
+  length / no progress for 1.5 s while heading within 45° of the target (a U-turn first moves away, so
+  turning does not count, capped at 6 s without progress); arrives instead when already inside plain reach.
+- **`game/growth/tapToAct.ts`** (`TapToAct`, owned by `LimbControl.tapAct`): tap → card
+  (`ui/tapActionCard.ts`, `#tapcard`; each action shows "In reach", "Grow X m · ~Y Energy" or why not);
+  `step(dt, input)` runs before growth each world step and overrides the steer while auto-growing (any
+  stick / key input cancels: "Stopped growing to the …"); the control HUD title shows "growing to the …
+  (X m)". Reset on limb change / exit; Stop also cancels.
+- **Skills in control** (`game/controlSkills.ts`): the skill bar stays visible and sits above the
+  joystick (`LimbControl.joystickTop`). Skills use `origin` = tip (x, z): Razor Leaves' range is measured
+  from the tip at the last tapped creature (`ActiveSkills.blocked(..., ignoreRange)` so the bar does not
+  grey out when it can grow into range — tapping it auto-grows, then fires); Drowse Spores centre on the
+  tip (`speedFactor(x, z)` now takes world coordinates); Morning Mist fires at once. Razor Leaves is also
+  on the tap card for creatures.
+- **Tuning**: `growthTuning.json` `AutoGrow` (ArriveFraction, ArriveMarginMaxMetres, StuckSeconds,
+  StuckProgressMetres, pick radii / distances), validated in `growthTypes.ts`.
+- Tests: `tests/unit/tapToAct.test.ts` (10); e2e 7c1–7c4 (tap a pocket → card → Absorb → grows and
+  absorbs, joystick cancels, too-far refused) and 10d2 / 10d3 (skill bar above the joystick, Razor
+  Leaves grows a branch into range and hits).
+
 ### Intentional quirks — do not "fix"
+- Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
+  tip): almost always the tapped target, not guaranteed when two things touch. Auto-grow steers in a
+  straight line (slides around rocks like manual growth, gives up when stuck).
 - Skill reveal: a revealed skill stays revealed even if its rule is no longer met (Tier back to 0 after a
   rebirth); quest rewards may still grant a power that is not revealed yet (`BeastPowers.grant`).
 - Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /

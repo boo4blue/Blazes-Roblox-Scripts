@@ -95,6 +95,11 @@ export class ControlCamera {
     this.turnBy(c(turn) * yawRateDeg * dt, c(vertical) * pitchRateDeg * dt);
   }
 
+  /** Turns the view to look along (yaw, pitch) (auto-grow faces its target). */
+  setView(yaw: number, pitch: number): void {
+    this.turnBy(yaw - this.targetViewYaw - Math.round((yaw - this.targetViewYaw) / 360) * 360, this.clampPitch(pitch) - this.targetViewPitch);
+  }
+
   /** Where the player aims (degrees): the limb grows toward it. */
   get aim(): { yaw: number; pitch: number } {
     return { yaw: this.targetViewYaw, pitch: this.targetViewPitch };

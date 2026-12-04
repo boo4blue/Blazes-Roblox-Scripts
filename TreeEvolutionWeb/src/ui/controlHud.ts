@@ -181,7 +181,11 @@ export class ControlHud {
     if (!on) this.releaseAll();
   }
 
+  /** HUD units: top edge of the joystick (the skill bar sits above it in control mode). */
+  joystickTop = 0;
+
   /** Layout in HUD units (call on resize). */
+
   layout(widthUnits: number, heightUnits: number, scale: number, safe: { x: number; y: number; w: number; h: number }, resourceRight: number): void {
     this.scale = scale;
     const m = HudMetrics.margin;
@@ -198,7 +202,8 @@ export class ControlHud {
     this.joyBase.style.left = `${safe.x + m + 20}px`;
     this.joyBase.style.top = `${bottom - JOY_BASE - 10}px`;
     this.right.style.left = `${right - SIDE_BUTTON * 2 - HudMetrics.gap}px`;
-    this.right.style.top = `${bottom - SIDE_BUTTON * 2 - HudMetrics.gap}px`;
+    this.right.style.top = `${bottom - SIDE_BUTTON}px`; // one row: Stop, Split
+    this.joystickTop = bottom - JOY_BASE - 10;
     this.right.style.width = `${SIDE_BUTTON * 2 + HudMetrics.gap}px`;
     const actionsLeft = safe.x + m + JOY_BASE + 60;
     const actionsRight = right - SIDE_BUTTON * 2 - HudMetrics.gap * 2;

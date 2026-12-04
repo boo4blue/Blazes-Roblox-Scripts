@@ -44,6 +44,7 @@ import { SkillBar } from './ui/skillBar';
 import { QUESTS } from './data/questTypes';
 import { QuestLog } from './game/quests';
 import { questBus } from './game/questEvents';
+import { controlSkillPlans, razorPlan, tipOrigin } from './game/controlSkills';
 import { Rebirths, rebornSave, type RebirthChoice } from './game/rebirth';
 import { QuestPopup } from './ui/questPopup';
 import { RebirthDialog } from './ui/rebirthDialog';
@@ -119,6 +120,8 @@ export class TreeGame {
   private commandMenu!: CommandMenu;
   private commandSlow = -1;
   private skillBar!: SkillBar;
+  private skillBarX = 0;
+  private skillBarBottom = 0;
   private readonly statusPanel: StatusPanel;
   private statusSlow = -1;
   readonly dayClock: DayNightClock;
@@ -360,11 +363,13 @@ export class TreeGame {
         this.hud.topButtons.style.display = controlling ? 'none' : 'flex'; // the row is a flex box (hud.ts)
       },
       save: () => this.saveNow(),
+      skillPlans: (limb, target) => controlSkillPlans(this.rank, this.skills, this.treeContext(), limb, target),
+      runSkill: (id, target, origin) => this.fireSkill(id as SkillId, target.kind === 'surface' ? target.it : null, origin),
     });
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
-    this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x - trunk[0], z - trunk[2]);
+    this.forest.creatureWorld.speedFactor = (x, z) => this.skills.speedFactor(x, z);
 
     // ---- Step 5: Life Essence
     for (const it of this.forest.interactables) {
@@ -523,7 +528,14 @@ export class TreeGame {
     const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
-      tap: (x, y) => !blocked() && !this.limbs.controlling && this.tapAt(x, y),
+      tap: (x, y) => {
+        if (blocked()) return;
+        if (!this.limbs.controlling) this.tapAt(x, y);
+        else {
+          const r = this.canvas.getBoundingClientRect();
+          this.limbs.tapControl(x, y, r.width, r.height);
+        }
+      },
     });
 
     this.loadSave();
@@ -638,11 +650,28 @@ export class TreeGame {
   }
 
   private useSkill(id: SkillId): void {
-    const target = this.interaction.selection;
-    const r = this.skills.use(id, this.treeContext(), target);
+    const limb = this.limbs.controlled;
+    if (!this.limbs.controlling || !limb) {
+      this.fireSkill(id, this.interaction.selection);
+      return;
+    }
+    // Controlling: skills fire from the tip; Razor Leaves grows into range of the tapped creature.
+    if (id !== 'razor_leaves') {
+      this.fireSkill(id, null, tipOrigin(limb));
+      return;
+    }
+    const target = this.limbs.tapAct.creatureTarget();
+    const plan = target && razorPlan(this.skills, this.treeContext(), limb, target);
+    if (!target || !plan) this.toast.show(`${this.skills.def(id).Name}: Tap a creature first`, this.data.tuning.Interaction.ToastSeconds);
+    else this.limbs.tapAct.startPlan(plan, target);
+  }
+
+  /** Uses a skill on a target (the selection, or a tapped creature while controlling) from origin. */
+  private fireSkill(id: SkillId, target: Interactable | null, origin?: [number, number]): void {
+    const r = this.skills.use(id, this.treeContext(), target, origin);
     this.toast.show(r.message, this.data.tuning.Interaction.ToastSeconds);
     if (r.ok) questBus.emit({ type: 'skill' });
-    if (!r.ok || !target) return;
+    if (!r.ok || !target || origin) return;
     if (!target.isAvailable()) this.interaction.deselect();
     else this.refreshPanel();
   }
@@ -659,9 +688,17 @@ export class TreeGame {
     this.skills.tick(c.realTime, c.worldTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
-    const show = this.rank.skills.length > 0 && !this.limbs.controlling && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen;
+    const show = this.rank.skills.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen;
     this.skillBar.show(show);
-    if (show) this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
+    const limb = this.limbs.controlled;
+    if (show && this.limbs.controlling && limb) {
+      this.skillBar.place(this.skillBarX, this.limbs.joystickTop - HudMetrics.gap);
+      const target = this.limbs.tapAct.creatureTarget();
+      this.skillBar.update(this.skills.views(this.treeContext(), target && target.kind === 'surface' ? target.it : null, tipOrigin(limb), true));
+    } else if (show) {
+      this.skillBar.place(this.skillBarX, this.skillBarBottom);
+      this.skillBar.update(this.skills.views(this.treeContext(), this.interaction.selection));
+    }
     if (life.dead && !this.dead) {
       this.dead = true;
       this.statusPanel.close();
@@ -778,7 +815,9 @@ export class TreeGame {
     this.limbs.layout(clockBottom);
     this.essencePanel.place(r.x, clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap, r.w); // under Roots & Branches
     const L = this.hud.layout;
-    this.skillBar.place(r.x, L.safe.y + L.safe.h - HudMetrics.margin);
+    this.skillBarX = r.x;
+    this.skillBarBottom = L.safe.y + L.safe.h - HudMetrics.margin;
+    this.skillBar.place(this.skillBarX, this.skillBarBottom);
     this.questPopup.place(L.safe);
   }
 
