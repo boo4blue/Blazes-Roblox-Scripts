@@ -14,6 +14,9 @@ import { el, onTap, setText } from './dom';
 
 import type { BeastPowers } from '../game/beastPowers';
 
+import type { TreeSpecies } from '../game/species';
+import type { EvolutionMaterials } from '../game/evolutionMaterials';
+import type { PlayRecord } from '../game/playRecord';
 export interface StatusSource {
   tree(): TreeContext;
   rank: TreeRank;
@@ -23,11 +26,16 @@ export interface StatusSource {
   limbCounts(): { roots: number; branches: number };
   /** Step 6: beast powers (Skills tab). */
   beast: BeastPowers;
+  /** Advanced Tree Evolution (Evolution tab). */
+  species: TreeSpecies;
+  materials: EvolutionMaterials;
+  record: PlayRecord;
 }
 
 export class StatusOverview {
   readonly element: HTMLElement;
   private title: HTMLElement;
+  private race: HTMLElement;
   private rank: HTMLElement;
   private life: HTMLElement;
   private lifeFill: HTMLElement;
@@ -51,7 +59,7 @@ export class StatusOverview {
       el('div', 'st-key', row, label);
       return el('div', 'st-val', row);
     };
-    setText(line('Race'), RANK.Race);
+    this.race = line('Race');
     this.title = line('Title');
     this.rank = line('Rank');
     const lifeRow = el('div', 'st-line', info);
@@ -108,6 +116,7 @@ export class StatusOverview {
           : `1 day = ${RANK.Lifespan.YearsPerDay} year · a breakthrough raises your lifespan`,
     );
     this.lifeNote.classList.toggle('warn', life.withered || life.warning);
+    setText(this.race, this.src.species.current ? `${RANK.Race} · ${this.src.species.current.Name}` : RANK.Race);
     setText(this.points, formatPoints(tree.evolution.points));
     setText(this.day, `${this.clock.dayNumber} · ${this.clock.isDay ? 'day' : 'night'}`);
     const c = this.src.limbCounts();
@@ -136,8 +145,12 @@ export class StatusOverview {
     } else {
       const next = RANK.Tiers[rank.tier + 1];
       setText(this.btTitle, `Break through to Tier ${next.Tier} · ${next.Name}`);
-      const extra = next.SkillChoices > 0 ? ' · new skill' : '';
-      setText(this.btNote, rank.choosing ? 'Choose your new skill first (Skills tab)' : `Life ${d.LifespanYears} → ${next.LifespanYears} yrs · stronger${extra}`);
+      const extra = `${next.SkillChoices > 0 ? ' · new skill' : ''}${next.Tier <= 2 ? ' · species pick' : ''}`;
+      const block = rank.check(tree.evolution);
+      setText(
+        this.btNote,
+        rank.choosing ? 'Choose your new skill first (Skills tab)' : block === 'species' ? 'Choose your species first (Evolution tab)' : `Life ${d.LifespanYears} → ${next.LifespanYears} yrs · stronger${extra}`,
+      );
       setText(this.btButton, `Break through ${formatPoints(rank.nextCost)}`);
     }
     const can = rank.check(tree.evolution) === 'ok';

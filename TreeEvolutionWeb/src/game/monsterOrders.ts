@@ -264,7 +264,7 @@ export class MonsterOrders {
     this.host.provoked?.(tg, it); // first, so a victim that fights back does not flee from the hit
     const hit = tg.applyDamage(dmg, true);
     if (!hit.killed) return false;
-    questBus.emit({ type: 'kill', target: kind });
+    questBus.emit({ type: 'kill', target: kind, by: 'friend', level: lv });
     const name = it.definition?.DisplayName ?? 'creature';
     const prey = `${preyName}${lv > 0 ? ` Lv ${lv}` : ''}`;
     let text = `Your ${name} killed the ${prey}`;

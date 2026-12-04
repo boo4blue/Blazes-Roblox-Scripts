@@ -23,6 +23,9 @@ import type { DrinkSave } from './pondDrinking';
 import type { BeastSave } from './beastPowers';
 import type { OrderSave } from './monsterOrders';
 import type { RevealSave } from './skillReveal';
+import type { SpeciesSave } from './species';
+import type { MaterialsSave } from './evolutionMaterials';
+import type { RecordSave } from './playRecord';
 
 export const SAVE_VERSION = 1;
 
@@ -60,6 +63,9 @@ export interface GameSave {
   energy?: EnergySave; // Step 6c: creatures' Stamina / Mana (layout index)
   skills?: SkillTreeSave; // friend skill tree: each creature's spends, in order (layout index)
   fallen?: FallenSave; // mortal friends: bodies waiting to be revived, weakened friends (layout index)
+  species?: SpeciesSave; // Advanced Tree Evolution: picked species (this life)
+  materials?: MaterialsSave; // Advanced Tree Evolution: rare materials (this life)
+  record?: RecordSave; // Advanced Tree Evolution: play counters that reveal paths (this life)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

@@ -33,7 +33,7 @@ function executeCollect(data: DataStore, action: ActionDef, target: Interactable
     const stored = tree.resources.add(id, moved);
     total += stored;
     out.gained.push({ Resource: id, Amount: stored });
-    if (stored > 0) questBus.emit({ type: 'absorb', resource: id, amount: stored });
+    if (stored > 0) questBus.emit({ type: 'absorb', resource: id, amount: stored, source: target.id });
   }
   const name = target.definition?.DisplayName ?? '';
   // Remains of a levelled creature pay Evolution in proportion to how much of them was absorbed.
@@ -121,7 +121,7 @@ export function strikeCreature(target: Interactable, baseDamage: number, tree: T
   const tag = level > 0 ? `${name} Lv ${level}` : name;
   const suppressed = factor < 1 ? ' (higher tier: half damage)' : '';
   if (!hit.killed) return { message: `${verb} the ${tag} (-${hit.dealt.toFixed(1)} health)${suppressed} - it flees!`, evolution: 0, killed: false };
-  questBus.emit({ type: 'kill', target: kind });
+  questBus.emit({ type: 'kill', target: kind, by: 'tree', level });
   if (!levelDef) return { message: `The ${name} falls still`, evolution: 0, killed: true };
   const evolution = killPoints(levelDef, level);
   tree.evolution.add(evolution, 'kill');

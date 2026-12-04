@@ -65,7 +65,9 @@ export type UpgradeEffect =
   | 'RootTips' | 'DrainBonus' | 'DrainMana'
   | 'TaprootDepth' | 'TaprootHealth'
   | 'LimbRegen' | 'RecoverInPlace'
-  | 'Ironbark' | 'SpiritField' | 'SeedNurture';
+  | 'Ironbark' | 'SpiritField' | 'SeedNurture'
+  // Advanced Tree Evolution (speciesTuning.json): Mana regen scale, like EnergyRegen.
+  | 'ManaRegen';
 export interface UpgradeEffectValue { Effect: UpgradeEffect; PerLevel: number }
 /** Unreal's shape has one Effect + ValuePerLevel and a MaxLevel; the web list has Effects and no cap. */
 export interface UpgradeDef {

@@ -68,6 +68,10 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
       show('Wild speed inside', slow(now), slow(next));
       return show('Mana / Energy regen', `+${pct(SF.RegenPerLevel * now)}`, `+${pct(SF.RegenPerLevel * next)}`);
     }
+    case 'ManaRegen': {
+      const base = data.resource('Mana').RegenPerSecond;
+      return show('Mana', `+${(base * (1 + now)).toFixed(2)}/s`, `+${(base * (1 + next)).toFixed(2)}/s`);
+    }
     case 'SeedNurture':
       return show('Regen per grown helper tree', `+${pct(SN.RegenPerTreePerLevel * now)}`, `+${pct(SN.RegenPerTreePerLevel * next)}`);
     default:

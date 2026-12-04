@@ -279,7 +279,7 @@ export class BranchTypeSystem {
       const kind = c.it.id;
       const hit = c.it.applyDamage(acc);
       if (hit.killed) {
-        questBus.emit({ type: 'kill', target: kind });
+        questBus.emit({ type: 'kill', target: kind, by: 'tree', level });
         const pts = def ? killPoints(def, level) : 0;
         if (pts > 0) w.tree().evolution.add(pts, 'kill');
         w.message(`The thorn barrier killed a ${c.it.definition?.DisplayName ?? 'creature'}${level > 0 ? ` Lv ${level}` : ''}${pts > 0 ? ` · Evolution +${formatPoints(pts)}` : ''}`);

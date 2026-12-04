@@ -1,7 +1,7 @@
-// Tree Status sheet, opened from the day clock box. Four tabs: Status (rank, lifespan, stats,
+// Tree Status sheet, opened from the day clock box. Five tabs: Status (rank, lifespan, stats,
 // breakthrough, rebirth — statusOverview.ts), Upgrades (bought with Evolution points: level, current
 // -> next value, cost), Skills (breakthrough choice + learned skills — skillsTab.ts) and Quests
-// (main + daily quests — questsTab.ts).
+// (main + daily quests — questsTab.ts) and Evolution (species, paths, materials — evolutionTab.ts).
 import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef } from '../data/types';
 import { upgradeEffectText } from './upgradeText';
@@ -13,13 +13,15 @@ import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
 import { SkillsTab } from './skillsTab';
 import { QuestsTab } from './questsTab';
+import { EvolutionTab } from './evolutionTab';
 import { StatusOverview, type StatusSource } from './statusOverview';
 
-export type StatusTab = 'status' | 'upgrades' | 'skills' | 'quests';
+export type StatusTab = 'status' | 'upgrades' | 'skills' | 'evolution' | 'quests';
 const TABS: { id: StatusTab; label: string }[] = [
   { id: 'status', label: 'Status' },
   { id: 'upgrades', label: 'Upgrades' },
   { id: 'skills', label: 'Skills' },
+  { id: 'evolution', label: 'Evolution' },
   { id: 'quests', label: 'Quests' },
 ];
 
@@ -41,6 +43,8 @@ export interface StatusHandlers {
   pickPower(id: PowerId): void;
   rebirth(): void;
   accept(questId: string): void;
+  /** Advanced Tree Evolution: pick a species in the open Tier 1 / Tier 2 choice. */
+  chooseSpecies(id: string): void;
   closed(): void;
 }
 
@@ -51,6 +55,8 @@ export class StatusPanel {
   private overview: StatusOverview;
   private skills: SkillsTab;
   private quests: QuestsTab;
+  private evolution: EvolutionTab;
+  private evolutionDot: HTMLElement;
   private bodies = new Map<StatusTab, HTMLElement>();
   private tabButtons = new Map<StatusTab, HTMLElement>();
   private skillsDot: HTMLElement;
@@ -83,6 +89,7 @@ export class StatusPanel {
       this.tabButtons.set(t.id, b);
     }
     this.skillsDot = el('span', 'st-dot', this.tabButtons.get('skills')!);
+    this.evolutionDot = el('span', 'st-dot', this.tabButtons.get('evolution')!);
 
     this.overview = new StatusOverview(panel, data, clock, src, () => this.h.breakthrough(), () => this.h.rebirth());
     this.bodies.set('status', this.overview.element);
@@ -97,6 +104,12 @@ export class StatusPanel {
     this.bodies.set('skills', this.skills.element);
     this.quests = new QuestsTab(panel, data, src.quests, (id) => this.h.accept(id));
     this.bodies.set('quests', this.quests.element);
+    this.evolution = new EvolutionTab(
+      panel,
+      { species: src.species, materials: src.materials, record: src.record, tier: () => src.rank.tier, points: () => src.tree().evolution.points },
+      (id) => this.h.chooseSpecies(id),
+    );
+    this.bodies.set('evolution', this.evolution.element);
 
     const info = el('div', 'st-info', upBody);
     const line = el('div', 'st-line', info);
@@ -129,9 +142,11 @@ export class StatusPanel {
   refresh(): void {
     const tree = this.src.tree();
     this.skillsDot.style.display = this.src.rank.choosing ? '' : 'none';
+    this.evolutionDot.style.display = this.src.species.pending(this.src.rank.tier) ? '' : 'none';
     if (this.tab === 'status') this.overview.refresh();
     if (this.tab === 'skills') this.skills.refresh();
     if (this.tab === 'quests') this.quests.refresh();
+    if (this.tab === 'evolution') this.evolution.refresh();
     setText(this.points, formatPoints(tree.evolution.points));
     for (const r of this.rows) {
       const lv = tree.upgrades.level(r.def.Id);

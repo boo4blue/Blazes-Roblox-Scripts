@@ -713,6 +713,42 @@ step C adds water, the Glowdeep underground river, objects / creatures spread ou
 - Tests: `tests/unit/areas.test.ts` (21); `tests/e2e/world.mjs` shots wa0–wa7 (one per area + overview).
 - Cost (headless, medium): clearing view 179 calls / 466k triangles (step A: 174 / 467k).
 
+### Advanced Tree Evolution — Part 1: architecture (web only)
+User design (2026-12-04): six evolution paths, species, mutations, rare materials, physical transformation and a
+research-style interface, built in six parts. Choices made with the user: **open-world step C is paused**; the path is
+picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare materials now**, from existing sources;
+**Spirit, Predator, Worldroot and Sacred** are choosable first (Abyssal and Elemental show as "Coming later").
+- **Tuning**: `src/data/speciesTuning.json`, validated in `src/data/speciesTypes.ts` (`SPECIES`): paths (reveal rules,
+  Enabled), species (Stage 1 at Tier 1, Stage 2 at Tier 2, one hybrid `spiritfang` = Spirit + Predator), effects
+  (upgrade effect names; negative = drawback), costs (Evolution + materials), `UnrevealedCostScale` 2, material drops.
+- **Materials** (`game/evolutionMaterials.ts`): Ancient Seeds (buried seed taken in at the trunk), Spirit Cores (glowmoth
+  killed by the tree; 1 per 30 Mana from underground crystals), Beast Cores (tree kills of Tier 1+ creatures, per tier),
+  Elemental Shards (1 per 30 Mana from surface `crystal_azure`), Abyssal Fragments (1 per 30 Nutrients from dead roots /
+  bones). Amount-based ones keep partial progress. Gains toast "+1 Spirit Cores".
+- **Play record** (`game/playRecord.ts`): Mana absorbed, crystal Mana, decay Nutrients, tree kills, Tier 1+ kills,
+  befriended, root / branch metres, brews. Reveal rules: Spirit 60 Mana, Predator 6 tree kills, Worldroot 30 m root,
+  Sacred 1 friend. A path reveal toasts once.
+- **Species** (`game/species.ts`): `options()` (locked reason, revealed, scaled price, affordable), `choose(id, tier)`,
+  `pending(tier)`, `bonus(effect)`. Bonuses go through `TreeUpgrades.addSource` (with Tier, Legacy, essence), so every
+  existing upgrade still works and stacks. `TreeRank.extraBlock` blocks the next breakthrough while a pick is open
+  (`check()` → `'species'`).
+- **New effect** `ManaRegen` (Mana regen scale, `applyBonuses` third argument, clamped ≥ 0).
+- **Quest bus fields** (all optional): `kill.by` ('tree' | 'friend') + `kill.level`, `absorb.source` (buried kind or prop
+  definition id), `deliver.item`. **Change**: tapped (connected) underground sources now emit `absorb` events too, so
+  absorb quests and the counters see connection trickles.
+- **UI**: Tree Status has a 5th tab, **Evolution** (`ui/evolutionTab.ts`): your species with benefits / drawbacks, the
+  open pick (description, effects, cost with "have", requirements, Evolve button; locked rows show why), the path map
+  (Your path / Revealed / Hidden with counter progress / Coming later, species chain and hybrid), materials with counts
+  and "Next: 12 / 30". The tab and clock box ("choose a species ›") mark an open pick; the Status tab shows
+  "Spirit Sapling · <species>" and "Choose your species first (Evolution tab)".
+- **Save**: `GameSave.species {picks}`, `materials {amounts, partial}`, `record` (all optional; old saves load, and an
+  old Tier 1+ save simply has a pick open). Restored right after the rank. `rebornSave` drops all three.
+- **Not yet**: no visual change on the tree (Part 4), no species skills or species-only mechanics like friend healing
+  (Part 2), no mutations (Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
+  crystals and underground decay until step C adds Glowdeep crystals and Mire props.
+- Tests: `tests/unit/species.test.ts` (13); `tests/e2e/species.mjs` (Tier 1 breakthrough → Evolution tab → Spiritleaf →
+  Mana regen up, cores spent → reload keeps it → rebirth clears it; shots sp1–sp7).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -726,6 +762,11 @@ step C adds water, the Glowdeep underground river, objects / creatures spread ou
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
+7. **Advanced Tree Evolution** (user, 2026-12-04): Part 1 done; next Part 2 (species bonuses / skills: Spirit mana
+   pulse, Thorn Barrage, Rootquake, Life Blossom), Part 3 mutations (6 categories, 3–5 each), Part 4 physical
+   transformation + camera scale, Part 5 full evolution screen with rotatable 3D preview, Part 6 integration tests.
+8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
+   props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
 
 ### Intentional quirks — do not "fix"
 - Open world: the web world diverges from Unreal (Unreal still has only the 120 m core square). Inside the
@@ -740,6 +781,9 @@ step C adds water, the Glowdeep underground river, objects / creatures spread ou
 - Open world: area fog runs after the lighting and the underground fog each frame and scales `fog.near/far`
   (both reset every frame by the underground atmosphere); it dims with the day light and fades out below
   the soil. Areas never touch the hollow (validated, ragged outline included).
+- Evolution: a species pick that cannot be afforded still blocks the next breakthrough (by design: gather the
+  materials). Hidden paths can be bought at ×2 price. The advanced form of your own path is never "hidden".
+  The hybrid takes the place of the advanced form; it does not add both paths' advanced bonuses.
 - Open world: tree / decor scatter is deterministic per chunk; changing area tuning moves trees and rocks but
   never props or saves.
 - Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.

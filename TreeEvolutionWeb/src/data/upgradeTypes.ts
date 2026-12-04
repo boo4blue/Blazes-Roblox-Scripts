@@ -10,6 +10,7 @@ export const UPGRADE_EFFECTS: UpgradeEffect[] = [
   'TaprootDepth', 'TaprootHealth',
   'LimbRegen', 'RecoverInPlace',
   'Ironbark', 'SpiritField', 'SeedNurture',
+  'ManaRegen',
 ];
 
 export function validateUpgrades(list: UpgradeDef[]): UpgradeDef[] {

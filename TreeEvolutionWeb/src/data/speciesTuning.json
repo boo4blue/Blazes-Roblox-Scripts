@@ -1,0 +1,113 @@
+{
+	"_comment": "Advanced Tree Evolution (web only). The Tier 1 breakthrough opens a path pick (stage 1 species), the Tier 2 breakthrough the advanced form or a hybrid (stage 2). Effects use the upgrade effect names and add to the upgrade bonuses (negative = drawback). A path is revealed when every Reveal counter is reached; an unrevealed path can still be bought at UnrevealedCostScale x its cost. Paths with Enabled false show on the map but cannot be chosen yet. Rebirth clears the species, materials and counters.",
+	"UnrevealedCostScale": 2,
+	"Materials": [
+		{ "Id": "AncientSeed", "Name": "Ancient Seeds", "Description": "Old seeds dug up from the soil. Species evolution needs them." },
+		{ "Id": "SpiritCore", "Name": "Spirit Cores", "Description": "Condensed spirit from glowmoths and underground mana crystals." },
+		{ "Id": "BeastCore", "Name": "Beast Cores", "Description": "The hard heart of a strong beast (Tier 1 or higher) the tree killed." },
+		{ "Id": "ElementalShard", "Name": "Elemental Shards", "Description": "Splinters of raw element from the surface crystals." },
+		{ "Id": "AbyssalFragment", "Name": "Abyssal Fragments", "Description": "Dark residue from old decay: dead roots and bones underground." }
+	],
+	"Drops": {
+		"GlowmothSpiritCores": 1,
+		"CrystalManaPerSpiritCore": 30,
+		"BeastCoresPerTier": 1,
+		"AncientSeedsPerBuriedSeed": 1,
+		"SurfaceCrystalManaPerShard": 30,
+		"DecayNutrientsPerFragment": 30
+	},
+	"Paths": [
+		{
+			"Id": "spirit", "Name": "Spirit", "Theme": "Nature, mana and healing magic", "Enabled": true,
+			"Reveal": [{ "Counter": "ManaAbsorbed", "At": 60 }]
+		},
+		{
+			"Id": "predator", "Name": "Predator", "Theme": "Hunting, thorns and killing", "Enabled": true,
+			"Reveal": [{ "Counter": "TreeKills", "At": 6 }]
+		},
+		{
+			"Id": "worldroot", "Name": "Worldroot", "Theme": "Roots, territory and enormous growth", "Enabled": true,
+			"Reveal": [{ "Counter": "RootMetres", "At": 30 }]
+		},
+		{
+			"Id": "sacred", "Name": "Sacred", "Theme": "Life, healing and creature bonds", "Enabled": true,
+			"Reveal": [{ "Counter": "Befriended", "At": 1 }]
+		},
+		{
+			"Id": "abyssal", "Name": "Abyssal", "Theme": "Corruption, draining and dangerous power", "Enabled": false,
+			"Reveal": [{ "Counter": "DecayAbsorbed", "At": 60 }]
+		},
+		{
+			"Id": "elemental", "Name": "Elemental", "Theme": "Fire, frost, lightning, earth and water", "Enabled": false,
+			"Reveal": [{ "Counter": "CrystalMana", "At": 60 }]
+		}
+	],
+	"Species": [
+		{
+			"Id": "spiritleaf", "Name": "Spiritleaf Tree", "Path": "spirit", "Stage": 1,
+			"Description": "Leaves and roots drink wild magic. A support tree that grows Mana and a living aura.",
+			"Effects": [{ "Effect": "ManaRegen", "Value": 0.6 }, { "Effect": "SpiritField", "Value": 1 }, { "Effect": "Capacity", "Value": 10 }, { "Effect": "AttackDamage", "Value": -0.25 }],
+			"Cost": { "Evolution": 1, "Materials": { "SpiritCore": 2 } }
+		},
+		{
+			"Id": "thornfang", "Name": "Thornfang Tree", "Path": "predator", "Stage": 1,
+			"Description": "Dark bark and hungry thorns. Hits harder and drains its prey, but burns energy.",
+			"Effects": [{ "Effect": "AttackDamage", "Value": 0.5 }, { "Effect": "DrainBonus", "Value": 0.3 }, { "Effect": "ParalyseSeconds", "Value": 0.5 }, { "Effect": "EnergyRegen", "Value": -0.15 }],
+			"Cost": { "Evolution": 1, "Materials": { "BeastCore": 2 } }
+		},
+		{
+			"Id": "worldroot", "Name": "Worldroot Tree", "Path": "worldroot", "Stage": 1,
+			"Description": "Thick roots and a deep store of everything. Slow above ground, vast below it.",
+			"Effects": [{ "Effect": "RootReach", "Value": 0.25 }, { "Effect": "RootTips", "Value": 1 }, { "Effect": "Capacity", "Value": 30 }, { "Effect": "BranchGrowSpeed", "Value": -0.2 }],
+			"Cost": { "Evolution": 1, "Materials": { "AncientSeed": 1 } }
+		},
+		{
+			"Id": "lifebloom", "Name": "Lifebloom Tree", "Path": "sacred", "Stage": 1,
+			"Description": "A healer: limbs knit fast and a gentle aura tends friendly creatures. A poor fighter.",
+			"Effects": [{ "Effect": "LimbRegen", "Value": 0.5 }, { "Effect": "SpiritField", "Value": 1 }, { "Effect": "EnergyRegen", "Value": 0.1 }, { "Effect": "AttackDamage", "Value": -0.25 }],
+			"Cost": { "Evolution": 1, "Materials": { "AncientSeed": 1, "SpiritCore": 1 } }
+		},
+		{
+			"Id": "hollowheart", "Name": "Hollowheart Tree", "Path": "abyssal", "Stage": 1,
+			"Description": "Coming later.",
+			"Effects": [{ "Effect": "DrainBonus", "Value": 0.5 }, { "Effect": "Capacity", "Value": -10 }],
+			"Cost": { "Evolution": 1, "Materials": { "AbyssalFragment": 2 } }
+		},
+		{
+			"Id": "stormbark", "Name": "Stormbark Tree", "Path": "elemental", "Stage": 1,
+			"Description": "Coming later.",
+			"Effects": [{ "Effect": "AttackDamage", "Value": 0.3 }, { "Effect": "LimbRegen", "Value": -0.2 }],
+			"Cost": { "Evolution": 1, "Materials": { "ElementalShard": 2 } }
+		},
+		{
+			"Id": "moonveil", "Name": "Moonveil Spiritleaf", "Path": "spirit", "Stage": 2,
+			"Description": "The advanced Spirit form: a deep well of Mana and a wide living aura.",
+			"Effects": [{ "Effect": "ManaRegen", "Value": 1 }, { "Effect": "SpiritField", "Value": 1 }, { "Effect": "Capacity", "Value": 20 }, { "Effect": "AttackDamage", "Value": -0.25 }],
+			"Cost": { "Evolution": 2, "Materials": { "AncientSeed": 1, "SpiritCore": 4 } }
+		},
+		{
+			"Id": "tyrant", "Name": "Thornfang Tyrant", "Path": "predator", "Stage": 2,
+			"Description": "The advanced Predator form: brutal strikes, and its drains feed it Mana.",
+			"Effects": [{ "Effect": "AttackDamage", "Value": 1 }, { "Effect": "DrainBonus", "Value": 0.4 }, { "Effect": "DrainMana", "Value": 1 }, { "Effect": "EnergyRegen", "Value": -0.2 }],
+			"Cost": { "Evolution": 2, "Materials": { "AncientSeed": 1, "BeastCore": 4 } }
+		},
+		{
+			"Id": "colossus", "Name": "Worldroot Colossus", "Path": "worldroot", "Stage": 2,
+			"Description": "The advanced Worldroot form: enormous reach and storage, a mighty taproot.",
+			"Effects": [{ "Effect": "RootReach", "Value": 0.35 }, { "Effect": "RootTips", "Value": 1 }, { "Effect": "Capacity", "Value": 50 }, { "Effect": "TaprootHealth", "Value": 0.5 }, { "Effect": "BranchGrowSpeed", "Value": -0.2 }],
+			"Cost": { "Evolution": 2, "Materials": { "AncientSeed": 2 } }
+		},
+		{
+			"Id": "sanctum", "Name": "Lifebloom Sanctum", "Path": "sacred", "Stage": 2,
+			"Description": "The advanced Sacred form: tough healing wood and a wide sanctuary aura.",
+			"Effects": [{ "Effect": "LimbRegen", "Value": 1 }, { "Effect": "SpiritField", "Value": 2 }, { "Effect": "Ironbark", "Value": 0.2 }, { "Effect": "AttackDamage", "Value": -0.25 }],
+			"Cost": { "Evolution": 2, "Materials": { "AncientSeed": 2, "SpiritCore": 2 } }
+		},
+		{
+			"Id": "spiritfang", "Name": "Spiritfang Tree", "Path": "spirit", "Stage": 2, "HybridWith": "predator",
+			"Description": "Hybrid of Spirit and Predator: magic thorns and Mana-draining roots, at the cost of energy and storage. Takes the place of your path's advanced form.",
+			"Effects": [{ "Effect": "AttackDamage", "Value": 0.4 }, { "Effect": "ManaRegen", "Value": 0.4 }, { "Effect": "DrainMana", "Value": 1 }, { "Effect": "EnergyRegen", "Value": -0.15 }, { "Effect": "Capacity", "Value": -10 }],
+			"Cost": { "Evolution": 3, "Materials": { "AncientSeed": 1, "SpiritCore": 2, "BeastCore": 2 } }
+		}
+	]
+}

@@ -89,6 +89,10 @@ import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
 import { SEED_NURTURE, SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
 import { GROWTH } from './data/growthTypes';
+import { SPECIES } from './data/speciesTypes';
+import { EvolutionMaterials } from './game/evolutionMaterials';
+import { PlayRecord } from './game/playRecord';
+import { TreeSpecies } from './game/species';
 import { PossessionMode } from './game/possessionMode';
 import { creatureName, type LinkKind } from './game/possession';
 
@@ -129,6 +133,12 @@ export class TreeGame {
   readonly upgrades: TreeUpgrades;
   /** Step 3: Tier rank, lifespan and active skills. */
   readonly rank = new TreeRank(RANK);
+  /** Advanced Tree Evolution: rare materials, play counters and the species built on them. */
+  readonly materials = new EvolutionMaterials(SPECIES.Drops, RANK);
+  readonly record = new PlayRecord(RANK);
+  readonly species = new TreeSpecies(SPECIES, this.evolution, this.materials, this.record);
+  /** Paths already announced as revealed (so each is announced once). */
+  private revealedPaths = new Set<string>();
   readonly skills = new ActiveSkills(RANK, this.rank);
   /** Which skills have shown up (hidden ones are invisible until revealed). */
   readonly reveal = new SkillReveal(RANK, () => this.rank.tier, (id) => this.rank.has(id));
@@ -243,16 +253,18 @@ export class TreeGame {
     this.aura = new SpiritField(SPIRIT_FIELD, { level: () => this.upgrades.bonus('SpiritField'), trunk: () => ({ x: tr[0], z: tr[2] }), isFriendly: (it) => this.bonds.isFriendly(it) });
     this.upgrades.onChange(() => {
       const extra = this.aura.regenBonus() + (this.seeds?.regenBonus() ?? 0); // Verdant Aura + helper trees
-      this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, 1 + extra);
+      this.resources.applyBonuses(this.upgrades.bonus('Capacity'), 1 + this.upgrades.bonus('EnergyRegen') + extra, Math.max(0, 1 + this.upgrades.bonus('ManaRegen') + extra));
     });
     // Tier bonuses and withering ride on the upgrade bonuses, so every system that reads them sees them.
-    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
+    this.upgrades.addSource((e) => this.rank.bonus(e) + this.rebirths.bonus(e) + this.essence.bonus(e) + this.species.bonus(e) + (e === 'EnergyRegen' && this.withered ? RANK.Lifespan.WitherEnergyRegenBonus : 0));
     this.rank.isRevealed = (id) => this.reveal.isRevealed(id);
     this.rank.onChange(() => {
       this.upgrades.notifyChanged();
       if (!this.restoring) this.announceReveals(this.reveal.update());
     });
     this.essence.onChange(() => this.upgrades.notifyChanged());
+    this.species.onChange(() => this.upgrades.notifyChanged());
+    this.rank.extraBlock = () => this.species.pending(this.rank.tier);
     this.progress.setUnlocked(t.StartingAbilities);
     const sapling = this.forest.sapling;
     this.resources.onChange((id, _v, delta) => {
@@ -293,6 +305,10 @@ export class TreeGame {
     this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
     questBus.on((e) => {
       if (e.type === 'hit') this.announceReveals(this.reveal.note('hit'));
+      this.record.note(e);
+      const gains = this.materials.note(e);
+      if (gains.length && !this.restoring) this.toast.show(gains.map((g) => `+${g.amount} ${SPECIES.Materials.find((m) => m.Id === g.id)!.Name}`).join(' · '), t.Interaction.ToastSeconds);
+      this.announcePaths();
       this.quests.handle(e);
       if (this.statusPanel?.isOpen) this.statusPanel.refresh();
     });
@@ -345,6 +361,9 @@ export class TreeGame {
       life: () => this.life(),
       limbCounts: () => ({ roots: this.limbs?.network.ofKind('root').length ?? 0, branches: this.limbs?.network.ofKind('branch').length ?? 0 }),
       beast: this.beast,
+      species: this.species,
+      materials: this.materials,
+      record: this.record,
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
@@ -367,11 +386,16 @@ export class TreeGame {
           const d = this.rank.def;
           this.toast.show(`Breakthrough! Tier ${this.rank.tier} · ${d.Name} · lifespan ${d.LifespanYears} yrs · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds * 1.5);
           sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
-          if (this.rank.choosing) this.statusPanel.show('skills');
+          if (this.species.pending(this.rank.tier)) this.statusPanel.show('evolution');
+          else if (this.rank.choosing) this.statusPanel.show('skills');
           questBus.emit({ type: 'tier', tier: this.rank.tier });
           this.saveNow();
         } else if (r === 'max') this.toast.show('You are at the highest tier', t.Interaction.ToastSeconds);
         else if (r === 'choosing') this.toast.show('Choose your new skill first', t.Interaction.ToastSeconds);
+        else if (r === 'species') {
+          this.toast.show('Choose your species on the Evolution tab first', t.Interaction.ToastSeconds);
+          this.statusPanel.show('evolution');
+        }
         else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
         this.statusPanel.refresh();
       },
@@ -408,6 +432,7 @@ export class TreeGame {
         }
         this.statusPanel.refresh();
       },
+      chooseSpecies: (id) => this.chooseSpecies(id),
       closed: () => this.closeStatus(),
     });
     this.rebirthDialog = new RebirthDialog(this.hud.element, {
@@ -1076,6 +1101,35 @@ export class TreeGame {
   }
 
   /** Toasts each newly revealed skill (after the current message) and refreshes the Skills tab. */
+  /** Announces evolution paths whose reveal conditions were just reached (once each). */
+  private announcePaths(): void {
+    let any = false;
+    for (const p of SPECIES.Paths) {
+      if (!p.Enabled || this.revealedPaths.has(p.Id) || !this.species.pathRevealed(p)) continue;
+      this.revealedPaths.add(p.Id);
+      any = true;
+      if (!this.restoring) this.toast.queue(`Evolution path revealed: ${p.Name} — see Tree Status › Evolution`, this.data.tuning.Interaction.ToastSeconds * 1.5);
+    }
+    if (any && this.statusPanel?.isOpen) this.statusPanel.refresh();
+  }
+
+  /** Picks a species on the Evolution tab (an open Tier 1 / Tier 2 pick). */
+  private chooseSpecies(id: string): void {
+    const secs = this.data.tuning.Interaction.ToastSeconds;
+    const r = this.species.choose(id, this.rank.tier);
+    const d = SPECIES.Species.find((s) => s.Id === id);
+    if (r === 'ok' && d) {
+      this.toast.show(`Your tree evolves: ${d.Name}`, secs * 1.5);
+      const hl = this.data.tuning.Interaction.HighlightColor;
+      this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+      this.saveNow();
+    } else if (r === 'evolution') this.toast.show('Not enough Evolution for this species', secs);
+    else if (r === 'materials') this.toast.show('Not enough materials for this species', secs);
+    else if (r === 'closed') this.toast.show('No species pick is open — the next one comes with a breakthrough', secs);
+    else this.toast.show('That species cannot be chosen', secs);
+    this.statusPanel.refresh();
+  }
+
   private announceReveals(ids: SkillId[]): void {
     const secs = this.data.tuning.Interaction.ToastSeconds * 1.5;
     for (const id of ids) this.toast.queue(`New skill revealed: ${this.skills.def(id).Name} — see Tree Status › Skills`, secs);
@@ -1155,7 +1209,9 @@ export class TreeGame {
     const c = this.clock;
     this.skills.tick(c.realTime, c.worldTime);
     const lifeText = life.withered ? `Withering · dies in ${life.graceLeft.toFixed(1)} yrs` : `Life ${formatLife(life)}`;
-    this.clockPanel.setRank(`Tier ${this.rank.tier} · ${this.rank.choosing ? 'choose a skill ›' : lifeText}`, life.withered || life.warning || this.rank.choosing);
+    const speciesOpen = this.species.pending(this.rank.tier);
+    const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
+    this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
     const show = this.rank.skills.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
@@ -1336,6 +1392,9 @@ export class TreeGame {
       fallen: this.fallen.toSave(),
       energy: this.energy.toSave(),
       skills: this.skillTree.toSave(),
+      species: this.species.toSave(),
+      materials: this.materials.toSave(),
+      record: this.record.toSave(),
     };
   }
 
@@ -1361,6 +1420,10 @@ export class TreeGame {
     this.reveal.restore(s.reveal); // before the rank: only revealed skills can stay on offer
     this.restoring = true;
     this.rank.restore(s.rank); // before resources: Tier bonuses raise capacities too
+    this.record.restore(s.record);
+    this.materials.restore(s.materials);
+    this.species.restore(s.species); // before resources: species bonuses raise capacities too
+    this.announcePaths(); // paths revealed in an earlier session are not news
     this.restoring = false;
     this.reveal.update(); // rules already met (old saves) are revealed quietly
     this.upgrades.restore(s.upgrades); // before resources: Heartwood raises the capacities they fill
@@ -1596,6 +1659,19 @@ export class TreeGame {
   /** Test hook: reports a quest event as if it happened in play. */
   debugQuestEvent(e: Parameters<typeof questBus.emit>[0]): void {
     questBus.emit(e);
+  }
+
+  /** Test hook for Advanced Tree Evolution: species, materials, counters and the open pick. */
+  debugSpecies(): object {
+    return {
+      picks: this.species.toSave().picks,
+      pending: this.species.pending(this.rank.tier),
+      materials: this.materials.toSave(),
+      record: this.record.toSave(),
+      revealed: SPECIES.Paths.filter((p) => this.species.pathRevealed(p)).map((p) => p.Id),
+      manaRegen: this.resources.regenPerSecond('Mana'),
+      capacity: this.upgrades.bonus('Capacity'),
+    };
   }
 
   /** Test hook for Step 3: rank, skills and lifespan. */

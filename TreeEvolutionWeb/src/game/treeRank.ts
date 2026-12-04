@@ -11,7 +11,7 @@ export interface RankSave {
   choosing: boolean;
 }
 
-export type BreakthroughResult = 'ok' | 'max' | 'points' | 'choosing';
+export type BreakthroughResult = 'ok' | 'max' | 'points' | 'choosing' | 'species';
 export type LearnResult = 'ok' | 'known' | 'hidden' | 'points';
 
 export class TreeRank {
@@ -24,6 +24,8 @@ export class TreeRank {
   extraChoices: () => number = () => 0;
   /** Skill reveal (game/skillReveal.ts): hidden skills are never offered or sold. */
   isRevealed: (id: SkillId) => boolean = () => true;
+  /** Advanced Tree Evolution (game/species.ts): an open species pick also blocks the next breakthrough. */
+  extraBlock: () => boolean = () => false;
 
   constructor(readonly t: RankTuning) {}
 
@@ -51,6 +53,7 @@ export class TreeRank {
   check(evolution: Evolution): BreakthroughResult {
     if (this.isMax) return 'max';
     if (this.choosing) return 'choosing';
+    if (this.extraBlock()) return 'species';
     return evolution.points + 1e-9 >= this.nextCost ? 'ok' : 'points';
   }
 

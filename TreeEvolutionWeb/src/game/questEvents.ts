@@ -3,10 +3,13 @@
 import type { ResourceId } from '../core/resourceLedger';
 
 export type QuestEvent =
-  | { type: 'kill'; target: string }
-  | { type: 'absorb'; resource: ResourceId; amount: number }
+  /** by: who killed it ('tree' = the tree's own attacks, roots, branches); level: its level (0 = none). */
+  | { type: 'kill'; target: string; by?: 'tree' | 'friend'; level?: number }
+  /** source: what it came from (a buried kind such as 'crystal', or a prop definition id). */
+  | { type: 'absorb'; resource: ResourceId; amount: number; source?: string }
   | { type: 'grow'; kind: 'root' | 'branch'; metres: number }
-  | { type: 'deliver' }
+  /** item: the buried kind or prop definition id taken in at the trunk. */
+  | { type: 'deliver'; item?: string }
   | { type: 'upgrade' }
   | { type: 'dawn' }
   | { type: 'skill' }

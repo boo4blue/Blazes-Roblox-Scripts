@@ -194,11 +194,12 @@ export function branchGrabActions(limb: Limb, world: LimbWorld): LimbActionView[
   return [{ id: 'grab', label: `Grab ${g.interactable.definition?.DisplayName ?? ''}`, detail: dead || 'Pull it back to the trunk to harvest', icon: 'Seed', enabled: !dead }];
 }
 
-function addResource(world: LimbWorld, id: ResourceId, amount: number, from: THREE.Vector3): number {
+/** source: what it came from (buried kind, 'soil_grub' ...), for evolution materials and counters. */
+function addResource(world: LimbWorld, id: ResourceId, amount: number, from: THREE.Vector3, source?: string): number {
   const stored = world.tree().resources.add(id, amount);
   if (stored > 0) {
     world.wisp(from, { Resource: id, Amount: stored });
-    questBus.emit({ type: 'absorb', resource: id, amount: stored });
+    questBus.emit({ type: 'absorb', resource: id, amount: stored, source });
   }
   return stored;
 }
@@ -207,8 +208,8 @@ function rewardKill(world: LimbWorld, c: SoilCreature): string {
   const sc = world.growth.SoilCreatures;
   const ev = c.kind === 'grub' ? sc.GrubEvolution : sc.BeetleEvolution;
   world.tree().evolution.add(ev, 'kill');
-  questBus.emit({ type: 'kill', target: `soil_${c.kind}` });
-  const n = addResource(world, 'Nutrients', c.maxHealth * sc.NutrientsPerHealth * 0.5, c.pos);
+  questBus.emit({ type: 'kill', target: `soil_${c.kind}`, by: 'tree' });
+  const n = addResource(world, 'Nutrients', c.maxHealth * sc.NutrientsPerHealth * 0.5, c.pos, `soil_${c.kind}`);
   return `Killed ${c.label} · +${Math.round(n)} Nutrients · Evolution +${formatPoints(ev)}`;
 }
 
@@ -227,7 +228,7 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
       const o = target.obj;
       const want = Math.min(ug.AbsorbChunk * absorbEfficiency(limb), o.amount, res.room(o.resource!));
       const got = world.field.take(o, want);
-      const stored = addResource(world, o.resource!, got, o.pos);
+      const stored = addResource(world, o.resource!, got, o.pos, o.kind);
       return { ok: stored > 0, message: `+${Math.round(stored)} ${world.data.resource(o.resource!).DisplayName} - ${cap(o.label)}` };
     }
     case 'connect': {
@@ -337,7 +338,9 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
         if (o) world.message(`The ${o.label} ran dry`);
       } else if (o.resource && res.room(o.resource) > 0) {
         const got = world.field.take(o, Math.min(ug.ConnectRatePerSecond * absorbEfficiency(limb) * dt, res.room(o.resource)));
-        res.trickle(o.resource, got);
+        const stored = res.trickle(o.resource, got);
+        // Tapped sources count like absorbing (quests, evolution materials and counters).
+        if (stored > 0) questBus.emit({ type: 'absorb', resource: o.resource, amount: stored, source: o.kind });
       }
     }
     // Wrap: drain the creature into Nutrients.
@@ -365,14 +368,14 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
         if (atTrunk(limb, world)) {
           limb.held = null;
           world.field.remove(held);
-          questBus.emit({ type: 'deliver' });
+          questBus.emit({ type: 'deliver', item: held.kind });
           if (held.kind === 'seed' && world.keepSeed?.()) {
             world.message('The buried seed is kept for planting (Seed Nurture)');
           } else if (held.kind === 'seed') {
             world.tree().evolution.add(ug.SeedEvolution, 'absorb');
             world.message(`The buried seed joins your roots · Evolution +${formatPoints(ug.SeedEvolution)}`);
           } else if (held.resource) {
-            const n = addResource(world, held.resource, held.amount, limb.tip());
+            const n = addResource(world, held.resource, held.amount, limb.tip(), held.kind);
             world.message(`+${Math.round(n)} ${world.data.resource(held.resource).DisplayName} - ${cap(held.label)}`);
           }
         }
@@ -389,7 +392,7 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
           surf.root.position.copy(surf.home);
           surf.root.updateMatrixWorld(true);
           limb.held = null;
-          questBus.emit({ type: 'deliver' });
+          questBus.emit({ type: 'deliver', item: surf.interactable.id });
           const out = executeAction(world.data, 'harvest', surf.interactable, world.tree());
           if (out.succeeded) {
             for (const g of out.gained) world.wisp(limb.tip(), g);

@@ -1,7 +1,7 @@
 // Rebirth: the tree starts a new life as a young sapling. It can be chosen from Rebirth.MinTier, and
 // is forced DeathGraceYears after the lifespan runs out. Exactly one thing carries over, picked by
 // the player: a Legacy level (permanent, stacking bonuses), part of the Evolution points, or one
-// learned skill. Tier, upgrades, roots and branches, resources, Life Essence (and spirit fruit gifts),
+// learned skill. Tier, species (with its materials and play record), upgrades, roots and branches, resources, Life Essence (and spirit fruit gifts),
 // age and the underground reset; the forest, its creatures (and bonds), the day count and the quests
 // carry on.
 import type { RankTuning, SkillId } from '../data/rankTypes';
@@ -96,6 +96,9 @@ export function rebornSave(t: RankTuning, s: GameSave, choice: RebirthChoice): G
     essence: undefined, // Life Essence, healed years and spirit fruit gifts belong to the old life
     seeds: s.seeds ? { ...s.seeds, stock: 0 } : undefined, // helper trees stay in the world; the stock was the old tree's
     fruit: s.fruit ? { ...s.fruit, stock: { normal: 0, spirit: 0 } } : undefined, // the stock was the old tree's; fruit / blooms on the ground stay
+    species: undefined, // Advanced Tree Evolution: the species, materials and play record belong to the old life
+    materials: undefined,
+    record: undefined,
     evolution: choice.kind === 'evolution' ? (s.evolution ?? 0) * t.Rebirth.KeepEvolutionFraction : 0,
     rank: { tier: 0, skills: choice.kind === 'skill' && known.includes(choice.skill) ? [choice.skill] : [], choosing: false },
     rebirth: {
