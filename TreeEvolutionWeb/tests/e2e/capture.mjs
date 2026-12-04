@@ -1074,7 +1074,7 @@ try {
         g.orders.restore(s);
       });
       let back = '';
-      for (let k = 0; k < 12 && !/adventure/.test(back); k++) {
+      for (let k = 0; k < 12 && !/back from its adventure/.test(back); k++) {
         await esWait(400);
         back = await es.evaluate(() => document.querySelector('#toast')?.textContent ?? '');
       }

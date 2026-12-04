@@ -52,7 +52,7 @@ export class CommandController {
       { id: 'follow', label: 'Go to', detail: 'Tap something, it stays by it', icon: 'Inspect', enabled: true },
       { id: 'gather', label: 'Gather', detail: `Carries ${o.CarryAmount} at a time to the trunk`, icon: 'Harvest', enabled: true },
       { id: 'attack', label: 'Attack', detail: 'Tap a wild creature', icon: 'Attack', enabled: true },
-      { id: 'guard', label: 'Guard', detail: `Fights wild ones within ${o.GuardRadius} m`, icon: 'Protect', enabled: true },
+      { id: 'guard', label: 'Guard', detail: `Fights wild ones in ${o.GuardRadius} m`, icon: 'Protect', enabled: true },
       { id: 'adventure', label: 'Adventure', detail: `Away ${Math.round(o.AdventureSeconds / 60)} min, brings loot`, icon: 'Seed', enabled: true },
       { id: 'free', label: 'Free', detail: 'No order: it does as it likes', icon: 'Close', enabled: this.subject ? this.h.orders.get(this.subject) !== null : false },
     ];
