@@ -98,6 +98,7 @@ Numbers live in `src/data/questTuning.json` and the `Rebirth` block of `rankTuni
 - Creatures that drink from it heal and level up (no level cap). More essence = faster; stronger creatures level slower (never zero). Each drinker uses 0.01 essence per second.
 - Wild creatures wander over now and then. Your friendly ones only drink when you tap **Drink** (they keep drinking until **Stop drinking**) or when **Self-drink** is On.
 - **Commanding creatures** (Step 6a): learn **Beast Command** (Tree Status › Skills › Beast powers, once you have a friendly creature; also a breakthrough pick or the quest *A Friend in the Clearing*). Then tap a friendly creature › **Command**: Stay, Go here, Go to, Gather, Attack, Guard, Adventure or Free. Orders that need a target show a banner: tap the ground or the object.
+- **Possession / Shared Sight** (Step 6b): two more beast powers. Tap a friendly creature › **Possess** to move it with the joystick (Eat, Drink, Attack buttons) or **Shared Sight** to look through its eyes while it carries on. Both cost Mana every second, more for stronger creatures and the farther they are from the trunk; **Eyes / Behind** switches the camera and **Return** goes back. You snap back when the Mana runs out or a possessed creature is badly hurt (it then flees).
 
 Numbers live in `src/data/essenceTuning.json`.
 

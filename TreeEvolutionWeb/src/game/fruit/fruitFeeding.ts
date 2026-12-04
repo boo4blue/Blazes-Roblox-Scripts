@@ -82,6 +82,29 @@ export class FruitFeeding {
     return best;
   }
 
+  /** Step 6b: the nearest fruit within `reach` m that this creature (wild or friendly) can reach, or null. */
+  nearestFor(it: Interactable, x: number, z: number, reach: number): FruitSource | null {
+    let best: FruitSource | null = null;
+    let bestD = reach;
+    for (const g of this.store.ground) {
+      const d = Math.hypot(g.x - x, g.z - z);
+      if (g.landed && d <= bestD) {
+        bestD = d;
+        best = { kind: 'ground', fruit: g };
+      }
+    }
+    for (const l of this.h.limbs()) {
+      if (!branchFruitRipe(l)) continue;
+      const tip = l.tip();
+      const d = Math.hypot(tip.x - x, tip.z - z);
+      if (d <= bestD && this.canReach(it, tip.x, tip.y, tip.z)) {
+        bestD = d;
+        best = { kind: 'branch', limb: l };
+      }
+    }
+    return best;
+  }
+
   /** Creature AI hook: walk to the fruit, then eat it. */
   task(it: Interactable, x: number, z: number): FoodTask | null {
     const src = this.target(it, x, z);

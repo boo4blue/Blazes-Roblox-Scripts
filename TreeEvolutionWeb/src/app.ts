@@ -70,11 +70,15 @@ import { CommandMenu } from './ui/commandMenu';
 import { groundAtScreen } from './game/groundPick';
 import { FruitController } from './game/fruit/fruitController';
 import { SEED_NURTURE, SPIRIT_FIELD, UPGRADES } from './data/upgradeTypes';
+import { GROWTH } from './data/growthTypes';
+import { PossessionMode } from './game/possessionMode';
+import { creatureName, type LinkKind } from './game/possession';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
 const AUTO_DRINK_ACTION = 'drink_auto'; // Step 5b: friendly creature: drinks on its own On / Off
 const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the command sheet
+const LINK_ACTIONS: Record<string, LinkKind> = { beast_possess: 'possess', beast_sight: 'sight' }; // Step 6b
 const NET_BUTTON_H = 76; // UI units: #net-open height (style.css)
 
 export function resolveSettings(data: DataStore): SettingsSave {
@@ -133,6 +137,8 @@ export class TreeGame {
   private commands!: CommandController;
   private commandMenu!: CommandMenu;
   private commandSlow = -1;
+  /** Step 6b: Possession / Shared Sight. */
+  possession!: PossessionMode;
   private skillBar!: SkillBar;
   private skillBarX = 0;
   private skillBarBottom = 0;
@@ -396,6 +402,10 @@ export class TreeGame {
     for (const it of this.forest.interactables) {
       if (!it.levelDef()) continue;
       this.bonds.attach(it);
+      // Step 6b: a possessed creature can be hurt, but a hit stops at the snap-back health.
+      const friendGuard = it.guard;
+      it.guard = () => !!friendGuard?.() && !this.possession?.link.isHost(it);
+      it.floor = () => this.possession?.link.floor(it) ?? 0;
       const prev = it.events.respawned;
       it.events.respawned = () => {
         this.bonds.forget(it); // a creature that died comes back as a new one
@@ -504,6 +514,80 @@ export class TreeGame {
       },
     });
     this.limbs.attachSeeds(this.seeds);
+    // ---- Step 6b: Possession / Shared Sight
+    const bodies = new Map<Interactable, Creature>();
+    this.forest.props.forEach((p, i) => {
+      if (p instanceof Creature) bodies.set(this.forest.interactables[i], p);
+    });
+    const bodyOf = (x: Interactable) => bodies.get(x) ?? null;
+    const nearest = <T>(list: Iterable<T>, x: number, z: number, reach: number, pos: (v: T) => { x: number; z: number } | null): T | null => {
+      let best: T | null = null;
+      let bestD = reach;
+      for (const v of list) {
+        const p = pos(v);
+        const d = p ? Math.hypot(p.x - x, p.z - z) : Infinity;
+        if (d <= bestD) {
+          bestD = d;
+          best = v;
+        }
+      }
+      return best;
+    };
+    this.possession = new PossessionMode({
+      camera: this.camera,
+      hud: this.hud,
+      tuning: BEAST.Possession,
+      joystick: { radius: GROWTH.Input.JoystickRadius, deadzone: GROWTH.Input.JoystickDeadzone },
+      look: () => ({ degreesPerScreenHeight: t.Camera.DegreesPerScreenHeight, sensitivity: this.rig.sensitivity, invertY: this.rig.invertY }),
+      ground: (x, z) => this.forest.ground(x, z),
+      body: bodyOf,
+      host: {
+        mana: () => this.resources.get('Mana'),
+        spendMana: (n) => this.resources.spend([{ Resource: 'Mana', Amount: n }]),
+        hasPower: (id) => this.beast.has(id),
+        isFriendly: (x) => this.bonds.isFriendly(x),
+        trunk: () => ({ x: trunk[0], z: trunk[2] }),
+        where: (x) => bodyOf(x)?.root.position ?? null,
+        foodNear: (x, px, pz, reach) => {
+          const src = this.fruit.feeding.nearestFor(x, px, pz, reach);
+          if (!src) return null;
+          const label = src.kind === 'ground' ? (src.fruit.spirit ? 'Spirit fruit on the ground' : 'Fruit on the ground') : `Fruit on ${src.limb.name}`;
+          return { label, eat: () => this.fruit.feeding.eat(x, src) };
+        },
+        pondNear: (x, px, pz, reach) => {
+          // Reach is measured from the water's edge.
+          const p = nearest(this.ponds.ponds, px, pz, Infinity, (q) => q);
+          if (!p || Math.hypot(p.x - px, p.z - pz) - p.radius > reach) return null;
+          return { label: pondInfo[p.index]?.name ?? 'pond', essence: p.essence, sip: (dt) => this.drinking.sipFrom(x, p, dt) };
+        },
+        preyNear: (x, px, pz, reach) =>
+          nearest(bodies.keys(), px, pz, reach, (o) => (o !== x && o.isCreatureForm() && o.isAvailable() && !o.away && !this.bonds.isFriendly(o) ? bodyOf(o)!.root.position : null)),
+        strike: (x, prey, cd) => {
+          const killed = this.orders.strike(x, prey, cd);
+          if (killed) this.saveNow();
+          return killed;
+        },
+        attackDamage: (x, prey) => this.orders.damageAgainst(x, prey),
+        around: (x) =>
+          this.forest.props.flatMap((p, i) => {
+            const o = this.forest.interactables[i];
+            if (o === x || !o.isAvailable() || o.away || !o.definition) return [];
+            const name = o.isCreatureForm() ? creatureName(o) + (this.bonds.isFriendly(o) ? ' (friendly)' : '') : o.definition.DisplayName;
+            return [{ label: name, x: p.root.position.x, z: p.root.position.z }];
+          }),
+        now: () => this.clock.worldTime,
+      },
+      modeChanged: (on) => {
+        this.touch.reset();
+        this.interaction.deselect();
+        this.limbs.deselect();
+        this.hud.topButtons.style.display = on ? 'none' : 'flex';
+        this.hud.element.classList.toggle('possessing', on);
+      },
+      toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      save: () => this.saveNow(),
+    });
+    cw.drive = (x) => this.possession.link.drive(x);
     this.helperView = new HelperTreesView(this.seeds, (x, z) => this.forest.ground(x, z));
     this.scene.add(this.helperView.group);
     this.panel.extras = {
@@ -518,6 +602,13 @@ export class TreeGame {
               ? { actionId: COMMAND_ACTION, label: 'Command', description: 'Stay, go, gather, attack, guard, adventure', icon: 'Influence', state: 'available', statusText: '' }
               : { actionId: COMMAND_ACTION, label: 'Command', description: '', icon: 'Lock', state: 'locked', statusText: 'Needs the Beast Command power' },
           );
+          for (const [actionId, kind] of Object.entries(LINK_ACTIONS)) {
+            const label = kind === 'possess' ? 'Possess' : 'Shared Sight';
+            const why = this.possession.link.block(kind, it);
+            const drain = `Mana −${this.possession.link.drainFor(kind, it).toFixed(2)}/s here, more when farther`;
+            if (why.startsWith('Needs the')) out.push({ actionId, label, description: '', icon: 'Lock', state: 'locked', statusText: why });
+            else out.push({ actionId, label, description: drain, icon: kind === 'possess' ? 'Animal' : 'View', state: why ? 'unavailable' : 'available', statusText: why });
+          }
           const order = this.drinking.order(it);
           const noPond = order !== 'command' && !this.ponds.ponds.some((p) => p.essence > 0);
           out.push(
@@ -589,9 +680,9 @@ export class TreeGame {
 
     const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
-      look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
+      look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
-        if (blocked()) return;
+        if (blocked() || this.possession.active) return;
         if (!this.limbs.controlling) this.tapAt(x, y);
         else {
           const r = this.canvas.getBoundingClientRect();
@@ -609,6 +700,7 @@ export class TreeGame {
       if (document.visibilityState === 'hidden') {
         this.touch.reset();
         this.limbs.releaseInput();
+        this.possession.releaseInput();
         this.saveNow();
       } else this.lastFrame = performance.now();
     });
@@ -634,7 +726,10 @@ export class TreeGame {
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
     else if (this.interaction.selection && this.fruit.give(id, this.interaction.selection, this.inRootReach(this.interaction.selection))) this.refreshPanel();
-    else if (id === COMMAND_ACTION) {
+    else if (LINK_ACTIONS[id]) {
+      const it = this.interaction.selection;
+      if (it && !this.limbs.controlling) this.possession.start(LINK_ACTIONS[id], it);
+    } else if (id === COMMAND_ACTION) {
       const it = this.interaction.selection;
       if (!it) return true;
       if (!this.beast.has('beast_command')) this.toast.show('Learn Beast Command first: Tree Status › Skills', this.data.tuning.Interaction.ToastSeconds);
@@ -886,6 +981,7 @@ export class TreeGame {
     this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
     const clockBottom = r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight;
     this.limbs.layout(clockBottom);
+    this.possession.layout();
     this.essencePanel.place(r.x, clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap, r.w); // under Roots & Branches
     const L = this.hud.layout;
     this.skillBarX = r.x;
@@ -1028,7 +1124,9 @@ export class TreeGame {
     this.interaction.update();
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
+    this.possession.updateWorld(c.worldDt);
     this.forest.update(this.camera, c.worldDt, c.worldTime, c.realDt, c.realTime);
+    this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.drinking.tick();
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
@@ -1048,6 +1146,7 @@ export class TreeGame {
     this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
     this.toast.update(c.realDt);
+    this.possession.updateHud(c.realDt);
     this.essencePanel.show(!this.limbs.controlling);
     this.essencePanel.update();
     this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.limbs.modalOpen);
@@ -1087,6 +1186,12 @@ export class TreeGame {
   /** Test hook for Step 5: essence, gifts and bonds. */
   debugEssence(): object {
     return { ...this.essence.toSave(), bonusYears: this.essence.bonusYears, bonds: this.bonds.toSave(), friendly: this.bonds.friendlyCount };
+  }
+
+  /** Test hook for Step 6b: the current Possession / Shared Sight link. */
+  debugPossession(): object {
+    const l = this.possession.link.active;
+    return { kind: l?.kind ?? null, index: l?.it.index ?? -1, rate: this.possession.link.rate(), view: this.possession.viewMode, drinking: this.possession.link.drinking, mana: this.resources.get('Mana') };
   }
 
   /** Test hook for Step 6a: beast powers and orders. */

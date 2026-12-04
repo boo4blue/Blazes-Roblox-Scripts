@@ -1,0 +1,143 @@
+// Step 6b: camera while possessing a creature or sharing its sight. Two views: "behind" (third person,
+// behind and above the creature) and "eye" (out of its eyes). Right-side drags look around; joystick
+// left / right turns the view while possessing. Entering and leaving are timed glides from the current
+// pose, like the limb control camera. Real time, so it stays smooth whatever the world speed.
+import * as THREE from 'three';
+import type { PossessionTuning } from '../data/beastTypes';
+import { dragToLookDegrees, smoothingAlpha } from '../core/lookMath';
+import { headingDirection } from './growth/growthSteering';
+
+export type ViewMode = 'behind' | 'eye';
+
+const MAX_DT = 0.1;
+const UP = new THREE.Vector3(0, 1, 0);
+const LOOK_AHEAD = 2; // m: the behind camera aims this far past the creature
+
+const smooth = (x: number) => {
+  const t = Math.min(Math.max(x, 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
+export class PossessionCamera {
+  private glide: { fromPos: THREE.Vector3; fromQuat: THREE.Quaternion; fromFov: number; elapsed: number } | null = null;
+  private yaw = 0; // degrees, same convention as creature headings: atan2(z, x)
+  private pitch = 0;
+  private targetYaw = 0;
+  private targetPitch = 0;
+  private readonly pos = new THREE.Vector3();
+  private readonly quat = new THREE.Quaternion();
+  private hasPose = false;
+  private readonly m = new THREE.Matrix4();
+  private readonly dir = new THREE.Vector3();
+
+  constructor(
+    private camera: THREE.PerspectiveCamera,
+    private t: PossessionTuning['Camera'],
+    private ground: (x: number, z: number) => number,
+  ) {}
+
+  /** Starts a glide from wherever the camera is now. */
+  beginGlide(): void {
+    const c = this.camera;
+    this.glide = { fromPos: c.position.clone(), fromQuat: c.quaternion.clone(), fromFov: c.fov, elapsed: 0 };
+    this.hasPose = false;
+  }
+
+  /** Looks the way the creature faces (radians, atan2(z, x)). */
+  resetLook(headingRad: number): void {
+    this.yaw = this.targetYaw = (headingRad * 180) / Math.PI;
+    this.pitch = this.targetPitch = 0;
+  }
+
+  /** Where the view points (degrees): the joystick moves the creature relative to it. */
+  get viewYaw(): number {
+    return this.targetYaw;
+  }
+
+  private turnBy(dYaw: number, dPitch: number): void {
+    let y = this.targetYaw + dYaw;
+    y -= Math.round(y / 360) * 360;
+    this.yaw += y - this.targetYaw - dYaw; // keep the smoothed value on the same side of the wrap
+    this.targetYaw = y;
+    const pr = this.t.PitchRangeDeg;
+    this.targetPitch = Math.min(Math.max(this.targetPitch + dPitch, -pr), pr);
+  }
+
+  addLookDrag(dx: number, dy: number, viewportHeight: number, degreesPerScreenHeight: number, sensitivity: number, invertY: boolean): void {
+    const [dYaw, dPitch] = dragToLookDegrees(dx, dy, viewportHeight, { degreesPerScreenHeight, sensitivity, invertY });
+    this.turnBy(dYaw, dPitch);
+  }
+
+  /** Joystick left / right, -1..1. */
+  turn(amount: number, dt: number): void {
+    if (amount !== 0) this.turnBy(Math.min(Math.max(amount, -1), 1) * this.t.TurnRateDeg * dt, 0);
+  }
+
+  private followPose(target: THREE.Vector3, view: ViewMode, outPos: THREE.Vector3, outQuat: THREE.Quaternion): void {
+    const t = this.t;
+    const dir = headingDirection(this.yaw, this.pitch, this.dir);
+    let look: THREE.Vector3;
+    if (view === 'eye') {
+      outPos.set(target.x + Math.cos((this.yaw * Math.PI) / 180) * t.EyeForward, target.y + t.EyeHeight, target.z + Math.sin((this.yaw * Math.PI) / 180) * t.EyeForward);
+      look = outPos.clone().add(dir);
+    } else {
+      const pivot = new THREE.Vector3(target.x, target.y + t.LookHeight, target.z);
+      outPos.copy(pivot).addScaledVector(dir, -t.BehindDistance);
+      outPos.y += t.BehindHeight - t.LookHeight;
+      look = pivot.addScaledVector(dir, LOOK_AHEAD);
+    }
+    outPos.y = Math.max(outPos.y, this.ground(outPos.x, outPos.z) + t.AboveGround);
+    this.m.lookAt(outPos, look, UP);
+    outQuat.setFromRotationMatrix(this.m);
+  }
+
+  /**
+   * Real time. target: the creature's position, or null when returning to the tree view (the camera
+   * then already holds the tree-view pose CameraRig wrote this frame). True while a glide runs.
+   */
+  update(rawDt: number, target: THREE.Vector3 | null, view: ViewMode): boolean {
+    const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
+    const t = this.t;
+    const c = this.camera;
+    const la = smoothingAlpha(dt, t.LookSmoothing);
+    this.yaw += (this.targetYaw - this.yaw) * la;
+    this.pitch += (this.targetPitch - this.pitch) * la;
+    const toPos = new THREE.Vector3();
+    const toQuat = new THREE.Quaternion();
+    let toFov: number;
+    if (target) {
+      this.followPose(target, view, toPos, toQuat);
+      toFov = t.FieldOfView;
+      if (!this.hasPose || this.glide) {
+        this.pos.copy(toPos);
+        this.quat.copy(toQuat);
+        this.hasPose = true;
+      } else {
+        const a = smoothingAlpha(dt, t.FollowSmoothing);
+        this.pos.lerp(toPos, a);
+        this.quat.slerp(toQuat, a);
+      }
+      toPos.copy(this.pos);
+      toQuat.copy(this.quat);
+    } else {
+      toPos.copy(c.position);
+      toQuat.copy(c.quaternion);
+      toFov = c.fov;
+    }
+    if (this.glide) {
+      const g = this.glide;
+      g.elapsed += dt;
+      const k = smooth(g.elapsed / t.GlideSeconds);
+      c.position.lerpVectors(g.fromPos, toPos, k);
+      c.quaternion.slerpQuaternions(g.fromQuat, toQuat, k);
+      c.fov = g.fromFov + (toFov - g.fromFov) * k;
+      if (g.elapsed >= t.GlideSeconds) this.glide = null;
+    } else {
+      c.position.copy(toPos);
+      c.quaternion.copy(toQuat);
+      c.fov = toFov;
+    }
+    c.updateProjectionMatrix();
+    return this.glide !== null;
+  }
+}

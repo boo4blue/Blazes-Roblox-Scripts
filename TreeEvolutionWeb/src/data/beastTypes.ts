@@ -4,7 +4,7 @@ import raw from './beastTuning.json';
 import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 import type { IconName } from './types';
 
-export type PowerId = 'beast_command';
+export type PowerId = 'beast_command' | 'possession' | 'shared_sight';
 
 export interface PowerDef {
   Id: PowerId;
@@ -43,9 +43,42 @@ export interface OrderTuning {
   };
 }
 
+/** Step 6b: Possession (drive a friendly creature) and Shared Sight (watch through its eyes). */
+export interface PossessionTuning {
+  DrainBase: number; // Mana / s while possessing a Lv 1 creature at the trunk
+  DrainPerLevel: number; // + per level above 1
+  SightDrainBase: number; // Shared Sight, Mana / s
+  SightDrainPerLevel: number;
+  DrainPerMetre: number; // drain x (1 + this x metres from the trunk)
+  StartSeconds: number; // need this many seconds of drain in Mana to start
+  SnapHealthFraction: number; // a possessed creature this hurt (of max health) sends you back
+  HareSpeed: number; // m/s at full joystick
+  MothSpeed: number;
+  MothHoverHeight: number; // m above the ground
+  HopHz: number; // hops per second while a possessed hare moves
+  ActionReach: number; // m: fruit, shore and prey this close can be eaten / drunk / attacked
+  SightRadius: number; // m: Shared Sight names the nearest thing this close
+  SightConeDeg: number; // half-angle of what counts as "in view"
+  Camera: {
+    BehindDistance: number; // m behind the creature
+    BehindHeight: number; // m above it
+    LookHeight: number; // m above the creature the behind camera looks at
+    EyeHeight: number; // m above the creature's origin for the eye view
+    EyeForward: number; // m ahead of it
+    FieldOfView: number; // degrees
+    PitchRangeDeg: number;
+    TurnRateDeg: number; // joystick left / right, degrees per second
+    LookSmoothing: number; // s
+    FollowSmoothing: number; // s
+    GlideSeconds: number; // tree view <-> creature
+    AboveGround: number; // m: the camera never goes lower than this over the ground
+  };
+}
+
 export interface BeastTuning {
   Powers: PowerDef[];
   Orders: OrderTuning;
+  Possession: PossessionTuning;
 }
 
 export function validateBeastTuning(b: BeastTuning): BeastTuning {
@@ -68,6 +101,15 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
   if (!l.Resources.length || l.Resources.some((r) => !RESOURCE_IDS.includes(r))) fail('AdventureLoot.Resources must be resources');
   if (!(l.AmountMin >= 0 && l.AmountMax >= l.AmountMin)) fail('AdventureLoot amounts out of order');
   if (!(l.EvolutionChance >= 0 && l.EvolutionChance <= 1)) fail('AdventureLoot.EvolutionChance must be 0..1');
+  const p = b.Possession;
+  for (const k of ['DrainBase', 'SightDrainBase', 'HareSpeed', 'MothSpeed', 'ActionReach', 'SightRadius'] as const) {
+    if (!(p[k] > 0)) fail(`Possession.${k} must be > 0`);
+  }
+  for (const k of ['DrainPerLevel', 'SightDrainPerLevel', 'DrainPerMetre', 'StartSeconds'] as const) {
+    if (!(p[k] >= 0)) fail(`Possession.${k} must be >= 0`);
+  }
+  if (!(p.SnapHealthFraction > 0 && p.SnapHealthFraction < 1)) fail('Possession.SnapHealthFraction must be in (0, 1)');
+  if (!(p.Camera.GlideSeconds > 0 && p.Camera.FieldOfView > 0)) fail('Possession.Camera: GlideSeconds and FieldOfView must be > 0');
   return b;
 }
 

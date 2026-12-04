@@ -52,6 +52,19 @@ export interface DrinkHook {
   sip(it: Interactable, dt: number): boolean;
 }
 
+/** Step 6b: a possessed creature is moved by the player instead of its AI. */
+export interface DriveInput {
+  /** World direction to move in (x, z), length 0..1 (joystick strength). */
+  x: number;
+  z: number;
+  /** m/s at full strength (before the creature's level speed and slowing effects). */
+  speed: number;
+  /** Glowmoth: m above the ground it flies at. */
+  hover: number;
+  /** Hare: hops per second while it moves. */
+  hopHz: number;
+}
+
 export interface CreatureWorld {
   ground(x: number, z: number): number;
   clearingRadius: number; // m
@@ -71,6 +84,8 @@ export interface CreatureWorld {
   orders?: OrderHook;
   /** Fruit wild creatures can reach (game/fruit/fruitFeeding.ts); beats drinking, not orders. */
   food?: { task(it: Interactable, x: number, z: number): CreatureTask | null };
+  /** Step 6b: player input for a possessed creature (game/possession.ts), or null to let its AI run. */
+  drive?: (it: Interactable) => DriveInput | null;
 }
 
 type HareState = 'rest' | 'hop' | 'dead';
@@ -97,6 +112,10 @@ export class Creature extends InteractableProp {
   private flapTime = 0;
   private acting: CreatureTask | null = null; // doing a task where it stands
   private toTask = false; // the current hop heads for a task
+  private driven = false; // Step 6b: moved by the player last update
+  private hopPhase = 0; // possessed hare: 0..1 through the current hop
+  /** Step 6b: hidden while the camera looks out of its eyes. */
+  bodyHidden = false;
 
   constructor(placement: Placement, meshes: PropMeshes, private t: CreatureTuning, private world: CreatureWorld, cullDistance: number) {
     super(placement, meshes, 0, cullDistance);
@@ -176,6 +195,12 @@ export class Creature extends InteractableProp {
   private applyTransform(): void {
     this.root.rotation.set(0, -this.heading, 0);
     this.root.updateMatrixWorld(true);
+  }
+
+  /** A flying creature may go over water, but not out of the clearing or into the tree. */
+  private flyable(x: number, z: number): boolean {
+    if (Math.hypot(x, z) > this.world.clearingRadius * CLEARING_FRACTION) return false;
+    return Math.hypot(x - this.world.tree.x, z - this.world.tree.z) >= TREE_KEEP_OUT;
   }
 
   private walkable(x: number, z: number): boolean {
@@ -345,12 +370,74 @@ export class Creature extends InteractableProp {
     if (right) right.rotation.x = -flap;
   }
 
+  /** Step 6b: one update moved by the player (continuous; a hare bobs in hops, a moth hovers). */
+  private tickDriven(dt: number, d: DriveInput): void {
+    const p = this.root.position;
+    if (!this.driven) {
+      // Taken over: drop whatever the AI was doing (it resumes from scratch on release).
+      this.driven = true;
+      this.state = 'rest';
+      this.acting = null;
+      this.toTask = false;
+      this.hopPhase = 0;
+    }
+    const strength = Math.min(Math.hypot(d.x, d.z), 1);
+    const moving = strength > 1e-3;
+    if (moving) {
+      this.heading = Math.atan2(d.z, d.x);
+      const step = (d.speed * this.speed * dt) / Math.max(Math.hypot(d.x, d.z), 1);
+      const ok = (x: number, z: number) => (this.isMoth ? this.flyable(x, z) : this.walkable(x, z));
+      const nx = p.x + d.x * step;
+      const nz = p.z + d.z * step;
+      // Slide along whatever is in the way (the shore, the trunk, the clearing's edge).
+      if (ok(nx, nz)) p.set(nx, p.y, nz);
+      else if (ok(nx, p.z)) p.x = nx;
+      else if (ok(p.x, nz)) p.z = nz;
+    }
+    const g = this.world.ground(p.x, p.z);
+    if (this.isMoth) {
+      this.flapTime += dt;
+      const bob = this.t.MothBobHeight * UE_TO_M * Math.sin(this.flapTime * MOTH_BOB_FREQ);
+      p.y += (g + d.hover + bob - p.y) * smoothingAlpha(dt, MOTH_FOLLOW);
+      const flap = this.t.MothWingFlapDegrees * DEG * Math.sin(2 * Math.PI * this.t.MothWingFlapHz * this.flapTime);
+      const left = this.slotMeshes[SLOT.wingLeft];
+      const right = this.slotMeshes[SLOT.wingRight];
+      if (left) left.rotation.x = flap;
+      if (right) right.rotation.x = -flap;
+    } else {
+      // Hops keep going while it moves; when it stops, the current hop lands.
+      if (moving || this.hopPhase > 0) this.hopPhase += dt * d.hopHz * Math.max(strength, 0.5);
+      if (this.hopPhase >= 1) this.hopPhase = moving ? this.hopPhase % 1 : 0;
+      p.y = g + this.t.HareHopHeight * UE_TO_M * Math.sin(Math.PI * this.hopPhase);
+    }
+    this.applyTransform();
+  }
+
+  /** Back to its own AI after possession: rests a moment, then carries on (or flees if it was hurt). */
+  private release(): void {
+    this.driven = false;
+    this.hopPhase = 0;
+    this.state = 'rest';
+    this.timer = TASK_HOP_PAUSE;
+    if (!this.isMoth) {
+      const p = this.root.position;
+      p.y = this.world.ground(p.x, p.z);
+      this.applyTransform();
+    }
+  }
+
   override update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     super.update(worldDt, worldTime, realDt, realTime);
     if (this.state === 'dead' || this.interactable?.isConsumed()) return;
-    this.visual.visible = !this.interactable?.away; // Step 6: away on an adventure
+    this.visual.visible = !this.interactable?.away && !this.bodyHidden; // Step 6: away on an adventure
     if (this.interactable && this.world.aura) this.world.aura(this.interactable, this.root.position.x, this.root.position.z, worldDt);
     if (this.interactable && paralysis.isStunned(this.interactable)) return; // Wild Boughs: frozen
+    const drive = this.interactable ? (this.world.drive?.(this.interactable) ?? null) : null;
+    if (drive) {
+      this.tickDriven(worldDt, drive);
+      return;
+    }
+    if (this.driven) this.release();
     if (this.isMoth) this.tickMoth(worldDt);
     else this.tickHare(worldDt);
   }

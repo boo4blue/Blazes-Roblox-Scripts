@@ -195,14 +195,21 @@ html, body {
 .ctl-btn.ctl-pill { font-size: 27px; }
 .ctl-btn.disabled { color: var(--text-disabled); }
 .ctl-right { position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-#joystick { position: absolute; border-radius: 50%; background: rgba(6, 15, 11, 0.42); border: 2px solid var(--panel-outline); touch-action: none; }
-#joy-knob { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
+#joystick, .joystick { position: absolute; border-radius: 50%; background: rgba(6, 15, 11, 0.42); border: 2px solid var(--panel-outline); touch-action: none; }
+#joy-knob, .joy-knob { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
   background: rgba(46, 87, 56, 0.85); border: 2px solid var(--accent); box-shadow: 0 0 18px rgba(158, 255, 173, 0.35); }
 .joy-hint { position: absolute; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.06em; }
 .joy-up { top: 10px; }
 .joy-down { bottom: 10px; }
 .ctl-actions { position: absolute; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; gap: 16px; }
 .ctl-action { flex: none; }
+/* Step 6b: Possession / Shared Sight */
+#possess { position: absolute; inset: 0; display: none; }
+#possess.open { display: block; }
+#pos-status { position: absolute; padding: 12px 22px; min-width: 520px; }
+#pos-seen { position: absolute; transform: translateX(-50%); padding: 10px 24px; font-size: 26px; font-weight: 700; white-space: nowrap; }
+#pos-return { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#hud.possessing #skillbar, #hud.possessing #essence-open, #hud.possessing #net-open { display: none !important; }
 #dive-fade { position: absolute; inset: 0; background: #0a0603; display: none; pointer-events: none; }
 
 #markers { position: absolute; inset: 0; pointer-events: none; }

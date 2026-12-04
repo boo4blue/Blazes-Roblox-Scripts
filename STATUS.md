@@ -493,6 +493,35 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
   needs Seed Nurture bought again). Tests: `tests/unit/seedNurture.test.ts` (5); `tests/e2e/upgrades.mjs` u7–u11.
 - The approved upgrade plan is complete.
 
+### Step 6b — Possession / Shared Sight (web only, after the upgrades)
+Two new beast powers (`beastTuning.json` `Powers`; learned like Beast Command: Skills tab for Evolution once you
+have had a friendly creature, a breakthrough pick, or a quest — **Shared Sight** is now also the reward of the
+main quest *Apex of the Clearing*). A friendly creature's card shows **Possess** and **Shared Sight** with the
+drain "Mana −x/s here" (locked with "Needs the … power" until learned; greyed with the reason otherwise).
+- **Possession** (Evolution 2): drive the creature. Joystick up = forward where the camera looks, left / right
+  turns the view (same scheme as limb control; keyboard W/S/A/D fallback), right-side drags look around. A hare
+  moves continuously with a hop bob, a glowmoth hovers 1.2 m up (may cross water). Action buttons: **Eat** (the
+  nearest fruit in reach, ground or branch; a hare still cannot reach high fruit), **Drink** (toggle at a pond
+  edge with essence; heals + XP like normal drinking; stops when you move), **Attack** (nearest wild creature
+  in reach, the Beast Command strike damage and cooldown; kills pay Evolution / XP as usual).
+  Drain = (0.5 + 0.1 × level) Mana/s × (1 + 0.05 × metres from the trunk).
+- **Shared Sight** (Evolution 1): view only, its AI / order keeps running. Drain = (0.2 + 0.05 × level) ×
+  the same distance factor.
+- Both: third-person camera behind the creature with an **Eyes / Behind** button (eye view hides its body), a
+  status panel "Mana 12.4 · −0.71/s · 8.2 m from the trunk" (+ low-Mana / health warnings), and a "Sees: …"
+  label naming the nearest thing within 14 m and ±70° of the view. **Return** ends it. One link at a time.
+- Snap back to the tree when: Mana runs out, the creature is lost (dies, leaves, stops being friendly), or a
+  possessed creature is badly hurt. While possessed the friend guard is **off** (it can be hurt; the user
+  allowed this), but `Interactable.floor` stops any hit at 20 % health, so you always return first and it flees.
+  Nothing attacks friendly creatures yet, so this mostly matters later.
+- Files: logic `game/possession.ts` (drain, gating, snap-back, actions, Shared Sight label), camera
+  `game/possessionCamera.ts`, mode glue `game/possessionMode.ts` (camera + HUD + input), HUD
+  `ui/possessionHud.ts` + `ui/joystick.ts`, creature hook `CreatureWorld.drive` → `Creature.tickDriven`
+  (`world/creature.ts`). Small hooks: `Interactable.floor`, `MonsterOrders.strike` / `damageAgainst` (public),
+  `FruitFeeding.nearestFor`, `PondDrinking.sipFrom`. Tuning: `beastTuning.json` `Possession`.
+- Not saved: a reload while possessing starts back at the tree (the powers themselves are saved).
+- Tests: `tests/unit/possession.test.ts` (7); `tests/e2e/possession.mjs` shots p1–p9.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -505,7 +534,7 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
      faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
-3. Step 6b Possession / Shared Sight, 4. Step 6c creature abilities (as approved earlier).
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 4. Step 6c creature abilities (as approved earlier).
 
 ### Intentional quirks — do not "fix"
 - Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
@@ -566,6 +595,11 @@ The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated 
 - Step 6a: an adventuring creature is `Interactable.away` (hidden, not pickable, not targetable); Free brings it back
   at once without loot.
 - Step 6a: main quests are saved by id; never reorder `LegacyMainOrder` (it is how pre-Step-6 saves are read).
+- Step 6b: a possessed creature is NOT guarded (it can be hurt) but never dies: `Interactable.floor` holds a hit at the
+  snap-back health. Do not restore the friend guard during possession.
+- Step 6b: you must Return before possessing / watching another creature (no direct switching; user choice).
+- Step 6b: the Mana drain grows with distance from the trunk with no hard range limit (user: "the farther and the
+  stronger the more mana it uses").
 - Step 4: quest progress counts only what actually happens after the quest is active. There is no backfill
   (for example, water already stored does not count). Growth that was restored from the save is not new growth.
 - Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.

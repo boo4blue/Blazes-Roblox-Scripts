@@ -51,6 +51,8 @@ export class Interactable {
   events: InteractableEvents = {};
   /** True while nothing may hurt this object (a befriended creature, creatureBond.ts). */
   guard?: () => boolean;
+  /** Step 6b: health a hit may not take this below (a possessed creature snaps back instead of dying). */
+  floor?: () => number;
   /** Step 6: a friendly creature away on an adventure (hidden, cannot be picked or targeted). */
   away = false;
 
@@ -174,7 +176,8 @@ export class Interactable {
   applyDamage(amount: number): DamageResult {
     if (this.guard?.()) return { dealt: 0, killed: false };
     if (this.dead || amount <= 0 || this.health <= 0) return { dealt: 0, killed: false };
-    const dealt = Math.min(this.health, damageAfterDefense(amount, this.stats()?.defense ?? 0));
+    const floor = Math.min(this.floor?.() ?? 0, this.health);
+    const dealt = Math.min(this.health - floor, damageAfterDefense(amount, this.stats()?.defense ?? 0));
     this.health = Math.max(0, this.health - dealt);
     // Float dust (e.g. 4 - 0.68 * 6) must not leave a creature alive on 1e-15 health.
     if (this.health < 1e-6) this.health = 0;

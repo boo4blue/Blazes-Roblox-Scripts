@@ -233,16 +233,21 @@ export class MonsterOrders {
     };
   }
 
-  /** One strike; true when the target died. */
-  private strike(it: Interactable, tg: Interactable, o: Order): boolean {
+  /** Damage one strike by `it` deals to `tg`, before tg's defence (rank tiers scale it). */
+  damageAgainst(it: Interactable, tg: Interactable): number {
+    const lv = tg.getLevel();
+    return this.attackDamage(it.getLevel()) * rankDamageFactor(RANK, monsterTier(RANK, it.getLevel()), lv > 0 ? monsterTier(RANK, lv) : 0);
+  }
+
+  /** One strike (orders, and a possessed creature's Attack); true when the target died. */
+  strike(it: Interactable, tg: Interactable, o: { nextStrike: number }): boolean {
     const now = this.host.now();
     if (now < o.nextStrike) return false;
     o.nextStrike = now + this.o.AttackIntervalSeconds;
     const kind = tg.id; // read before the hit: a killed creature turns into its remains
     const lv = tg.getLevel();
     const def = tg.levelDef();
-    const factor = rankDamageFactor(RANK, monsterTier(RANK, it.getLevel()), lv > 0 ? monsterTier(RANK, lv) : 0);
-    const hit = tg.applyDamage(this.attackDamage(it.getLevel()) * factor);
+    const hit = tg.applyDamage(this.damageAgainst(it, tg));
     if (!hit.killed) return false;
     questBus.emit({ type: 'kill', target: kind });
     const name = it.definition?.DisplayName ?? 'creature';

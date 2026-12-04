@@ -6,6 +6,20 @@
 			"Description": "Give your friendly creatures orders: stay, go somewhere, go to something, gather, attack, guard a spot or go adventuring.",
 			"Icon": "Influence",
 			"EvolutionCost": 1.0
+		},
+		{
+			"Id": "possession",
+			"Name": "Possession",
+			"Description": "Take over a friendly creature: walk or fly it with the joystick, eat fruit, drink at ponds and attack. Costs Mana every second, more for stronger creatures and the farther they are from the trunk.",
+			"Icon": "Animal",
+			"EvolutionCost": 2.0
+		},
+		{
+			"Id": "shared_sight",
+			"Name": "Shared Sight",
+			"Description": "See through a friendly creature's eyes while it goes about its business. Costs a little Mana every second, more the farther it is from the trunk.",
+			"Icon": "View",
+			"EvolutionCost": 1.0
 		}
 	],
 	"Orders": {
@@ -24,7 +38,12 @@
 		"AdventureSeconds": 180,
 		"AdventureEdgeFraction": 0.9,
 		"AdventureLoot": {
-			"Resources": ["Nutrients", "Water", "NatureEnergy", "Mana"],
+			"Resources": [
+				"Nutrients",
+				"Water",
+				"NatureEnergy",
+				"Mana"
+			],
 			"AmountMin": 4,
 			"AmountMax": 10,
 			"AmountPerLevel": 1.5,
@@ -33,6 +52,36 @@
 			"EvolutionMax": 0.2,
 			"XpBase": 30,
 			"XpPerLevel": 8
+		}
+	},
+	"Possession": {
+		"DrainBase": 0.5,
+		"DrainPerLevel": 0.1,
+		"SightDrainBase": 0.2,
+		"SightDrainPerLevel": 0.05,
+		"DrainPerMetre": 0.05,
+		"StartSeconds": 3,
+		"SnapHealthFraction": 0.2,
+		"HareSpeed": 2.2,
+		"MothSpeed": 2.6,
+		"MothHoverHeight": 1.2,
+		"HopHz": 2.4,
+		"ActionReach": 1.3,
+		"SightRadius": 14,
+		"SightConeDeg": 70,
+		"Camera": {
+			"BehindDistance": 2.0,
+			"BehindHeight": 0.9,
+			"LookHeight": 0.35,
+			"EyeHeight": 0.22,
+			"EyeForward": 0.1,
+			"FieldOfView": 70,
+			"PitchRangeDeg": 60,
+			"TurnRateDeg": 120,
+			"LookSmoothing": 0.06,
+			"FollowSmoothing": 0.08,
+			"GlideSeconds": 0.6,
+			"AboveGround": 0.15
 		}
 	}
 }

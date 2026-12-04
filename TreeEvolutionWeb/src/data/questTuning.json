@@ -77,7 +77,7 @@
 			"Title": "Apex of the Clearing",
 			"Description": "Show the clearing who rules it. Kill six hares.",
 			"Objective": { "Type": "kill", "Target": "animal_hare", "Count": 6 },
-			"Reward": { "Evolution": 1.0, "Resources": [{ "Resource": "Nutrients", "Amount": 40 }] }
+			"Reward": { "Evolution": 1.0, "Resources": [{ "Resource": "Nutrients", "Amount": 40 }], "Power": "shared_sight" }
 		},
 		{
 			"Id": "m_ascend",

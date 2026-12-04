@@ -167,11 +167,7 @@ export class PondDrinking {
     }
     v.arrived = true;
     this.lastSip.set(i, this.now());
-    if (dt <= 0) return true;
-    const essence = pond.essence;
-    this.ponds.take(pond, this.p.DrainPerSecond * dt);
-    this.grantXp(it, this.xpRate(it.getLevel(), essence) * dt);
-    it.healBy(this.p.HealFractionPerSecond * it.maxHealth() * dt);
+    this.sipFrom(it, pond, dt);
     if (Number.isFinite(v.drinkLeft)) {
       v.drinkLeft -= dt;
       if (v.drinkLeft <= 0) {
@@ -179,6 +175,17 @@ export class PondDrinking {
         return false;
       }
     }
+    return true;
+  }
+
+  /** Drinks from `pond` for dt world seconds (AI visits, and a possessed creature's Drink). False when it holds no essence. */
+  sipFrom(it: Interactable, pond: EssencePond, dt: number): boolean {
+    if (pond.essence <= 0 || !it.isCreatureForm()) return false;
+    if (dt <= 0) return true;
+    const essence = pond.essence;
+    this.ponds.take(pond, this.p.DrainPerSecond * dt);
+    this.grantXp(it, this.xpRate(it.getLevel(), essence) * dt);
+    it.healBy(this.p.HealFractionPerSecond * it.maxHealth() * dt);
     return true;
   }
 
