@@ -188,8 +188,8 @@ html, body {
 #control.open { display: block; }
 #ctl-status { padding: 12px 22px; min-width: 520px; }
 .ctl-title { font-size: 29px; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctl-line { font-size: 24px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctl-warn { font-size: 24px; font-weight: 700; color: var(--warning); min-height: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl-line, .pos-line { font-size: 24px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl-warn, .pos-warn { font-size: 24px; font-weight: 700; color: var(--warning); min-height: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctl-top { position: absolute; display: flex; gap: 20px; }
 .ctl-btn { font: inherit; font-size: 46px; font-weight: 700; line-height: 1; }
 .ctl-btn.ctl-pill { font-size: 27px; }

@@ -49,9 +49,9 @@ export class PossessionHud {
     this.element.id = 'possess';
     this.status = el('div', 'panel', this.element);
     this.status.id = 'pos-status';
-    this.title = el('div', 'ctl-title', this.status);
-    this.line = el('div', 'ctl-line', this.status);
-    this.warn = el('div', 'ctl-warn', this.status);
+    this.title = el('div', 'ctl-title pos-title', this.status);
+    this.line = el('div', 'pos-line', this.status);
+    this.warn = el('div', 'pos-warn', this.status);
     this.seen = el('div', 'panel', this.element);
     this.seen.id = 'pos-seen';
 
