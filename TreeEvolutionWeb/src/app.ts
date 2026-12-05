@@ -1352,10 +1352,11 @@ export class TreeGame {
 
   private spiritHudModel(): SpiritHudModel {
     const s = this.spirit;
+    const lowHealth = (v: number, max: number) => max > 0 && v <= max * SPIRIT.Hud.LowHealthFraction;
     const st = s.stats();
     const shield = s.shieldLeft();
     const self: HudBar[] = [
-      { key: 'health', label: shield > 0 ? `HP +${shield.toFixed(0)}` : 'HP', icon: 'Protect', value: s.health, max: st.maxHealth, color: HUD_COLORS.health },
+      { key: 'health', label: shield > 0 ? `HP +${shield.toFixed(0)}` : 'HP', icon: 'Protect', value: s.health, max: st.maxHealth, color: HUD_COLORS.health, low: lowHealth(s.health, st.maxHealth) },
       { key: 'xp', label: 'XP', icon: 'Seed', value: s.xp, max: SPIRIT.Level.XpPerLevel, color: HUD_COLORS.xp },
     ];
     if (s.host < 0 && (s.flight.airborne || s.flight.height > 0)) {
@@ -1377,7 +1378,7 @@ export class TreeGame {
       const left = s.servantIn();
       const servant = s.servants.has(h.index);
       body.push(
-        { key: 'b:health', label: 'HP', icon: 'Protect', value: h.getHealth(), max: h.maxHealth(), color: HUD_COLORS.health },
+        { key: 'b:health', label: 'HP', icon: 'Protect', value: h.getHealth(), max: h.maxHealth(), color: HUD_COLORS.health, low: lowHealth(h.getHealth(), h.maxHealth()) },
         { key: 'b:stamina', label: 'ST', icon: 'Attack', value: this.energy.stamina(h), max: this.energy.maxStamina(h), color: HUD_COLORS.stamina },
         { key: 'b:mana', label: 'MP', icon: 'Mana', value: this.energy.mana(h), max: this.energy.maxMana(h), color: linearToCss(this.data.resource('Mana').Color) },
         { key: 'b:servant', label: '', icon: 'Influence', value: s.servantProgress(), max: 1, color: HUD_COLORS.servant, text: servant ? 'Servant' : `${Math.floor(s.servantProgress() * 100)}% · ${formatWorld(left, s.daySeconds())}` },

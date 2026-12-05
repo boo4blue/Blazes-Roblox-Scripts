@@ -119,6 +119,22 @@ try {
   await wait(400);
   if ((await fullKeys()).length) problems.push(`full mark stayed after emptying: ${await fullKeys()}`);
 
+  // Low Health (<= Hud.LowHealthFraction of max) turns her HP number amber; it clears once healed.
+  const lowKeys = () => page.evaluate(() => [...document.querySelectorAll('#spirit-hud .sh-cell.low')].map((c) => c.dataset.key));
+  if ((await lowKeys()).length) problems.push(`low mark at full Health: ${await lowKeys()}`);
+  const healthBefore = await page.evaluate(() => {
+    const s = window.__tree.spirit;
+    const was = s.health;
+    s.health = s.stats().maxHealth * 0.15;
+    return was;
+  });
+  await wait(400);
+  if ((await lowKeys()).join() !== 'health') problems.push(`low mark: ${await lowKeys()}`);
+  await shot('sh1c-low-health');
+  await page.evaluate((v) => (window.__tree.spirit.health = v), healthBefore);
+  await wait(400);
+  if ((await lowKeys()).length) problems.push(`low mark stayed after healing: ${await lowKeys()}`);
+
   // 2. Fly, look up: she climbs high; level: she holds; look down: she dives and lands at the bottom.
   let r = await act('spirit:fly');
   if (r) problems.push(`fly: ${r}`);

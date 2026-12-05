@@ -106,6 +106,9 @@
     "WaitMaxSeconds": 8,
     "CancelInput": 0.15
   },
+  "Hud": {
+    "LowHealthFraction": 0.25
+  },
   "Storage": {
     "Caps": {
       "NatureEnergy": 30,

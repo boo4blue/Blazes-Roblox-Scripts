@@ -1040,6 +1040,10 @@ Built by the sessions:
   `src/app.ts` spiritHudModel): a storage bar at its cap shows its number in the warning amber (`--warning`) with a
   2 px amber outline round its track, so a full load is seen at a glance (the Drop off button is the fix). Defaults
   chosen: storage bars only, no new tuning, numbers unchanged. Test: `tests/e2e/spiritHud.mjs` (sh1b-storage-full).
+- 2026-12-05 **Low Health mark** (`src/ui/spiritHud.ts` HudBar.low, `.sh-cell.low` in `src/ui/style.css`, set in
+  `src/app.ts` spiritHudModel; threshold `Hud.LowHealthFraction` = 0.25 in `src/data/spiritTuning.json`, validated in
+  `src/data/spiritTypes.ts`): her HP number, and the body's HP while she is in one, turn amber at or below 25 % of max.
+  No track outline (that stays the "full storage" signal). Test: `tests/e2e/spiritHud.mjs` (sh1c-low-health).
 
 Ideas queue (the sessions may build these):
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
