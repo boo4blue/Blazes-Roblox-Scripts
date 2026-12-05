@@ -5,7 +5,9 @@
 // A reigning boss never drops below Boss.FloorFraction of its health: beaten, the player chooses (part 4c,
 // game/bossChoice.ts + ui/bossMenu.ts) to let the spirit possess it, spare it or kill it.
 // Once the reigning boss is gone (killed or tamed), the next one comes Boss.SpawnMinutes of play time
-// later (time the game is open). Killing or taming the boss makes every living follower a tame.
+// later (time the game is open). Killing or taming the boss makes every living follower a tame. A reigning boss
+// gains a level every Boss.LevelUpMinutes of play time; a spared boss with trust (and its followers) is peaceful
+// until hurt, which breaks the trust.
 // The bodies live in world/areaLife/areaPopulation.ts; this file decides where they go and who leads whom.
 import type { AreaLifeTuning, AreaKindTuning, GroupPattern } from '../data/areaLifeTypes';
 import { areaDistance, type Area } from '../world/terrain/areas';
@@ -24,6 +26,10 @@ export interface AreaBossHost {
   /** Area id the player is in now (bosses that rise there are announced), or null. */
   here(): string | null;
   notify(text: string): void;
+  /** The tree's trust with a creature (0 = none). */
+  trust(it: Interactable): number;
+  /** Its trust is gone (attacked while it trusted the tree). */
+  forgetTrust(it: Interactable): void;
 }
 
 export interface AreaBossSave {
@@ -32,6 +38,8 @@ export interface AreaBossSave {
   homes: Record<string, [number, number]>; // slot index -> home (x, z)
   wildIn: Record<string, number>; // wild slot index -> seconds until it comes back
   spared?: number[]; // reigning bosses the player spared (they may be tamed with trust)
+  growIn?: Record<string, number>; // area id -> play seconds until its boss gains a level
+  grown?: Record<string, number>; // boss slot index -> levels gained over time
 }
 
 interface AreaState {
@@ -103,6 +111,8 @@ export class AreaBosses {
   private strength = new Map<number, number>();
   private wildIn = new Map<number, number>();
   private spared = new Set<number>();
+  private grown = new Map<number, number>(); // boss slot -> levels gained over time
+  private growIn = new Map<string, number>(); // area id -> play s until the next level
 
   constructor(
     private t: AreaLifeTuning,
@@ -246,6 +256,40 @@ export class AreaBosses {
     return taken;
   }
 
+  /** A spared boss that still trusts the tree, and its followers: they start no fights with the tree's side. */
+  peaceful(it: Interactable): boolean {
+    const slot = this.pop.slot(it.index);
+    const st = slot ? this.state.get(slot.area.t.Id) : undefined;
+    if (!slot || !st || st.boss == null || !this.spared.has(st.boss)) return false;
+    if (it.index !== st.boss && !st.followers.has(it.index)) return false;
+    const b = this.pop.slot(st.boss);
+    return !!b?.it && this.wildNow(b) && this.host.trust(b.it) > 0;
+  }
+
+  /** It was hurt: a peaceful boss or follower breaks with the tree — the trust is gone and they fight again. */
+  hurt(it: Interactable): void {
+    if (!this.peaceful(it)) return;
+    const slot = this.pop.slot(it.index)!;
+    const st = this.state.get(slot.area.t.Id)!;
+    const boss = this.pop.slot(st.boss!)!.it!;
+    this.spared.delete(boss.index);
+    this.host.forgetTrust(boss);
+    const n = this.following(boss).length;
+    this.host.notify(`You attacked a creature that trusted you · the ${slot.kind.BossName} and its ${n} follower${n === 1 ? '' : 's'} turn on you`);
+  }
+
+  /** Levels a boss has gained over time (Boss.LevelUpMinutes each). */
+  grownLevels(it: Interactable): number {
+    return this.grown.get(it.index) ?? 0;
+  }
+
+  /** Play seconds until the reigning boss of the area gains a level (Infinity when it cannot). */
+  levelUpIn(areaId: string): number {
+    const b = this.reigning(areaId);
+    if (!b?.it || this.grownLevels(b.it) >= this.t.Boss.MaxGrowthLevels) return Infinity;
+    return this.growIn.get(areaId) ?? this.t.Boss.LevelUpMinutes * 60;
+  }
+
   /** The reign ends (killed, or tamed): every living follower becomes a tame and the clock starts. */
   endReign(boss: Interactable): number {
     const slot = this.pop.slot(boss.index);
@@ -295,10 +339,27 @@ export class AreaBosses {
         const s = this.pop.slot(i);
         if (!s || !this.wildNow(s)) st.followers.delete(i);
       }
-      if (st.boss != null) continue;
+      if (st.boss != null) {
+        this.grow(g.area.t.Id, st.boss, playDt);
+        continue;
+      }
       st.nextIn = Math.max(0, st.nextIn - playDt);
       if (st.nextIn <= 0) this.rise(g, st);
     }
+  }
+
+  /** A reigning boss grows stronger with play time: one level every Boss.LevelUpMinutes, up to MaxGrowthLevels. */
+  private grow(areaId: string, bossIndex: number, playDt: number): void {
+    const it = this.pop.slot(bossIndex)?.it;
+    if (!it || !this.isReigning(it)) return;
+    const every = this.t.Boss.LevelUpMinutes * 60;
+    let left = (this.growIn.get(areaId) ?? every) - playDt;
+    while (left <= 0 && this.grownLevels(it) < this.t.Boss.MaxGrowthLevels) {
+      it.setLevel(it.getLevel() + 1); // keeps its health fraction
+      this.grown.set(it.index, this.grownLevels(it) + 1);
+      left += every;
+    }
+    this.growIn.set(areaId, Math.max(0, left));
   }
 
   private rise(g: AreaGroup, st: AreaState): void {
@@ -311,8 +372,10 @@ export class AreaBosses {
     const def = slot.it?.levelDef();
     const rolled = def ? randInt(this.host.rand, def.MinLevel, def.MaxLevel) : 1;
     this.strength.set(slot.index, n);
-    this.pop.place(slot, home.x, home.z, rolled + Math.round(n * b.LevelPerFollower));
     this.spared.delete(slot.index);
+    this.grown.delete(slot.index);
+    this.growIn.delete(g.area.t.Id);
+    this.pop.place(slot, home.x, home.z, rolled + Math.round(n * b.LevelPerFollower));
     const spots = planFollowers(g.kind.Group.Pattern, n, home, g.kind.Group.PackSize, g.kind.Group.PackSpread, this.host.rand, () =>
       spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry),
     );
@@ -340,7 +403,11 @@ export class AreaBosses {
     }
     const wildIn: AreaBossSave['wildIn'] = {};
     for (const [i, v] of this.wildIn) wildIn[i] = v;
-    return { areas, strength, homes, wildIn, spared: [...this.spared] };
+    const growIn: Record<string, number> = {};
+    for (const [k, v] of this.growIn) growIn[k] = v;
+    const grown: Record<string, number> = {};
+    for (const [k, v] of this.grown) grown[k] = v;
+    return { areas, strength, homes, wildIn, spared: [...this.spared], growIn, grown };
   }
 
   /** After the objects are restored (which slots are alive comes from them). */
@@ -365,5 +432,9 @@ export class AreaBosses {
     this.wildIn.clear();
     for (const [k, v] of Object.entries(s.wildIn ?? {})) if (Number.isFinite(v)) this.wildIn.set(Number(k), Math.max(0, v));
     this.spared = new Set((s.spared ?? []).filter((i) => Number.isFinite(i) && this.pop.slot(i)?.role === 'boss'));
+    this.growIn.clear();
+    for (const [k, v] of Object.entries(s.growIn ?? {})) if (Number.isFinite(v) && this.state.has(k)) this.growIn.set(k, Math.max(0, v));
+    this.grown.clear();
+    for (const [k, v] of Object.entries(s.grown ?? {})) if (Number.isFinite(v)) this.grown.set(Number(k), Math.max(0, Math.round(v)));
   }
 }

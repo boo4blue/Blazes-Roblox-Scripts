@@ -650,6 +650,7 @@ export class TreeGame {
       creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
       byIndex: (i) => all.find((x) => x.index === i),
       isFriendly: (x) => this.bonds.isFriendly(x),
+      peaceful: (x) => this.areaBosses?.peaceful(x) ?? false, // created later (open world part 4)
       order: (x) => this.orders.get(x),
       trunk: () => ({ x: trunk[0], z: trunk[2] }),
       now: () => this.clock.worldTime,
@@ -925,6 +926,8 @@ export class TreeGame {
       },
       here: () => this.forest.areaAt(this.camera.position.x, this.camera.position.z),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+      trust: (x) => this.bonds.get(x).trust,
+      forgetTrust: (x) => this.bonds.forget(x),
     });
     // A boss takes trust only once spared, and needs more of it (part 4c, user: spare it, then tame it with essence)
     this.bonds.trustNeeded = (x) => ESSENCE.Bond.TrustToBefriend + this.areaBosses.extraTrust(x);
@@ -933,6 +936,11 @@ export class TreeGame {
       const it = s.it!;
       const health = it.healthScale;
       it.healthScale = () => (health?.() ?? 1) * this.areaBosses.healthScale(it);
+      const hurt = it.events.hurt; // hurting a spared boss (or its followers) that trusts the tree breaks the trust
+      it.events.hurt = (dealt, killed) => {
+        this.areaBosses.hurt(it);
+        hurt?.(dealt, killed);
+      };
       const floor = it.floor; // a reigning boss stops at Boss.FloorFraction of its health (the choice menu)
       it.floor = () => Math.max(floor?.() ?? 0, this.areaBosses.floor(it));
       const stat = it.statScale;
@@ -1294,6 +1302,7 @@ export class TreeGame {
       },
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
       takeBlock: (x, lv) => this.areaBosses.spiritTakeBlock(x, lv),
+      peaceful: (x) => this.areaBosses.peaceful(x),
       servantDays: (x) => this.areaBosses.tameDays(x),
       fx: (kind, x, y, z, to) => {
         const gy = y || this.forest.ground(x, z);
@@ -1369,6 +1378,10 @@ export class TreeGame {
         return out;
       },
       followers: (x) => this.areaBosses.following(x).length,
+      levelUpIn: (x) => {
+        const slot = this.forest.population.slot(x.index);
+        return slot ? this.areaBosses.levelUpIn(slot.area.t.Id) : Infinity;
+      },
       name: (x) => creatureName(x),
       chooser: () => ({
         spiritSummoned: this.spirit.summoned,

@@ -19,7 +19,9 @@
     "LeashFraction": 0.75,
     "MenuReach": 6,
     "BeatenMargin": 0.5,
-    "SpareHealFraction": 1
+    "SpareHealFraction": 1,
+    "LevelUpMinutes": 10,
+    "MaxGrowthLevels": 50
   },
   "Tame": {
     "BaseDays": 3,

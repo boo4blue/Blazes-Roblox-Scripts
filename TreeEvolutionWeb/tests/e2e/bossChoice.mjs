@@ -196,6 +196,44 @@ try {
   const left = await page.evaluate((i) => window.__tree.areaBosses.following(window.__tree.forest.interactables.find((x) => x.index === i)).length, c.index);
   console.log(JSON.stringify({ tame: tm, wildFollowersLeft: left }));
   if (!(tm.bonded && !tm.reigning)) problems.push(`tame: ${JSON.stringify(tm)}`);
+
+  // 6. A spared boss with trust is at peace (it and its followers); hurting one of them breaks it.
+  const d = await beside(3);
+  await beat(d.index);
+  await wait(700);
+  await tapSel('#bossmenu [data-tap="spare"]');
+  await wait(400);
+  const peace = await page.evaluate((i) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === i);
+    const f = g.areaBosses.following(it)[0];
+    const before = { boss: g.areaBosses.peaceful(it), follower: f ? g.areaBosses.peaceful(f) : null, spiritFoe: g.spirit.isFoe(it) };
+    if (f) f.applyDamage(0.5, true);
+    else it.applyDamage(0.5, true);
+    return { before, after: { boss: g.areaBosses.peaceful(it), trust: g.bonds.get(it).trust, wary: g.bonds.trustBlock(it), spiritFoe: g.spirit.isFoe(it) }, toast: document.getElementById('toast')?.textContent };
+  }, d.index);
+  console.log(JSON.stringify(peace));
+  if (!(peace.before.boss && peace.before.follower !== false && !peace.before.spiritFoe)) problems.push(`not at peace after Spare: ${JSON.stringify(peace.before)}`);
+  if (peace.after.boss || peace.after.trust !== 0 || !peace.after.wary || !peace.after.spiritFoe) problems.push(`trust not broken by an attack: ${JSON.stringify(peace.after)}`);
+  if (!/turn on you/.test(peace.toast ?? '')) problems.push(`no broken-trust toast: ${peace.toast}`);
+  await shot('bc6-trust-broken');
+
+  // 7. Bosses grow: one level every Boss.LevelUpMinutes of play time (shown on the menu).
+  const growth = await page.evaluate((i) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === i);
+    const id = g.forest.population.slot(i).area.t.Id;
+    const lv = it.getLevel();
+    const wait = g.areaBosses.levelUpIn(id);
+    g.areaBosses.update(wait + 0.01);
+    return { lv, after: it.getLevel(), wait, grown: g.areaBosses.grownLevels(it) };
+  }, d.index);
+  console.log(JSON.stringify({ growth }));
+  if (!(growth.after === growth.lv + 1 && growth.grown >= 1 && growth.wait <= 600)) problems.push(`growth: ${JSON.stringify(growth)}`);
+  await beat(d.index);
+  await wait(700);
+  const mg = await menu();
+  if (!/next Lv in \d+:\d\d/.test(mg.text)) problems.push(`menu has no level-up countdown: ${mg.text}`);
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot('bc-fail').catch(() => {});

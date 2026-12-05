@@ -59,6 +59,8 @@ export interface SpiritApi {
   servantDays?(it: Interactable): number | undefined;
   /** Bodies her own brain leaves alone (a boss is taken only by the player's choice). */
   notForBrain?(it: Interactable): boolean;
+  /** Wild creatures that are at peace with the tree (a spared boss that trusts it): not her foes. */
+  peaceful?(it: Interactable): boolean;
   fx?(kind: 'bolt' | 'haunt' | 'ward' | 'possess' | 'release' | 'fade' | 'reform', x: number, y: number, z: number, to?: { x: number; y: number; z: number }): void;
 }
 
@@ -350,9 +352,9 @@ export class SpiritServant {
 
   // ---------- combat
 
-  /** Creatures she fights: not friends, not the body she is in. */
+  /** Creatures she fights: not friends, not the body she is in, not ones at peace with the tree. */
   isFoe(c: Interactable): boolean {
-    return c.isCreatureForm() && c.isAvailable() && !c.away && !this.api.isBonded(c) && !this.holds(c) && !c.untouchable?.();
+    return c.isCreatureForm() && c.isAvailable() && !c.away && !this.api.isBonded(c) && !this.holds(c) && !c.untouchable?.() && !this.api.peaceful?.(c);
   }
 
   foesNear(x: number, z: number, radius: number): { it: Interactable; d: number }[] {

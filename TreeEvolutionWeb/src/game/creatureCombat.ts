@@ -20,6 +20,8 @@ export interface CombatHost {
   creatures(): Interactable[];
   byIndex(i: number): Interactable | undefined;
   isFriendly(it: Interactable): boolean;
+  /** A wild creature that starts no fights with the tree's side (a spared open-world boss that trusts the tree). */
+  peaceful?(it: Interactable): boolean;
   /** A friend's current order (null = none). */
   order(it: Interactable): OrderKind | null;
   trunk(): { x: number; z: number };
@@ -136,6 +138,7 @@ export class CreatureCombat {
 
   /** A lower-level friend close enough for a wild creature to attack. */
   private preyFor(it: Interactable, x: number, z: number): Interactable | undefined {
+    if (this.host.peaceful?.(it)) return undefined;
     let best = this.c.AggroRadius;
     let out: Interactable | undefined;
     for (const f of this.host.creatures()) {

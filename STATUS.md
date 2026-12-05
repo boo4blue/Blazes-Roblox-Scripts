@@ -798,8 +798,16 @@ boss level and stats; killing or taming the boss makes all its followers your ta
     Tame and the Dev "befriend" button (those must work whatever trust a creature needs).
   - Save: `areaLife.spared` (spared reigning bosses). Tests: `tests/unit/bossChoice.test.ts` (5),
     `tests/unit/essence.test.ts` (wary / more-trust case).
-  - Not done: the spirit's auto-bolt still fires at a spared boss (it is still a wild foe); attacking it again does not
-    take back the trust.
+  - **Peace while trusted (user):** a spared reigning boss with trust > 0 and its followers are peaceful
+    (`AreaBosses.peaceful`): wild aggression skips them (`CombatHost.peaceful` in `preyFor`) and the Spirit Servant
+    does not count them as foes (`SpiritApi.peaceful` in `isFoe`). Any hurt to the boss or one of its followers
+    (`events.hurt`, wrapped in `app.ts`) breaks it: the spare is cleared, the trust reset to 0 (`bonds.forget`), a
+    toast says they turn on you, and they are ordinary hostile wild creatures again (must be beaten + spared anew).
+    Friends with a hunt / attack order can still pick them as targets (that counts as attacking them).
+  - **Growth (user: "bosses level up over time so if you don't take care of them they can get too strong"):** a
+    reigning boss gains 1 level every `Boss.LevelUpMinutes` (10) of play time, up to `MaxGrowthLevels` (50) above the
+    level it rose with; health fraction kept. Its tame days and needed trust grow with it. The menu shows
+    "next Lv in m:ss". Save: `areaLife.growIn` / `grown`. Unit: `tests/unit/areaBossesPeace.test.ts` (2).
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 
