@@ -159,9 +159,9 @@ function spikyHair(o, hs) {
   for (let i = 0; i < o.top; i++) { const th = R(50, 310) * deg; crown.push(spike(th, R(25, 65) * deg, R(...o.topLen), R(0.024, 0.034), R(...o.lift))); }
   for (let i = 0; i < o.side; i++) { const s = i % 2 ? 1 : -1; crown.push(spike(s * R(65, 125) * deg, R(-5, 30) * deg, R(...o.sideLen), R(0.022, 0.032), R(...o.lift), 0.015)); }
   for (let i = 0; i < o.bangs; i++) {
-    const th = R(-38, 38) * deg, ph = R(40, 58) * deg, b = onCap(th, ph);
-    const len = Math.max(0.03, Math.min(R(0.07, 0.1), (b.y - 1.53) / 0.8)); // tips stop above the brows (about y 1.5)
-    crown.push(spike(th, ph, len, R(0.018, 0.026), o.lift[1], 0.012));
+    const th = (-42 + 84 * (i + R(0.1, 0.9)) / o.bangs) * deg, ph = R(34, 52) * deg, b = onCap(th, ph); // spread evenly across the forehead
+    const len = Math.max(0.03, Math.min(R(0.08, 0.12), (b.y - o.bangTipY) / 0.75)); // tips stop at bangTipY, above the eyes
+    crown.push(spike(th, ph, len, R(...o.bangW), o.lift[0], 0.012));
   }
   // long jagged strands down the back: several kinks each, uneven lengths, pointed ends
   for (let i = 0; i < o.back; i++) {
@@ -170,7 +170,40 @@ function spikyHair(o, hs) {
     for (let k = 1; k <= 4; k++) { p = p.clone().add(new THREE.Vector3(n.x * o.backDrift + R(-o.backJitter, o.backJitter), -L / 4, n.z * o.backDrift + R(-o.backJitter * 0.6, o.backJitter * 0.6))); pts.push(p); }
     back.push(lock(pts.map(sc), taper(R(0.03, 0.045), 0.0006, 0.3, 1.1), taper(0.016, 0.0005, 0.2, 1.1), { out: n, tub: 30, rad: 8 }));
   }
+  // long locks from the temples, brought forward over the collarbones so they hang in front of the shoulders
+  for (let i = 0; i < o.front; i++) {
+    const s = i % 2 ? 1 : -1, th = s * R(48, 78) * deg, b = onCap(th, R(0, 18) * deg), L = R(...o.frontLen);
+    const x = (k) => b.x * k + R(-0.008, 0.008);
+    const pts = [b.clone().addScaledVector(outward(th, 0), -0.01), new THREE.Vector3(x(1.06), 1.42, b.z + 0.02),
+      new THREE.Vector3(x(1.1), 1.34, 0.06), new THREE.Vector3(x(1.16), 1.34 - L * 0.5, 0.1), new THREE.Vector3(x(1.2), 1.34 - L, 0.125)]; // clear of the chest
+    crown.push(lock(pts.map(sc), taper(R(0.02, 0.03), 0.0006, 0.3, 1.1), taper(0.012, 0.0005, 0.2, 1.1), { out: new THREE.Vector3(s, 0, 1).normalize(), tub: 30, rad: 8 }));
+  }
+  crown.push(hairCap(onCap, sc, o.hairline));
   return { crown: mergeGeometries(crown), back: mergeGeometries(back), backPivot: onHead(hs, [0, 1.47, -0.12]) };
+}
+
+/**
+ * A shell over the skull so no scalp shows between the locks once the base hair is gone. Covers the cap ellipsoid
+ * down to a hairline that is high at the forehead and low at the nape: hairline = [front, side, back] latitudes in degrees.
+ */
+function hairCap(onCap, sc, [front, side, back], U = 24, V = 64) {
+  const pos = [], uv = [], idx = [], deg = Math.PI / 180;
+  const line = (th) => { const c = Math.cos(th); return (c >= 0 ? side + (front - side) * c : side + (back - side) * -c) * deg; };
+  for (let j = 0; j <= V; j++) {
+    const th = (j / V) * Math.PI * 2, lo = line(th);
+    for (let i = 0; i <= U; i++) {
+      const ph = Math.PI / 2 - (i / U) * (Math.PI / 2 - lo); // crown → hairline
+      const p = sc(onCap(th, ph, 1.0)); pos.push(p.x, p.y, p.z); uv.push(i / U, j / V * 6);
+    }
+  }
+  for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i, b = a + U + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  // make sure the normals face out of the head (probe a vertex halfway down the back)
+  const k = Math.floor(V / 2) * (U + 1) + Math.floor(U / 2), n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, k);
+  const p = new THREE.Vector3().fromBufferAttribute(g.attributes.position, k);
+  if (n.dot(p.sub(new THREE.Vector3(0, 1.45, 0))) < 0) { for (let q = 0; q < idx.length; q += 3) { const t = idx[q + 1]; idx[q + 1] = idx[q + 2]; idx[q + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+  return g;
 }
 
 // ---------- the three characters ----------
@@ -189,6 +222,7 @@ export const LOOKS = {
       const sash = place(ctx, 'hips', new THREE.Mesh(sashGeo(), garmentMat(0xb4545e)), 0x3a1418);
       const panel = place(ctx, 'hips', new THREE.Mesh(lock([[0, 0.97, 0.13], [0, 0.75, 0.185], [0, 0.42, 0.235]], taper(0.06, 0.075), () => 0.004, { out: new THREE.Vector3(0, 0, 1), tub: 24, rad: 8 }), garmentMat(0x8c3b46)), 0x2a0d12);
       const tails = ribbonTails(0.02, 0.99, -0.115, 0.42, 0.028).map((g) => place(ctx, 'hips', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 1, [0.02, 0.99, -0.115]));
+      ctx.hide('Hair_00_HAIR'); ctx.hide('HairBack_00_HAIR'); // all of her hair is the added hair below
       const hs = T.faces.elder?.headScale ?? 1;
       const hairM = celMaterial({ map: strandTex(['#8a1820', '#a01e28', '#b0242c', '#c03034', '#d0423e']), kind: 'hair', side: THREE.DoubleSide });
       const sp = spikyHair(T.faces.elder.spikes, hs);
