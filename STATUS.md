@@ -999,6 +999,13 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 - Spawn: picks the kind + level, closes Settings and shows "Tap the ground to place"; the next tap places it.
 - Tests: `tests/unit/dev.test.ts`, `tests/e2e/dev.mjs` (dev*.png).
 
+### Proposed (awaiting approval) — NOT to be built until the user says yes
+An hourly scheduled work session (set up 2026-12-05 at the user's request, runs until they say stop) adds ideas here
+instead of building new mechanics.
+- Spirit: a "Drop off now" button that sends her to the trunk with her storage.
+- Spirit: a height bar (current / 40 m) while flying.
+- Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
