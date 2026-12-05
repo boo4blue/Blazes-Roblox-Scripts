@@ -1167,6 +1167,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
   spare/trust, growth, raids, gifts, war)
 - 2026-12-05 20:49 · published 1796503790-7d93 from 23647fd (gift chain, area monsters 2x, rounded legs)
 - 2026-12-05 20:50 · c8751df · 1796503790-7d93 (the 20:09 session, run late after the live boss work)
+- 2026-12-05 23:07 · 1a97aef · 1796503790-7d93 (the 21:09 and 22:09 sessions, run late together: boss monster spawning)
 
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
