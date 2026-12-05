@@ -759,8 +759,13 @@ export class TreeGame {
         pondNear: (x, px, pz, reach) => {
           // Reach is measured from the water's edge.
           const p = nearest(this.ponds.ponds, px, pz, Infinity, (q) => q);
-          if (!p || Math.hypot(p.x - px, p.z - pz) - p.radius > reach) return null;
-          return { label: pondInfo[p.index]?.name ?? 'pond', essence: p.essence, sip: (dt) => this.drinking.sipFrom(x, p, dt) };
+          if (p && Math.hypot(p.x - px, p.z - pz) - p.radius <= reach)
+            return { label: pondInfo[p.index]?.name ?? 'pond', essence: p.essence, sip: (dt) => this.drinking.sipFrom(x, p, dt) };
+          // Open water (step C): refills Stamina / Mana, no essence or XP.
+          const w = this.forest.water.near(px, pz, reach);
+          if (!w) return null;
+          const dr = WORLD.Water.Drink;
+          return { label: w.name, essence: 0, water: true, sip: (dt) => (this.energy.refill(x, dr.StaminaPerSecond * dt, dr.ManaPerSecond * dt), true) };
         },
         preyNear: (x, px, pz, reach) =>
           nearest(bodies.keys(), px, pz, reach, (o) => (o !== x && o.isCreatureForm() && o.isAvailable() && !o.away && !o.untouchable?.() && !this.bonds.isFriendly(o) ? bodyOf(o)!.root.position : null)),
@@ -1302,6 +1307,10 @@ export class TreeGame {
           const me = this.spirit.position();
           const tr = this.forest.sapling.trunk;
           return me ? Math.hypot(me.x - tr[0], me.z - tr[2]) : NaN;
+        },
+        waterNear: () => {
+          const me = this.spirit.position();
+          return me ? this.forest.water.near(me.x, me.z, SPIRIT.Tap.CollectReach)?.name ?? null : null;
         },
       },
       this.spiritAuto,

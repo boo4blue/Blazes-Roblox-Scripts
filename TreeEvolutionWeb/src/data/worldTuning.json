@@ -1,4 +1,11 @@
 {
+	"Water": {
+		"Lake": { "Area": "mire", "Name": "Mire Lake", "LevelAboveFloor": 2.5, "SearchStep": 6 },
+		"Stream": { "Name": "Glowdeep Stream", "Width": 3.2, "Step": 3, "MaxLength": 240, "StartOut": 6, "TurnDeg": 50, "StopRise": 0.6, "Lift": 0.12 },
+		"Color": [0.16, 0.36, 0.42],
+		"Opacity": 0.78,
+		"Drink": { "StaminaPerSecond": 1.5, "ManaPerSecond": 0.6 }
+	},
 	"Banner": {
 		"EnterSeconds": 1.5,
 		"RepeatSeconds": 90,

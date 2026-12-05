@@ -17,6 +17,8 @@ import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
 import { AreaDecor, caveMouthSpot } from './terrain/areaDecor';
+import { planLake, planStream, WaterBodies } from './water/waterBodies';
+import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
 import { TerrainChunks } from './terrain/terrainChunks';
 import { WorldTrees, type ClearSpot } from './terrain/worldDecor';
@@ -45,6 +47,8 @@ export class Forest {
   readonly terrain: TerrainChunks;
   readonly trees: WorldTrees;
   readonly decor: AreaDecor;
+  /** Web: the lake and the stream of the open world (step C). */
+  readonly water: WaterBodies;
   /** The named areas of the open world. */
   readonly areas: Area[];
   private culled: CulledChunk[] = [];
@@ -70,6 +74,10 @@ export class Forest {
     this.areas = land.areas;
     this.decor = new AreaDecor(WORLD, land, grid, level, quality.shadows);
     this.root.add(this.decor.group);
+    const lake = planLake(WORLD.Water, land.areas, ground);
+    const stream = cave ? planStream(WORLD.Water, cave, ground, WORLD.Shape.HollowEnd) : null;
+    this.water = new WaterBodies(lake, stream, ground);
+    this.root.add(buildWaterView(WORLD.Water, lake, stream));
 
     // Terrain (receives shadows, casts none).
     const terrainMesh = core.buildTerrain();

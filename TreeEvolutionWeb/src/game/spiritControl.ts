@@ -22,6 +22,8 @@ export interface SpiritControlHost {
   dropOffJob?(): AutoJob | null;
   /** m from her (or the body she holds) to the trunk; NaN when unknown. */
   treeDistance?(): number;
+  /** Name of open water (lake / stream) within her collect reach, or null. */
+  waterNear?(): string | null;
 }
 
 const POSSESS = 'spirit:possess';
@@ -29,6 +31,7 @@ const RELEASE = 'spirit:release';
 const SKILL = 'spirit:skill:';
 const FLY = 'spirit:fly';
 const DROP_OFF = 'spirit:dropoff';
+const FILL = 'spirit:fill';
 
 /** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
 export const DROP_OFF_VERB = 'Bring it to the tree';
@@ -133,6 +136,13 @@ export class SpiritLink {
         enabled: !s.faded && !going,
       });
     }
+    const water = this.h.waterNear?.() ?? null;
+    if (water) {
+      const amt = s.store.amount('Water');
+      const cap = s.store.capacity('Water');
+      const up = !h && s.flight.airborne;
+      out.push({ id: FILL, label: 'Fill up', detail: `${water} · ${up ? 'land first' : `Water ${amt.toFixed(1)} / ${cap.toFixed(0)}`}`, icon: 'Water', enabled: !s.faded && !up && s.store.room('Water') > 0 });
+    }
     if (h) out.push({ id: RELEASE, label: 'Release', detail: `Leave the ${nameOf(h)}`, icon: 'Close', enabled: true });
     else {
       const f = s.flight;
@@ -167,6 +177,15 @@ export class SpiritLink {
       if (!j || !this.auto) return 'She carries nothing';
       this.auto.start(j);
       return '';
+    }
+    if (id === FILL) {
+      const water = this.h.waterNear?.() ?? null;
+      if (!water) return 'No water in reach';
+      if (!h && s.flight.airborne) return 'Land first';
+      const room = s.store.room('Water');
+      if (room <= 0) return 'Her Water is full';
+      s.store.add('Water', room);
+      return `Filled up at ${water}: +${room.toFixed(1)} Water`;
     }
     if (id.startsWith(SKILL)) return s.useSkill(id.slice(SKILL.length) as SpiritSkillId);
     return h ? this.h.bodyAct(h, id) : '';

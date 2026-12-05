@@ -138,6 +138,24 @@ for (const [name, from, to, fogFar] of views) {
   await shot(name);
 }
 
+// Step C water: the Mire lake and the Glowdeep stream, seen from above their shores.
+const wat = await page.evaluate(() => {
+  const w = window.__tree.forest.water;
+  const st = w.stream.points;
+  return { lake: w.lake && { x: w.lake.floor.x, z: w.lake.floor.z, level: w.lake.level }, s0: st[0], sm: st[Math.floor(st.length / 2)], sn: st.length, len: w.stream.length };
+});
+console.log('water', JSON.stringify(wat));
+if (!wat.lake) problems.push('no lake');
+if (!(wat.sn > 10 && wat.len > 60)) problems.push(`stream too short: ${JSON.stringify(wat)}`);
+for (const [name, from, to] of [
+  ['wc1-mire-lake', [wat.lake.x - 70, wat.lake.level + 28, wat.lake.z + 70], [wat.lake.x, wat.lake.level, wat.lake.z]],
+  ['wc2-glowdeep-stream', [wat.sm[0] + 25, wat.sm[1] + 30, wat.sm[2] + 25], [wat.s0[0], wat.s0[1], wat.s0[2]]],
+]) {
+  await aerial(from, to);
+  await wait(200);
+  await shot(name);
+}
+
 // A possessed hare walks out of the clearing (it used to stop at its edge), then on through the
 // Greenwood. The game loop runs again for this part.
 await page.evaluate(() => {

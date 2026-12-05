@@ -59,6 +59,13 @@ export class CreatureEnergy {
     return true;
   }
 
+  /** Adds Stamina / Mana (capped at the max): drinking at open water. */
+  refill(it: Interactable, stamina: number, mana: number): void {
+    const p = this.pool(it);
+    p.stamina = Math.min(this.maxStamina(it), p.stamina + stamina);
+    p.mana = Math.min(this.maxMana(it), p.mana + mana);
+  }
+
   /** Refills every living creature in `list`. */
   tick(list: Iterable<Interactable>, worldDt: number): void {
     if (worldDt <= 0) return;

@@ -46,6 +46,8 @@ export interface FoodNear {
 export interface PondNear {
   label: string;
   essence: number;
+  /** Open water (lake / stream): no essence; drinking refills Stamina and Mana instead. */
+  water?: boolean;
   /** Drinks for dt world seconds; false when it holds no essence. */
   sip(dt: number): boolean;
 }
@@ -228,13 +230,13 @@ export class Possession {
     return [
       { id: 'eat', label: 'Eat', detail: food ? food.label : 'No fruit in reach', icon: 'Harvest', enabled: !!food },
       this.drinking
-        ? { id: 'drink', label: 'Stop drinking', detail: pond ? `${pond.label} · essence ${pond.essence.toFixed(1)}` : '', icon: 'Close', enabled: true }
+        ? { id: 'drink', label: 'Stop drinking', detail: pond ? (pond.water ? `${pond.label} · refills ST / MP` : `${pond.label} · essence ${pond.essence.toFixed(1)}`) : '', icon: 'Close', enabled: true }
         : {
             id: 'drink',
             label: 'Drink',
-            detail: !pond ? 'No pond in reach' : pond.essence > 0 ? `${pond.label} · essence ${pond.essence.toFixed(1)}` : `${pond.label} holds no essence`,
+            detail: !pond ? 'No water in reach' : pond.water ? `${pond.label} · refills ST / MP` : pond.essence > 0 ? `${pond.label} · essence ${pond.essence.toFixed(1)}` : `${pond.label} holds no essence`,
             icon: 'Water',
-            enabled: !!pond && pond.essence > 0,
+            enabled: !!pond && (pond.water || pond.essence > 0),
           },
       {
         id: 'attack',
@@ -267,8 +269,8 @@ export class Possession {
         return '';
       }
       const pond = this.h.pondNear(it, p.x, p.z, r);
-      if (!pond) return 'Go to the edge of a pond first';
-      if (pond.essence <= 0) return `${pond.label} holds no essence`;
+      if (!pond) return 'Go to the edge of a pond or open water first';
+      if (!pond.water && pond.essence <= 0) return `${pond.label} holds no essence`;
       this.drinking = true;
       this.moveX = this.moveZ = 0;
       return '';

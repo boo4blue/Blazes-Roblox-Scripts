@@ -729,6 +729,19 @@ boss level and stats; killing or taming the boss makes all its followers your ta
   `ui/areaBanner.ts` ("ENTERING" over the name, fade 0.5 s in / 2.5 s hold / 1 s out, top at 30 % of the safe area),
   CSS `#area-banner`, numbers in `worldTuning.json` `Banner` (validated in `worldTypes.ts`), wired in `app.ts` (reads
   the camera's position, real time). Tests: `tests/unit/areaBanner.test.ts` (4), `tests/e2e/areaBanner.mjs` (ab1, ab2).
+- **Part 2 — water (done):** `world/water/waterBodies.ts` (pure: `planLake` finds the lowest ground of the Mire
+  (`Water.Lake.SearchStep` 6 m grid) and sets the level `LevelAboveFloor` (2.5 m) above it; `planStream` walks
+  downhill from `StartOut` (6 m) outside the Glowdeep cave mouth, each `Step` (3 m) taking the lowest of 5 directions
+  within ±`TurnDeg` (50°), stopping when all climb > `StopRise`, at `Shape.HollowEnd` or at `MaxLength` (240 m);
+  `WaterBodies.near(x, z, reach)`), `world/water/waterView.ts` (lake = one disc at the level, the basin terrain hides
+  the rest; stream = 3.2 m ribbon 0.12 m over the ground; shared see-through material `Water.Color / Opacity`),
+  built in `forestDirector.ts` (`forest.water`). Gameplay: a possessed creature's **Drink** works at open water too
+  ("Mire Lake · refills ST / MP": `Water.Drink` 1.5 Stamina + 0.6 Mana per world s, no essence / XP;
+  `CreatureEnergy.refill`, `PondNear.water` in `possession.ts`); the spirit gets **Fill up** (`spiritControl.ts`,
+  host `waterNear`, reach `Tap.CollectReach`): tops her Water storage to the cap, on foot only ("land first").
+  Tests: `tests/unit/water.test.ts` (4), `tests/e2e/water.mjs` (wd1, wd2), `tests/e2e/world.mjs` (wc1, wc2).
+  Choices: trees keep standing in the lake (a flooded mire); no flow animation yet; wild AI creatures do not visit
+  the open water (the area creatures of part 4 may).
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 

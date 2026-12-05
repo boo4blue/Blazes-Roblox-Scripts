@@ -194,7 +194,33 @@ export interface BannerTuning {
   TopFraction: number; // banner top, as a share of the safe area's height
 }
 
+/** Open-world water (world/water/*): a lake in one area's basin and a stream running downhill from the cave
+ *  mouth. Possessed creatures drink there (Stamina / Mana, no XP); the spirit fills her Water storage. */
+export interface WaterTuning {
+  Lake: {
+    Area: string; // the area whose lowest ground holds the lake
+    Name: string;
+    LevelAboveFloor: number; // m of water above the lowest ground found
+    SearchStep: number; // m between ground samples when looking for the floor
+  };
+  Stream: {
+    Name: string;
+    Width: number; // m
+    Step: number; // m per path step (downhill walk from the cave mouth)
+    MaxLength: number; // m
+    StartOut: number; // m out from the cave mouth (toward the clearing) where it begins
+    TurnDeg: number; // the walk looks this far left / right of its heading for lower ground
+    StopRise: number; // m: stops when every step ahead climbs more than this
+    Lift: number; // m above the ground
+  };
+  Color: Rgb;
+  Opacity: number;
+  /** Possessed creatures at the water: per world second. */
+  Drink: { StaminaPerSecond: number; ManaPerSecond: number };
+}
+
 export interface WorldTuning {
+  Water: WaterTuning;
   Banner: BannerTuning;
   Grid: WorldGridTuning;
   Shape: WorldShapeTuning;
@@ -294,6 +320,12 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     checkTrees(a.Trees, what);
     checkDecor(a.Decor, what);
   }
+  const wt = t.Water;
+  if (!ids.has(wt.Lake.Area) || !wt.Lake.Name || !(wt.Lake.LevelAboveFloor > 0 && wt.Lake.SearchStep > 0)) fail('Water.Lake');
+  const sw = wt.Stream;
+  if (!sw.Name || !(sw.Width > 0 && sw.Step > 0 && sw.MaxLength >= sw.Step && sw.StartOut >= 0 && sw.TurnDeg > 0 && sw.TurnDeg < 90 && sw.StopRise >= 0 && sw.Lift >= 0)) fail('Water.Stream');
+  colour(wt.Color, 'Water.Color');
+  if (!(wt.Opacity > 0 && wt.Opacity <= 1 && wt.Drink.StaminaPerSecond >= 0 && wt.Drink.ManaPerSecond >= 0)) fail('Water: Opacity / Drink');
   const bn = t.Banner;
   if (!(bn.EnterSeconds >= 0 && bn.RepeatSeconds >= 0 && bn.FadeInSeconds > 0 && bn.ShowSeconds >= 0 && bn.FadeOutSeconds > 0 && bn.TopFraction >= 0 && bn.TopFraction < 1)) fail('Banner');
   const d = t.Decor;
