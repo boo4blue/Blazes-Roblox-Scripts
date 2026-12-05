@@ -1196,6 +1196,13 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-05 23:17 · published 1796512618-a729 from 24eaeca (spirit "arriving N%", boss follower spawning)
 - 2026-12-05 23:18 · 629b445 · 1796512618-a729 (the 23:09 session)
 
+- **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
+  you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
+  Evolution points reach `Spirit Body.PreloadAtEvolution` (3.5; she costs 5.0), whether or not she is bought. Her group
+  stays hidden until the summon, so she then appears at once. It is one-way: points spent below 3.5 later keep the
+  download. New getter `SpiritBody.loadStarted`. e2e: second half of `tests/e2e/spiritLoading.mjs` (fresh context:
+  3.4 → not started, 3.5 → started, loaded before the summon, the row shows "Lv · HP" at once; shot sl3).
+
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
   anything, a Drop off button (own body and in a body) shows `<total> carried · <m> to the tree` and starts the same

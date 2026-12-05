@@ -1,6 +1,7 @@
 // Headless check (npm run build first): while the Spirit Servant's model downloads, her HUD row says
 // "arriving N%" (only her glow shows); once loaded it shows her health again. The test server sends the
-// .vrm slowly in chunks so the percentage can be seen climbing. Shots: tests/e2e/shots/sl*.png; exits 1 on a problem.
+// .vrm slowly in chunks so the percentage can be seen climbing. Then a new game checks the background preload at
+// 3.5 Evolution (spirit Body.PreloadAtEvolution). Shots: tests/e2e/shots/sl*.png; exits 1 on a problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -39,12 +40,15 @@ const server = createServer(async (req, res) => {
 const problems = [];
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-const page = await context.newPage();
-page.on('console', (m) => {
-  if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
-  if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
-});
-page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+let page = await context.newPage();
+const watch = (p) => {
+  p.on('console', (m) => {
+    if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+  });
+  p.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+};
+watch(page);
 const wait = (ms) => page.waitForTimeout(ms);
 const row = () => page.evaluate(() => document.querySelector('#spirit-open .res-value')?.textContent ?? '');
 
@@ -70,6 +74,42 @@ try {
   if (pcts.length < 3) problems.push(`no climbing "arriving N%" while loading: ${JSON.stringify(seen)}`);
   if (pcts.some((p, i) => i > 0 && p < pcts[i - 1])) problems.push(`percentage went down: ${pcts}`);
   if (!/^Lv \d+ · \d+ \/ \d+$/.test(after)) problems.push(`row did not go back to health once loaded: "${after}"`);
+  // Preload: a new game; at 3.4 Evolution nothing downloads, at 3.5 (Body.PreloadAtEvolution) her model downloads in
+  // the background before she is bought, so once summoned she shows at once (no "arriving").
+  await context.close();
+  const ctx2 = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  page = await ctx2.newPage();
+  watch(page);
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await page.touchscreen.tap(400, 300);
+  await wait(4000);
+  const pre = await page.evaluate(() => {
+    const g = window.__tree;
+    g.evolution.add(Math.max(0, 3.4 - g.evolution.points), 'dawn');
+    return { pts: g.evolution.points, owned: g.beast.has('spirit_servant') };
+  });
+  await wait(1000);
+  const at34 = await page.evaluate(() => window.__tree.spiritBody.loadStarted);
+  await page.evaluate(() => window.__tree.evolution.add(0.1, 'dawn'));
+  await wait(500);
+  const at35 = await page.evaluate(() => window.__tree.spiritBody.loadStarted);
+  let preLoaded = false;
+  for (let k = 0; k < 80 && !preLoaded; k++) {
+    await wait(250);
+    preLoaded = await page.evaluate(() => window.__tree.spiritBody.loaded);
+  }
+  const hidden = await page.evaluate(() => !window.__tree.spirit.summoned);
+  await page.evaluate(() => window.__tree.summonSpirit());
+  await wait(600);
+  const first = await row();
+  await page.screenshot({ path: join(out, 'sl3-preloaded-summon.png') });
+  console.log(JSON.stringify({ pre, at34, at35, preLoaded, hidden, first }));
+  if (pre.owned) problems.push('the new game already owns the Spirit Servant');
+  if (at34) problems.push('her model started downloading below 3.5 Evolution');
+  if (!at35) problems.push('her model did not start downloading at 3.5 Evolution');
+  if (!preLoaded || !hidden) problems.push(`not preloaded before the summon: loaded ${preLoaded}, unsummoned ${hidden}`);
+  if (!/^Lv \d+ · \d+ \/ \d+$/.test(first)) problems.push(`summoned after the preload but the row says "${first}"`);
 } catch (e) {
   problems.push(`exception: ${e.message}`);
 }

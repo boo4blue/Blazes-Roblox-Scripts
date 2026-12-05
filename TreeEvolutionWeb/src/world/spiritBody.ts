@@ -109,6 +109,11 @@ export class SpiritBody {
     scene.add(this.group, this.hostGlow);
   }
 
+  /** Her model has started downloading (or is done). */
+  get loadStarted(): boolean {
+    return this.loading;
+  }
+
   get loaded(): boolean {
     return !!this.char;
   }

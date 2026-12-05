@@ -23,6 +23,7 @@ export interface SpiritLevelTuning {
 }
 
 export interface SpiritBodyTuning {
+  PreloadAtEvolution: number; // her model starts downloading in the background once the Evolution points reach this (before she is bought)
   ModelScale: number; // the 1.6 m base model is scaled by this
   FloatHeight: number; // m above the ground
   BobHeight: number;

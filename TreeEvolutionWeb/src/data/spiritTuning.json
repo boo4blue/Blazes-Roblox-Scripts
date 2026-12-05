@@ -13,6 +13,7 @@
     "SpeedPerLevel": 0.03
   },
   "Body": {
+    "PreloadAtEvolution": 3.5,
     "ModelScale": 0.8,
     "FloatHeight": 0.12,
     "BobHeight": 0.035,

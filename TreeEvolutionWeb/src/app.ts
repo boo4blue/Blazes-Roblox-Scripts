@@ -2548,6 +2548,8 @@ export class TreeGame {
     this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
     this.areaBosses.update(c.realDt); // play time: bosses rise every Boss.SpawnMinutes the game is open
+    // Close to buying the Spirit Servant: her model downloads in the background, so she appears at once.
+    if (!this.spiritBody.loadStarted && this.evolution.points >= SPIRIT.Body.PreloadAtEvolution) this.spiritBody.load();
     this.bossRaids.update(c.worldDt); // world days: raids by bosses neither tamed nor trusting
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
