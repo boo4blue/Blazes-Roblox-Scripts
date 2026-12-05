@@ -871,6 +871,13 @@ slowed like the other panels**.
   the moved lists / the breakthrough opening the screen.
 - Landscape only (the game shows "Turn your phone sideways" in portrait), so there is no portrait layout.
 
+### Concept: anime character models (TreeEvolutionWeb/concept/anime/, standalone page, not in the game build)
+- Replaces the old procedural concept page (`concept/characters.html`, kept in the repo) as the viewer behind artifact `d5f9267f-…`.
+- One shared licensed base body: `base.vrm` = pixiv's VRM1_Constraint_Twist_Sample (VRM Public License 1.0, see `CREDITS.md`), loaded 3× via `@pixiv/three-vrm` 3.6.1.
+- Files: `tuning.js` (all numbers), `genshinShader.js` (cel shader + outlines), `characters.js` (load, material swap, pose, idle life), `outfits.js` (palettes + garments), `fx.js`, `stage.js`, `geo.js`, `main.js`, `index.html`.
+- Quirks to keep: the face-shadow frame uses the **normalized** head bone (raw VRoid bones are rotated ~90°, which put a pink band across the face); garments are re-centred on a pivot before `bone.attach` so sway turns about the waist; the base shirt is tucked by moving its bind-pose vertices; base shorts (and the spirit's shoes) are hidden, not deleted; the GLSL variable is `castSh` because `cast` is reserved.
+- Test locally over HTTP (fetch of `base.vrm` fails on file://).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
