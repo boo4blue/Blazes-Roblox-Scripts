@@ -6,6 +6,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { T } from './tuning.js';
 import { celMaterial, makeHeadUniforms, updateHead, addOutline } from './genshinShader.js';
 import { sculptFace, trimHair } from './sculpt.js';
+import { restyleHair } from './hairRestyle.js';
 
 const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -65,6 +66,7 @@ export async function loadCharacter(url, look) {
     sculptFace(byMat, look.face);
     if (look.face.hairCut) trimHair(byMat, look.face.hairCut);
     if (look.face.backHairCut) trimHair(byMat, look.face.backHairCut.y, look.face.backHairCut.z);
+    if (look.face.hairRestyle) restyleHair(vrm, byMat, look.face.hairRestyle);
     if (look.face.headScale) { vrm.humanoid.getRawBoneNode('head').scale.setScalar(look.face.headScale); vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.setInitState(); }
   }
   // outlines on the big shapes only (eyes and face lines have their own drawn lines)

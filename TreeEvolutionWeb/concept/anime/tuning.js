@@ -42,6 +42,14 @@ export const T = {
       chinDrop: 0.08, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
       brow: { thin: 0.6, length: 1.1, tilt: 0.16, lift: 0.004 }, // thin, straight, outer ends swept up
       morphs: { 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
+      // her own base hair, restyled in place (hairRestyle.js); heights are bind-pose metres
+      hairRestyle: {
+        minStrandVerts: 20,                       // smaller pieces are caps/fillers, left alone
+        longer: { fromY: 1.34, stretch: 1.6 },    // below shoulder height, strands and bone chains are 1.6x longer (waist -> hip)
+        messy: { seed: 7, lengthJitter: 0.1, flick: 0.035, taper: 0.6, tipLength: 0.08, binSize: 0.008, pairDist: 0.02 },
+        bangs: { minY: 1.3, minZ: -0.05, dir: 1, sweep: 0.045, curve: 1.3, sideWidth: 0.06, extraLength: 0.035, forward: 0.006,
+          boneTop: 1.6, boneBottom: 1.45, boneMinY: 1.49 },
+      },
     },
   },
 
