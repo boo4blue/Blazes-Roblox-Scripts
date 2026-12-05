@@ -76,6 +76,8 @@ export interface AreaLifeTuning {
     SpareHealFraction: number; // Spare: it gets back to this fraction of max health and keeps its reign
     LevelUpMinutes: number; // a reigning boss gains a level every this many minutes of play time…
     MaxGrowthLevels: number; // …up to this many levels above the level it rose with
+    FollowerSpawnMinutes: number; // a reigning boss (spared ones too) gains a new follower every this many minutes of play time…
+    MaxFollowers: number; // …while it has fewer than this many living followers
   };
   Tame: {
     BaseDays: number; // a normal body becomes a servant after the spirit's ServantDays; a boss after this…
@@ -158,6 +160,9 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   if (!(b.BeatenMargin >= 0)) fail('Boss.BeatenMargin must be >= 0');
   pos(b.LevelUpMinutes, 'Boss.LevelUpMinutes');
   if (!(Number.isInteger(b.MaxGrowthLevels) && b.MaxGrowthLevels >= 0)) fail('Boss.MaxGrowthLevels must be a whole number >= 0');
+  pos(b.FollowerSpawnMinutes, 'Boss.FollowerSpawnMinutes');
+  if (!(Number.isInteger(b.MaxFollowers) && b.MaxFollowers >= b.Followers[1])) fail('Boss.MaxFollowers must be a whole number >= Boss.Followers max');
+  if (!(t.FollowerSlots >= b.MaxFollowers)) fail('FollowerSlots must be >= Boss.MaxFollowers');
   if (!(b.SpareHealFraction > b.FloorFraction && b.SpareHealFraction <= 1)) fail('Boss.SpareHealFraction must be in (FloorFraction, 1]');
   const m = t.Tame;
   if (!(m.BaseDays > 0 && m.MaxDays >= m.BaseDays)) fail('Tame: BaseDays > 0 and MaxDays >= BaseDays');

@@ -8,6 +8,9 @@
 // later (time the game is open). Killing or taming the boss makes every living follower a tame. A reigning boss
 // gains a level every Boss.LevelUpMinutes of play time; a spared boss with trust (and its followers) is peaceful
 // until hurt, which breaks the trust.
+// A reigning boss (a spared, trusting one too) gains one new follower every Boss.FollowerSpawnMinutes of play
+// time while it has fewer than Boss.MaxFollowers living ones, so the ones that die come back slowly. Once its
+// reign ends (killed or tamed) nothing spawns in that area until the next wild boss rises.
 // The bodies live in world/areaLife/areaPopulation.ts; this file decides where they go and who leads whom.
 import type { AreaLifeTuning, AreaKindTuning, GroupPattern } from '../data/areaLifeTypes';
 import { areaDistance, type Area } from '../world/terrain/areas';
@@ -40,6 +43,7 @@ export interface AreaBossSave {
   spared?: number[]; // reigning bosses the player spared (they may be tamed with trust)
   growIn?: Record<string, number>; // area id -> play seconds until its boss gains a level
   grown?: Record<string, number>; // boss slot index -> levels gained over time
+  spawnIn?: Record<string, number>; // area id -> play seconds until its boss gains a follower
 }
 
 interface AreaState {
@@ -113,6 +117,7 @@ export class AreaBosses {
   private spared = new Set<number>();
   private grown = new Map<number, number>(); // boss slot -> levels gained over time
   private growIn = new Map<string, number>(); // area id -> play s until the next level
+  private spawnIn = new Map<string, number>(); // area id -> play s until the boss gains a follower
 
   constructor(
     private t: AreaLifeTuning,
@@ -295,6 +300,16 @@ export class AreaBosses {
     return this.growIn.get(areaId) ?? this.t.Boss.LevelUpMinutes * 60;
   }
 
+  /** Play seconds until the reigning boss of the area gains a follower (Infinity: no boss, at Boss.MaxFollowers,
+   *  or no free follower slot). */
+  followerIn(areaId: string): number {
+    const g = this.pop.groups.find((x) => x.area.t.Id === areaId);
+    const b = this.reigning(areaId);
+    if (!g || !b?.it || this.following(b.it).length >= this.t.Boss.MaxFollowers) return Infinity;
+    if (!g.followers.some((s) => this.free(s))) return Infinity;
+    return this.spawnIn.get(areaId) ?? this.t.Boss.FollowerSpawnMinutes * 60;
+  }
+
   /** The reign ends (killed, or tamed): every living follower becomes a tame and the clock starts. */
   endReign(boss: Interactable): number {
     const slot = this.pop.slot(boss.index);
@@ -346,8 +361,10 @@ export class AreaBosses {
       }
       if (st.boss != null) {
         this.grow(g.area.t.Id, st.boss, playDt);
+        this.spawnFollowers(g, st, playDt);
         continue;
       }
+      this.spawnIn.delete(g.area.t.Id);
       st.nextIn = Math.max(0, st.nextIn - playDt);
       if (st.nextIn <= 0) this.rise(g, st);
     }
@@ -367,6 +384,34 @@ export class AreaBosses {
     this.growIn.set(areaId, Math.max(0, left));
   }
 
+  /** One new follower every Boss.FollowerSpawnMinutes while the boss has fewer than Boss.MaxFollowers. At the
+   *  cap (or with no free slot) the clock waits full, so a follower that dies is replaced a whole period later. */
+  private spawnFollowers(g: AreaGroup, st: AreaState, playDt: number): void {
+    const id = g.area.t.Id;
+    const b = this.t.Boss;
+    const every = b.FollowerSpawnMinutes * 60;
+    const boss = this.reigning(id);
+    if (!boss?.it) return;
+    let left = (this.spawnIn.get(id) ?? every) - playDt;
+    while (left <= 0) {
+      const slot = g.followers.find((s) => this.free(s));
+      if (!slot || this.following(boss.it).length >= b.MaxFollowers) {
+        left = every;
+        break;
+      }
+      const home = this.pop.home(boss);
+      const [p] = planFollowers(g.kind.Group.Pattern, 1, home, g.kind.Group.PackSize, g.kind.Group.PackSpread, this.host.rand, () =>
+        spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry),
+      );
+      const at = areaDistance(g.area, p.x, p.z) <= b.LeashFraction && this.host.dry(p.x, p.z) ? p : spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry);
+      this.pop.place(slot, at.x, at.z, this.rollLevel(g.kind));
+      st.followers.add(slot.index);
+      left += every;
+    }
+    if (this.following(boss.it).length >= b.MaxFollowers || !g.followers.some((s) => this.free(s))) left = every;
+    this.spawnIn.set(id, Math.max(0, left));
+  }
+
   private rise(g: AreaGroup, st: AreaState): void {
     const slot = g.bosses.find((s) => this.free(s));
     const room = g.followers.filter((s) => this.free(s));
@@ -380,6 +425,7 @@ export class AreaBosses {
     this.spared.delete(slot.index);
     this.grown.delete(slot.index);
     this.growIn.delete(g.area.t.Id);
+    this.spawnIn.delete(g.area.t.Id);
     this.pop.place(slot, home.x, home.z, rolled + Math.round(n * b.LevelPerFollower));
     const spots = planFollowers(g.kind.Group.Pattern, n, home, g.kind.Group.PackSize, g.kind.Group.PackSpread, this.host.rand, () =>
       spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry),
@@ -412,7 +458,9 @@ export class AreaBosses {
     for (const [k, v] of this.growIn) growIn[k] = v;
     const grown: Record<string, number> = {};
     for (const [k, v] of this.grown) grown[k] = v;
-    return { areas, strength, homes, wildIn, spared: [...this.spared], growIn, grown };
+    const spawnIn: Record<string, number> = {};
+    for (const [k, v] of this.spawnIn) spawnIn[k] = v;
+    return { areas, strength, homes, wildIn, spared: [...this.spared], growIn, grown, spawnIn };
   }
 
   /** After the objects are restored (which slots are alive comes from them). */
@@ -441,5 +489,7 @@ export class AreaBosses {
     for (const [k, v] of Object.entries(s.growIn ?? {})) if (Number.isFinite(v) && this.state.has(k)) this.growIn.set(k, Math.max(0, v));
     this.grown.clear();
     for (const [k, v] of Object.entries(s.grown ?? {})) if (Number.isFinite(v)) this.grown.set(Number(k), Math.max(0, Math.round(v)));
+    this.spawnIn.clear();
+    for (const [k, v] of Object.entries(s.spawnIn ?? {})) if (Number.isFinite(v) && this.state.has(k)) this.spawnIn.set(k, Math.max(0, v));
   }
 }

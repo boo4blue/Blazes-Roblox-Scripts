@@ -113,3 +113,61 @@ describe('area bosses: peace and growth', () => {
     expect(b.levelUpIn('mire')).toBe(Infinity);
   });
 });
+
+describe('area bosses: new followers over time', () => {
+  const every = AREA_LIFE.Boss.FollowerSpawnMinutes * 60;
+
+  it('a reigning boss gains one follower every FollowerSpawnMinutes, and replaces the ones that die', () => {
+    const { b, followers } = world();
+    const n = followers().length;
+    expect(n).toBeGreaterThan(0);
+    b.update(every - 1);
+    expect(followers().length).toBe(n);
+    expect(b.followerIn('mire')).toBeCloseTo(1, 6);
+    b.update(1);
+    expect(followers().length).toBe(n + 1);
+    // Two die: the count drops, and they come back one period apart.
+    for (const f of followers().slice(0, 2)) f.consume();
+    b.update(0);
+    expect(followers().length).toBe(n - 1);
+    b.update(every);
+    expect(followers().length).toBe(n);
+    b.update(every);
+    expect(followers().length).toBe(n + 1);
+  });
+
+  it('stops when no follower slot is free (the fake area has 40; MaxFollowers is checked by the same rule)', () => {
+    const { b, followers } = world();
+    b.update(every * 100);
+    expect(followers().length).toBe(Math.min(40, AREA_LIFE.Boss.MaxFollowers));
+    expect(b.followerIn('mire')).toBe(Infinity);
+    // One dies: a slot is free again and the clock starts from a full period.
+    followers()[0].consume();
+    b.update(0);
+    expect(b.followerIn('mire')).toBeCloseTo(every, 6);
+  });
+
+  it('a spared, trusting boss still gains followers, and they are peaceful too', () => {
+    const { b, boss, trust, followers } = world();
+    b.spare(boss);
+    trust.set(boss.index, 1);
+    const n = followers().length;
+    b.update(every);
+    expect(followers().length).toBe(n + 1);
+    expect(followers().every((f) => b.peaceful(f))).toBe(true);
+  });
+
+  it('after the boss is killed nothing spawns until the next boss rises; the clock is saved', () => {
+    const { b, boss, followers } = world();
+    b.update(every / 2);
+    expect(b.toSave().spawnIn!.mire).toBeCloseTo(every / 2, 6);
+    const before = followers().length;
+    b.endReign(boss); // what Kill and Tame both do first (the fake has no body to damage)
+    expect(b.reigning('mire')).toBeNull();
+    expect(b.followerIn('mire')).toBe(Infinity);
+    b.update(AREA_LIFE.Boss.SpawnMinutes * 60 - 1); // just before the next boss
+    expect(b.reigning('mire')).toBeNull();
+    expect(b.toSave().spawnIn!.mire).toBeUndefined();
+    expect(before).toBeGreaterThan(0);
+  });
+});

@@ -1406,6 +1406,10 @@ export class TreeGame {
         const slot = this.forest.population.slot(x.index);
         return slot ? this.areaBosses.levelUpIn(slot.area.t.Id) : Infinity;
       },
+      followerIn: (x) => {
+        const slot = this.forest.population.slot(x.index);
+        return slot ? this.areaBosses.followerIn(slot.area.t.Id) : Infinity;
+      },
       name: (x) => creatureName(x),
       chooser: () => ({
         spiritSummoned: this.spirit.summoned,

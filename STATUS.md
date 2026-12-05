@@ -808,6 +808,23 @@ boss level and stats; killing or taming the boss makes all its followers your ta
     reigning boss gains 1 level every `Boss.LevelUpMinutes` (10) of play time, up to `MaxGrowthLevels` (50) above the
     level it rose with; health fraction kept. Its tame days and needed trust grow with it. The menu shows
     "next Lv in m:ss". Save: `areaLife.growIn` / `grown`. Unit: `tests/unit/areaBossesPeace.test.ts` (2).
+  - **New followers over time (user: "when a boss alive it spawns a new monster every 10mins up to a max of 50 when
+    some of its monsters dies it can slowly spawn more and when you kill the boss no new ones spawn until another wild
+    boss spawns and trusted bosses still slowly spawn monsters"):** `AreaBosses.spawnFollowers` adds one follower
+    every `Boss.FollowerSpawnMinutes` (10) of play time while the reigning boss has fewer than `Boss.MaxFollowers`
+    (50) living followers and a follower slot is free. Dead ones are replaced through the same clock (one per
+    period). At the cap, or with no free slot, the clock waits at a full period. "Trusted" was read as a spared boss
+    that still reigns (peaceful): it keeps spawning, and its new followers are peaceful too. A boss tamed by the tree
+    ends its reign, so it no longer spawns. When the reign ends (kill, tame, or it dies) the area's clock is
+    dropped, and nothing spawns until the next wild boss rises (`Boss.SpawnMinutes` later). Placement uses the kind's
+    pattern for one follower (cluster: round the boss; pack: by the boss; spread: anywhere in the leash).
+    Deliberate choices: a spawned follower does NOT raise the boss's `strength` (health/defense/level use the count it
+    rose with, so max health never jumps mid-fight), and no toast is shown. Limit: tamed followers keep their slots
+    (`FollowerSlots` 80, validated >= MaxFollowers), so after a few reigns an area can run out of slots and spawning
+    stops early. The boss menu shows "N / 50 followers · +1 in m:ss" (`AreaBosses.followerIn`). Save:
+    `areaLife.spawnIn`. Unit: 4 tests in `tests/unit/areaBossesPeace.test.ts`; e2e: step 7b of
+    `tests/e2e/bossChoice.mjs` (shot bc6b). That suite's war step now keeps every toast, because the spirit
+    fading in the raid could cover the "Raid!" toast.
   - **Raids (user: "every 10 days an untamed or untrusted boss will send its monsters to attack your base area";
     then "Not each just the weakest boss at the time sends its followers / If your a crap ton stronger they will send
     gifts instead and you can accept them or attack the gifter follower and it starts a war with them"):**

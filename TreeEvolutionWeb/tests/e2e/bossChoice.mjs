@@ -242,6 +242,29 @@ try {
   const mg = await menu();
   if (!/next Lv in \d+:\d\d/.test(mg.text)) problems.push(`menu has no level-up countdown: ${mg.text}`);
 
+  // 7b. Bosses gain a follower every Boss.FollowerSpawnMinutes of play time (shown on the menu as "+1 in m:ss").
+  const spawn = await page.evaluate((i) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === i);
+    const slot = g.forest.population.slot(i);
+    const id = slot.area.t.Id;
+    const before = g.areaBosses.following(it).length;
+    const wait = g.areaBosses.followerIn(id);
+    g.areaBosses.update(wait + 0.01);
+    const fol = g.areaBosses.following(it);
+    const last = fol[fol.length - 1];
+    const body = last ? g.forest.population.slot(last.index).creature : null;
+    const p = body?.root.position;
+    return { before, after: fol.length, wait, visible: !!last && !last.isDormant() && last.isAvailable() && !!body, inArea: p ? Math.hypot(p.x - slot.area.cx, p.z - slot.area.cz) <= Math.max(slot.area.rx, slot.area.rz) : false };
+  }, d.index);
+  console.log(JSON.stringify({ spawn }));
+  if (!(spawn.after === spawn.before + 1 && spawn.wait <= 600 && spawn.visible && spawn.inArea)) problems.push(`follower spawn: ${JSON.stringify(spawn)}`);
+  await beat(d.index);
+  await wait(700);
+  const ms = await menu(); // the card stays dismissed for this boss: its text is still kept up to date
+  if (!/\d+ \/ 50 followers? · \+1 in \d+:\d\d/.test(ms.text)) problems.push(`menu has no follower countdown: ${ms.text}`);
+  await shot('bc6b-follower-spawn');
+
   // 8. A raid: an angry boss's followers show up by the tree and head for it; then the camera looks at them.
   const raid = await page.evaluate(() => {
     const g = window.__tree;
@@ -300,12 +323,19 @@ try {
   const gift2 = await sendGift(6);
   if (!gift2.ok) problems.push(`second gift not sent: ${JSON.stringify(gift2)}`);
   await wait(1200);
+  // Keep every toast from here: a later one (the spirit fading in the raid) can cover the raid toast.
+  await page.evaluate(() => {
+    window.__toasts = [];
+    const el = document.getElementById('toast');
+    new MutationObserver(() => window.__toasts.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
+  });
   await tapSel('#giftcard [data-tap="attack"]');
   await wait(500);
   const war = await page.evaluate(() => {
     const g = window.__tree;
     const id = g.forest.population.groups[6].area.t.Id;
-    return { war: g.bossRaids.atWar(id), raids: g.bossRaids.active.filter((r) => r.area === id).length, toast: document.getElementById('toast')?.textContent };
+    const all = [...window.__toasts, document.getElementById('toast')?.textContent ?? ''];
+    return { war: g.bossRaids.atWar(id), raids: g.bossRaids.active.filter((r) => r.area === id).length, toast: all.find((x) => /^Raid!/.test(x)) ?? all.at(-1) };
   });
   console.log(JSON.stringify({ war }));
   if (!(war.war && war.raids === 1 && /^Raid!/.test(war.toast ?? ''))) problems.push(`war: ${JSON.stringify(war)}`);
