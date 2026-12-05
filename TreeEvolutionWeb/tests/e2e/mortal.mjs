@@ -61,7 +61,8 @@ try {
   // Two hares: a friendly Lv 6 pet next to the trunk, and the rest wild. Beast Command learned.
   const ids = await page.evaluate(() => {
     const g = window.__tree;
-    const list = g.forest.interactables.map((it, i) => ({ it, i })).filter((x) => x.it.isCreatureForm() && x.it.isAvailable());
+    // The clearing's own creatures (the open world's area animals live far away in their areas).
+    const list = g.forest.interactables.map((it, i) => ({ it, i })).filter((x) => x.it.isCreatureForm() && x.it.isAvailable() && !x.it.id.startsWith('area_'));
     list.sort((a, b) => (b.it.id === 'animal_hare') - (a.it.id === 'animal_hare'));
     const pet = list[0];
     g.bonds.restore({ [pet.it.index]: { trust: 3, friendly: true } });
