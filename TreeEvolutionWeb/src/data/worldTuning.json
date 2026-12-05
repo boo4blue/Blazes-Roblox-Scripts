@@ -1,4 +1,12 @@
 {
+	"Banner": {
+		"EnterSeconds": 1.5,
+		"RepeatSeconds": 90,
+		"FadeInSeconds": 0.5,
+		"ShowSeconds": 2.5,
+		"FadeOutSeconds": 1,
+		"TopFraction": 0.3
+	},
 	"Grid": {
 		"ChunksPerTile": 3,
 		"TileRings": 3,

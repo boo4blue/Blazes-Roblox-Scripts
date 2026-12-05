@@ -103,6 +103,10 @@ html, body {
 .clk-more { color: var(--text-dim); font-size: 24px; font-weight: 700; }
 
 /* Toast */
+#area-banner { position: absolute; z-index: 5; transform: translateX(-50%); text-align: center; pointer-events: none; white-space: nowrap;
+  text-shadow: var(--shadow); }
+#area-banner .ab-small { font-size: 26px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-dim); }
+#area-banner .ab-name { font-size: 60px; font-weight: 800; color: var(--accent); }
 #toast { position: absolute; padding: 14px 32px; font-size: 32px; font-weight: 700; text-align: center;
   text-shadow: var(--shadow); opacity: 0; transform: translateX(-50%); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }

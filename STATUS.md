@@ -717,6 +717,21 @@ step C adds water, the Glowdeep underground river, objects / creatures spread ou
 - Tests: `tests/unit/areas.test.ts` (21); `tests/e2e/world.mjs` shots wa0–wa7 (one per area + overview).
 - Cost (headless, medium): clearing view 179 calls / 466k triangles (step A: 174 / 467k).
 
+### Open world — step C (web only, user 2026-12-05: "make the rest of the map")
+Un-paused by the user. Parts, built in order, each tested + committed: 1 area banners, 2 water (Mire lake, Glowdeep
+stream), 3 Glowdeep underground spirit river, 4 area bosses with followers + area props (one-time save reset, approved).
+Boss rules (user): every area has a boss; one may spawn every 30 min (real time) and only one per area at a time;
+it comes with 1–40 followers of its area's kinds (some kinds in packs, some spread out); more followers = higher
+boss level and stats; killing or taming the boss makes all its followers your tames.
+- **Part 1 — area banners (done):** `game/areaBanner.ts` (AreaBannerWatch: the camera must stay
+  `Banner.EnterSeconds` (1.5 s) in a named area before it counts; the same area is not announced again within
+  `RepeatSeconds` (90 s); the plain forest / clearing are never announced; underground (blend > 0.5) counts as none),
+  `ui/areaBanner.ts` ("ENTERING" over the name, fade 0.5 s in / 2.5 s hold / 1 s out, top at 30 % of the safe area),
+  CSS `#area-banner`, numbers in `worldTuning.json` `Banner` (validated in `worldTypes.ts`), wired in `app.ts` (reads
+  the camera's position, real time). Tests: `tests/unit/areaBanner.test.ts` (4), `tests/e2e/areaBanner.mjs` (ab1, ab2).
+- Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
+  Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
+
 ### Advanced Tree Evolution — Part 1: architecture (web only)
 User design (2026-12-04): six evolution paths, species, mutations, rare materials, physical transformation and a
 research-style interface, built in six parts. Choices made with the user: **open-world step C is paused**; the path is

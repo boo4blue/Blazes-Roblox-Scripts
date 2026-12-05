@@ -22,6 +22,8 @@ import { installFogCurve } from './render/fogCurve';
 import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
 import { AreaFog } from './world/areaFog';
+import { AreaBannerWatch } from './game/areaBanner';
+import { AreaBanner } from './ui/areaBanner';
 import { ClockPanel } from './ui/clockPanel';
 import { StatusPanel } from './ui/statusPanel';
 import { sharedUniforms } from './render/materials';
@@ -181,6 +183,8 @@ export class TreeGame {
   readonly rebirths = new Rebirths(RANK);
   readonly quests: QuestLog;
   private questPopup: QuestPopup;
+  private areaBanner!: AreaBanner;
+  private areaWatch = new AreaBannerWatch(WORLD.Banner);
   private rebirthDialog: RebirthDialog;
   private grown = { root: 0, branch: 0 };
   private grownPending = { root: 0, branch: 0 };
@@ -368,6 +372,7 @@ export class TreeGame {
       tier: () => this.rank.tier,
     });
     this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
+    this.areaBanner = new AreaBanner(this.hud.element, WORLD.Banner);
     questBus.on((e) => {
       if (e.type === 'hit') this.announceReveals(this.reveal.note('hit'));
       this.record.note(e);
@@ -2096,6 +2101,7 @@ export class TreeGame {
     this.skillBarBottom = L.safe.y + L.safe.h - HudMetrics.margin;
     this.skillBar.place(this.skillBarX, this.skillBarBottom);
     this.questPopup.place(L.safe);
+    this.areaBanner.place(L.safe);
   }
 
   // ---- Save
@@ -2424,6 +2430,9 @@ export class TreeGame {
       this.evoScreen.update(c.realDt, c.realTime);
     }
     this.toast.update(c.realDt);
+    const entered = this.areaWatch.update(this.limbs.visuals.atmosphere.blend > 0.5 ? null : this.forest.areaAt(this.camera.position.x, this.camera.position.z), c.realDt);
+    if (entered) this.areaBanner.show(this.forest.areas.find((a) => a.t.Id === entered)?.t.Name ?? entered);
+    this.areaBanner.update(c.realDt);
     this.possession.updateHud(c.realDt);
     if (this.spiritTapTarget) this.renderSpiritTap();
     // Info on the spirit's tap card opens the tree's card over the control view: hide the action bar under it.

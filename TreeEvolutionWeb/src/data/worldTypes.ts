@@ -184,7 +184,18 @@ export interface WorldDecorTuning {
   CaveMouth: { Area: string; At: number; Radius: number; Crystals: number; Spread: number; KeepClear: number; ArchColor: Rgb; Dark: Rgb };
 }
 
+/** "Entering <Area>" banners (game/areaBanner.ts, ui/areaBanner.ts). Seconds are real time. */
+export interface BannerTuning {
+  EnterSeconds: number; // the camera must stay this long in an area before it counts as entered
+  RepeatSeconds: number; // the same area is not announced again sooner than this
+  FadeInSeconds: number;
+  ShowSeconds: number;
+  FadeOutSeconds: number;
+  TopFraction: number; // banner top, as a share of the safe area's height
+}
+
 export interface WorldTuning {
+  Banner: BannerTuning;
   Grid: WorldGridTuning;
   Shape: WorldShapeTuning;
   Colors: WorldColorTuning;
@@ -283,6 +294,8 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     checkTrees(a.Trees, what);
     checkDecor(a.Decor, what);
   }
+  const bn = t.Banner;
+  if (!(bn.EnterSeconds >= 0 && bn.RepeatSeconds >= 0 && bn.FadeInSeconds > 0 && bn.ShowSeconds >= 0 && bn.FadeOutSeconds > 0 && bn.TopFraction >= 0 && bn.TopFraction < 1)) fail('Banner');
   const d = t.Decor;
   for (const [k, kind] of [['Boulders', d.Boulders], ['Reeds', d.Reeds], ['Crystals', d.Crystals], ['Giants', d.Giants]] as const) {
     if (!(kind.Spacing > 0 && kind.Size[0] > 0 && kind.Size[1] >= kind.Size[0] && kind.MinNy >= 0 && kind.MinNy < 1)) fail(`Decor.${k}: Spacing / Size / MinNy`);
