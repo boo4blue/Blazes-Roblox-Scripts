@@ -999,9 +999,21 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 - Spawn: picks the kind + level, closes Settings and shows "Tap the ground to place"; the next tap places it.
 - Tests: `tests/unit/dev.test.ts`, `tests/e2e/dev.mjs` (dev*.png).
 
-### Proposed (awaiting approval) — NOT to be built until the user says yes
-An hourly scheduled work session (set up 2026-12-05 at the user's request, runs until they say stop) adds ideas here
-instead of building new mechanics.
+### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
+- A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
+- **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
+  instead of the "grill me" questions, then verify, commit, push and republish the game artifact. All other rules
+  (REJECTED.md, quirks below, tuning files, one system per file, screenshots + zero console errors) still apply.
+- **Backups first, every session:** before any change, push a git tag `auto-backup-<UTC yyyymmdd-hhmm>` on the current
+  HEAD and add a line below with the tag and the live artifact version.
+- **Restore:** code — `git checkout -B claude/tree-evolution-mobile-3d-slxpo5 <tag>` then push (or revert the commits
+  after the tag); game page — republish that tag's build, or pick the listed version in the artifact's version history.
+- Publishing tools are allowed without prompts in `.claude/settings.json`.
+
+Backup log (tag · artifact version live before the session):
+- auto-backup-20261205-setup · 1796468937-fd1b
+
+Ideas queue (the sessions may build these):
 - Spirit: a "Drop off now" button that sends her to the trunk with her storage.
 - Spirit: a height bar (current / 40 m) while flying.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
