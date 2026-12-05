@@ -1,0 +1,180 @@
+// Browser-only tuning (rendering budget, saving, layout of the HTML overlay). Gameplay numbers
+// stay in src/data/tuning.json, which is the same file the Unreal project uses.
+
+export type QualityLevel = 'high' | 'medium' | 'low';
+
+export interface QualityPreset {
+  pixelRatioCap: number; // device pixel ratio is capped to this
+  shadows: boolean;
+  shadowMapSize: number;
+  grassFraction: number; // fraction of World.GrassClumps / SmallFerns / TinyFlowerPatches
+  antialias: boolean;
+  drawDistance: number; // metres; the fog's far end (camera far plane 1.5×) and how far open-world terrain is drawn
+}
+
+export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
+  high: { pixelRatioCap: 1.5, shadows: true, shadowMapSize: 2048, grassFraction: 1, antialias: true, drawDistance: 700 },
+  medium: { pixelRatioCap: 1.25, shadows: true, shadowMapSize: 1024, grassFraction: 0.65, antialias: false, drawDistance: 560 },
+  low: { pixelRatioCap: 1, shadows: false, shadowMapSize: 512, grassFraction: 0.35, antialias: false, drawDistance: 420 },
+};
+
+/** Galaxy Note 10 class phones start here; the auto step-down lowers it if needed. */
+export const DEFAULT_QUALITY: QualityLevel = 'medium';
+
+export const AutoQuality = {
+  sampleSeconds: 4, // average frame time over this window
+  stepDownBelowFps: 26, // average below this -> lower resolution / quality
+  warmupSeconds: 3, // ignore the first seconds after load (shader compiles)
+  pixelRatioStep: 0.15, // first reduce pixel ratio by this...
+  minPixelRatio: 0.75, // ...down to this, then drop shadows
+};
+
+export const Render = {
+  nearPlane: 0.05, // metres; the camera sits a few cm from the sapling's leaves
+  referenceAspect: 16 / 9, // Unreal FOVs are horizontal at 16:9 (MaintainYFOV); converted to vertical with this
+  toneMappingExposure: 1.0,
+  shadowRadiusM: 22, // half-size of the sun's shadow box around the sapling
+  shadowBias: -0.0004,
+  shadowNormalBias: 0.02,
+  sunDistanceM: 60,
+  luxToIntensity: 0.38, // Atmosphere.SunIntensityLux (Unreal lux) -> three.js light intensity
+  skyLightToHemisphere: 0.9, // Atmosphere.SkyLightIntensity -> hemisphere light intensity
+  skyTopColor: 0x6fa6d6,
+  skyHorizonColor: 0xcfe3d8,
+  groundBounceColor: 0x3d4a2a,
+  windSpeed: 1.6, // radians per second (same look-dev values as Scripts/setup_project.py)
+  windPhaseScale: 0.4, // per metre
+  windAmplitudeM: [0.03, 0.0, 0.02] as const,
+  depletedTint: [0.42, 0.38, 0.3] as const,
+  highlightGlow: 1.6,
+  emissiveStrength: 2.2,
+  waterOpacity: 0.72,
+  moteGlowScale: 3, // a mote point is drawn this many times its Unreal sphere size (soft glow halo)
+  fogHaze: 0.45, // open world (render/fogCurve.ts): fog close by rises to this ...
+  fogHazeFraction: 0.12, // ... by this fraction of the way to the far end, then to solid at the far end
+};
+
+export const Save = {
+  storageKey: 'tree-evolution.save.v1',
+  intervalSeconds: 5,
+};
+
+export const Ui = {
+  unitsShortSide: 1080, // same DPI rule as the Unreal HUD
+  panelRefreshSeconds: 0.25,
+  fadeSeconds: 0.15,
+  toastFadeSeconds: 0.4,
+  deltaLabelSeconds: 1.4,
+  valueCountSpeed: 8, // displayed bar values approach the real ones at this rate (1/s)
+  sensitivityStep: 0.05,
+  maxAnchorEdgeOffset: 320,
+};
+
+/** Step 2 look (colours are sRGB hex). Gameplay numbers for growth live in data/growthTuning.json. */
+export const GrowthLook = {
+  tubeSides: 7,
+  rootBase: 0x7a5a3c,
+  rootTip: 0xe6d8b8,
+  branchBase: 0x5b4331,
+  branchTip: 0x86b85a,
+  withered: 0x3f3a34,
+  youngLength: 0.45, // m of pale new growth behind a tip
+  tipPointLength: 2.6, // pointed cap, multiple of the tip radius
+  wiggleAmplitude: 0.012, // m, searching tip
+  wiggleSpeed: 5, // rad/s
+  wiggleRings: 6,
+  selectedPulseSpeed: 3,
+  leafColor: 0x58a843,
+  thornColor: 0x3a2618,
+  fruitUnripe: 0x7cc24e,
+  fruitRipe: 0xe0472c,
+  fruitGlow: 0.6,
+  spiritUnripe: 0xb9d9a0, // Step 5: spirit fruit (Life Essence) - pale green to glowing gold
+  spiritRipe: 0xffc93a,
+  spiritGlow: 1.4,
+  barrierThorns: 14, // cones in one thorn barrier ring
+  barrierThornHeight: 0.28,
+  maxLeaves: 700,
+  maxThorns: 700,
+  maxFruit: 24,
+  maxBarriers: 12,
+  // Underground
+  soilCeiling: 0x3b2a1c,
+  soilCeilingLight: 0x5a452c,
+  bedrock: 0x2a2622,
+  wall: 0x2e2116,
+  rock: 0x6b6660,
+  rockCrack: 0xc9b48a,
+  water: 0x3f8fd8,
+  waterOpacity: 0.55,
+  mineral: 0xd09a48,
+  crystal: 0x9b7bff,
+  seed: 0xc59a52,
+  seedGlow: 0x4a3010,
+  bone: 0xe8e2d0,
+  deadRoot: 0x4a3423,
+  pebble: 0x5d5046,
+  grub: 0xefe3c4,
+  beetle: 0x22313a,
+  dust: 0xc8a878,
+  dustSize: 0.03, // m
+  dustBox: 6, // m, dust fills a box this size around the camera
+  senseMarkerColor: '#c9b8ff',
+  creatureMarkerColor: '#ffc773',
+};
+
+/** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
+/** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
+/** Seed Nurture helper trees and falling seeds (world/helperTrees.ts). */
+export const HelperTreeLook = {
+  trunkHeight: 0.6, // m, grown (about the sapling's size)
+  trunkRadius: 0.04,
+  trunkColor: 0x6b4a2f,
+  crownColor: 0x4f9a3c,
+  grownCrownColor: 0x6cc24a, // brighter once it gives regen
+  crownRadius: 0.26,
+  crownHeight: 0.55,
+  sproutScale: 0.2, // size just after landing (grows to 1)
+  seedRadius: 0.06,
+  seedColor: 0x8a6a3a,
+  swayHz: 0.3,
+  swayDeg: 2,
+};
+
+/** Verdant Aura ring around the trunk (world/spiritFieldRing.ts). */
+export const SpiritFieldLook = {
+  segments: 96,
+  bandWidth: 0.18, // m, the glowing band at the edge
+  lift: 0.04, // m above the ground
+  color: 0x9cf07a,
+  opacity: 0.45,
+  innerOpacity: 0.07, // faint fill inside the ring
+  pulseHz: 0.35,
+  pulseDepth: 0.25,
+};
+
+export const GroundFruitLook = {
+  maxFruit: 48,
+  maxBlooms: 12,
+  stemColor: 0x5d8a3a,
+  stemHeight: 0.42, // m, grown bloom
+  stemRadius: 0.025,
+  bulbRadius: 0.13, // m, grown bloom
+  bulbEmptyGlow: 0.15, // extra brightness at 0 essence ...
+  bulbFullGlow: 1.6, // ... and when full
+  sproutScale: 0.25, // size of a just-planted bloom (grows to 1)
+  pulseHz: 0.5,
+  pulseDepth: 0.15,
+};
+
+export const PondGlowLook = {
+  color: 0xffd36b,
+  discOpacity: 0.42, // at full glow
+  discLift: 0.03, // m above the water
+  motes: 36, // rising light motes per pond
+  moteSize: 0.09, // m
+  moteRise: 1.6, // m they rise before fading
+  moteSpeed: 0.35, // m/s
+  pulseHz: 0.35,
+  pulseDepth: 0.18,
+};

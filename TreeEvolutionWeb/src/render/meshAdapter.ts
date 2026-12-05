@@ -1,0 +1,37 @@
+// MeshArrays (from the WebAssembly core) -> three.js meshes.
+import * as THREE from 'three';
+import type { MeshArrays } from '../wasm/coreBridge';
+import { SLOT } from '../wasm/coreBridge';
+import { createMaterial, sharedMaterial, type MaterialKind, type TreeMaterial } from './materials';
+
+export function toGeometry(m: MeshArrays, withWind: boolean): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(m.colors, 3));
+  if (withWind) g.setAttribute('wind', new THREE.BufferAttribute(m.windWeight, 1));
+  g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+export const SLOT_MATERIAL: Record<number, MaterialKind> = {
+  [SLOT.surface]: 'surface',
+  [SLOT.foliage]: 'foliage',
+  [SLOT.emissive]: 'emissive',
+  [SLOT.water]: 'water',
+  [SLOT.wingLeft]: 'emissive',
+  [SLOT.wingRight]: 'emissive',
+};
+
+/** Static scenery: shared materials. */
+export function staticMesh(m: MeshArrays, kind: MaterialKind): THREE.Mesh {
+  return new THREE.Mesh(toGeometry(m, kind === 'foliage'), sharedMaterial(kind));
+}
+
+/** Interactive objects: own material instances so highlight / depletion are per object. */
+export function dynamicMesh(m: MeshArrays, kind: MaterialKind, out: TreeMaterial[]): THREE.Mesh {
+  const mat = createMaterial(kind);
+  out.push(mat);
+  return new THREE.Mesh(toGeometry(m, kind === 'foliage'), mat.material);
+}

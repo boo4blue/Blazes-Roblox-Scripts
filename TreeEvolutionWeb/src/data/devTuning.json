@@ -1,0 +1,20 @@
+{
+  "Defaults": {
+    "Resource": 100,
+    "Evolution": 50,
+    "Essence": 10,
+    "Tier": 1,
+    "Days": 1,
+    "CreatureLevel": 10,
+    "SpiritLevels": 5,
+    "SpawnLevel": 5
+  },
+  "Limits": {
+    "MaxAmount": 1000000,
+    "MaxLevel": 999,
+    "MaxDays": 100
+  },
+  "Spawn": {
+    "BannerSeconds": 8
+  }
+}
