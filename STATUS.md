@@ -1014,6 +1014,7 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 Backup log (UTC · commit SHA before the session · artifact version live before the session):
 - 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
 - 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b (finished at 13:09 after a worker restart)
+- 2026-12-05 14:09 · 9d350e0 · 1796479228-ac8c
 
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
