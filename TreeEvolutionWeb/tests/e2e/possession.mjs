@@ -49,6 +49,21 @@ const tapSel = async (sel) => {
 
 const P = () => page.evaluate(() => window.__tree.debugPossession());
 const toastText = () => page.evaluate(() => document.getElementById('toast')?.textContent ?? '');
+// Keeps every toast shown from now on: a later toast (a fight ending nearby) can cover the one a step looks for.
+const watchToasts = () =>
+  page.evaluate(() => {
+    window.__toasts = [];
+    const el = document.getElementById('toast');
+    window.__toastObs?.disconnect();
+    window.__toastObs = new MutationObserver(() => window.__toasts.push(el.textContent));
+    window.__toastObs.observe(el, { childList: true, characterData: true, subtree: true });
+  });
+const seenToast = (src) =>
+  page.evaluate((src) => {
+    window.__toastObs?.disconnect();
+    const now = document.getElementById('toast').textContent;
+    return [...(window.__toasts ?? []), now].find((x) => new RegExp(src).test(x)) ?? now;
+  }, src);
 
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -160,6 +175,7 @@ try {
   await shot('p6-attack');
 
   // 7. A huge hit snaps you back before it would die; it survives and flees.
+  await watchToasts();
   const hurt = await page.evaluate((i) => {
     const it = window.__tree.forest.interactables[i];
     const r = it.applyDamage(999);
@@ -167,7 +183,7 @@ try {
   }, pet);
   await wait(1200);
   st = await P();
-  const t7 = await toastText();
+  const t7 = await seenToast('badly hurt');
   if (hurt.killed || !(hurt.hp > 0) || st.kind !== null || !/badly hurt/.test(t7)) problems.push(`snap-back: ${JSON.stringify({ hurt, st, t7 })}`);
   await shot('p7-snapback');
 
@@ -190,10 +206,12 @@ try {
   await shot('p8-sight');
 
   // 9. Out of Mana: back to the tree.
+  await watchToasts();
   await page.evaluate(() => window.__tree.resources.restore({ Mana: 0.05 }));
   await wait(1500);
   st = await P();
-  if (st.kind !== null || !/Out of Mana/.test(await toastText())) problems.push(`no snap-back at 0 Mana: ${JSON.stringify(st)}`);
+  const t9 = await seenToast('Out of Mana');
+  if (st.kind !== null || !/Out of Mana/.test(t9)) problems.push(`no snap-back at 0 Mana: ${JSON.stringify({ st, t9 })}`);
   await shot('p9-out-of-mana');
 } catch (e) {
   problems.push(`exception: ${e.message}`);

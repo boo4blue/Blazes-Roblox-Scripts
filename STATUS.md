@@ -838,6 +838,10 @@ boss level and stats; killing or taming the boss makes all its followers your ta
   - **A beaten boss stays put:** `CreatureWorld.held` (world/creature.ts, set in app.ts to `AreaBosses.beaten`) stops
     a reigning boss at its floor from moving or fleeing (unless driven/possessed), so its menu stays in reach.
     Found by the e2e: it fled out of `MenuReach` after the last hit and the menu closed.
+  - **E2E status after part 4c (2026-12-05):** the full suite (23 files) passes except `capture.mjs`'s "Razor Leaves
+    from the tip: grow false" check, which fails the same way on the build before part 4 (pre-existing, not fixed).
+    `possession.mjs` now records every toast (`watchToasts` / `seenToast`): a fight ending nearby could cover the
+    snap-back / Out of Mana toast it checks.
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 
