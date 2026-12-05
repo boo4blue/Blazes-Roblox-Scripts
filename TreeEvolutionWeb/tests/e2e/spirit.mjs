@@ -125,8 +125,12 @@ try {
   const hare = await page.evaluate(() => {
     const g = window.__tree;
     const s = g.spirit;
-    const i = g.forest.interactables.findIndex((it) => it.levelDef() && it.isCreatureForm() && it.isAvailable() && !it.away && g.forest.props[g.forest.interactables.indexOf(it)].root);
+    // Her bolt fires at any foe in range (by design) and would finish the hurt hare: hold it for this step.
+    s.ready.set('spirit_bolt', s.api.now() + 600);
+    // A hare (her bolts may have taken the clearing's wild ones by now: bring one back first).
+    const i = g.forest.interactables.findIndex((it) => it.originalId === 'animal_hare');
     const it = g.forest.interactables[i];
+    if (!it.isCreatureForm() || !it.isAvailable()) it.devRefresh(1);
     it.setLevel(s.level + 3);
     it.heal();
     for (let k = 0; k < 50 && it.getHealth() > it.maxHealth() * 0.25; k++) it.applyDamage(it.maxHealth() * 0.05, true);
@@ -136,10 +140,24 @@ try {
     return i;
   });
   await wait(700);
+  // A hurt hare flees faster than a tap lands: pin it beside her until she is in it.
+  await page.evaluate((i) => {
+    const g = window.__tree;
+    const pin = () => {
+      if (g.spirit.host >= 0) return clearInterval(window.__pin);
+      const x = g.spirit.x + Math.cos(g.spirit.heading);
+      const z = g.spirit.z + Math.sin(g.spirit.heading);
+      g.forest.props[i].moveHome(x, g.forest.ground(x, z), z);
+    };
+    pin();
+    window.__pin = setInterval(pin, 16);
+    setTimeout(() => clearInterval(window.__pin), 4000);
+  }, hare);
   await tapSel('#pos-actions [data-action="spirit:possess"]');
   await wait(1500);
   st = await S();
-  const friendly = await page.evaluate((i) => window.__tree.bonds.isFriendly(window.__tree.forest.interactables[i]), hare);
+  // Possess takes the nearest body she may take (a Lv 1 glowmoth can be nearer than the hare): check that one.
+  const friendly = await page.evaluate((i) => { const g = window.__tree; const b = g.forest.interactables.find((x) => x.index === i); return !!b && g.bonds.isFriendly(b); }, st.host);
   if (st.host < 0 || !friendly) problems.push(`possess failed: ${JSON.stringify(st)} friendly=${friendly} toast=${await toastText()}`);
   await shot('sp5-in-hare');
   await tapSel('#pos-actions [data-action="spirit:release"]');

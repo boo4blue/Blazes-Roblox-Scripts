@@ -3,6 +3,7 @@ import './ui/style.css';
 import tuningJson from './data/tuning.json';
 import wasmUrl from './wasm/tree_core.wasm?url';
 import { DataStore } from './data/dataStore';
+import { areaLifeObjects } from './data/areaLifeTypes';
 import type { Tuning } from './data/types';
 import { TreeCoreWasm } from './wasm/coreBridge';
 import { initIcons } from './ui/icons';
@@ -14,7 +15,9 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 async function boot(): Promise<void> {
   const overlays = new Overlays(document.body);
   try {
-    const data = new DataStore(tuningJson as unknown as Tuning);
+    const base = tuningJson as unknown as Tuning;
+    // Web-only animals of the open world's areas (data/areaLifeTypes.ts) join the core's objects.
+    const data = new DataStore({ ...base, Objects: [...base.Objects, ...areaLifeObjects()] });
     const problems = data.validate();
     if (problems.length) throw new Error(`Tuning data is invalid: ${problems[0]}`);
     overlays.progress(0.1, 'Loading the tree core...');

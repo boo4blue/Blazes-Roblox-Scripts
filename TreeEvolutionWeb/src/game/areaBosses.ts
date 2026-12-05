@@ -1,0 +1,302 @@
+// Area bosses (web only, open world step C part 4). Each named area has its own animal (a few always
+// roam it, coming back AreaLife.Wild.RespawnSeconds after they are gone) and at most one reigning boss: an
+// evolved form of that animal leading 1–40 followers. Whether the followers stand in one cluster, in packs
+// or spread out depends on the kind. The more followers, the higher the boss's level, health and defense.
+// Once the reigning boss is gone (killed or tamed), the next one comes Boss.SpawnMinutes of play time
+// later (time the game is open). Killing or taming the boss makes every living follower a tame.
+// The bodies live in world/areaLife/areaPopulation.ts; this file decides where they go and who leads whom.
+import type { AreaLifeTuning, AreaKindTuning, GroupPattern } from '../data/areaLifeTypes';
+import { areaDistance, type Area } from '../world/terrain/areas';
+import type { AreaGroup, AreaPopulation, AreaSlot } from '../world/areaLife/areaPopulation';
+import type { Interactable } from './interactable';
+
+const SPOT_TRIES = 48;
+
+export interface AreaBossHost {
+  rand(): number; // [0, 1)
+  /** Dry land an animal may stand on (not in the lake or the stream). */
+  dry(x: number, z: number): boolean;
+  isFriendly(it: Interactable): boolean;
+  befriend(it: Interactable): void;
+  /** Area id the player is in now (bosses that rise there are announced), or null. */
+  here(): string | null;
+  notify(text: string): void;
+}
+
+export interface AreaBossSave {
+  areas: Record<string, { nextIn: number; boss: number | null; followers: number[] }>;
+  strength: Record<string, number>; // boss slot index -> follower count it rose with
+  homes: Record<string, [number, number]>; // slot index -> home (x, z)
+  wildIn: Record<string, number>; // wild slot index -> seconds until it comes back
+}
+
+interface AreaState {
+  nextIn: number; // play seconds until the next boss may rise (counts only while none reigns)
+  boss: number | null; // slot index of the reigning boss
+  followers: Set<number>;
+}
+
+const randInt = (rand: () => number, lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+
+/** A random spot inside `frac` of the area's outline where `ok` holds; widens to the whole area when that
+ *  part is all water, and falls back to the centre only if nothing fits. */
+export function spotInArea(a: Area, frac: number, rand: () => number, ok: (x: number, z: number) => boolean = () => true): { x: number; z: number } {
+  for (const f of frac < 1 ? [frac, 1] : [frac]) {
+    const r = Math.max(a.rx, a.rz) * f;
+    for (let i = 0; i < SPOT_TRIES; i++) {
+      const x = a.cx + (rand() * 2 - 1) * r;
+      const z = a.cz + (rand() * 2 - 1) * r;
+      if (areaDistance(a, x, z) <= f && ok(x, z)) return { x, z };
+    }
+  }
+  return { x: a.cx, z: a.cz };
+}
+
+/**
+ * Where n followers stand round a boss at (bx, bz). cluster: one tight group round it; pack: groups of
+ * PackSize, the first round the boss and the rest elsewhere in the area; spread: each on its own. `spot`
+ * gives a random spot in the area (the leash), `near` one close to a point.
+ */
+export function planFollowers(
+  pattern: GroupPattern,
+  n: number,
+  boss: { x: number; z: number },
+  packSize: [number, number],
+  spacing: number,
+  rand: () => number,
+  spot: () => { x: number; z: number },
+): { x: number; z: number }[] {
+  const out: { x: number; z: number }[] = [];
+  const around = (c: { x: number; z: number }, count: number, ring: number) => {
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = ring * (0.5 + rand() * 0.5) * Math.sqrt((i + 1) / count);
+      out.push({ x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r });
+    }
+  };
+  if (pattern === 'cluster') around(boss, n, spacing * Math.max(1, Math.sqrt(n)));
+  else if (pattern === 'spread') for (let i = 0; i < n; i++) out.push(spot());
+  else {
+    let left = n;
+    let first = true;
+    while (left > 0) {
+      const size = Math.min(left, randInt(rand, packSize[0], packSize[1]));
+      around(first ? boss : spot(), size, spacing * Math.max(1, Math.sqrt(size)));
+      left -= size;
+      first = false;
+    }
+  }
+  return out;
+}
+
+/** World days a possessed boss takes to become the spirit's servant (normal bodies: her ServantDays). */
+export function bossTameDays(t: AreaLifeTuning['Tame'], level: number, followers: number): number {
+  return Math.min(t.MaxDays, t.BaseDays + t.DaysPerLevel * Math.max(0, level) + t.DaysPerFollower * Math.max(0, followers));
+}
+
+export class AreaBosses {
+  private state = new Map<string, AreaState>();
+  private strength = new Map<number, number>();
+  private wildIn = new Map<number, number>();
+
+  constructor(
+    private t: AreaLifeTuning,
+    private pop: AreaPopulation,
+    private host: AreaBossHost,
+  ) {
+    for (const g of pop.groups) this.state.set(g.area.t.Id, { nextIn: 0, boss: null, followers: new Set() });
+  }
+
+  /** A new world: every boss and follower slot hidden, the wild animals scattered over their areas. */
+  start(): void {
+    for (const g of this.pop.groups) {
+      for (const s of [...g.bosses, ...g.followers]) s.it?.consume();
+      for (const s of g.wild) this.placeWild(g, s);
+    }
+  }
+
+  private alive(s: AreaSlot): boolean {
+    const it = s.it;
+    return !!it && it.isAvailable() && it.isCreatureForm();
+  }
+
+  /** Living and not on the tree's side. */
+  private wildNow(s: AreaSlot): boolean {
+    return this.alive(s) && !this.host.isFriendly(s.it!);
+  }
+
+  private free(s: AreaSlot): boolean {
+    return !!s.it?.isConsumed();
+  }
+
+  private rollLevel(k: AreaKindTuning): number {
+    return randInt(this.host.rand, k.Level[0], k.Level[1]);
+  }
+
+  private placeWild(g: AreaGroup, s: AreaSlot): void {
+    const p = spotInArea(g.area, this.t.Wild.SpreadFraction, this.host.rand, this.host.dry);
+    this.pop.place(s, p.x, p.z, this.rollLevel(g.kind));
+  }
+
+  /** The reigning boss of an area (a living, wild boss slot), or null. */
+  reigning(areaId: string): AreaSlot | null {
+    const st = this.state.get(areaId);
+    const s = st?.boss != null ? this.pop.slot(st.boss) : undefined;
+    return s && this.wildNow(s) ? s : null;
+  }
+
+  /** The followers a boss rose with (0 for anything that is not a boss). */
+  followersOf(it: Interactable): number {
+    return this.strength.get(it.index) ?? 0;
+  }
+
+  isBoss(it: Interactable): boolean {
+    return this.pop.slot(it.index)?.role === 'boss';
+  }
+
+  /** Living followers of the reigning boss of its area. */
+  following(boss: Interactable): Interactable[] {
+    const slot = this.pop.slot(boss.index);
+    const st = slot ? this.state.get(slot.area.t.Id) : undefined;
+    if (!st || st.boss !== boss.index) return [];
+    return [...st.followers].map((i) => this.pop.slot(i)).filter((s): s is AreaSlot => !!s && this.wildNow(s)).map((s) => s.it!);
+  }
+
+  /** Max-health multiplier from its followers (1 for everything that is not a boss). */
+  healthScale(it: Interactable): number {
+    return 1 + this.followersOf(it) * this.t.Boss.HealthPerFollower;
+  }
+
+  /** Defense multiplier (creatureStats: damage taken ÷ this) from its followers. */
+  defenseScale(it: Interactable): number {
+    return 1 + this.followersOf(it) * this.t.Boss.DefensePerFollower;
+  }
+
+  /** Play seconds until the area's next boss may rise (0 while one reigns or is due). */
+  nextIn(areaId: string): number {
+    return this.reigning(areaId) ? 0 : (this.state.get(areaId)?.nextIn ?? 0);
+  }
+
+  /** Dev tools / tests: the next boss of every area rises now. */
+  hurry(): void {
+    for (const st of this.state.values()) st.nextIn = 0;
+  }
+
+  /** The reign ends (killed, or tamed): every living follower becomes a tame and the clock starts. */
+  endReign(boss: Interactable): number {
+    const slot = this.pop.slot(boss.index);
+    const st = slot ? this.state.get(slot.area.t.Id) : undefined;
+    if (!slot || !st || st.boss !== boss.index) return 0;
+    const tamed = this.following(boss);
+    for (const f of tamed) this.host.befriend(f);
+    st.boss = null;
+    st.followers.clear();
+    st.nextIn = this.t.Boss.SpawnMinutes * 60;
+    return tamed.length;
+  }
+
+  /** playDt: real seconds the game ran this frame. */
+  update(playDt: number): void {
+    for (const g of this.pop.groups) {
+      const st = this.state.get(g.area.t.Id)!;
+      // Wild animals come back a while after they are gone.
+      for (const s of g.wild) {
+        if (!this.free(s)) {
+          this.wildIn.delete(s.index);
+          continue;
+        }
+        const left = (this.wildIn.get(s.index) ?? this.t.Wild.RespawnSeconds) - playDt;
+        if (left > 0) this.wildIn.set(s.index, left);
+        else {
+          this.wildIn.delete(s.index);
+          this.placeWild(g, s);
+        }
+      }
+      // A boss that died on its own (not through the choice) still ends its reign.
+      if (st.boss != null) {
+        const b = this.pop.slot(st.boss);
+        if (b && !this.wildNow(b)) {
+          if (b.it && this.alive(b)) this.endReign(b.it); // became friendly some other way
+          else {
+            st.boss = null;
+            st.nextIn = this.t.Boss.SpawnMinutes * 60;
+            // Followers of a boss that simply died go back to being wild animals of the area.
+            st.followers.clear();
+          }
+        }
+      }
+      // Followers that died or left are no longer counted.
+      for (const i of [...st.followers]) {
+        const s = this.pop.slot(i);
+        if (!s || !this.wildNow(s)) st.followers.delete(i);
+      }
+      if (st.boss != null) continue;
+      st.nextIn = Math.max(0, st.nextIn - playDt);
+      if (st.nextIn <= 0) this.rise(g, st);
+    }
+  }
+
+  private rise(g: AreaGroup, st: AreaState): void {
+    const slot = g.bosses.find((s) => this.free(s));
+    const room = g.followers.filter((s) => this.free(s));
+    if (!slot) return; // every boss slot holds a tamed boss: none can rise here
+    const b = this.t.Boss;
+    const n = Math.min(room.length, randInt(this.host.rand, b.Followers[0], b.Followers[1]));
+    const home = spotInArea(g.area, b.HomeFraction, this.host.rand, this.host.dry);
+    const def = slot.it?.levelDef();
+    const rolled = def ? randInt(this.host.rand, def.MinLevel, def.MaxLevel) : 1;
+    this.strength.set(slot.index, n);
+    this.pop.place(slot, home.x, home.z, rolled + Math.round(n * b.LevelPerFollower));
+    const spots = planFollowers(g.kind.Group.Pattern, n, home, g.kind.Group.PackSize, g.kind.Group.PackSpread, this.host.rand, () =>
+      spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry),
+    );
+    st.boss = slot.index;
+    st.followers.clear();
+    spots.forEach((p, i) => {
+      const f = room[i];
+      const inside = areaDistance(g.area, p.x, p.z) <= b.LeashFraction && this.host.dry(p.x, p.z) ? p : spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry);
+      this.pop.place(f, inside.x, inside.z, this.rollLevel(g.kind));
+      st.followers.add(f.index);
+    });
+    if (this.host.here() === g.area.t.Id) this.host.notify(`${g.kind.BossName} rises in ${g.area.t.Name} · ${n} ${g.kind.Name}${n === 1 ? '' : 's'} follow it`);
+  }
+
+  toSave(): AreaBossSave {
+    const areas: AreaBossSave['areas'] = {};
+    for (const [id, st] of this.state) areas[id] = { nextIn: st.nextIn, boss: st.boss, followers: [...st.followers] };
+    const strength: AreaBossSave['strength'] = {};
+    for (const [i, n] of this.strength) strength[i] = n;
+    const homes: AreaBossSave['homes'] = {};
+    for (const s of this.pop.slots) {
+      if (this.free(s)) continue;
+      const h = this.pop.home(s);
+      homes[s.index] = [h.x, h.z];
+    }
+    const wildIn: AreaBossSave['wildIn'] = {};
+    for (const [i, v] of this.wildIn) wildIn[i] = v;
+    return { areas, strength, homes, wildIn };
+  }
+
+  /** After the objects are restored (which slots are alive comes from them). */
+  restore(s: AreaBossSave | undefined): void {
+    if (!s) {
+      this.start();
+      return;
+    }
+    for (const [id, a] of Object.entries(s.areas ?? {})) {
+      const st = this.state.get(id);
+      if (!st || !a) continue;
+      st.nextIn = Number.isFinite(a.nextIn) ? Math.max(0, a.nextIn) : 0;
+      st.boss = typeof a.boss === 'number' && this.pop.slot(a.boss)?.role === 'boss' ? a.boss : null;
+      st.followers = new Set((a.followers ?? []).filter((i) => this.pop.slot(i)?.role === 'follower'));
+    }
+    this.strength.clear();
+    for (const [k, n] of Object.entries(s.strength ?? {})) if (Number.isFinite(n)) this.strength.set(Number(k), Math.max(0, Math.round(n)));
+    for (const [k, h] of Object.entries(s.homes ?? {})) {
+      const slot = this.pop.slot(Number(k));
+      if (slot && Array.isArray(h) && h.every(Number.isFinite)) this.pop.setHome(slot, h[0], h[1]);
+    }
+    this.wildIn.clear();
+    for (const [k, v] of Object.entries(s.wildIn ?? {})) if (Number.isFinite(v)) this.wildIn.set(Number(k), Math.max(0, v));
+  }
+}

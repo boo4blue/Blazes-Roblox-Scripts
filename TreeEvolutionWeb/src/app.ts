@@ -23,6 +23,8 @@ import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
 import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
+import { AreaBosses } from './game/areaBosses';
+import { AREA_LIFE } from './data/areaLifeTypes';
 import { AreaBanner } from './ui/areaBanner';
 import { ClockPanel } from './ui/clockPanel';
 import { StatusPanel } from './ui/statusPanel';
@@ -185,6 +187,8 @@ export class TreeGame {
   private questPopup: QuestPopup;
   private areaBanner!: AreaBanner;
   private areaWatch = new AreaBannerWatch(WORLD.Banner);
+  /** Open world step C part 4: the areas' animals, bosses and followers. */
+  private areaBosses!: AreaBosses;
   private rebirthDialog: RebirthDialog;
   private grown = { root: 0, branch: 0 };
   private grownPending = { root: 0, branch: 0 };
@@ -905,6 +909,27 @@ export class TreeGame {
         const k = { health: tree.scale(it, 'health'), defense: tree.scale(it, 'defense'), speed: tree.scale(it, 'speed') };
         const sp = this.spirit?.hostScale(it); // the body the Spirit Servant is in: + part of her stats
         return sp ? { health: k.health * sp.health, defense: k.defense * sp.defense, speed: k.speed * sp.speed } : k;
+      };
+    }
+    // ---- Open world step C part 4: the areas' animals, their bosses and the bosses' followers
+    this.areaBosses = new AreaBosses(AREA_LIFE, this.forest.population, {
+      rand: Math.random,
+      dry: (x, z) => !this.forest.water.near(x, z, 1),
+      isFriendly: (x) => this.bonds.isFriendly(x),
+      befriend: (x) => {
+        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+      },
+      here: () => this.forest.areaAt(this.camera.position.x, this.camera.position.z),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
+    for (const s of this.forest.population.slots) {
+      const it = s.it!;
+      const health = it.healthScale;
+      it.healthScale = () => (health?.() ?? 1) * this.areaBosses.healthScale(it);
+      const stat = it.statScale;
+      it.statScale = () => {
+        const k = stat?.() ?? { health: 1, defense: 1, speed: 1 };
+        return { ...k, defense: k.defense * this.areaBosses.defenseScale(it) };
       };
     }
     this.skillMenu = new CreatureSkillMenu(this.hud.element, BEAST.SkillTree, {
@@ -2157,6 +2182,7 @@ export class TreeGame {
       record: this.record.toSave(),
       mutations: this.mutations.toSave(),
       spirit: this.spirit.toSave(),
+      areaLife: this.areaBosses.toSave(),
     };
   }
 
@@ -2169,6 +2195,7 @@ export class TreeGame {
     this.reveal.update(); // skills shown from the start are not news
     const s = loadGame(this.forest.layoutSignature);
     if (!s) {
+      this.areaBosses.start();
       this.quests.begin();
       return;
     }
@@ -2199,6 +2226,7 @@ export class TreeGame {
       const c = s.creatures?.[it.index];
       if (c && prop instanceof Creature) prop.restoreCreature(c);
     });
+    this.areaBosses.restore(s.areaLife); // after the objects: which slots are alive comes from them
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
@@ -2398,6 +2426,7 @@ export class TreeGame {
     this.spirit.tick(c.worldDt);
     this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
+    this.areaBosses.update(c.realDt); // play time: bosses rise every Boss.SpawnMinutes the game is open
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one

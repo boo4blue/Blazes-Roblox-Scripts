@@ -742,6 +742,34 @@ boss level and stats; killing or taming the boss makes all its followers your ta
   Tests: `tests/unit/water.test.ts` (4), `tests/e2e/water.mjs` (wd1, wd2), `tests/e2e/world.mjs` (wc1, wc2).
   Choices: trees keep standing in the lake (a flooded mire); no flow animation yet; wild AI creatures do not visit
   the open water (the area creatures of part 4 may).
+- **Part 3 — underground river:** deferred until after part 4 (user order: one part at a time).
+- **Part 4a/b — area animals + bosses (done; taming 4c still to come):** user answers: one new animal per area and a
+  boss that is "a completely different, evolved version" of it; the 30-minute timer counts **play time** (`c.realDt`
+  while the game runs, not wall clock); the one-time save reset was approved.
+  - Data: `data/areaLifeTuning.json` (all numbers: `Wild` 6 per area, respawn 240 s; `Boss.SpawnMinutes` 30,
+    `Followers` [1, 40], `LevelPerFollower` 0.5, `HealthPerFollower` 0.06, `DefensePerFollower` 0.02,
+    `FloorFraction` 0.01, `MenuReach` 6; `Tame` days for 4c; one `Kinds` entry per area: toad (Mire), crystal beetle
+    (Glowdeep), spider (Silkhollow), monkey (Monkeycrown), hawk (Hawkcliffs), wolf (Mistveil), boar (Eldergrove), each
+    with gait hop/fly, sizes, colours, boss colours and `Group.Pattern` cluster / pack / spread),
+    `data/areaLifeTypes.ts` (validation, ids `area_<id>` / `area_<id>_boss`, `areaLifeObjects()` builds the animal,
+    boss and remains objects that `main.ts` adds to the DataStore — **not** written into `tuning.json`, the parity file).
+  - Models: `world/areaLife/areaCreatureModels.ts` (flat-shaded part DSL; each boss has its own extra parts — e.g. the toad's
+    bone-spur crown, the beetle's crystal spires, the spider's glowing eye cluster, the boar's garden back — not a
+    scaled copy; the hawk's wings use the `surface` material via the new
+    optional `PropMeshes.materials`, read in `interactableProp.ts`).
+  - Slots: `world/areaLife/areaPopulation.ts` pre-allocates every body at load (stable save keys: index =
+    `SlotBase` 100000 + area order × 1000 + n; bosses, then wild, then followers). Unused slots are consumed with
+    `respawnAt` −1 (`Interactable.isDormant()`), skipped by `forest.update` and hidden.
+  - Reigns: `game/areaBosses.ts` (`AreaBosses`): per area one boss at a time; when the timer reaches 0 a boss rises on
+    dry ground with n followers (n rolled 1–40, capped by free slots) placed by pattern (`planFollowers`); boss level =
+    rolled + round(n × 0.5), health × (1 + n × 0.06), defence × (1 + n × 0.02) (hooks wrapped in `app.ts`);
+    `endReign` befriends the living followers and restarts the 30-minute timer. A rise is announced only when the
+    camera is in that area. Save: `SaveGame.areaLife` (timers, reigns, follower lists, homes).
+  - Performance: props out of view now update every `Render.culledPropUpdateEvery` (4) frames with the summed time
+    step (staggered, catch up when visible); dormant slots are skipped. Forest update ≈ 0.7 ms in the test scene.
+  - Tests: `tests/unit/areaLife.test.ts` (9), `tests/e2e/areaLife.mjs` (al0a–al0g close-ups, al1–al7 bosses).
+    `tests/e2e/spirit.mjs` now holds her bolt and pins the hurt hare during the possess step (more creatures nearby;
+    her auto-bolt finished the hare before the tap — by design, not a bug).
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 

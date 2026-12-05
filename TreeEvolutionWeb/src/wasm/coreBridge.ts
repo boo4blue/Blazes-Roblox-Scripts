@@ -3,6 +3,7 @@
 // (metres, Y up): three = (ueX, ueZ, ueY) / 100. That swap mirrors the space, which also turns
 // Unreal's clockwise front faces into three.js's counter-clockwise ones, so indices are used as-is.
 
+import type { MaterialKind } from '../render/materials';
 export const UE_TO_M = 0.01;
 
 export interface MeshArrays {
@@ -57,6 +58,8 @@ export interface PropMeshes {
   slots: (MeshArrays | null)[];
   selectCenter: [number, number, number]; // local, three space
   selectRadius: number;
+  /** Web models (world/areaLife): a material per slot instead of the slot's usual one. */
+  materials?: (MaterialKind | undefined)[];
 }
 
 interface Exports {

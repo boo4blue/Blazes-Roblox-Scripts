@@ -46,9 +46,10 @@ export class InteractableProp {
     meshes.slots.forEach((m, slot) => {
       this.slotMeshes[slot] = null;
       if (!m) return;
-      const mesh = dynamicMesh(m, SLOT_MATERIAL[slot], this.materials);
-      mesh.castShadow = !NO_SHADOW_KINDS.has(placement.kind) && SLOT_MATERIAL[slot] !== 'water';
-      mesh.receiveShadow = SLOT_MATERIAL[slot] !== 'emissive';
+      const kind = meshes.materials?.[slot] ?? SLOT_MATERIAL[slot];
+      const mesh = dynamicMesh(m, kind, this.materials);
+      mesh.castShadow = !NO_SHADOW_KINDS.has(placement.kind) && kind !== 'water';
+      mesh.receiveShadow = kind !== 'emissive';
       this.visual.add(mesh);
       this.slotMeshes[slot] = mesh;
     });

@@ -30,6 +30,7 @@ export const AutoQuality = {
 };
 
 export const Render = {
+  culledPropUpdateEvery: 4, // props out of view (culled) update every Nth frame with the summed time step
   nearPlane: 0.05, // metres; the camera sits a few cm from the sapling's leaves
   referenceAspect: 16 / 9, // Unreal FOVs are horizontal at 16:9 (MaintainYFOV); converted to vertical with this
   toneMappingExposure: 1.0,

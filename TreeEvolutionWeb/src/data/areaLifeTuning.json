@@ -1,0 +1,115 @@
+{
+  "SlotBase": 100000,
+  "SlotsPerArea": 1000,
+  "BossSlots": 4,
+  "FollowerSlots": 80,
+  "Wild": {
+    "Count": 6,
+    "RespawnSeconds": 240,
+    "SpreadFraction": 0.6
+  },
+  "Boss": {
+    "SpawnMinutes": 30,
+    "Followers": [1, 40],
+    "LevelPerFollower": 0.5,
+    "HealthPerFollower": 0.06,
+    "DefensePerFollower": 0.02,
+    "FloorFraction": 0.01,
+    "HomeFraction": 0.35,
+    "LeashFraction": 0.75,
+    "MenuReach": 6
+  },
+  "Tame": {
+    "BaseDays": 3,
+    "DaysPerLevel": 0.15,
+    "DaysPerFollower": 0.1,
+    "MaxDays": 12,
+    "WayStrongerLevels": 10
+  },
+  "Kinds": [
+    {
+      "Area": "mire", "Id": "toad", "Name": "Mire Toad", "BossName": "Old Jaw Bog King",
+      "Description": "A warty toad that sits half in the mud.",
+      "BossDescription": "A toad grown huge in the mire, crowned with bone spurs. The mire's toads obey it.",
+      "Gait": "hop", "Size": 0.55, "BossSize": 2.4,
+      "Level": [3, 8], "Health": [3, 0.6], "Defense": [0.05, 0.05], "Speed": [0.9, 0.04],
+      "Move": { "HopDistance": 90, "HopSeconds": 0.4, "HopHeight": 30, "RestMin": 1.5, "RestMax": 5, "WanderRadius": 1500, "FleeHops": 5 },
+      "Group": { "Pattern": "spread", "PackSize": [1, 3], "PackSpread": 4 },
+      "Colors": { "Body": [0.22, 0.3, 0.12], "Belly": [0.55, 0.52, 0.3], "Accent": [0.12, 0.1, 0.06], "Glow": [0.75, 0.9, 0.2] },
+      "BossColors": { "Body": [0.15, 0.2, 0.1], "Belly": [0.45, 0.4, 0.25], "Accent": [0.85, 0.8, 0.65], "Glow": [0.9, 0.95, 0.25] },
+      "Nutrients": 40
+    },
+    {
+      "Area": "glowdeep", "Id": "beetle", "Name": "Glowdeep Crystal Beetle", "BossName": "Prism Carapace",
+      "Description": "A beetle whose shell grows little blue crystals.",
+      "BossDescription": "A great beetle armoured in living crystal. Every crystal beetle of the Glowdeep answers to it.",
+      "Gait": "hop", "Size": 0.5, "BossSize": 2.2,
+      "Level": [5, 11], "Health": [3, 0.7], "Defense": [0.15, 0.05], "Speed": [0.8, 0.03],
+      "Move": { "HopDistance": 50, "HopSeconds": 0.35, "HopHeight": 4, "RestMin": 1, "RestMax": 3.5, "WanderRadius": 1200, "FleeHops": 6 },
+      "Group": { "Pattern": "cluster", "PackSize": [3, 8], "PackSpread": 5 },
+      "Colors": { "Body": [0.1, 0.12, 0.2], "Belly": [0.06, 0.06, 0.1], "Accent": [0.2, 0.25, 0.35], "Glow": [0.3, 0.75, 1.0] },
+      "BossColors": { "Body": [0.08, 0.1, 0.22], "Belly": [0.05, 0.05, 0.1], "Accent": [0.35, 0.4, 0.55], "Glow": [0.55, 0.9, 1.0] },
+      "Nutrients": 35
+    },
+    {
+      "Area": "silkhollow", "Id": "spider", "Name": "Silkhollow Spider", "BossName": "Silk Matriarch",
+      "Description": "A long-legged spider that hunts along its silk.",
+      "BossDescription": "The mother of the hollow: a spider as big as a boulder, its back marked with a pale sigil.",
+      "Gait": "hop", "Size": 0.6, "BossSize": 2.6,
+      "Level": [6, 12], "Health": [2.5, 0.6], "Defense": [0.05, 0.04], "Speed": [1.2, 0.05],
+      "Move": { "HopDistance": 80, "HopSeconds": 0.3, "HopHeight": 6, "RestMin": 0.8, "RestMax": 3, "WanderRadius": 1600, "FleeHops": 7 },
+      "Group": { "Pattern": "spread", "PackSize": [1, 2], "PackSpread": 6 },
+      "Colors": { "Body": [0.12, 0.1, 0.1], "Belly": [0.3, 0.26, 0.24], "Accent": [0.55, 0.5, 0.45], "Glow": [0.85, 0.2, 0.2] },
+      "BossColors": { "Body": [0.07, 0.06, 0.07], "Belly": [0.25, 0.2, 0.22], "Accent": [0.92, 0.9, 0.85], "Glow": [1.0, 0.25, 0.35] },
+      "Nutrients": 35
+    },
+    {
+      "Area": "monkeycrown", "Id": "monkey", "Name": "Crown Monkey", "BossName": "Crown Ape",
+      "Description": "A noisy monkey with a pale mane.",
+      "BossDescription": "A silverback ape wearing a crown of woven branches. The monkeys follow it in troops.",
+      "Gait": "hop", "Size": 0.7, "BossSize": 2.5,
+      "Level": [7, 13], "Health": [3.5, 0.7], "Defense": [0.05, 0.04], "Speed": [1.15, 0.05],
+      "Move": { "HopDistance": 110, "HopSeconds": 0.35, "HopHeight": 35, "RestMin": 1, "RestMax": 3.5, "WanderRadius": 1800, "FleeHops": 6 },
+      "Group": { "Pattern": "pack", "PackSize": [4, 10], "PackSpread": 8 },
+      "Colors": { "Body": [0.36, 0.24, 0.14], "Belly": [0.7, 0.6, 0.45], "Accent": [0.88, 0.84, 0.7], "Glow": [0.95, 0.75, 0.25] },
+      "BossColors": { "Body": [0.2, 0.18, 0.17], "Belly": [0.62, 0.62, 0.6], "Accent": [0.35, 0.55, 0.2], "Glow": [1.0, 0.8, 0.3] },
+      "Nutrients": 45
+    },
+    {
+      "Area": "hawkcliffs", "Id": "hawk", "Name": "Cliff Hawk", "BossName": "Storm Roc",
+      "Description": "A sharp-eyed hawk riding the cliff winds.",
+      "BossDescription": "A roc with a wingspan wider than a tree is tall. The hawks of the cliffs circle with it.",
+      "Gait": "fly", "Size": 0.7, "BossSize": 2.6,
+      "Level": [8, 14], "Health": [2.5, 0.6], "Defense": [0.05, 0.04], "Speed": [1.3, 0.05],
+      "Move": { "OrbitRadius": 400, "OrbitSpeed": 0.45, "BobHeight": 60, "FlapHz": 2.2, "FlapDegrees": 35, "FlyHeight": 9 },
+      "Group": { "Pattern": "spread", "PackSize": [1, 2], "PackSpread": 10 },
+      "Colors": { "Body": [0.42, 0.3, 0.2], "Belly": [0.85, 0.8, 0.7], "Accent": [0.95, 0.75, 0.2], "Glow": [0.95, 0.8, 0.3] },
+      "BossColors": { "Body": [0.2, 0.22, 0.28], "Belly": [0.75, 0.78, 0.85], "Accent": [0.95, 0.85, 0.35], "Glow": [0.6, 0.8, 1.0] },
+      "Nutrients": 30
+    },
+    {
+      "Area": "mistveil", "Id": "wolf", "Name": "Mistveil Wolf", "BossName": "Fogfang Alpha",
+      "Description": "A grey wolf that slips in and out of the mist.",
+      "BossDescription": "A wolf the size of a horse, with a mane of mist. Its pack runs wherever it runs.",
+      "Gait": "hop", "Size": 0.8, "BossSize": 2.4,
+      "Level": [9, 15], "Health": [4, 0.8], "Defense": [0.08, 0.04], "Speed": [1.3, 0.05],
+      "Move": { "HopDistance": 140, "HopSeconds": 0.32, "HopHeight": 14, "RestMin": 1, "RestMax": 4, "WanderRadius": 2400, "FleeHops": 6 },
+      "Group": { "Pattern": "pack", "PackSize": [3, 8], "PackSpread": 7 },
+      "Colors": { "Body": [0.42, 0.44, 0.46], "Belly": [0.7, 0.72, 0.74], "Accent": [0.2, 0.2, 0.22], "Glow": [0.75, 0.9, 1.0] },
+      "BossColors": { "Body": [0.25, 0.28, 0.33], "Belly": [0.82, 0.86, 0.9], "Accent": [0.12, 0.12, 0.15], "Glow": [0.55, 0.85, 1.0] },
+      "Nutrients": 55
+    },
+    {
+      "Area": "eldergrove", "Id": "boar", "Name": "Elder Boar", "BossName": "Mossback Tusker",
+      "Description": "A bristly boar with moss on its back.",
+      "BossDescription": "An ancient boar with a living garden on its back and tusks like roots. The grove's boars gather to it.",
+      "Gait": "hop", "Size": 0.75, "BossSize": 2.5,
+      "Level": [10, 16], "Health": [5, 0.9], "Defense": [0.12, 0.05], "Speed": [1.0, 0.04],
+      "Move": { "HopDistance": 100, "HopSeconds": 0.38, "HopHeight": 6, "RestMin": 1.5, "RestMax": 5, "WanderRadius": 1800, "FleeHops": 5 },
+      "Group": { "Pattern": "pack", "PackSize": [2, 6], "PackSpread": 6 },
+      "Colors": { "Body": [0.3, 0.2, 0.14], "Belly": [0.42, 0.32, 0.24], "Accent": [0.9, 0.86, 0.75], "Glow": [0.4, 0.75, 0.3] },
+      "BossColors": { "Body": [0.22, 0.15, 0.1], "Belly": [0.35, 0.27, 0.2], "Accent": [0.95, 0.92, 0.82], "Glow": [0.45, 0.85, 0.35] },
+      "Nutrients": 60
+    }
+  ]
+}

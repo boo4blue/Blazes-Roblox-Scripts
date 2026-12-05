@@ -13,6 +13,8 @@ import { Interactable } from '../game/interactable';
 import { staticMesh } from '../render/meshAdapter';
 import { isCreature, PROP_DEFINITION_IDS, UE_TO_M, type LayoutKey, type Placement, type TreeCoreWasm } from '../wasm/coreBridge';
 import { Creature, type CreatureWorld } from './creature';
+import { AREA_LIFE } from '../data/areaLifeTypes';
+import { AreaPopulation } from './areaLife/areaPopulation';
 import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
@@ -51,7 +53,12 @@ export class Forest {
   readonly water: WaterBodies;
   /** The named areas of the open world. */
   readonly areas: Area[];
+  /** Web: the areas' animals and bosses (step C part 4); their slots follow the layout's props. */
+  readonly population: AreaPopulation;
   private culled: CulledChunk[] = [];
+  /** Time saved up by props out of view, which update every Render.culledPropUpdateEvery frames. */
+  private owed: { world: number; real: number }[] = [];
+  private frame = 0;
   private motes: ReturnType<typeof createMoteField>;
 
   constructor(core: TreeCoreWasm, private data: DataStore, clock: GameClock, quality: QualityPreset, level: QualityLevel) {
@@ -60,7 +67,8 @@ export class Forest {
     for (const key of Object.keys(w) as (keyof typeof w)[]) (values as Record<string, number>)[key] = w[key];
     for (const key of THINNED_DECOR) values[key] = Math.round(w[key] * quality.grassFraction);
     const placements = core.generateLayout(values);
-    this.layoutSignature = `${w.Seed}:${placements.length}`;
+    // ':areas1': the open world's area animals arrived (step C part 4): older saves start over once.
+    this.layoutSignature = `${w.Seed}:${placements.length}:areas1`;
     const land = createLand((x, z) => core.groundHeight(x, z), WORLD);
     const ground = land.height;
     this.ground = ground;
@@ -126,10 +134,21 @@ export class Forest {
       const prop = isCreature(p.kind)
         ? new Creature(p, meshes, data.tuning.Creatures, creatureWorld, propCull)
         : new InteractableProp(p, meshes, interaction.RegrowSeconds, propCull);
-      const it = this.makeInteractable(p, prop, clock);
+      const it = this.makeInteractable(p, PROP_DEFINITION_IDS[p.kind], prop, clock);
       prop.bind(it, highlight, interaction.HighlightPulseSpeed);
       this.root.add(prop.root);
       this.props.push(prop);
+      this.interactables.push(it);
+    }
+
+    // The areas' animals: every slot exists from the start (stable save keys); unused ones stay hidden.
+    this.population = new AreaPopulation(AREA_LIFE, land.areas, ground, creatureWorld, data.tuning.Creatures, propCull);
+    for (const s of this.population.slots) {
+      const it = this.makeInteractable(s.creature.placement, s.definitionId, s.creature, clock);
+      s.it = it;
+      s.creature.bind(it, highlight, interaction.HighlightPulseSpeed);
+      this.root.add(s.creature.root);
+      this.props.push(s.creature);
       this.interactables.push(it);
     }
 
@@ -137,10 +156,10 @@ export class Forest {
     this.root.add(this.motes.points);
   }
 
-  private makeInteractable(p: Placement, prop: InteractableProp, clock: GameClock): Interactable {
+  private makeInteractable(p: Placement, definitionId: string, prop: InteractableProp, clock: GameClock): Interactable {
     return new Interactable(
       p.index,
-      PROP_DEFINITION_IDS[p.kind],
+      definitionId,
       this.data,
       clock,
       () => prop.focusPoint(),
@@ -179,9 +198,32 @@ export class Forest {
   }
 
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
+    const every = Math.max(1, Render.culledPropUpdateEvery);
+    this.frame++;
     for (let i = 0; i < this.props.length; i++) {
-      this.interactables[i].tick(worldDt);
-      this.props[i].update(worldDt, worldTime, realDt, realTime);
+      const it = this.interactables[i];
+      if (it.isDormant()) continue; // hidden with no comeback (e.g. an unused area slot)
+      const prop = this.props[i];
+      let wdt = worldDt;
+      let rdt = realDt;
+      if (!prop.root.visible && !it.selected) {
+        // Out of view: save the time up and catch up on this prop's turn (spread over the frames).
+        const o = (this.owed[i] ??= { world: 0, real: 0 });
+        o.world += worldDt;
+        o.real += realDt;
+        if ((this.frame + i) % every !== 0) continue;
+        wdt = o.world;
+        rdt = o.real;
+        o.world = 0;
+        o.real = 0;
+      } else if (this.owed[i] && (this.owed[i].world > 0 || this.owed[i].real > 0)) {
+        wdt += this.owed[i].world;
+        rdt += this.owed[i].real;
+        this.owed[i].world = 0;
+        this.owed[i].real = 0;
+      }
+      it.tick(wdt);
+      prop.update(wdt, worldTime, rdt, realTime);
     }
     this.sapling.update(realDt, realTime);
     this.motes.uniforms.uTime.value = worldTime;
@@ -195,6 +237,9 @@ export class Forest {
     this.trees.update(cam.x, cam.z);
     this.decor.update(cam.x, cam.z);
     for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
-    for (const prop of this.props) prop.root.visible = prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
+    for (let i = 0; i < this.props.length; i++) {
+      const prop = this.props[i];
+      prop.root.visible = !this.interactables[i].isDormant() && prop.root.position.distanceToSquared(cam) < prop.cullDistance * prop.cullDistance;
+    }
   }
 }

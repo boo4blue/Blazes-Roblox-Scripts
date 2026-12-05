@@ -145,6 +145,10 @@ export class Interactable {
   isConsumed(): boolean {
     return this.consumed;
   }
+  /** Hidden for good until something brings it back by hand (an unused area-animal slot): nothing to update. */
+  isDormant(): boolean {
+    return this.consumed && this.respawnAt < 0;
+  }
   isAnalyzed(): boolean {
     return this.analyzed;
   }

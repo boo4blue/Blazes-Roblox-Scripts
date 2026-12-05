@@ -7,6 +7,7 @@
 // so you always return before it would die, and it flees.
 // Only one link at a time: return to the tree before possessing or watching another creature.
 // Pure logic: the camera, HUD and input live in possessionMode.ts.
+import { isAreaFlyer } from '../data/areaLifeTypes';
 import type { PossessionTuning, PowerId } from '../data/beastTypes';
 import type { IconName } from '../data/types';
 import type { DriveInput } from '../world/creature';
@@ -114,7 +115,7 @@ export class Possession {
   }
 
   isMoth(it: Interactable): boolean {
-    return it.id === MOTH_ID;
+    return it.id === MOTH_ID || isAreaFlyer(it.id);
   }
 
   /** m from the trunk (0 when it has no body). */

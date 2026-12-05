@@ -217,6 +217,16 @@ export class Creature extends InteractableProp {
     this.resetAtHome();
   }
 
+  /** The open world's areas (world/areaLife): a new home spot, without moving it (restoring a save). */
+  setHome(x: number, y: number, z: number): void {
+    this.home.set(x, y, z);
+  }
+
+  /** The spot it wanders around (a copy). */
+  homeSpot(): THREE.Vector3 {
+    return this.home.clone();
+  }
+
   /** A new creature appears at its home spot, upright and calm. */
   private resetAtHome(): void {
     this.state = 'rest';

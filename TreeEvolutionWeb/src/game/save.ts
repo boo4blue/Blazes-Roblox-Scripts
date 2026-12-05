@@ -28,6 +28,7 @@ import type { MutationSave } from './mutations';
 import type { MaterialsSave } from './evolutionMaterials';
 import type { RecordSave } from './playRecord';
 import type { SpiritSave } from './spiritServant';
+import type { AreaBossSave } from './areaBosses';
 
 export const SAVE_VERSION = 1;
 
@@ -69,6 +70,7 @@ export interface GameSave {
   materials?: MaterialsSave; // Advanced Tree Evolution: rare materials (this life)
   record?: RecordSave; // Advanced Tree Evolution: play counters that reveal paths (this life)
   mutations?: MutationSave; // Advanced Tree Evolution: mutations bought (this life)
+  areaLife?: AreaBossSave; // open world: area bosses, their followers, homes of the areas' animals
   spirit?: SpiritSave; // Spirit Servant: level, XP, body she is in, servants (kept through rebirth)
 }
 
