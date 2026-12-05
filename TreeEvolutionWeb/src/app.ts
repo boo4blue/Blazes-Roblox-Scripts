@@ -956,7 +956,8 @@ export class TreeGame {
       const hurt = it.events.hurt; // hurting a spared boss (or its followers) that trusts the tree breaks the trust
       it.events.hurt = (dealt, killed) => {
         this.areaBosses.hurt(it);
-        if (this.bossRaids.giftBearer(it)) this.bossRaids.attackGift(); // hurting the gift bearer starts a war
+        const g = this.bossRaids.giftOf(it);
+        if (g) this.bossRaids.attackGift(g); // hurting a gift bearer starts a war with its boss
         hurt?.(dealt, killed);
       };
       const floor = it.floor; // a reigning boss stops at Boss.FloorFraction of its health (the choice menu)
@@ -1433,26 +1434,22 @@ export class TreeGame {
     });
     // A gift from a boss much weaker than the tree's side: Accept or Attack (ui/giftCard.ts, game/bossRaids.ts)
     this.giftCard = new GiftCard(this.hud.element, AREA_LIFE, {
-      gift: () => this.bossRaids.gift,
-      bearerAt: () => {
-        const g = this.bossRaids.gift;
-        const it = g ? this.forest.population.slot(g.bearer.index)?.it : null;
+      gifts: () => this.bossRaids.gifts,
+      bearerAt: (g) => {
+        const it = this.forest.population.slot(g.bearer.index)?.it;
         return it ? (bodyOf(it)?.root.position ?? null) : null;
       },
       trunk: () => ({ x: this.forest.sapling.trunk[0], z: this.forest.sapling.trunk[2] }),
       bossName: (id) => this.forest.population.groups.find((g) => g.area.t.Id === id)?.kind.BossName ?? 'boss',
-      bearerName: () => {
-        const g = this.bossRaids.gift;
-        return (g && this.forest.population.slot(g.bearer.index)?.kind.Name) || 'creature';
-      },
-      accept: () => {
-        const got = this.bossRaids.accept();
+      bearerName: (g) => this.forest.population.slot(g.bearer.index)?.kind.Name ?? 'creature',
+      accept: (g) => {
+        const got = this.bossRaids.accept(g);
         if (!got) return;
         const e = this.essence.add(got.essence);
         const n = this.resources.add('Nutrients', got.nutrients);
         this.toast.show(`Gift accepted · Life Essence +${e} · Nutrients +${n}`, t.Interaction.ToastSeconds * 1.5);
       },
-      attack: () => this.bossRaids.attackGift(),
+      attack: (g) => this.bossRaids.attackGift(g),
       covered: () => !!this.interaction.selection || this.bossMenu.card.isOpen,
     });
     this.spiritTapHost = this.makeSpiritTapHost(bodyOf);

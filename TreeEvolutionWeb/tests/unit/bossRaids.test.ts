@@ -150,6 +150,30 @@ describe('boss raids', () => {
     expect(raids.active.map((r) => r.area)).toEqual(['glowdeep']);
   });
 
+  it('gifts chain up the order: the next stronger boss visits too, until one raids', () => {
+    const ids = ['mire', 'glowdeep', 'silkhollow', 'monkeycrown'];
+    const { bosses, raids, power } = world(ids);
+    const lv = [5, 6, 30, 40];
+    ids.forEach((id, i) => bosses.reigning(id)!.it!.setLevel(lv[i]));
+    power.level = 6 + AREA_LIFE.Gift.StrongerLevels; // way stronger than the two weakest only
+    expect(raids.nextIn('mire').kind).toBe('gift');
+    expect(raids.nextIn('glowdeep').kind).toBe('gift');
+    expect(raids.nextIn('silkhollow')).toEqual({ seconds: AREA_LIFE.Raid.EveryDays * DAY, kind: 'raid' });
+    expect(raids.nextIn('monkeycrown').seconds).toBe(Infinity); // the chain stopped at the raid
+    raids.update(AREA_LIFE.Raid.EveryDays * DAY);
+    expect(raids.gifts.map((g) => g.area)).toEqual(['mire', 'glowdeep']);
+    expect(raids.active.map((r) => r.area)).toEqual(['silkhollow']);
+    // Each gift is answered on its own; hurting one bearer starts a war only with its boss.
+    const second = raids.gifts[1];
+    expect(raids.attackGift(raids.giftOf({ index: second.bearer.index } as Interactable))).toBe(true);
+    expect(raids.atWar('glowdeep')).toBe(true);
+    expect(raids.atWar('mire')).toBe(false);
+    expect(raids.gifts.map((g) => g.area)).toEqual(['mire']);
+    const save = JSON.parse(JSON.stringify(raids.toSave()));
+    raids.restore(save);
+    expect(raids.gifts.length).toBe(1);
+  });
+
   it('way stronger: a gift instead; accepting gives it and sends the bearer home', () => {
     const { raids, boss, homes, power, notes } = world();
     power.level = boss.getLevel() + AREA_LIFE.Gift.StrongerLevels;

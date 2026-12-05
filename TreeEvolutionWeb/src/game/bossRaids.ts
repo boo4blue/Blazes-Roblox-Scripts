@@ -1,9 +1,11 @@
 // Boss visits to the tree's base (web only, open world step C part 4c). User: "every 10 days an untamed or
 // untrusted boss will send its monsters to attack your base area where your tree is" / "Not each just the weakest
 // boss at the time sends its followers / If you're a crap ton stronger they will send gifts instead and you can
-// accept them or attack the gifter follower and it starts a war with them".
+// accept them or attack the gifter follower and it starts a war with them" / "If you get gifts instead then the next
+// stronger boss will attack or send gifts depending on if you're a crap ton stronger than them and so on".
 // One world-time clock (Raid.EveryDays) runs while any reigning boss is angry (neither tamed nor trusting the tree,
-// AreaBosses.peaceful) and not at war. At 0 only the weakest such boss (lowest level, then fewest followers) visits:
+// AreaBosses.peaceful) and not at war. At 0 the weakest such boss (lowest level, then fewest followers) visits; if it
+// sends a gift, the next stronger one visits too, and so on up the order until one raids (that one ends the chain):
 //  - a raid: its living followers show up Raid.ArriveDistance from the trunk and camp near it; while raiding they go
 //    for any friend within Raid.AggroRadius whatever its level (CombatHost.raider). After Raid.DurationSeconds the
 //    survivors go home;
@@ -57,7 +59,8 @@ export interface RaidSave {
   visitIn?: number;
   raids: Raid[];
   wars?: Record<string, War>;
-  gift?: Gift | null;
+  gifts?: Gift[];
+  gift?: Gift | null; // older saves: one gift
   raidIn?: Record<string, number>; // older saves: one clock per area (ignored)
 }
 
@@ -87,7 +90,7 @@ export class BossRaids {
   private visitIn: number | null = null; // null: not started (a full Raid.EveryDays)
   private raids: Raid[] = [];
   private wars = new Map<string, War>();
-  private giftNow: Gift | null = null;
+  private giftList: Gift[] = [];
 
   constructor(
     private t: AreaLifeTuning,
@@ -108,8 +111,19 @@ export class BossRaids {
     return this.raids;
   }
 
+  /** Gifts waiting by the tree (or on their way), oldest first. */
+  get gifts(): readonly Readonly<Gift>[] {
+    return this.giftList;
+  }
+
+  /** The oldest waiting gift (null: none). */
   get gift(): Readonly<Gift> | null {
-    return this.giftNow;
+    return this.giftList[0] ?? null;
+  }
+
+  /** The gift this creature carries (null: none). */
+  giftOf(it: Interactable): Readonly<Gift> | null {
+    return this.giftList.find((g) => g.bearer.index === it.index) ?? null;
   }
 
   atWar(areaId: string): boolean {
@@ -123,7 +137,7 @@ export class BossRaids {
 
   /** Carrying a gift to the tree (peaceful until attacked). */
   giftBearer(it: Interactable): boolean {
-    return this.giftNow?.bearer.index === it.index;
+    return !!this.giftOf(it);
   }
 
   private angryBoss(areaId: string): Interactable | null {
@@ -132,23 +146,38 @@ export class BossRaids {
   }
 
   private busy(areaId: string): boolean {
-    return this.raids.some((r) => r.area === areaId) || this.giftNow?.area === areaId;
+    return this.raids.some((r) => r.area === areaId) || this.giftList.some((g) => g.area === areaId);
   }
 
-  /** The boss that visits next: the weakest angry boss not at war with living followers. */
-  weakest(): { area: string; boss: Interactable } | null {
-    let best: { area: string; boss: Interactable; lv: number; n: number } | null = null;
+  /** Angry bosses not at war with living followers, weakest first (lowest level, then fewest followers). */
+  visitOrder(): { area: string; boss: Interactable }[] {
+    const list: { area: string; boss: Interactable; lv: number; n: number }[] = [];
     for (const g of this.pop.groups) {
       const id = g.area.t.Id;
       if (this.wars.has(id)) continue;
       const boss = this.angryBoss(id);
       if (!boss) continue;
       const n = this.living(boss).length;
-      if (!n) continue;
-      const lv = boss.getLevel();
-      if (!best || lv < best.lv || (lv === best.lv && n < best.n)) best = { area: id, boss, lv, n };
+      if (n) list.push({ area: id, boss, lv: boss.getLevel(), n });
     }
-    return best ? { area: best.area, boss: best.boss } : null;
+    list.sort((a, b) => a.lv - b.lv || a.n - b.n);
+    return list.map(({ area, boss }) => ({ area, boss }));
+  }
+
+  /** The boss that visits first: the weakest angry boss not at war with living followers. */
+  weakest(): { area: string; boss: Interactable } | null {
+    return this.visitOrder()[0] ?? null;
+  }
+
+  /** Who comes on the next visit: gift senders up the order, then the first that raids. */
+  private visitChain(): { area: string; boss: Interactable; gift: boolean }[] {
+    const out: { area: string; boss: Interactable; gift: boolean }[] = [];
+    for (const v of this.visitOrder()) {
+      const gift = this.sendsGift(v.boss);
+      out.push({ ...v, gift });
+      if (!gift) break;
+    }
+    return out;
   }
 
   /** Whether the next visit from this boss would be a gift (the tree's side is way stronger). */
@@ -160,9 +189,9 @@ export class BossRaids {
   nextIn(areaId: string): { seconds: number; kind: VisitKind } {
     const war = this.wars.get(areaId);
     if (war) return { seconds: this.busy(areaId) ? Infinity : war.next, kind: 'war' };
-    const w = this.weakest();
-    if (!w || w.area !== areaId || this.busy(areaId)) return { seconds: Infinity, kind: 'raid' };
-    return { seconds: this.visitIn ?? this.every(), kind: this.sendsGift(w.boss) ? 'gift' : 'raid' };
+    const v = this.visitChain().find((x) => x.area === areaId);
+    if (!v || this.busy(areaId)) return { seconds: Infinity, kind: 'raid' };
+    return { seconds: this.visitIn ?? this.every(), kind: v.gift ? 'gift' : 'raid' };
   }
 
   update(worldDt: number): void {
@@ -174,16 +203,16 @@ export class BossRaids {
     }
     this.updateGift(worldDt);
     this.updateWars(worldDt);
-    const w = this.weakest();
-    if (w) {
-      // The shared clock waits while no angry boss could visit, and while a gift is still waiting by the tree.
-      const left = (this.visitIn ?? this.every()) - (this.giftNow ? 0 : worldDt);
+    if (this.weakest()) {
+      // The shared clock waits while no angry boss could visit, and while gifts still wait by the tree.
+      const left = (this.visitIn ?? this.every()) - (this.giftList.length ? 0 : worldDt);
       if (left > 0) this.visitIn = left;
       else {
         this.visitIn = this.every();
-        if (!this.busy(w.area)) {
-          if (this.sendsGift(w.boss)) this.sendGift(w.area, w.boss);
-          else this.start(w.area, w.boss);
+        for (const v of this.visitChain()) {
+          if (this.busy(v.area)) continue;
+          if (v.gift) this.sendGift(v.area, v.boss);
+          else this.start(v.area, v.boss);
         }
       }
     }
@@ -210,18 +239,26 @@ export class BossRaids {
   }
 
   private updateGift(worldDt: number): void {
-    const g = this.giftNow;
-    if (!g) return;
-    if (!this.alive(g.bearer.index)) {
-      this.giftNow = null; // tamed, killed or gone: the gift goes with it
-      return;
+    for (const g of [...this.giftList]) {
+      if (!this.alive(g.bearer.index)) {
+        this.drop(g); // tamed, killed or gone: the gift goes with it
+        continue;
+      }
+      g.left -= worldDt;
+      if (g.left > 0) continue;
+      this.drop(g);
+      this.sendHome(g.bearer);
+      const kind = this.pop.slot(g.bearer.index)?.kind.Name ?? 'creature';
+      this.host.notify(`The ${kind} waited, then left with its gift`);
     }
-    g.left -= worldDt;
-    if (g.left > 0) return;
-    this.giftNow = null;
-    this.sendHome(g.bearer);
-    const kind = this.pop.slot(g.bearer.index)?.kind.Name ?? 'creature';
-    this.host.notify(`The ${kind} waited, then left with its gift`);
+  }
+
+  private drop(g: Gift): void {
+    this.giftList = this.giftList.filter((x) => x !== g);
+  }
+
+  private pick(g?: Readonly<Gift> | null): Gift | null {
+    return (g ? this.giftList.find((x) => x === g || x.bearer.index === g.bearer.index) : this.giftList[0]) ?? null;
   }
 
   private alive(index: number): boolean {
@@ -273,31 +310,31 @@ export class BossRaids {
   /** One follower sets out with a gift (dev tools / tests call it too). */
   sendGift(areaId: string, boss: Interactable): boolean {
     const f = this.living(boss)[0];
-    if (!f || this.giftNow) return false;
+    if (!f || this.giftList.some((g) => g.area === areaId)) return false;
     const tr = this.host.trunk();
     const arrive = ringSpot(tr.x, tr.z, this.t.Raid.ArriveDistance, this.host.rand, this.host.ok);
     const bearer = this.sendOut(f, arrive, this.t.Raid.CampRadius);
     if (!bearer) return false;
-    this.giftNow = { area: areaId, bearer, left: this.t.Gift.WaitSeconds, ...giftAmounts(this.t.Gift, boss.getLevel()) };
+    this.giftList.push({ area: areaId, bearer, left: this.t.Gift.WaitSeconds, ...giftAmounts(this.t.Gift, boss.getLevel()) });
     const slot = this.pop.slot(boss.index);
     this.host.notify(`The ${slot?.kind.BossName ?? 'boss'} fears your strength · a ${slot?.kind.Name ?? 'creature'} brings you a gift`);
     return true;
   }
 
-  /** Taking the gift: returns what it held (the caller adds it); the bearer goes home. */
-  accept(): { essence: number; nutrients: number } | null {
-    const g = this.giftNow;
+  /** Taking a gift (default: the oldest): returns what it held (the caller adds it); the bearer goes home. */
+  accept(which?: Readonly<Gift> | null): { essence: number; nutrients: number } | null {
+    const g = this.pick(which);
     if (!g) return null;
-    this.giftNow = null;
+    this.drop(g);
     this.sendHome(g.bearer);
     return { essence: g.essence, nutrients: g.nutrients };
   }
 
-  /** Attacking (or hurting) the gift bearer: war with its boss, which raids at once. */
-  attackGift(): boolean {
-    const g = this.giftNow;
+  /** Attacking (or hurting) a gift bearer (default: the oldest): war with its boss, which raids at once. */
+  attackGift(which?: Readonly<Gift> | null): boolean {
+    const g = this.pick(which);
     if (!g) return false;
-    this.giftNow = null;
+    this.drop(g);
     const slot = this.bosses.reigning(g.area);
     const boss = slot?.it;
     if (!boss) return false;
@@ -327,7 +364,7 @@ export class BossRaids {
       visitIn: this.visitIn ?? undefined,
       raids: this.raids.map((r) => ({ area: r.area, left: r.left, members: r.members.map(copy) })),
       wars,
-      gift: this.giftNow ? { ...this.giftNow, bearer: copy(this.giftNow.bearer) } : null,
+      gifts: this.giftList.map((g) => ({ ...g, bearer: copy(g.bearer) })),
     };
   }
 
@@ -335,7 +372,7 @@ export class BossRaids {
     this.visitIn = null;
     this.raids = [];
     this.wars.clear();
-    this.giftNow = null;
+    this.giftList = [];
     if (!s) return;
     if (Number.isFinite(s.visitIn)) this.visitIn = Math.max(0, s.visitIn!);
     const okMember = (m: Member | undefined): m is Member =>
@@ -348,9 +385,10 @@ export class BossRaids {
     for (const [k, v] of Object.entries(s.wars ?? {})) {
       if (v && Number.isFinite(v.boss) && Number.isFinite(v.next)) this.wars.set(k, { boss: v.boss, next: Math.max(0, v.next) });
     }
-    const g = s.gift;
-    if (g && typeof g.area === 'string' && okMember(g.bearer) && [g.left, g.essence, g.nutrients].every(Number.isFinite)) {
-      this.giftNow = { area: g.area, bearer: g.bearer, left: g.left, essence: g.essence, nutrients: g.nutrients };
+    for (const g of [...(s.gifts ?? []), ...(s.gift ? [s.gift] : [])]) {
+      if (g && typeof g.area === 'string' && okMember(g.bearer) && [g.left, g.essence, g.nutrients].every(Number.isFinite)) {
+        this.giftList.push({ area: g.area, bearer: g.bearer, left: g.left, essence: g.essence, nutrients: g.nutrients });
+      }
     }
   }
 }

@@ -3,7 +3,8 @@
 // Forward is +x, up is +y, about 1 m long before Size. A hopping animal stands on y = 0; a flyer is centred
 // on y = 0 (its root flies) and keeps its wings in the wing slots so Creature flaps them. Each boss is a
 // different, evolved body (crown, crystals, sigil, garden on its back…), not a scaled-up copy.
-// Shapes and proportions are model constants; colours and sizes come from areaLifeTuning.json.
+// Shapes and proportions are model constants; colours and sizes come from areaLifeTuning.json. Boxes in the
+// builders are drawn as balls of the same extents (rounded), except glowing markings.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AreaKindTuning, AreaLifeColors, Rgb } from '../../data/areaLifeTypes';
@@ -31,10 +32,16 @@ function shapeGeometry(s: Shape): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
 }
 
+/** Body parts are rounded like the body (user: "any blocky legs or anything make them look like the rest of the
+ *  body"): a box that is not a glowing marking is built as a ball of the same extents. */
+function rounded(p: Part): Part {
+  return p.shape === 'box' && p.slot !== 'emissive' ? { ...p, shape: 'ball' } : p;
+}
+
 /** Merges the parts of one slot into flat-shaded MeshArrays (scaled by `scale`). */
 function bake(parts: Part[], scale: number): MeshArrays | null {
   if (parts.length === 0) return null;
-  const geos = parts.map((p) => {
+  const geos = parts.map(rounded).map((p) => {
     const raw = shapeGeometry(p.shape);
     const g = raw.index ? raw.toNonIndexed() : raw; // the icosahedron already is
     g.deleteAttribute('uv');
@@ -105,7 +112,7 @@ function beetle(c: AreaLifeColors, boss: boolean): Part[] {
     { shape: 'ball', color: c.Accent, at: [0.33, 0.18, 0], size: [0.22, 0.16, 0.22] },
     ...pair({ shape: 'ball', color: c.Glow, slot: 'emissive', at: [0.42, 0.21, 0.07], size: [0.05, 0.05, 0.05] }),
     ...pair({ shape: 'box', color: c.Accent, at: [0.48, 0.3, 0.06], size: [0.2, 0.02, 0.02], rot: [0, 0.3, 0.6] }), // antennae
-    ...legs(c.Accent, [-0.2, 0, 0.18], 0.24, 0.12, 0.2, 0.025, 0.9),
+    ...legs(c.Accent, [-0.2, 0, 0.18], 0.22, 0.12, 0.2, 0.045, 0.9),
   ];
   for (let i = 0; i < 3; i++) p.push({ shape: 'cone', color: c.Glow, slot: 'emissive', at: [-0.2 + i * 0.12, 0.38, (i - 1) * 0.08], size: [0.06, 0.12, 0.06], rot: [(i - 1) * 0.3, 0, 0] });
   if (boss) {

@@ -830,11 +830,24 @@ boss level and stats; killing or taming the boss makes all its followers your ta
       boss: a raid at once (the bearer joins it), then a raid every `War.EveryDays` (5) world days on its own clock,
       whatever the tree's strength. The war ends when that boss's reign ends (tamed / killed) or it becomes peaceful
       (spared + trust; toast "… trusts you now · the war is over"). Bosses at war are not picked for the shared visits.
+    - **Gift chain (user: "If you get gifts instead then the next stronger boss will attack or send gifts depending
+      on if you're a crap ton stronger than them and so on"):** a visit walks up `visitOrder()` (weakest first): each
+      boss the tree is `StrongerLevels` above sends a gift and the next one up decides too; the first one it is not
+      that far above raids and ends the chain (stronger ones stay home). So several gifts can wait at once
+      (`BossRaids.gifts`, one per area); each is answered on its own (`accept(g)` / `attackGift(g)`; hurting a bearer
+      starts a war with that bearer's boss only). The gift card shows the waiting gift nearest the tree and
+      "N more gifts waiting"; after Accept / Attack it moves to the next. Save: `bossRaids.gifts` (older `gift` read).
     - The boss menu shows "raids your tree in N days" / "sends you a gift in N days" (only on the next visitor) or
       "at war · raids your tree in N days".
     Chosen defaults: the tree has no health in this game, so raiders fight the tree's creatures, not the tree; the
     whole follower group raids. Save: `bossRaids` (`visitIn`, raids, wars, the gift; older per-area `raidIn` ignored).
     Unit: `tests/unit/bossRaids.test.ts` (8). E2E: `tests/e2e/bossChoice.mjs` steps 8–10 (shots bc7–bc9).
+  - **Size and look (user: "Make all the monsters and bosses 2x bigger" / "any blocky legs or anything make them
+    look like the rest of the body"):** every area kind's `Size` and `BossSize` in areaLifeTuning.json doubled (the
+    clearing's core hares / glowmoths are not area monsters and are unchanged). In `areaCreatureModels.ts` every box
+    part that is not a glowing marking (legs, arms, tails, snouts, antennae, wings, tail fans) is built as a faceted
+    ball of the same extents (`rounded`), like the bodies; emissive markings (runes, sigil bars) stay boxes. Beetle
+    legs thickened (0.025 → 0.045) so they read as legs, not loose sticks.
   - **A beaten boss stays put:** `CreatureWorld.held` (world/creature.ts, set in app.ts to `AreaBosses.beaten`) stops
     a reigning boss at its floor from moving or fleeing (unless driven/possessed), so its menu stays in reach.
     Found by the e2e: it fled out of `MenuReach` after the last hit and the menu closed.
