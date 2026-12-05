@@ -743,7 +743,7 @@ boss level and stats; killing or taming the boss makes all its followers your ta
   Choices: trees keep standing in the lake (a flooded mire); no flow animation yet; wild AI creatures do not visit
   the open water (the area creatures of part 4 may).
 - **Part 3 — underground river:** deferred until after part 4 (user order: one part at a time).
-- **Part 4a/b — area animals + bosses (done; taming 4c still to come):** user answers: one new animal per area and a
+- **Part 4a/b — area animals + bosses (done; taming is part 4c below):** user answers: one new animal per area and a
   boss that is "a completely different, evolved version" of it; the 30-minute timer counts **play time** (`c.realDt`
   while the game runs, not wall clock); the one-time save reset was approved.
   - Data: `data/areaLifeTuning.json` (all numbers: `Wild` 6 per area, respawn 240 s; `Boss.SpawnMinutes` 30,
@@ -770,6 +770,36 @@ boss level and stats; killing or taming the boss makes all its followers your ta
   - Tests: `tests/unit/areaLife.test.ts` (9), `tests/e2e/areaLife.mjs` (al0a–al0g close-ups, al1–al7 bosses).
     `tests/e2e/spirit.mjs` now holds her bolt and pins the hurt hare during the possess step (more creatures nearby;
     her auto-bolt finished the hare before the tap — by design, not a bug).
+- **Part 4c — taming the bosses (built; e2e `tests/e2e/bossChoice.mjs`):** user: "once you attack it it can only
+  go down to 1% life, then you can possess it, spare it or kill it from the menu"; "the boss won't become tamed in
+  3 days, it takes longer the stronger they are"; "if the tree or spirit is way stronger it can tame it without
+  attacking"; later: "if you spare a boss it gains trust and lets you try to tame it with essence and other stuff".
+  - Floor: a reigning boss's health stops at `Boss.FloorFraction` (1 %) of max (`AreaBosses.floor`, composed with
+    the possession floor in `app.ts`). "Beaten" = at most 1 % × (1 + `BeatenMargin` 0.5).
+  - Menu: `ui/bossMenu.ts` (reuses `TapActionCard`, id `#bossmenu`), rules in `game/bossChoice.ts`. Opens for the
+    nearest reigning boss within `MenuReach` (6 m) of the spirit, the tree's possessed body or the camera, when it is
+    beaten or someone is way stronger. Shows Lv, health x / y (%), followers, distance. Close (×) hides it until
+    another boss comes up.
+    - **Possess:** the Spirit Servant must be within 6 m; she goes in (`possess(it, ignoreReach)`). The boss becomes
+      her servant after `bossTameDays` = min(12, 3 + 0.15 × level + 0.1 × followers) world days (`SpiritApi.servantDays`).
+      Untouched bosses: only if she is ≥ `WayStrongerLevels` (10) above it (`SpiritApi.takeBlock`). Her own brain never
+      takes a boss (`BrainApi.notForBrain`).
+    - **Tame:** the tree, only when way stronger. Tree level for this rule = `Tame.TreeTierLevels` by rank tier
+      (Mortal 10, Awakened 30, Ascendant 60) — chosen default, the tree has no level of its own.
+    - **Spare:** heals to `SpareHealFraction` (100 %), keeps its reign, +`SpareTrust` (1) trust, and from then on
+      takes trust like any creature (Life Essence feedings, fruit). A boss needs `TrustToBefriend` (3) +
+      min(`MaxExtraTrust` 9, round(0.1 × level + 0.1 × followers)) trust. Unspared reigning bosses refuse trust
+      ("It does not trust you: beat it, then spare it"; `CreatureBonds.trustBlock` / `trustNeeded`). Each feeding
+      always adds trust (no failure roll) — chosen default.
+    - **Kill:** ends the reign (followers become tames), then lets the floor go and kills it.
+  - Any way the boss becomes a real friend (servant, Tame, essence) ends the reign and its living followers become
+    tames (`AreaBosses.update` → `endReign`). Bosses count only real bonds: the spirit merely inside one does not.
+  - `CreatureBonds.befriendNow` replaces the "add TrustToBefriend trust" shortcut used by the spirit servant, followers,
+    Tame and the Dev "befriend" button (those must work whatever trust a creature needs).
+  - Save: `areaLife.spared` (spared reigning bosses). Tests: `tests/unit/bossChoice.test.ts` (5),
+    `tests/unit/essence.test.ts` (wary / more-trust case).
+  - Not done: the spirit's auto-bolt still fires at a spared boss (it is still a wild foe); attacking it again does not
+    take back the trust.
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 

@@ -241,6 +241,36 @@ describe('creature bonds', () => {
     expect(h.getLevel()).toBe(201);
   });
 
+  it('a wary creature (an unspared boss) refuses trust; one that needs more trust takes more feedings', () => {
+    const e = new LifeEssence(E);
+    e.amount = e.capacity;
+    const bonds = new CreatureBonds(E);
+    const h = hare();
+    let wary = 'It does not trust you: beat it, then spare it';
+    bonds.trustBlock = () => wary;
+    bonds.trustNeeded = () => E.Bond.TrustToBefriend + 2;
+    expect(bonds.feedBlock(h, e, true)).toBe(wary);
+    expect(bonds.feed(h, e, true).ok).toBe(false);
+    expect(bonds.addTrust(h, 5)).toBe(false);
+    expect(bonds.get(h).trust).toBe(0);
+    wary = ''; // spared
+    expect(bonds.addTrust(h, 1)).toBe(false);
+    expect(bonds.feedDetail(h)).toContain(`trust 2/${E.Bond.TrustToBefriend + 2}`);
+    for (let i = 2; i < E.Bond.TrustToBefriend + 2; i++) {
+      e.amount = e.capacity;
+      expect(bonds.feed(h, e, true).befriended).toBe(false);
+    }
+    e.amount = e.capacity;
+    expect(bonds.feed(h, e, true).befriended).toBe(true);
+    // befriendNow ignores trust and wariness (the spirit's servant, a tamed boss's followers).
+    const fresh = new CreatureBonds(E); // hare() always has the same index
+    fresh.trustBlock = () => 'no';
+    const g = hare();
+    expect(fresh.befriendNow(g)).toBe(true);
+    expect(fresh.isBonded(g)).toBe(true);
+    expect(fresh.befriendNow(g)).toBe(false);
+  });
+
   it('a friendly creature cannot be hurt, and attacking it is refused', () => {
     const e = new LifeEssence(E);
     e.amount = e.capacity;

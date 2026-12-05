@@ -20,6 +20,10 @@ export class CreatureBonds {
   extraTrust: () => number = () => 0;
   /** Counts a creature as on the tree's side without a bond (the body the Spirit Servant is in). */
   extraFriend: (it: Interactable) => boolean = () => false;
+  /** Trust it needs to become friendly (open-world bosses need more; game/areaBosses.ts). */
+  trustNeeded: (it: Interactable) => number = () => this.t.Bond.TrustToBefriend;
+  /** '' when it can gain trust, otherwise why not (a boss that was not spared). */
+  trustBlock: (it: Interactable) => string = () => '';
 
   constructor(private t: EssenceTuning) {}
 
@@ -53,6 +57,7 @@ export class CreatureBonds {
     const b = this.t.Bond;
     if (!inReach) return 'Out of root reach';
     if (!essence.has(b.FeedCost)) return `Needs ${b.FeedCost} Life Essence`;
+    if (!this.isBonded(it)) return this.trustBlock(it);
     return '';
   }
 
@@ -60,7 +65,7 @@ export class CreatureBonds {
   feedDetail(it: Interactable): string {
     const b = this.t.Bond;
     if (this.isFriendly(it)) return `Evolve to Lv ${it.getLevel() + b.EvolveLevels} · ${b.FeedCost} Essence`;
-    return `Heal + trust ${this.get(it).trust + 1}/${b.TrustToBefriend} · ${b.FeedCost} Essence`;
+    return `Heal + trust ${Math.min(this.get(it).trust + 1 + this.bonus(), this.trustNeeded(it))}/${this.trustNeeded(it)} · ${b.FeedCost} Essence`;
   }
 
   feed(it: Interactable, essence: LifeEssence, inReach: boolean): { ok: boolean; message: string; befriended: boolean } {
@@ -77,21 +82,34 @@ export class CreatureBonds {
       it.heal();
       return { ok: true, message: `The ${name} evolves · Lv ${lv}`, befriended: false };
     }
-    bond.trust = Math.min(bond.trust + 1 + this.bonus(), b.TrustToBefriend);
-    bond.friendly = bond.trust >= b.TrustToBefriend;
+    const need = this.trustNeeded(it);
+    bond.trust = Math.min(bond.trust + 1 + this.bonus(), need);
+    bond.friendly = bond.trust >= need;
     this.bonds.set(it.index, bond);
     if (bond.friendly) return { ok: true, message: `The ${name} trusts you now · Friendly`, befriended: true };
-    return { ok: true, message: `The ${name} drinks the essence · trust ${bond.trust}/${b.TrustToBefriend}`, befriended: false };
+    return { ok: true, message: `The ${name} drinks the essence · trust ${bond.trust}/${need}`, befriended: false };
   }
 
   /** Trust from something other than essence (eating fruit). Returns true when it just became friendly. */
   addTrust(it: Interactable, n: number): boolean {
     const bond = this.get(it);
-    if (bond.friendly || n <= 0) return false;
-    bond.trust = Math.min(bond.trust + n + this.bonus(), this.t.Bond.TrustToBefriend);
-    bond.friendly = bond.trust >= this.t.Bond.TrustToBefriend;
+    if (bond.friendly || n <= 0 || this.trustBlock(it)) return false;
+    const need = this.trustNeeded(it);
+    bond.trust = Math.min(bond.trust + n + this.bonus(), need);
+    bond.friendly = bond.trust >= need;
     this.bonds.set(it.index, bond);
     return bond.friendly;
+  }
+
+  /** Friendly at once, whatever its trust (the spirit's servant, a boss's followers, a way-stronger tame).
+   *  Returns true when it just became friendly. */
+  befriendNow(it: Interactable): boolean {
+    const bond = this.get(it);
+    if (bond.friendly) return false;
+    bond.trust = Math.max(bond.trust, this.trustNeeded(it));
+    bond.friendly = true;
+    this.bonds.set(it.index, bond);
+    return true;
   }
 
   private bonus(): number {

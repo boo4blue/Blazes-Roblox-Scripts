@@ -31,6 +31,7 @@ export interface AreaBossSave {
   strength: Record<string, number>; // boss slot index -> follower count it rose with
   homes: Record<string, [number, number]>; // slot index -> home (x, z)
   wildIn: Record<string, number>; // wild slot index -> seconds until it comes back
+  spared?: number[]; // reigning bosses the player spared (they may be tamed with trust)
 }
 
 interface AreaState {
@@ -101,6 +102,7 @@ export class AreaBosses {
   private state = new Map<string, AreaState>();
   private strength = new Map<number, number>();
   private wildIn = new Map<number, number>();
+  private spared = new Set<number>();
 
   constructor(
     private t: AreaLifeTuning,
@@ -207,10 +209,28 @@ export class AreaBosses {
     return this.isReigning(it) ? spiritBossBlock(this.t, spiritLevel, { level: it.getLevel(), health: it.getHealth(), maxHealth: it.maxHealth() }) : '';
   }
 
-  /** Spare: it gets its strength back (Boss.SpareHealFraction) and keeps its reign and followers. */
+  /** Spare: it gets its strength back (Boss.SpareHealFraction), keeps its reign and now trusts the tree a
+   *  little: it may be tamed with trust (Life Essence, fruit; Tame.SpareTrust given now). */
   spare(it: Interactable): void {
     if (!this.isReigning(it)) return;
     it.healBy(Math.max(0, this.t.Boss.SpareHealFraction * it.maxHealth() - it.getHealth()));
+    this.spared.add(it.index);
+  }
+
+  wasSpared(it: Interactable): boolean {
+    return this.spared.has(it.index);
+  }
+
+  /** Trust a boss needs beyond a normal creature's (more for higher levels and more followers). */
+  extraTrust(it: Interactable): number {
+    if (!this.isBoss(it)) return 0;
+    const m = this.t.Tame;
+    return Math.min(m.MaxExtraTrust, Math.round(m.TrustPerLevel * it.getLevel() + m.TrustPerFollower * this.followersOf(it)));
+  }
+
+  /** Why a reigning boss will not take trust yet ('' when it may: spared, or not a reigning boss). */
+  trustBlock(it: Interactable): string {
+    return this.isReigning(it) && !this.spared.has(it.index) ? 'It does not trust you: beat it, then spare it' : '';
   }
 
   /** Kill: the reign ends (its followers become tames), then the floor lets go. Returns the followers taken. */
@@ -236,6 +256,7 @@ export class AreaBosses {
     st.boss = null;
     st.followers.clear();
     st.nextIn = this.t.Boss.SpawnMinutes * 60;
+    this.spared.delete(boss.index);
     return tamed.length;
   }
 
@@ -291,6 +312,7 @@ export class AreaBosses {
     const rolled = def ? randInt(this.host.rand, def.MinLevel, def.MaxLevel) : 1;
     this.strength.set(slot.index, n);
     this.pop.place(slot, home.x, home.z, rolled + Math.round(n * b.LevelPerFollower));
+    this.spared.delete(slot.index);
     const spots = planFollowers(g.kind.Group.Pattern, n, home, g.kind.Group.PackSize, g.kind.Group.PackSpread, this.host.rand, () =>
       spotInArea(g.area, b.LeashFraction, this.host.rand, this.host.dry),
     );
@@ -318,7 +340,7 @@ export class AreaBosses {
     }
     const wildIn: AreaBossSave['wildIn'] = {};
     for (const [i, v] of this.wildIn) wildIn[i] = v;
-    return { areas, strength, homes, wildIn };
+    return { areas, strength, homes, wildIn, spared: [...this.spared] };
   }
 
   /** After the objects are restored (which slots are alive comes from them). */
@@ -342,5 +364,6 @@ export class AreaBosses {
     }
     this.wildIn.clear();
     for (const [k, v] of Object.entries(s.wildIn ?? {})) if (Number.isFinite(v)) this.wildIn.set(Number(k), Math.max(0, v));
+    this.spared = new Set((s.spared ?? []).filter((i) => Number.isFinite(i) && this.pop.slot(i)?.role === 'boss'));
   }
 }

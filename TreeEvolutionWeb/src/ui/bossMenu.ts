@@ -2,7 +2,8 @@
 // Boss.FloorFraction of its health), or the spirit / tree is way stronger than it, and it is within
 // Boss.MenuReach of the spirit, the tree's possessed body or the camera, a card offers: Possess (the Spirit
 // Servant goes in; it becomes her servant after the boss's tame days), Tame (the tree, way stronger only),
-// Spare (it recovers and keeps its reign) and Kill (its followers become tames). Rules: game/bossChoice.ts.
+// Spare (it recovers, keeps its reign and starts to trust the tree: Life Essence / fruit can then tame it)
+// and Kill (its followers become tames). Rules: game/bossChoice.ts.
 import type { AreaLifeTuning } from '../data/areaLifeTypes';
 import { bossOptions, type BossOptions, type ChooserFacts } from '../game/bossChoice';
 import { bossTameDays } from '../game/areaBosses';
@@ -20,7 +21,8 @@ export interface BossMenuHost {
   chooser(): ChooserFacts;
   possess(it: Interactable): string; // '' = done, otherwise why not
   tame(it: Interactable): void;
-  spare(it: Interactable): void;
+  /** Returns the trust line after sparing ("trust 1/7"). */
+  spare(it: Interactable): string;
   kill(it: Interactable): number;
   notify(text: string): void;
 }
@@ -76,7 +78,7 @@ export class BossMenu {
     const actions: TapCardAction[] = [
       { id: 'possess', label: 'Possess', detail: f.o.possess || `Spirit Servant · her servant after ${days.toFixed(1)} days inside`, icon: 'Influence', enabled: !f.o.possess },
       { id: 'tame', label: 'Tame', detail: f.o.tame || `The tree is way stronger · ${n} follower${n === 1 ? '' : 's'} join too`, icon: 'Animal', enabled: !f.o.tame },
-      { id: 'spare', label: 'Spare', detail: f.o.spare || `Let it go · back to ${Math.round(this.t.Boss.SpareHealFraction * 100)}% health, keeps its reign`, icon: 'Protect', enabled: !f.o.spare },
+      { id: 'spare', label: 'Spare', detail: f.o.spare || `Let it go · it heals and trusts you a little (+${this.t.Tame.SpareTrust}), then tame it with essence`, icon: 'Protect', enabled: !f.o.spare },
       { id: 'kill', label: 'Kill', detail: f.o.kill || `End its reign · its ${n} follower${n === 1 ? '' : 's'} become your tames`, icon: 'Attack', enabled: !f.o.kill },
     ];
     const title = `${this.h.name(it)}${f.o.beaten ? ' · beaten' : ''}`;
@@ -93,8 +95,8 @@ export class BossMenu {
       if (why) return this.h.notify(why);
     } else if (id === 'tame') this.h.tame(it);
     else if (id === 'spare') {
-      this.h.spare(it);
-      this.h.notify(`You spare the ${name}: it recovers and keeps its reign`);
+      const trust = this.h.spare(it);
+      this.h.notify(`You spare the ${name} · ${trust} · feed it Life Essence or fruit to tame it`);
     } else if (id === 'kill') {
       const n = this.h.kill(it);
       this.h.notify(`The ${name} falls · ${n} follower${n === 1 ? '' : 's'} join the tree`);

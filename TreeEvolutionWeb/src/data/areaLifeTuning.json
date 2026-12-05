@@ -27,7 +27,11 @@
     "DaysPerFollower": 0.1,
     "MaxDays": 12,
     "WayStrongerLevels": 10,
-    "TreeTierLevels": [10, 30, 60]
+    "TreeTierLevels": [10, 30, 60],
+    "SpareTrust": 1,
+    "TrustPerLevel": 0.1,
+    "TrustPerFollower": 0.1,
+    "MaxExtraTrust": 9
   },
   "Kinds": [
     {

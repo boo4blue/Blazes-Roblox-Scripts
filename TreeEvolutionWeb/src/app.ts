@@ -921,11 +921,14 @@ export class TreeGame {
       // Real bonds only: the Spirit Servant merely inside a boss does not end its reign (it must become her servant).
       isFriendly: (x) => this.bonds.isBonded(x),
       befriend: (x) => {
-        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+        if (this.bonds.befriendNow(x)) this.onBefriended(x);
       },
       here: () => this.forest.areaAt(this.camera.position.x, this.camera.position.z),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
     });
+    // A boss takes trust only once spared, and needs more of it (part 4c, user: spare it, then tame it with essence)
+    this.bonds.trustNeeded = (x) => ESSENCE.Bond.TrustToBefriend + this.areaBosses.extraTrust(x);
+    this.bonds.trustBlock = (x) => this.areaBosses.trustBlock(x);
     for (const s of this.forest.population.slots) {
       const it = s.it!;
       const health = it.healthScale;
@@ -1029,7 +1032,9 @@ export class TreeGame {
         }
         else {
           const trust = this.bonds.get(it).trust;
-          if (trust > 0) lines.push(`Trust ${trust} / ${ESSENCE.Bond.TrustToBefriend}`);
+          if (trust > 0) lines.push(`Trust ${trust} / ${this.bonds.trustNeeded(it)}`);
+          const wary = this.bonds.trustBlock(it);
+          if (wary) lines.push(wary);
         }
         const xp = `XP ${Math.floor(this.drinking.xpOf(it))} / ${ESSENCE.Pond.XpPerLevel}`;
         lines.push(this.drinking.isDrinking(it) ? `${xp} · drinking essence` : xp);
@@ -1259,7 +1264,7 @@ export class TreeGame {
       isFallen: (x) => this.fallen.isFallen(x),
       treeHolds: (x) => this.possession.link.isHost(x),
       befriend: (x) => {
-        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+        if (this.bonds.befriendNow(x)) this.onBefriended(x);
       },
       attackOf: (x) => this.orders.attackDamage(x.getLevel()) * this.fallen.attackScale(x) * tree.scale(x, 'attack'),
       baseStats: (x) => {
@@ -1379,9 +1384,14 @@ export class TreeGame {
         return this.spirit.possess(x, true);
       },
       tame: (x) => {
-        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+        if (this.bonds.befriendNow(x)) this.onBefriended(x);
       },
-      spare: (x) => this.areaBosses.spare(x),
+      spare: (x) => {
+        this.areaBosses.spare(x);
+        if (this.bonds.addTrust(x, AREA_LIFE.Tame.SpareTrust)) this.onBefriended(x);
+        const b = this.bonds.get(x);
+        return `trust ${b.trust}/${this.bonds.trustNeeded(x)}`;
+      },
       kill: (x) => this.areaBosses.kill(x),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
     });
@@ -2365,7 +2375,7 @@ export class TreeGame {
         const it = creature();
         if (!it) return 'Select a living creature first, then open Settings';
         if (this.bonds.isBonded(it)) return `${creatureName(it)} is already a friend`;
-        if (this.bonds.addTrust(it, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(it);
+        if (this.bonds.befriendNow(it)) this.onBefriended(it);
         return this.bonds.isBonded(it) ? `${creatureName(it)} is now a friend` : `${creatureName(it)} can't be befriended`;
       },
       setSelectedLevel: (n) => {

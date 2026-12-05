@@ -143,17 +143,43 @@ try {
   if ((await menu()).open) problems.push('menu still open after Kill');
   await shot('bc3-killed');
 
-  // 4. Spare: back to full health, keeps its reign.
+  // 4. Spare: back to full health, keeps its reign, and now takes trust: Life Essence tames it (and its followers).
   const b = await beside(1);
+  const wary = await page.evaluate((i) => { const g = window.__tree; const it = g.forest.interactables.find((x) => x.index === i); g.essence.amount = g.essence.capacity; return g.bonds.feedBlock(it, g.essence, true); }, b.index);
+  if (!/spare/i.test(wary)) problems.push(`an unspared boss took essence: "${wary}"`);
   await beat(b.index);
   await wait(700);
   await tapSel('#bossmenu [data-tap="spare"]');
   await wait(400);
   const sp = await boss(b.index);
-  console.log(JSON.stringify({ spare: sp }));
+  const trust = await page.evaluate((i) => { const g = window.__tree; const it = g.forest.interactables.find((x) => x.index === i); return { trust: g.bonds.get(it).trust, need: g.bonds.trustNeeded(it) }; }, b.index);
+  console.log(JSON.stringify({ spare: sp, trust, toast: await toastText() }));
   if (!(sp.alive && sp.reigning && Math.abs(sp.hp - sp.max) < 1e-6)) problems.push(`spare: ${JSON.stringify(sp)}`);
+  if (!(trust.trust >= 1 && trust.need > 3)) problems.push(`spare trust: ${JSON.stringify(trust)}`);
+  if (!/trust \d+\/\d+/.test(await toastText())) problems.push(`spare toast: ${await toastText()}`);
   await wait(700);
   if ((await menu()).open) problems.push('menu reopened right after Spare');
+  await shot('bc4-spared');
+  const fed = await page.evaluate((i) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === i);
+    const fol = g.areaBosses.following(it).map((f) => f.index);
+    const msgs = [];
+    for (let k = 0; k < 30 && !g.bonds.isBonded(it); k++) {
+      g.essence.amount = g.essence.capacity;
+      const r = g.bonds.feed(it, g.essence, true);
+      msgs.push(r.message);
+      if (r.befriended) g.onBefriended(it);
+    }
+    return { feedings: msgs.length, last: msgs.at(-1), bonded: g.bonds.isBonded(it), fol };
+  }, b.index);
+  await wait(500);
+  const after = await boss(b.index);
+  const folTamed = await page.evaluate((ids) => ids.filter((i) => { const g = window.__tree; return g.bonds.isBonded(g.forest.interactables.find((x) => x.index === i)); }).length, fed.fol);
+  console.log(JSON.stringify({ fed, after, folTamed }));
+  if (!fed.bonded || fed.feedings !== trust.need - trust.trust) problems.push(`essence taming: ${JSON.stringify(fed)} (needed ${trust.need - trust.trust})`);
+  if (after.reigning) problems.push('the reign did not end after taming with essence');
+  if (folTamed !== fed.fol.length) problems.push(`${folTamed} of ${fed.fol.length} followers joined after the essence tame`);
 
   // 5. A way stronger tree (Ascendant) tames an untouched boss: it and its followers join.
   const c = await beside(2);
@@ -163,7 +189,7 @@ try {
   console.log(JSON.stringify({ c, m }));
   if (!m.enabled.includes('tame')) problems.push(`tame not offered to an Ascendant tree: ${JSON.stringify(m)}`);
   if (m.enabled.includes('kill')) problems.push('kill offered on an untouched boss');
-  await shot('bc4-tame-offer');
+  await shot('bc5-tame-offer');
   await tapSel('#bossmenu [data-tap="tame"]');
   await wait(800);
   const tm = await boss(c.index);

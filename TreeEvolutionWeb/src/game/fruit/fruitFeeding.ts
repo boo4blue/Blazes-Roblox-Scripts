@@ -168,7 +168,7 @@ export class FruitFeeding {
     const bonds = this.h.bonds;
     if (!bonds.isFriendly(it)) {
       const became = bonds.addTrust(it, spirit ? this.t.Fruit.SpiritTrust : this.t.Fruit.NormalTrust);
-      parts.push(became ? 'it trusts you now · Friendly' : `trust ${bonds.get(it).trust}/${this.t.Bond.TrustToBefriend}`);
+      parts.push(became ? 'it trusts you now · Friendly' : bonds.trustBlock(it) || `trust ${bonds.get(it).trust}/${bonds.trustNeeded(it)}`);
       if (became) this.h.befriended(it);
     } else parts.push('healed');
     return { before, text: ` · ${parts.join(' · ')}` };

@@ -82,6 +82,10 @@ export interface AreaLifeTuning {
     MaxDays: number; // …up to this
     WayStrongerLevels: number; // the spirit (or the tree's level) this many levels above it: tame it untouched
     TreeTierLevels: number[]; // the tree's level for this purpose, per rank tier (Mortal, Awakened, Ascendant)
+    SpareTrust: number; // trust a boss gives the tree when spared (then Life Essence / fruit add more)
+    TrustPerLevel: number; // a boss needs Bond.TrustToBefriend + round(this × level + TrustPerFollower × followers)…
+    TrustPerFollower: number;
+    MaxExtraTrust: number; // …extra trust, at most this
   };
   Kinds: AreaKindTuning[];
 }
@@ -122,6 +126,7 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   const m = t.Tame;
   if (!(m.BaseDays > 0 && m.MaxDays >= m.BaseDays)) fail('Tame: BaseDays > 0 and MaxDays >= BaseDays');
   if (!(m.TreeTierLevels.length > 0 && m.TreeTierLevels.every((v, i, a) => v >= 0 && (i === 0 || v >= a[i - 1])))) fail('Tame.TreeTierLevels must be non-decreasing numbers >= 0');
+  if (!(m.SpareTrust >= 0 && m.TrustPerLevel >= 0 && m.TrustPerFollower >= 0 && m.MaxExtraTrust >= 0)) fail('Tame: SpareTrust, TrustPerLevel, TrustPerFollower, MaxExtraTrust must be >= 0');
   if (!(m.DaysPerLevel >= 0 && m.DaysPerFollower >= 0 && m.WayStrongerLevels > 0)) fail('Tame: per-level / per-follower days >= 0, WayStrongerLevels > 0');
   const seen = new Set<string>();
   for (const k of t.Kinds) {
