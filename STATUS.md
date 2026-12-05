@@ -1151,5 +1151,8 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
   height (the dive animation covers the drop). Possessing, fading and entering a body reset her to the ground.
 - When the player stops controlling her while flying, the brain lands her after Fly.AutoLandSeconds unless it
   sends her somewhere far / in an auto-fly mode.
+- Known issue (not fixed on purpose): the possession follow camera has no collision with forest canopies, so flying
+  her through trees can put the camera inside foliage. The core does not export tree positions and raycasting the
+  ~470k-triangle static forest every frame is too slow for phones; a fix needs tree positions from the C++ core.
 - Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
   not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.
