@@ -6,8 +6,8 @@
 <title>Sister Character Models</title>
 <!--
 VOICE: quiet folk-tale; short plain labels, no hype.
-IDEA: three original figures on one patch of dusk grass by a willow and a glowing pond: turn them, pick one, read what they wear.
-PICTURE: a live 3D stage fills the screen; small glass cards float over it.
+IDEA: three original anime-style figures on one patch of dusk grass by a willow and a glowing pond: turn them, pick one, read what they wear.
+PICTURE: a live cel-shaded 3D stage fills the screen; small glass cards float over it.
 COLOUR: dusk blues for the sky, warm earth for the living sisters, warm gold for the spirit; UI cards follow light/dark.
 TYPE: serif titles, system sans for labels and numbers.
 LAYOUT: title top-left, details card bottom-left, view chips along the bottom; stacks on phones.
@@ -48,7 +48,6 @@ LAYOUT: title top-left, details card bottom-left, view chips along the bottom; s
   }
   button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-text); border-color: transparent; }
   button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  #hint { font-size: 12px; color: var(--muted); text-align: center; }
   #err { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; color: #ece6dc; }
   @media (max-width: 640px), (max-height: 520px) {
     #info { width: auto; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 150px); max-height: 30vh; }
@@ -65,7 +64,7 @@ LAYOUT: title top-left, details card bottom-left, view chips along the bottom; s
 <canvas id="c" aria-label="3D view of three character models. Drag to turn, pinch or scroll to zoom."></canvas>
 <div id="title" class="card">
   <h1>The Two Sisters &amp; the Spirit</h1>
-  <p>Original character models (concept). Drag to turn · pinch or scroll to zoom.</p>
+  <p>Original anime-style character models (concept). Drag to turn · pinch or scroll to zoom.</p>
 </div>
 <div id="info" class="card" aria-live="polite"></div>
 <div id="bar" class="card">
@@ -77,6 +76,7 @@ LAYOUT: title top-left, details card bottom-left, view chips along the bottom; s
   </div>
   <div class="row">
     <button id="fused" aria-pressed="false">Fused form (fire)</button>
+    <button id="face" aria-pressed="false">Face close-up</button>
     <button id="spin" aria-pressed="true">Turn</button>
   </div>
 </div>
@@ -100,10 +100,14 @@ const T = {
   spiritFloat: 0.16, spiritBob: 0.05, spiritBobSpeed: 1.2,
   camAll: { pos: [0, 1.55, 5.0], target: [0, 0.9, 0] },
   camAllTall: { pos: [0, 1.5, 8.6], target: [0, 0.1, 0] }, // portrait screens (width ÷ height < 0.8)
-  camOne: { dist: 2.25, height: 1.35, targetY: 1.0 },
+  camOne: { dist: 2.3, height: 1.3, targetY: 0.95 },
+  camFace: { dist: 0.62, height: 1.52, targetY: 1.47 },
   tweenSeconds: 0.8,
   autoRotateSpeed: 0.7,
-  breath: 0.008, hairSway: 0.035,
+  breath: 0.008, hairSway: 0.03,
+  outline: 0.0019, // ink line width (radians of view ≈ 2 px)
+  toonSteps: [100, 196, 255], skinSteps: [178, 232, 255],
+  rim: 0.3,
   motes: 70, flames: 16, embers: 40, willowStrands: 70, grassTufts: 520,
 };
 
@@ -119,8 +123,8 @@ try {
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -134,434 +138,703 @@ scene.fog = new THREE.Fog(0x1d2738, 9, 20);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; scene.background = tex;
 }
 
-const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 60);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 60);
 camera.position.set(...T.camAll.pos);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(...T.camAll.target);
 controls.enableDamping = true;
-controls.minDistance = 0.9; controls.maxDistance = 9;
+controls.minDistance = 0.4; controls.maxDistance = 9;
 controls.maxPolarAngle = 1.52;
 controls.autoRotateSpeed = T.autoRotateSpeed;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 controls.autoRotate = !reduceMotion;
 
-scene.add(new THREE.HemisphereLight(0xbcd0ff, 0x3a2e22, 0.95));
-const sun = new THREE.DirectionalLight(0xffd6a6, 2.4);
-sun.position.set(3, 5, 4); sun.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xc8d6ff, 0x4a3c2c, 0.9));
+const sun = new THREE.DirectionalLight(0xffe2bc, 2.0);
+sun.position.set(2.5, 4.5, 4.5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 0.5, far: 15 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0x8fb0ff, 1.3); rim.position.set(-3, 3, -4); scene.add(rim);
-const fill = new THREE.DirectionalLight(0xffe8d0, 0.5); fill.position.set(-2, 1.5, 4); scene.add(fill);
+const back = new THREE.DirectionalLight(0x9db8ff, 0.9); back.position.set(-3, 3, -4); scene.add(back);
 
-// ---------- helpers ----------
-const SPH = new THREE.SphereGeometry(1, 28, 18); SPH.userData.shared = true;
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...o });
-function add(parent, geo, mat, x = 0, y = 0, z = 0, sx, sy, sz) {
+// ---------- shading: cel (toon) materials with a rim light, and ink outlines ----------
+function gradTex(levels) {
+  const t = new THREE.DataTexture(new Uint8Array(levels), levels.length, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+}
+const GRAD = gradTex(T.toonSteps), GRAD_SKIN = gradTex(T.skinSteps);
+const RIM_COLOR = new THREE.Color(0xfff0dc);
+function toon(color, { rim = T.rim, grad = GRAD, ...o } = {}) {
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, ...o });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRim = { value: RIM_COLOR.clone().multiplyScalar(rim) };
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight += uRim * smoothstep(0.62, 0.8, 1.0 - saturate(dot(normal, normalize(vViewPosition))));\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'toonrim1';
+  return m;
+}
+const outlineCache = new Map();
+function outlineMat(color, w = 1, opacity = 1) {
+  const key = `${color.getHexString()}|${w}|${opacity}`;
+  if (outlineCache.has(key)) return outlineCache.get(key);
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uW = { value: T.outline * w };
+    sh.vertexShader = 'uniform float uW;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
+      vec3 nV = normalize( normalMatrix * normal );
+      mvPosition.xyz += nV * uW * clamp( -mvPosition.z, 0.4, 6.0 );
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'outline1';
+  m.userData.cached = true;
+  outlineCache.set(key, m); return m;
+}
+const inkOf = (c) => { const k = new THREE.Color(c); const hsl = {}; k.getHSL(hsl); return new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1 + 0.1), hsl.l * 0.28); };
+/** A mesh plus its ink outline (a slightly fattened back-face copy). */
+function part(parent, geo, mat, { pos, rot, scale, outline = true, olw = 1, ink, shadow = true } = {}) {
   const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  if (sx !== undefined) m.scale.set(sx, sy ?? sx, sz ?? sx);
-  m.castShadow = true; m.receiveShadow = true;
-  parent.add(m); return m;
-}
-const lathe = (pts, seg = 44, zs = 1) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).scale(1, 1, zs);
-function prof(P, y) { // radius of a [[r, y], …] profile (y ascending) at y
-  if (y <= P[0][1]) return P[0][0];
-  for (let i = 1; i < P.length; i++) if (y <= P[i][1]) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); }
-  return P[P.length - 1][0];
-}
-const ring = (r, tube, zs = 1, seg = 56) => new THREE.TorusGeometry(r, tube, 8, seg).rotateX(Math.PI / 2).scale(1, 1, zs);
-const band = (r, h, zs = 1) => new THREE.CylinderGeometry(r, r, h, 48, 1, true).scale(1, 1, zs);
-const taperFn = (r0, r1, bulge = 0) => (t) => (r0 + (r1 - r0) * t) * (1 + bulge * Math.sin(Math.PI * t));
-// A tube whose radius follows rf(t) along a smooth curve (hair strands, ribbons, trim piping).
-function strand(points, rf, tub = 24, rad = 8, colorFn = null) {
-  const curve = new THREE.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p))));
-  const g = new THREE.TubeGeometry(curve, tub, 1, rad, false);
-  const pos = g.attributes.position; const P = new THREE.Vector3(); const V = new THREE.Vector3();
-  const cols = colorFn ? new Float32Array(pos.count * 3) : null;
-  for (let i = 0; i <= tub; i++) {
-    const t = i / tub; curve.getPointAt(t, P); const r = rf(t); const c = colorFn ? colorFn(t) : null;
-    for (let j = 0; j <= rad; j++) {
-      const k = i * (rad + 1) + j;
-      V.fromBufferAttribute(pos, k).sub(P).multiplyScalar(r).add(P); pos.setXYZ(k, V.x, V.y, V.z);
-      if (cols) { cols[k * 3] = c.r; cols[k * 3 + 1] = c.g; cols[k * 3 + 2] = c.b; }
-    }
+  if (pos) m.position.set(...pos);
+  if (rot) m.rotation.set(...rot);
+  if (scale !== undefined) (typeof scale === 'number' ? m.scale.setScalar(scale) : m.scale.set(...scale));
+  m.castShadow = shadow; parent.add(m);
+  if (outline) {
+    const base = mat.userData.ink ?? (mat.map && !mat.userData.inkFromColor ? mat.userData.inkColor : mat.color);
+    const o = new THREE.Mesh(geo, outlineMat(ink ? new THREE.Color(ink) : inkOf(base ?? 0x333333), olw, mat.transparent ? Math.min(0.7, mat.opacity) : 1));
+    o.userData.isOutline = true; m.add(o);
   }
-  if (cols) g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return m;
+}
+
+// ---------- geometry ----------
+const SPH = new THREE.SphereGeometry(1, 32, 20); SPH.userData.shared = true;
+const v3 = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
+function catmull(arr, t) {
+  const n = arr.length; if (n === 1) return arr[0];
+  const i = Math.min(Math.max(Math.floor(t), 0), n - 2); const f = t - i;
+  const p0 = arr[Math.max(i - 1, 0)], p1 = arr[i], p2 = arr[i + 1], p3 = arr[Math.min(i + 2, n - 1)];
+  return 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
+}
+const sampler = (arr) => (t) => catmull(arr, Math.min(Math.max(t, 0), 1) * (arr.length - 1));
+function gridGeo(pos, uv, rows, R, probe, dir) {
+  const idx = [];
+  for (let r = 0; r < rows - 1; r++) for (let j = 0; j < R; j++) { const a = r * (R + 1) + j, b = a + R + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, probe);
+  if (n.dot(dir) < 0) { const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } g.computeVertexNormals(); }
+  const nn = g.attributes.normal, A = new THREE.Vector3(), B = new THREE.Vector3();
+  for (let r = 0; r < rows; r++) { const i0 = r * (R + 1), i1 = i0 + R; A.fromBufferAttribute(nn, i0); B.fromBufferAttribute(nn, i1); A.add(B).normalize(); nn.setXYZ(i0, A.x, A.y, A.z); nn.setXYZ(i1, A.x, A.y, A.z); }
   return g;
 }
+/** Smooth shell through elliptical sections [{y, rx, rz, z, x}] (bottom → top). uv.y runs 0 at the first section → 1 at the last. */
+function loft(secs, { R = 48, sub = 4, fold = null } = {}) {
+  const K = ['y', 'rx', 'rz', 'z', 'x']; const cols = {};
+  for (const k of K) cols[k] = secs.map((s) => s[k] ?? 0);
+  const rows = (secs.length - 1) * sub + 1; const S = [];
+  for (let r = 0; r < rows; r++) { const s = {}; for (const k of K) s[k] = catmull(cols[k], r / sub); S.push(s); }
+  const L = [0];
+  for (let r = 1; r < rows; r++) L.push(L[r - 1] + Math.hypot(S[r].y - S[r - 1].y, S[r].rx - S[r - 1].rx, S[r].z - S[r - 1].z));
+  const tot = L[rows - 1] || 1; const pos = [], uv = [];
+  for (let r = 0; r < rows; r++) {
+    const s = S[r], v = L[r] / tot;
+    for (let j = 0; j <= R; j++) {
+      const th = -Math.PI + (j / R) * Math.PI * 2;
+      const f = fold ? 1 + fold.amp(v) * Math.sin(fold.n * th + (fold.ph ?? 0)) : 1;
+      pos.push(s.x + s.rx * Math.sin(th) * f, s.y, s.z + s.rz * Math.cos(th) * f); uv.push(j / R, v);
+    }
+  }
+  const mr = Math.floor(rows / 2);
+  return gridGeo(pos, uv, rows, R, mr * (R + 1) + R / 2, new THREE.Vector3(0, 0, 1));
+}
+/** A lock / ribbon / limb along a curve: width wf(t) across, thickness tf(t) facing `out` (or away from `center`). */
+function lock(pts, wf, tf, { center = null, out = null, tub = 20, rad = 8, curl = 0 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(v3), false, 'centripetal');
+  const pos = [], uv = []; const prev = new THREE.Vector3(0, 0, 1);
+  const P = new THREE.Vector3(), Tn = new THREE.Vector3(), O = new THREE.Vector3(), W = new THREE.Vector3(); let midO = null;
+  for (let i = 0; i <= tub; i++) {
+    const t = i / tub; curve.getPointAt(t, P); curve.getTangentAt(t, Tn);
+    if (center) O.copy(P).sub(center); else if (out) O.copy(out); else O.copy(prev);
+    O.addScaledVector(Tn, -O.dot(Tn)); if (O.lengthSq() < 1e-10) O.copy(prev); O.normalize(); prev.copy(O);
+    W.crossVectors(Tn, O).normalize();
+    if (i === Math.floor(tub / 2)) midO = O.clone();
+    const w = Math.max(wf(t), 0.0005), th = Math.max(tf(t), 0.0005);
+    for (let j = 0; j <= rad; j++) {
+      const a = (j / rad) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const ow = c * w, oo = s * th - curl * c * c * w;
+      pos.push(P.x + W.x * ow + O.x * oo, P.y + W.y * ow + O.y * oo, P.z + W.z * ow + O.z * oo); uv.push(t, j / rad);
+    }
+  }
+  return gridGeo(pos, uv, tub + 1, rad, Math.floor(tub / 2) * (rad + 1) + rad / 4, midO);
+}
+const tube = (pts, radii, o = {}) => { const f = sampler(radii); return lock(pts, f, f, { rad: 10, ...o }); };
+const taper = (w0, w1 = 0, bulge = 0, pw = 1) => (t) => (w0 + (w1 - w0) * Math.pow(t, pw)) * (1 + bulge * Math.sin(Math.PI * t));
+/** Interpolated section of a section list at height y. */
+function secAt(secs, y) {
+  if (y <= secs[0].y) return { ...secs[0] };
+  for (let i = 1; i < secs.length; i++) if (y <= secs[i].y) {
+    const a = secs[i - 1], b = secs[i], k = (y - a.y) / (b.y - a.y);
+    return { y, rx: a.rx + (b.rx - a.rx) * k, rz: a.rz + (b.rz - a.rz) * k, z: (a.z ?? 0) + ((b.z ?? 0) - (a.z ?? 0)) * k };
+  }
+  return { ...secs[secs.length - 1] };
+}
+const around = (secs, ys, d) => ys.map((y) => { const s = secAt(secs, y); return { y, rx: s.rx + d, rz: s.rz + d, z: s.z }; });
+const frontZ = (secs, x, y, lift = 0) => { const s = secAt(secs, y); const k = 1 - (x / s.rx) ** 2; return (s.z ?? 0) + (k > 0 ? Math.sqrt(k) * s.rz : 0) + lift; };
+
+// ---------- canvas textures ----------
+function canvasTex(w, h, draw, { srgb = true, repeat = false } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4; if (repeat) t.wrapS = THREE.RepeatWrapping; return t;
+}
+const hex = (c) => '#' + new THREE.Color(c).getHexString();
+const rgba = (c, a) => { const k = new THREE.Color(c); return `rgba(${Math.round(k.r * 255)},${Math.round(k.g * 255)},${Math.round(k.b * 255)},${a})`; };
+const shade = (c, f) => { const k = new THREE.Color(c); return hex(k.multiplyScalar(f)); };
 function radialTex(stops, size = 64) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d'); const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [o, col] of stops) gr.addColorStop(o, col);
-  g.fillStyle = gr; g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return canvasTex(size, size, (g) => { const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2); for (const [o, col] of stops) gr.addColorStop(o, col); g.fillStyle = gr; g.fillRect(0, 0, size, size); });
 }
 const dotTex = radialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.6)'], [1, 'rgba(255,255,255,0)']]);
-const flameTex = (() => {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+const flameTex = canvasTex(64, 128, (g) => {
   const gr = g.createRadialGradient(32, 92, 2, 32, 80, 60);
   gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,190,80,0.95)'); gr.addColorStop(0.6, 'rgba(255,90,30,0.5)'); gr.addColorStop(1, 'rgba(255,40,0,0)');
   g.fillStyle = gr; g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(58, 50, 62, 92, 32, 126); g.bezierCurveTo(2, 92, 6, 50, 32, 2); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-})();
-const fadeAlpha = (() => { // alpha map: bottom of a lathe (v = 0) transparent, top opaque
-  const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, '#000'); gr.addColorStop(0.45, '#888'); gr.addColorStop(1, '#fff');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c);
-})();
+});
+const fadeAlpha = canvasTex(4, 128, (g) => { // alpha: v = 0 (canvas bottom) clear → v = 1 opaque
+  const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, '#000'); gr.addColorStop(0.5, '#999'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+}, { srgb: false });
 
-// ---------- the head (shared by all three) ----------
-const HEAD = [[0, -0.118], [0.035, -0.114], [0.07, -0.092], [0.095, -0.058], [0.108, -0.018], [0.112, 0.02], [0.108, 0.058], [0.094, 0.092], [0.068, 0.118], [0.036, 0.132], [0, 0.136]];
-const HXS = 0.96, HZS = 0.93;
-const faceZ = (x, y) => { const r = prof(HEAD, y); const k = 1 - (x / (r * HXS)) ** 2; return k > 0 ? Math.sqrt(k) * r * HZS : 0; };
-// Hair sits on a sphere around the head: centre (0, 0.018, -0.004), radius 0.126, scaled (0.97, 1, 0.96).
-const HR = 0.126, HCY = 0.018, HCZ = -0.004;
-const hairZ = (x, y, lift = 0) => { const k = HR * HR - (y - HCY) ** 2 - (x / 0.97) ** 2; return HCZ + (k > 0 ? 0.96 * Math.sqrt(k) : 0) + lift; };
-
-// ---------- palettes ----------
-const ELDER = {
-  key: 'elder', hairStyle: 'ponytail', top: 'tunic', bottom: 'trousers', prop: 'bucket',
-  skin: 0xf2d2bc, blush: 0xf0a0a0, lip: 0xc8707a, hair: 0x5b3a26, hairTie: 0xb85c6c,
-  topCol: 0xefe6d2, trim: 0xd98b98, sash: 0xa65a68, bottomCol: 0x4a3426, wrap: 0xd9ccb2, shoe: 0x2f2620,
-  iris: 0x3d2416, eyeH: 0.9, browTilt: 0.14, smile: false,
-};
-const YOUNGER = {
-  key: 'younger', hairStyle: 'long', top: 'blouse', bottom: 'skirt', prop: 'basket',
-  skin: 0xf4d6c2, blush: 0xf2a4a4, lip: 0xd07a80, hair: 0x6a4228, hairTie: 0xd9733a,
-  topCol: 0xe6b54a, trim: 0xd46a32, sash: 0xd46a32, bottomCol: 0x3a2b2c, wrap: 0x7a4a2a, shoe: 0x3a2a22,
-  iris: 0x5c3820, eyeH: 1.05, browTilt: 0.04, smile: true,
-};
-const FUSED = {
-  ...YOUNGER, key: 'fused', hair: 0x3a1610, hairTie: 0xf2c14e, topCol: 0xa8242c, trim: 0xf2c14e, sash: 0xf2c14e,
-  bottomCol: 0x2a0f12, wrap: 0xf2c14e, shoe: 0x2a1410, iris: 0xffa030, irisGlow: 0xff7a1a, ember: 0xff6a2a, fused: true, smile: false, browTilt: 0.12,
-};
-const SPIRIT = {
-  key: 'spirit', hairStyle: 'long', wild: true, top: 'tunic', bottom: 'gown', prop: null, spirit: true, glow: 0xffa83a,
-  skin: 0xfff0d8, blush: 0xffb48a, lip: 0xe8907a, hair: 0xffd36e, hairTie: 0x8a3fd0,
-  topCol: 0xfff3d6, trim: 0xffd98a, sash: 0xffd98a, bottomCol: 0xffeec4, iris: 0xc8321e, irisGlow: 0xff4a1a, eyeH: 0.82, browTilt: 0.1, smile: false,
-};
-
-function makeMats(p) {
-  const S = !!p.spirit;
-  const ghost = (color, opacity, glow = 0.35) => new THREE.MeshStandardMaterial({
-    color, roughness: 0.35, emissive: p.glow ?? 0x5cc8ff, emissiveIntensity: glow, transparent: true, opacity, depthWrite: true, side: THREE.DoubleSide,
+/** Cloth: base colour with horizontal bands [{v0, v1, col, pat}] (v = 0 is the hem) and soft fold stripes. */
+function clothTex(base, bands = [], { folds = 0, lace = null } = {}) {
+  return canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = hex(base); g.fillRect(0, 0, w, h);
+    if (folds) for (let i = 0; i < folds; i++) { const x = (i + 0.5) * w / folds; const gr = g.createLinearGradient(x - w / folds / 2, 0, x + w / folds / 2, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - w / folds / 2, 0, w / folds, h); }
+    for (const b of bands) {
+      const y0 = (1 - b.v1) * h, y1 = (1 - b.v0) * h; g.fillStyle = hex(b.col); g.fillRect(0, y0, w, y1 - y0);
+      if (b.pat === 'diamond') { g.fillStyle = hex(b.col2); const s = (y1 - y0) * 0.38; for (let x = 0; x < w + s; x += s * 2.4) { g.beginPath(); g.moveTo(x, (y0 + y1) / 2 - s); g.lineTo(x + s, (y0 + y1) / 2); g.lineTo(x, (y0 + y1) / 2 + s); g.lineTo(x - s, (y0 + y1) / 2); g.fill(); } }
+      if (b.pat === 'wave') { g.strokeStyle = hex(b.col2); g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 2) g.lineTo(x, (y0 + y1) / 2 + Math.sin(x / 8) * (y1 - y0) * 0.25); g.stroke(); }
+      if (b.pat === 'flame') { g.fillStyle = hex(b.col2); for (let x = 0; x < w; x += 22) { g.beginPath(); g.moveTo(x, y1); g.quadraticCurveTo(x + 4, y0 + (y1 - y0) * 0.3, x + 11, y0); g.quadraticCurveTo(x + 14, y0 + (y1 - y0) * 0.5, x + 20, y1); g.fill(); } }
+    }
+    if (lace) { // front lacing at u = 0.5
+      const cx = w / 2, [ya, yb] = [(1 - lace.v1) * h, (1 - lace.v0) * h];
+      g.strokeStyle = hex(lace.col); g.lineWidth = 3;
+      for (let y = ya + 8; y < yb - 4; y += 18) { g.beginPath(); g.moveTo(cx - 9, y); g.lineTo(cx + 9, y + 14); g.moveTo(cx + 9, y); g.lineTo(cx - 9, y + 14); g.stroke(); }
+      g.fillStyle = hex(lace.eye); for (let y = ya + 8; y < yb - 4; y += 18) { g.beginPath(); g.arc(cx - 10, y, 2.6, 0, 7); g.arc(cx + 10, y, 2.6, 0, 7); g.fill(); }
+    }
   });
-  return {
-    skin: S ? ghost(p.skin, 0.78, 0.3) : std(p.skin, { roughness: 0.6 }),
-    skinShade: S ? ghost(p.skin, 0.78, 0.3) : std(new THREE.Color(p.skin).multiplyScalar(0.9), { roughness: 0.6 }),
-    hair: S ? ghost(p.hair, 0.8, 0.45) : std(p.hair, { roughness: 0.5, side: THREE.DoubleSide }),
-    hairTie: S ? std(p.hairTie, { roughness: 0.4, emissive: p.hairTie, emissiveIntensity: 0.4 }) : std(p.hairTie, { roughness: 0.5, metalness: p.fused ? 0.6 : 0 }),
-    top: S ? ghost(p.topCol, 0.62, 0.35) : std(p.topCol, { side: THREE.DoubleSide }),
-    trim: S ? ghost(p.trim, 0.95, 1.2) : std(p.trim, { roughness: 0.6, metalness: p.fused ? 0.55 : 0 }),
-    sash: S ? ghost(p.sash, 0.85, 0.9) : std(p.sash, { roughness: 0.65, metalness: p.fused ? 0.5 : 0 }),
-    bottom: S ? ghost(p.bottomCol, 0.6, 0.35) : std(p.bottomCol, { side: THREE.DoubleSide }),
-    wrap: S ? ghost(p.wrap ?? p.trim, 0.8, 0.6) : std(p.wrap, { metalness: p.fused ? 0.5 : 0 }),
-    shoe: S ? ghost(p.skin, 0.5, 0.4) : std(p.shoe, { roughness: 0.6 }),
-    white: S ? ghost(0xffffff, 0.95, 0.6) : std(0xfbf8f4, { roughness: 0.3 }),
-    iris: new THREE.MeshStandardMaterial({ color: p.iris, roughness: 0.25, emissive: p.irisGlow ?? 0x000000, emissiveIntensity: p.irisGlow ? 0.9 : 0, transparent: S, opacity: S ? 0.95 : 1 }),
-    pupil: std(S ? 0x5a1008 : 0x140c08, { roughness: 0.2 }),
-    shine: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    line: std(S ? 0x9a5a20 : 0x2a1a12, { roughness: 0.5 }),
-    lip: std(p.lip, { roughness: 0.4 }),
-    blush: new THREE.MeshBasicMaterial({ color: p.blush, transparent: true, opacity: S ? 0.3 : 0.38, depthWrite: false }),
-  };
 }
-
-// ---------- body parts ----------
-const TUNIC = [[0.19, 0.64], [0.176, 0.72], [0.156, 0.86], [0.14, 0.95], [0.145, 1.05], [0.155, 1.14], [0.16, 1.2], [0.146, 1.265], [0.095, 1.305], [0.05, 1.325]];
-const BLOUSE = [[0.138, 0.93], [0.142, 1.0], [0.153, 1.1], [0.162, 1.17], [0.152, 1.212], [0.128, 1.228]];
-const SHOULDERS = [[0.15, 1.18], [0.146, 1.235], [0.118, 1.275], [0.07, 1.305], [0.04, 1.33]];
-const SKIRT = [[0.262, 0.05], [0.255, 0.12], [0.232, 0.35], [0.2, 0.6], [0.17, 0.8], [0.146, 0.92], [0.132, 1.0]];
-const GOWN = [[0.34, -0.02], [0.3, 0.18], [0.25, 0.42], [0.2, 0.66], [0.158, 0.86], [0.14, 0.95]];
-const TZ = 0.7; // torso depth ÷ width
-
-function buildLegs(body, M, p) {
-  if (p.bottom === 'trousers') {
-    for (const side of [-1, 1]) {
-      const leg = new THREE.Group(); leg.position.set(side * 0.078, 0.84, 0); body.add(leg);
-      add(leg, lathe([[0.06, -0.745], [0.068, -0.62], [0.077, -0.32], [0.088, -0.06], [0.09, 0], [0.0, 0.02]], 32, 0.95), M.bottom);
-      add(leg, band(0.062, 0.06), M.wrap, 0, -0.705, 0);
-      add(leg, ring(0.063, 0.004, 1, 32), M.line, 0, -0.68, 0);
-      add(leg, new THREE.CylinderGeometry(0.034, 0.036, 0.09, 16), M.skin, 0, -0.775, 0);
-      add(leg, SPH, M.shoe, 0, -0.81, 0.026, 0.047, 0.032, 0.088);
+/** Lock texture: uv.x runs root → tip; the outer face (v 0–0.5) gets the shine streak. */
+function hairTex(P) {
+  return canvasTex(256, 128, (g, w, h) => {
+    const base = P.hair, dark = shade(P.hair, 0.62), light = P.hairShine;
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, dark); gr.addColorStop(0.22, hex(base)); gr.addColorStop(0.75, hex(base)); gr.addColorStop(1, hex(P.hairTip ?? base));
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, 0, w, h / 2 - 8); // inner face a touch darker
+    g.fillStyle = hex(light); // shine streak with jagged edges on the outer face
+    g.beginPath(); g.moveTo(w * 0.16, h * 0.56);
+    for (let y = h * 0.56; y <= h * 0.94; y += 6) g.lineTo(w * (0.16 + ((y / 6) % 2) * 0.03), y);
+    for (let y = h * 0.94; y >= h * 0.56; y -= 6) g.lineTo(w * (0.3 + ((y / 6) % 2) * 0.035), y);
+    g.closePath(); g.fill();
+    g.fillStyle = rgba(light, 0.5); g.fillRect(w * 0.34, h * 0.66, w * 0.05, h * 0.2);
+  });
+}
+function capTex(P, ring) {
+  return canvasTex(256, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, hex(P.hair)); gr.addColorStop(1, shade(P.hair, 0.72));
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    if (ring) { // "angel ring" shine around the crown
+      g.fillStyle = hex(P.hairShine); g.beginPath(); g.moveTo(0, h * 0.42);
+      for (let x = 0; x <= w; x += 8) g.lineTo(x, h * (0.42 + ((x / 8) % 2) * 0.05));
+      for (let x = w; x >= 0; x -= 8) g.lineTo(x, h * (0.58 + ((x / 8) % 2) * 0.06));
+      g.closePath(); g.fill();
     }
-    add(body, lathe([[0.12, 0.7], [0.13, 0.8], [0.128, 0.9], [0.0, 0.93]], 40, TZ), M.bottom); // hips (inside the tunic)
-  } else if (p.bottom === 'skirt') {
-    add(body, lathe(SKIRT, 56, 0.8), M.bottom);
-    add(body, ring(0.262, 0.009, 0.8, 64), M.wrap, 0, 0.06, 0);
-    add(body, ring(0.255, 0.004, 0.8, 64), M.trim, 0, 0.115, 0);
-    for (const side of [-1, 1]) add(body, SPH, M.shoe, side * 0.075, 0.03, 0.14, 0.046, 0.032, 0.09);
-  } else if (p.bottom === 'gown') {
-    const g = add(body, lathe(GOWN, 56, 0.85), M.bottom);
-    g.material = M.bottom.clone(); g.material.alphaMap = fadeAlpha; g.castShadow = false;
-    add(body, ring(prof(GOWN, 0.74) + 0.002, 0.004, 0.85, 64), M.trim, 0, 0.74, 0).castShadow = false;
-  }
+  });
 }
-
-function buildTorso(body, M, p) {
-  const torso = new THREE.Group(); body.add(torso);
-  if (p.top === 'tunic') {
-    add(torso, lathe(TUNIC, 56, TZ), M.top);
-    add(torso, ring(0.19, 0.008, TZ, 64), M.trim, 0, 0.645, 0);
-    // crossed collar: right panel over left, with piping
-    const sz = (x, y, lift = 0.006) => { const r = prof(TUNIC, y); const k = r * r - x * x; return (k > 0 ? Math.sqrt(k) * TZ : 0) + lift; };
-    const collar = (pts, r) => add(torso, strand(pts.map(([x, y]) => [x, y, sz(x, y)]), () => r, 28, 6), M.trim);
-    collar([[0.05, 1.318], [0.035, 1.26], [0.0, 1.17], [-0.045, 1.08], [-0.075, 0.99]], 0.011);
-    collar([[-0.05, 1.318], [-0.035, 1.26], [-0.005, 1.2], [0.02, 1.15]], 0.01);
-    // sash with a knot and two tails
-    add(torso, band(prof(TUNIC, 0.95) + 0.006, 0.075, TZ), M.sash, 0, 0.95, 0);
-    add(torso, ring(prof(TUNIC, 0.987) + 0.007, 0.004, TZ), M.trim, 0, 0.987, 0);
-    add(torso, ring(prof(TUNIC, 0.913) + 0.007, 0.004, TZ), M.trim, 0, 0.913, 0);
-    const kx = 0.075, kz = sz(kx, 0.95, 0.018);
-    add(torso, SPH, M.sash, kx, 0.95, kz, 0.026, 0.024, 0.016);
-    add(torso, strand([[kx, 0.94, kz], [kx + 0.012, 0.86, kz + 0.01], [kx + 0.02, 0.76, kz + 0.004]], taperFn(0.014, 0.01), 12, 6), M.sash).scale.z = 1;
-    add(torso, strand([[kx - 0.005, 0.94, kz], [kx - 0.01, 0.85, kz + 0.012], [kx - 0.006, 0.72, kz + 0.006]], taperFn(0.014, 0.009), 12, 6), M.sash);
-  } else {
-    add(torso, lathe(SHOULDERS, 44, TZ), M.skin);
-    add(torso, lathe(BLOUSE, 56, TZ), M.top);
-    add(torso, ring(0.128, 0.009, TZ, 64), M.trim, 0, 1.226, 0);
-    add(torso, band(0.142, 0.07, 0.8), M.sash, 0, 0.985, 0);
-    // bow at the back
-    const bz = -0.142 * 0.8 - 0.01;
-    for (const s of [-1, 1]) add(torso, SPH, M.sash, s * 0.035, 0.995, bz, 0.035, 0.022, 0.012).rotation.z = s * 0.3;
-    add(torso, SPH, M.sash, 0, 0.99, bz - 0.004, 0.014, 0.016, 0.012);
-    for (const s of [-1, 1]) add(torso, strand([[s * 0.008, 0.98, bz], [s * 0.022, 0.88, bz - 0.01], [s * 0.03, 0.78, bz - 0.006]], taperFn(0.012, 0.009), 10, 6), M.sash);
-    if (p.fused) { // gold flame motif down the front
-      for (let i = 0; i < 3; i++) add(torso, SPH, M.trim, 0, 1.12 - i * 0.05, prof(BLOUSE, 1.12 - i * 0.05) * TZ + 0.002, 0.012 - i * 0.002, 0.018, 0.004);
-    }
-  }
-  add(torso, new THREE.CylinderGeometry(0.036, 0.041, 0.14, 20), M.skin, 0, 1.36, 0.002);
-  return torso;
-}
-
-function buildArm(body, M, p, side, pose) {
-  const sh = new THREE.Group(); sh.position.set(side * 0.166, 1.215, 0); sh.rotation.set(pose.sx ?? 0, 0, side * pose.sz); body.add(sh);
-  const sleeveMat = p.top === 'tunic' ? M.top : M.top;
-  add(sh, SPH, p.top === 'blouse' ? M.top : M.top, 0, -0.005, 0, 0.05, 0.05, 0.048);
-  add(sh, new THREE.CapsuleGeometry(0.031, 0.2, 6, 14), M.skin, 0, -0.125, 0);
-  const el = new THREE.Group(); el.position.y = -0.25; el.rotation.x = pose.ex; sh.add(el);
-  add(el, new THREE.CapsuleGeometry(0.027, 0.18, 6, 14), M.skin, 0, -0.11, 0);
-  const hand = new THREE.Group(); hand.position.y = -0.232; hand.rotation.y = side * 0.3; el.add(hand);
-  add(hand, SPH, M.skin, 0, -0.028, 0, 0.026, 0.04, 0.015);
-  add(hand, new THREE.CapsuleGeometry(0.0085, 0.025, 4, 8), M.skin, side * -0.022, -0.02, 0.008).rotation.z = side * 0.5;
-  if (p.top === 'tunic' && !p.spirit) { // short loose sleeve with trim
-    add(sh, lathe([[0.066, -0.15], [0.06, -0.08], [0.052, 0.0], [0.03, 0.03]], 28), sleeveMat);
-    add(sh, ring(0.066, 0.006, 1, 32), M.trim, 0, -0.15, 0);
-  } else if (p.spirit) { // long trailing sleeves
-    add(sh, lathe([[0.062, -0.26], [0.054, -0.12], [0.05, 0.0], [0.03, 0.03]], 28), M.top);
-    const s = add(el, lathe([[0.12, -0.3], [0.09, -0.18], [0.065, -0.06], [0.06, 0.0]], 32), M.top);
-    s.material = M.top.clone(); s.material.alphaMap = fadeAlpha;
-  } else { // long blouse sleeve with cuff
-    add(sh, lathe([[0.05, -0.26], [0.048, -0.12], [0.05, 0.0], [0.03, 0.03]], 28), M.top);
-    add(el, lathe([[0.058, -0.19], [0.05, -0.08], [0.046, 0.0]], 28), M.top);
-    add(el, band(0.06, 0.035), M.trim, 0, -0.18, 0);
-  }
-  return { sh, el, hand };
-}
-
-function buildFace(head, M, p) {
-  for (const side of [-1, 1]) {
-    const x = side * 0.042, y = -0.006;
-    const g = new THREE.Group(); g.position.set(x, y, faceZ(x, y) - 0.002); g.rotation.y = side * 0.4; head.add(g);
-    const h = p.eyeH;
-    add(g, SPH, M.white, 0, 0, 0, 0.024, 0.021 * h, 0.006).castShadow = false;
-    add(g, SPH, M.iris, -side * 0.002, -0.001, 0.0025, 0.0165, 0.021 * h, 0.006);
-    add(g, SPH, M.pupil, -side * 0.002, -0.002, 0.0045, 0.008, 0.012 * h, 0.004);
-    add(g, SPH, M.shine, -side * 0.006 + 0.004, 0.008 * h, 0.009, 0.0045);
-    add(g, SPH, M.shine, -side * 0.001 - 0.004, -0.009 * h, 0.009, 0.0025);
-    const lash = add(g, new THREE.TorusGeometry(0.024, 0.0032, 6, 16, Math.PI), M.line, 0, 0.002, 0.004);
-    lash.scale.set(1.05, 0.85 * h, 1);
-    add(g, SPH, M.line, side * 0.025, 0.006 * h, 0.003, 0.006, 0.0025, 0.002).rotation.z = side * -0.4; // outer lash flick
-    const brow = add(head, new THREE.CapsuleGeometry(0.0028, 0.03, 4, 6), M.line, side * 0.044, 0.04, faceZ(side * 0.044, 0.04) + 0.002);
-    brow.rotation.set(0, side * 0.4, Math.PI / 2 + side * p.browTilt);
-    add(head, SPH, M.blush, side * 0.062, -0.042, faceZ(side * 0.062, -0.042) + 0.001, 0.016, 0.009, 0.002).rotation.y = side * 0.6;
-    add(head, SPH, M.skinShade, side * 0.104, -0.005, -0.006, 0.012, 0.022, 0.01); // ear
-  }
-  add(head, SPH, M.skinShade, 0, -0.045, faceZ(0, -0.045) + 0.002, 0.006, 0.009, 0.006);
-  const mouth = add(head, new THREE.TorusGeometry(0.011, 0.0022, 6, 12, Math.PI), M.lip, 0, -0.072, faceZ(0, -0.072) + 0.001);
-  mouth.rotation.z = p.smile ? Math.PI : 0; mouth.scale.y = p.smile ? 0.5 : 0.25;
-}
-
-function buildHair(head, M, p) {
-  const hairG = new THREE.Group(); head.add(hairG);
-  const long = p.hairStyle === 'long';
-  const cap = (geo) => { const m = add(head, geo, M.hair, 0, HCY, HCZ); m.scale.set(0.97, 1, 0.96); return m; };
-  cap(new THREE.SphereGeometry(HR, 40, 20, 0, Math.PI * 2, 0, 1.22));
-  cap(new THREE.SphereGeometry(HR, 40, 20, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 1.0, long ? 1.45 : 1.15));
-  // ember tips for the fused form need per-vertex colour on the strands
-  let SM = M.hair; let colorFn = null;
-  if (p.fused) {
-    SM = std(0xffffff, { vertexColors: true, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x330800, emissiveIntensity: 0.6 });
-    const a = new THREE.Color(p.hair), b = new THREE.Color(p.ember);
-    colorFn = (t) => a.clone().lerp(b, THREE.MathUtils.smoothstep(t, 0.55, 1));
-  }
-  const S = (pts, rf, parent = head, tub = 24) => add(parent, strand(pts, rf, tub, 8, colorFn), SM);
-  const at = (x, y, lift) => [x, y, hairZ(x, y, lift)];
-  if (!long) {
-    // side-swept fringe
-    for (let i = 0; i < 8; i++) {
-      const u = i / 7; const x0 = -0.07 + 0.14 * u; const xe = -0.095 + 0.12 * u;
-      S([at(x0, 0.1, 0.002), at(x0 * 0.9 - 0.012, 0.075, 0.007), at((x0 + xe) / 2 - 0.01, 0.045, 0.011), at(xe, 0.01 + 0.025 * Math.abs(u - 0.25), 0.014)], taperFn(0.019, 0.003, 0.35));
-    }
+/** Face: skin plus painted anime eyes, brows, nose, mouth and blush. The head is a sphere whose front (u = 0.5) is canvas x = 512. */
+function faceTex(P) {
+  return canvasTex(1024, 512, (g, W, H) => {
+    g.fillStyle = hex(P.skin); g.fillRect(0, 0, W, H);
+    const cx = 512, ey = 262, dx = 66;
+    // blush
     for (const s of [-1, 1]) {
-      S([at(s * 0.085, 0.06, 0.004), [s * 0.1, -0.01, hairZ(s * 0.1, -0.01, 0.012)], [s * 0.101, -0.07, 0.04], [s * 0.096, -0.12, 0.05]], taperFn(0.014, 0.003, 0.3));
+      const bx = cx + s * 98, by = 300; const gr = g.createRadialGradient(bx, by, 0, bx, by, 26);
+      gr.addColorStop(0, rgba(P.blush, 0.45)); gr.addColorStop(1, rgba(P.blush, 0)); g.fillStyle = gr; g.fillRect(bx - 30, by - 30, 60, 60);
+      g.strokeStyle = rgba(shade(P.blush, 0.85), 0.55); g.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(bx - 9 + i * 7, by + 5); g.lineTo(bx - 4 + i * 7, by - 5); g.stroke(); }
     }
-    // high ponytail
-    add(head, new THREE.TorusGeometry(0.02, 0.008, 8, 20), M.hairTie, 0, 0.088, -0.103).rotation.x = 0.7;
-    for (const s of [-1, 1]) add(head, strand([[0, 0.09, -0.11], [s * 0.02, 0.07, -0.13], [s * 0.026, 0.02, -0.125]], taperFn(0.006, 0.004), 8, 6), M.hairTie);
-    for (let i = 0; i < 6; i++) {
-      const dx = (i - 2.5) * 0.007; const len = 0.4 + (i % 3) * 0.035;
-      S([[dx, 0.09, -0.108], [dx * 1.5, 0.112, -0.16], [dx * 2.2, 0.03, -0.205], [dx * 2.2, -0.14, -0.2], [dx * 1.6, -0.3, -0.172], [dx, -len, -0.155]],
-        taperFn(0.026, 0.003, 0.55), hairG, 30);
+    for (const s of [-1, 1]) drawEye(g, cx + s * dx, ey, s, P);
+    // brows
+    g.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      const x0 = cx + s * 40, x1 = cx + s * 98, y = ey - 46;
+      g.strokeStyle = shade(P.hair, 0.55); g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(x0, y + 4 + P.browTilt * 10); g.quadraticCurveTo((x0 + x1) / 2, y - 7, x1, y + 6 - P.browTilt * 6); g.stroke();
+    }
+    // nose: a tiny shadow tick
+    g.strokeStyle = rgba(shade(P.skin, 0.62), 0.9); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx + 3, ey + 40); g.lineTo(cx + 1, ey + 46); g.stroke();
+    // mouth
+    const my = ey + 80;
+    g.strokeStyle = shade(P.lip, 0.55); g.lineWidth = 2.6; g.beginPath();
+    if (P.mouth === 'smile') { g.moveTo(cx - 13, my - 2); g.quadraticCurveTo(cx, my + 8, cx + 13, my - 2); }
+    else if (P.mouth === 'soft') { g.moveTo(cx - 10, my); g.quadraticCurveTo(cx, my + 4, cx + 10, my); }
+    else { g.moveTo(cx - 10, my + 1); g.quadraticCurveTo(cx, my - 1, cx + 10, my + 2); }
+    g.stroke();
+    if (P.mouth === 'smile') { g.fillStyle = rgba(P.lip, 0.5); g.beginPath(); g.ellipse(cx, my + 3, 6, 2.5, 0, 0, 7); g.fill(); }
+  });
+}
+function drawEye(g, cx, cy, s, P) {
+  const w = 60, h = 50 * P.eyeOpen; // s = +1 for the eye on the character's left (+x, canvas right)
+  const inner = cx - s * w / 2, outer = cx + s * w / 2;
+  const eye = new Path2D();
+  eye.moveTo(inner, cy + 4);
+  eye.bezierCurveTo(inner + s * w * 0.12, cy - h * 0.55, outer - s * w * 0.28, cy - h * 0.66, outer, cy - h * 0.12 + P.eyeTilt * 6);
+  eye.bezierCurveTo(outer - s * w * 0.08, cy + h * 0.42, inner + s * w * 0.32, cy + h * 0.5, inner, cy + 4);
+  g.save(); g.clip(eye);
+  g.fillStyle = '#fbfbff'; g.fillRect(cx - w, cy - h, w * 2, h * 2);
+  const ix = cx - s * 3, iy = cy + 3, rx = w * 0.29, ry = h * 0.5;
+  const ig = g.createLinearGradient(0, iy - ry, 0, iy + ry);
+  ig.addColorStop(0, hex(P.iris[0])); ig.addColorStop(0.45, hex(P.iris[1])); ig.addColorStop(1, hex(P.iris[2]));
+  g.fillStyle = ig; g.beginPath(); g.ellipse(ix, iy, rx, ry, 0, 0, 7); g.fill();
+  g.strokeStyle = shade(P.iris[0], 0.6); g.lineWidth = 2.4; g.stroke();
+  g.fillStyle = shade(P.iris[0], 0.5); g.beginPath(); g.ellipse(ix, iy - ry * 0.08, rx * 0.42, ry * 0.5, 0, 0, 7); g.fill();
+  g.strokeStyle = rgba(P.iris[2], 0.8); g.lineWidth = 2; g.beginPath(); g.ellipse(ix, iy + ry * 0.15, rx * 0.68, ry * 0.62, 0, 0.35, Math.PI - 0.35); g.stroke();
+  const lid = g.createLinearGradient(0, cy - h * 0.7, 0, cy); lid.addColorStop(0, rgba(P.lash, 0.55)); lid.addColorStop(1, rgba(P.lash, 0));
+  g.fillStyle = lid; g.fillRect(cx - w, cy - h, w * 2, h);
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.ellipse(ix - rx * 0.38, iy - ry * 0.42, rx * 0.3, ry * 0.22, -0.3, 0, 7); g.fill();
+  g.beginPath(); g.arc(ix + rx * 0.42, iy + ry * 0.38, 3.2, 0, 7); g.fill();
+  g.restore();
+  // upper lash line, thicker toward the outer corner, with a flick
+  g.fillStyle = hex(P.lash);
+  g.beginPath(); g.moveTo(inner - s * 2, cy + 5);
+  g.bezierCurveTo(inner + s * w * 0.12, cy - h * 0.58, outer - s * w * 0.28, cy - h * 0.7, outer + s * 7, cy - h * 0.2 + P.eyeTilt * 6);
+  g.lineTo(outer + s * 2, cy - h * 0.02 + P.eyeTilt * 6);
+  g.bezierCurveTo(outer - s * w * 0.3, cy - h * 0.52, inner + s * w * 0.14, cy - h * 0.44, inner + s * 2, cy + 3);
+  g.closePath(); g.fill();
+  // lower lash, outer half
+  g.strokeStyle = rgba(P.lash, 0.75); g.lineWidth = 1.8; g.beginPath();
+  g.moveTo(cx + s * 2, cy + h * 0.47); g.quadraticCurveTo(outer - s * w * 0.12, cy + h * 0.38, outer - s * 2, cy + h * 0.02); g.stroke();
+  // lid crease
+  g.strokeStyle = rgba(P.lash, 0.4); g.lineWidth = 1.5; g.beginPath();
+  g.moveTo(inner + s * w * 0.2, cy - h * 0.62); g.quadraticCurveTo(cx, cy - h * 0.86, outer - s * w * 0.12, cy - h * 0.5); g.stroke();
+}
+
+// ---------- head and hair ----------
+const HEAD_S = [0.092, 0.107, 0.098];
+function headGeo() {
+  const g = new THREE.SphereGeometry(1, 72, 54, -Math.PI / 2); // seam at the back, face at u = 0.5
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y < 0) {
+      const k = -y; x *= 1 - 0.4 * Math.pow(k, 1.7); z *= 1 - 0.16 * k;
+      if (z > 0) y -= 0.2 * k * k * z;
+    }
+    if (z > 0.25 && y > -0.3) z -= 0.07 * (z - 0.25);
+    if (z < 0) { z *= 1.06; y += 0.03 * -z; }
+    p.setXYZ(i, x * HEAD_S[0], y * HEAD_S[1], z * HEAD_S[2]);
+  }
+  g.computeVertexNormals();
+  const n = g.attributes.normal, A = new THREE.Vector3(), B = new THREE.Vector3();
+  for (let r = 0; r <= 54; r++) { const i0 = r * 73, i1 = i0 + 72; A.fromBufferAttribute(n, i0); B.fromBufferAttribute(n, i1); A.add(B).normalize(); n.setXYZ(i0, A.x, A.y, A.z); n.setXYZ(i1, A.x, A.y, A.z); }
+  return g;
+}
+const HEAD_GEO = headGeo(); HEAD_GEO.userData.shared = true;
+// The hair cap is an ellipsoid around the skull: radii CAP, centre (0, CAP_Y, CAP_Z).
+const CAP = [0.1, 0.116, 0.106], CAP_Y = 0.008, CAP_Z = -0.004;
+/** A point on the cap: prel = angle round from the front (+ toward the character's left), th = angle down from the crown. */
+const capPt = (prel, th, lift = 0) => new THREE.Vector3(
+  Math.sin(prel) * Math.sin(th) * CAP[0] * (1 + lift), Math.cos(th) * CAP[1] * (1 + lift) + CAP_Y, Math.cos(prel) * Math.sin(th) * CAP[2] * (1 + lift) + CAP_Z);
+const HC = new THREE.Vector3(0, 0.0, -0.01);
+
+function buildHair(head, M, P) {
+  const hairG = new THREE.Group(); head.add(hairG);
+  const capTop = part(head, new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, 1.22), M.capTop, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
+  part(head, new THREE.SphereGeometry(1, 48, 20, Math.PI / 2 + 1.0, Math.PI * 2 - 2.0, 1.0, P.hairStyle === 'ponytail' ? 1.05 : 1.2), M.capBack, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
+  const L = (pts, wf, tf, parent = head, o = {}) => part(parent, lock(pts, wf, tf, { center: HC, tub: o.tub ?? 22, curl: o.curl ?? 0.25 }), M.hair, { olw: o.olw ?? 0.8 });
+  // ahoge: one stray lock springing from the crown
+  L([capPt(0.15, 0.25, 0.02), capPt(0.2, 0.08, 0.25), [0.012, 0.165, 0.02], [0.03, 0.15, 0.05]], taper(0.012, 0.0, 0.3), taper(0.004, 0.001));
+  const bangs = (n, spread, sweep, lens, w = 0.024) => {
+    for (let i = 0; i < n; i++) {
+      const u = n === 1 ? 0.5 : i / (n - 1); const pr = -spread + 2 * spread * u; const len = lens[i % lens.length];
+      const sw = sweep * (1 - Math.abs(pr) * 0.4);
+      L([capPt(pr * 0.55, 0.28, 0.03), capPt(pr * 0.82 + sw * 0.4, 0.78, 0.06), capPt(pr + sw * 0.8, 1.2, 0.1), capPt(pr * 1.04 + sw, 1.42 + len, 0.14)],
+        taper(w * (0.85 + 0.3 * Math.sin(i * 2.1) ** 2), 0, 0.35, 1.3), taper(0.0055, 0.0015), head, { curl: 0.35 });
+    }
+  };
+  const sideLocks = (lenY, z, extra = 0) => {
+    for (const s of [-1, 1]) for (let k = 0; k < 2 + extra; k++) {
+      const o = k * 0.09;
+      const pts = [capPt(s * (1.05 + o), 0.6, 0.04), capPt(s * (1.15 + o), 1.25, 0.1), capPt(s * (1.22 + o), 1.75, 0.15), [s * (0.098 + k * 0.012), -0.1, 0.03 - k * 0.012]];
+      if (lenY < -0.15) pts.push([s * (0.105 + k * 0.012), -0.2, z - k * 0.012], [s * (0.108 + k * 0.01), lenY - k * 0.03, z - 0.01 - k * 0.012]);
+      L(pts, taper(0.022 - k * 0.003, 0.0, 0.25, 1.2), taper(0.006, 0.0015), hairG, { tub: 26 });
+    }
+  };
+  // levels the long back hair passes through: [y, ax, az, zc] relative to the head centre
+  const backHair = (n, levels, lenFn, w, wild = 0) => {
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1); const pr = Math.PI + (u - 0.5) * 2 * (Math.PI - 1.2);
+      const len = lenFn(i), sx = Math.sin(pr), cz = Math.cos(pr), jit = Math.sin(i * 2.7) * 0.012 + wild * Math.sin(i * 1.3) * 0.03;
+      const pts = [capPt(pr, 0.45, 0.03), capPt(pr, 1.15, 0.09), capPt(pr, 1.75, 0.13)];
+      let last = null;
+      for (const [y, ax, az, zc] of levels) { if (-y > len) break; last = [y, ax, az, zc]; pts.push([sx * ax + jit * (-y), y, zc + cz * az]); }
+      const [, ax, az, zc] = last ?? levels[0];
+      pts.push([sx * (ax + wild * 0.05) + jit * len * 1.2, -len, zc + cz * (az + wild * 0.04)]);
+      L(pts, taper(w * (0.8 + 0.4 * Math.abs(Math.sin(i * 1.9))), 0.0, 0.25, 1.4), taper(0.008, 0.002), hairG, { tub: 34, curl: 0.3 });
+    }
+  };
+  if (P.hairStyle === 'ponytail') {
+    bangs(9, 0.95, -0.35, [0.0, 0.12, 0.05, 0.16, 0.06, 0.1, 0.0, 0.08, -0.05], 0.026);
+    sideLocks(-0.12, 0.05);
+    // the tie, a bow, and the tail
+    const tie = capPt(Math.PI, 0.55, 0.05);
+    part(head, new THREE.TorusGeometry(0.02, 0.009, 8, 20), M.ribbon, { pos: [tie.x, tie.y, tie.z], rot: [0.9, 0, 0] });
+    for (const s of [-1, 1]) {
+      part(head, new THREE.TorusGeometry(0.022, 0.007, 8, 18), M.ribbon, { pos: [tie.x + s * 0.026, tie.y + 0.012, tie.z - 0.008], rot: [0.3, s * 0.5, s * 0.4], scale: [1, 0.55, 1] });
+      part(head, lock([[tie.x + s * 0.006, tie.y - 0.01, tie.z - 0.01], [s * 0.025, tie.y - 0.07, tie.z - 0.04], [s * 0.035, tie.y - 0.15, tie.z - 0.045]], taper(0.011, 0.008), () => 0.0025, { center: new THREE.Vector3(0, tie.y, 0.2) }), M.ribbon, { olw: 0.7 });
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, rr = 0.013; const dx = Math.cos(a) * rr, dz = Math.sin(a) * rr * 0.6;
+      const len = 0.42 + 0.08 * Math.abs(Math.sin(i * 1.7)); const fan = Math.cos(a) * 0.035;
+      L([[tie.x + dx, tie.y + 0.005, tie.z - 0.012 + dz], [dx * 1.6, 0.15, -0.105 + dz], [dx * 2.4 + fan * 0.5, 0.11, -0.175 + dz], [dx * 3 + fan, -0.05, -0.2 + dz], [dx * 2.6 + fan, -0.22, -0.17 + dz], [dx * 2 + fan * 0.8, -len, -0.15 + dz]],
+        taper(0.022, 0.0, 0.4, 1.3), taper(0.008, 0.002), hairG, { tub: 34, curl: 0.3 });
     }
   } else {
-    // straight bangs
-    for (let i = 0; i < 11; i++) {
-      const u = i / 10; const x = -0.078 + 0.156 * u;
-      S([at(x * 0.75, 0.104, 0.002), at(x * 0.98, 0.07, 0.007), at(x * 1.04, 0.036, 0.011), at(x * 1.06, 0.004 - 0.006 * Math.cos(u * 9), 0.014)], taperFn(0.016, 0.003, 0.3));
-    }
-    // locks framing the face, falling in front of the shoulders
-    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {
-      const o = k * 0.012;
-      S([at(s * (0.088 + o), 0.05, 0.004), [s * (0.104 + o), -0.03, hairZ(s * 0.1, -0.03, 0.014) + 0.004], [s * (0.108 + o), -0.12, 0.05], [s * (0.112 + o), -0.25, 0.1], [s * (0.112 + o), -0.38 - k * 0.04, 0.098]],
-        taperFn(0.017, 0.004, 0.2), hairG, 30);
-    }
-    // long back hair
-    const N = p.wild ? 36 : 22;
-    for (let i = 0; i < N; i++) {
-      const a = -1.3 + 2.6 * (i / (N - 1)); const sa = Math.sin(a), ca = Math.cos(a);
-      const j = Math.sin(i * 2.3);
-      const pts = [[0.112 * sa, 0.04, HCZ - 0.11 * ca], [0.13 * sa, -0.07, -0.02 - 0.12 * ca], [0.155 * sa, -0.22, -0.135 - 0.03 * ca], [0.165 * sa, -0.4, -0.148 - 0.03 * ca]];
-      if (p.wild) { // to the knees, fanning out wider over the gown
-        const len = 0.92 + 0.12 * Math.abs(Math.sin(i * 1.7));
-        pts.push([0.19 * sa + 0.01 * j, -0.62, -0.18 - 0.035 * ca], [0.23 * sa + 0.025 * j, -len, -0.235 - 0.04 * ca]);
-      } else pts.push([0.166 * sa + 0.01 * j, -(0.58 + 0.07 * Math.abs(Math.sin(i * 1.7))), -0.125 - 0.03 * ca]);
-      S(pts, taperFn(p.wild ? 0.04 : 0.026, p.wild ? 0.008 : 0.004, 0.35), hairG, p.wild ? 40 : 30);
-    }
-    if (p.wild) {
-      // loose spikes sticking out from the crown and sides
-      for (let i = 0; i < 9; i++) {
-        const a = -1.2 + 2.4 * (i / 8); const sa = Math.sin(a), ca = Math.cos(a);
-        const b = [0.09 * sa, 0.09 - 0.02 * Math.abs(sa), HCZ + 0.07 * ca];
-        S([b, [0.14 * sa, 0.12 - 0.04 * Math.abs(sa), HCZ + 0.08 * ca - 0.03], [0.19 * sa, 0.1 - 0.08 * Math.abs(sa), HCZ + 0.06 * ca - 0.07]], taperFn(0.014, 0.002, 0.3), head, 12);
+    const wild = P.wild ? 1 : 0;
+    bangs(P.wild ? 13 : 11, 0.98, 0.0, P.wild ? [0.06, -0.02, 0.14, 0.02, 0.1, 0.18, 0.04, 0.12, 0.0, 0.08, -0.03, 0.15, 0.05] : [0.0, 0.06, 0.02, 0.1, 0.03, 0.14, 0.03, 0.1, 0.02, 0.06, 0.0], 0.025);
+    sideLocks(P.wild ? -0.62 : -0.42, 0.095, P.wild ? 1 : 0);
+    const levels = P.wild
+      ? [[-0.12, 0.1, 0.11, -0.02], [-0.26, 0.15, 0.1, -0.06], [-0.45, 0.16, 0.1, -0.07], [-0.65, 0.18, 0.13, -0.08], [-0.85, 0.22, 0.18, -0.08], [-1.05, 0.27, 0.23, -0.08]]
+      : [[-0.12, 0.095, 0.105, -0.02], [-0.26, 0.142, 0.088, -0.055], [-0.45, 0.132, 0.072, -0.062], [-0.62, 0.128, 0.07, -0.062]];
+    backHair(P.wild ? 40 : 30, levels, (i) => (P.wild ? 0.95 + 0.14 * Math.abs(Math.sin(i * 1.7)) : 0.6 + 0.07 * Math.abs(Math.sin(i * 1.7))), P.wild ? 0.034 : 0.03, wild);
+    if (P.wild) {
+      for (let i = 0; i < 10; i++) { // loose spikes at the crown and sides
+        const pr = -1.3 + 2.6 * (i / 9) + Math.PI * (i % 2); const b = capPt(pr, 0.5, 0.04), e = capPt(pr + 0.2, 0.95, 0.55);
+        L([b, capPt(pr + 0.1, 0.72, 0.2), [e.x, e.y + 0.02, e.z]], taper(0.016, 0.0, 0.3), taper(0.005, 0.001));
       }
-      // a loop of hair on top, tied with a violet ribbon
-      add(head, strand([[0.0, 0.12, -0.03], [0.03, 0.2, -0.05], [0.0, 0.25, -0.07], [-0.035, 0.2, -0.06], [-0.005, 0.13, -0.04]], taperFn(0.022, 0.016, 0.3), 30, 10, colorFn), SM);
-      for (const s of [-1, 1]) add(head, strand([[0, 0.135, -0.04], [s * 0.025, 0.17, -0.05], [s * 0.045, 0.2, -0.03]], taperFn(0.012, 0.005), 10, 6), M.hairTie);
-      add(head, SPH, M.hairTie, 0, 0.135, -0.04, 0.016, 0.014, 0.014);
-    }
-    // hair ribbon (or gold flame pin when fused)
-    if (p.fused) {
-      add(head, new THREE.CapsuleGeometry(0.006, 0.07, 4, 8), M.hairTie, 0.075, 0.09, -0.05).rotation.set(0.4, 0, -0.9);
-      for (const [x, y, s] of [[0.1, 0.12, 0.05], [0.085, 0.135, 0.04], [0.112, 0.105, 0.035]]) {
+      // a loop of hair on top tied with a violet ribbon
+      part(head, lock([[0.0, 0.12, -0.03], [0.034, 0.2, -0.05], [0.0, 0.255, -0.07], [-0.036, 0.2, -0.06], [-0.004, 0.13, -0.04]], () => 0.017, () => 0.009, { center: new THREE.Vector3(0, 0.19, -0.06), tub: 30 }), M.hair, { olw: 0.8 });
+      for (const s of [-1, 1]) {
+        part(head, new THREE.TorusGeometry(0.018, 0.006, 8, 16), M.ribbon, { pos: [s * 0.022, 0.138, -0.045], rot: [0.2, s * 0.4, s * 0.5], scale: [1, 0.55, 1] });
+        part(head, lock([[s * 0.005, 0.13, -0.045], [s * 0.03, 0.09, -0.07], [s * 0.04, 0.03, -0.08]], taper(0.009, 0.006), () => 0.0022, { center: new THREE.Vector3(0, 0.1, 0.3) }), M.ribbon, { olw: 0.7 });
+      }
+      part(head, SPH, M.ribbon, { pos: [0, 0.135, -0.045], scale: [0.012, 0.011, 0.011] });
+    } else if (P.fused) {
+      // gold phoenix pin with flame tips
+      const base = capPt(0.95, 0.75, 0.08);
+      for (let k = 0; k < 4; k++) part(head, lock([[base.x, base.y, base.z], [base.x + 0.03 + k * 0.006, base.y + 0.04 - k * 0.012, base.z - 0.03], [base.x + 0.06 + k * 0.01, base.y + 0.05 - k * 0.025, base.z - 0.07]], taper(0.008, 0.0, 0.3), taper(0.002, 0.0008), { center: new THREE.Vector3(0, 0, 0) }), M.gold, { olw: 0.6 });
+      part(head, SPH, M.jewel, { pos: [base.x, base.y, base.z], scale: 0.011 });
+      for (const [x, y, z, s] of [[base.x + 0.07, base.y + 0.06, base.z - 0.08, 0.05], [base.x + 0.08, base.y + 0.02, base.z - 0.09, 0.04]]) {
         const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-        f.position.set(x, y, -0.02); f.scale.set(s, s * 2, 1); f.userData.flick = Math.random() * 6; head.add(f);
+        f.position.set(x, y, z); f.scale.set(s, s * 2, 1); f.userData.flick = Math.random() * 6; head.add(f);
       }
     } else {
-      for (const s of [-1, 1]) add(head, SPH, M.hairTie, 0.07 + s * 0.022, 0.085, -0.06, 0.024, 0.013, 0.008).rotation.set(0.3, 0.9, s * 0.4);
-      add(head, SPH, M.hairTie, 0.07, 0.085, -0.058, 0.01);
+      // flower hairpin above the left ear, with a small ribbon
+      const c = capPt(0.95, 0.85, 0.08);
+      const fl = new THREE.Group(); fl.position.copy(c); fl.lookAt(c.clone().multiplyScalar(3)); head.add(fl);
+      for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; part(fl, SPH, M.petal, { pos: [Math.cos(a) * 0.012, Math.sin(a) * 0.012, 0], rot: [0, 0, a], scale: [0.012, 0.008, 0.003], olw: 0.6 }); }
+      part(fl, SPH, M.gold, { pos: [0, 0, 0.003], scale: 0.005, olw: 0.5 });
+      for (const s of [-1, 1]) part(head, lock([[c.x, c.y - 0.01, c.z - 0.01], [c.x + 0.01, c.y - 0.05, c.z - 0.02 + s * 0.01], [c.x + 0.012, c.y - 0.1, c.z - 0.025 + s * 0.015]], taper(0.006, 0.004), () => 0.0018, { center: new THREE.Vector3(0, c.y, 0) }), M.ribbon, { olw: 0.6 });
     }
   }
   return hairG;
 }
 
-function buildBucket() {
-  const g = new THREE.Group();
-  const wood = std(0x8a5a33, { roughness: 0.85 }), dark = std(0x3b3632, { roughness: 0.5, metalness: 0.5 });
-  const staves = new THREE.CylinderGeometry(0.1, 0.085, 0.17, 18, 1, true);
-  add(g, staves, std(0x8a5a33, { roughness: 0.85, side: THREE.DoubleSide, flatShading: true }), 0, 0.085, 0);
-  add(g, new THREE.CircleGeometry(0.085, 18).rotateX(-Math.PI / 2), wood, 0, 0.005, 0);
-  add(g, ring(0.097, 0.006, 1, 24), dark, 0, 0.14, 0);
-  add(g, ring(0.089, 0.006, 1, 24), dark, 0, 0.035, 0);
-  add(g, new THREE.CircleGeometry(0.095, 24).rotateX(-Math.PI / 2), std(0x4f8db5, { roughness: 0.1, metalness: 0.1, emissive: 0x0b2a40, emissiveIntensity: 0.5 }), 0, 0.15, 0);
-  const handle = add(g, new THREE.TorusGeometry(0.1, 0.006, 6, 24, Math.PI), std(0x6b4a2a), 0, 0.165, 0);
-  for (const s of [-1, 1]) add(g, SPH, dark, s * 0.1, 0.165, 0, 0.012);
-  handle.rotation.y = Math.PI / 2;
-  return g;
+// ---------- palettes ----------
+const ELDER = {
+  key: 'elder', hairStyle: 'ponytail', outfit: 'elder', prop: 'bucket',
+  skin: 0xfbe2d2, blush: 0xf29a9a, lip: 0xd8838a, lash: 0x2a1610,
+  hair: 0x6e4430, hairShine: 0xb88560, iris: [0x3a1c10, 0x7a4426, 0xd7a060], eyeOpen: 0.92, eyeTilt: 0.6, browTilt: 0.5, mouth: 'flat',
+  cloth: 0xf4ecda, trim: 0xd9707e, sash: 0xb8404f, gold: 0xe0b45a, pants: 0x4a3226, leather: 0x6a4630, jade: 0x58b89a,
+};
+const YOUNGER = {
+  key: 'younger', hairStyle: 'long', outfit: 'younger', prop: 'basket',
+  skin: 0xfde6d6, blush: 0xf6a0a0, lip: 0xe08c8c, lash: 0x2e1a12,
+  hair: 0x7a4c32, hairShine: 0xc69470, iris: [0x4a2414, 0x9a5a2c, 0xe8b46a], eyeOpen: 1.04, eyeTilt: -0.3, browTilt: -0.2, mouth: 'smile',
+  blouse: 0xf2c25a, trim: 0xe0743a, corset: 0x8a4a2a, skirt: 0x4a3030, skirtBand: 0x7a4a36, frill: 0xfaf0dc, gold: 0xe6bc5c, shoe: 0x5a3426, petal: 0xf4a6b8,
+};
+const FUSED = {
+  ...YOUNGER, key: 'fused', hair: 0x5a1a14, hairShine: 0xd0503a, hairTip: 0xff7a30,
+  iris: [0x7a1408, 0xe0501a, 0xffd060], eyeTilt: 0.3, browTilt: 0.4, mouth: 'flat', irisGlow: true,
+  blouse: 0xb2222c, trim: 0xf2c14e, corset: 0x2a1014, skirt: 0x3a0e14, skirtBand: 0x8a1a20, frill: 0xffb24a, gold: 0xf6cc5a, shoe: 0x2a1010, fused: true,
+};
+const SPIRIT = {
+  key: 'spirit', hairStyle: 'long', wild: true, outfit: 'spirit', prop: null, spirit: true, glow: 0xffa83a,
+  skin: 0xfff2dc, blush: 0xffb48a, lip: 0xe8907a, lash: 0x8a4a18,
+  hair: 0xffd56c, hairShine: 0xfff6c8, hairTip: 0xffe9a0, iris: [0x6a0c06, 0xd0301c, 0xffa04a], eyeOpen: 0.8, eyeTilt: 0.9, browTilt: 0.6, mouth: 'flat',
+  cloth: 0xfff4d8, trim: 0xffd27a, sash: 0xffd27a, gold: 0xffd27a, ribbon: 0x8a3fd0,
+};
+
+function makeMats(P) {
+  const S = !!P.spirit;
+  const mk = (color, o = {}) => {
+    // Spirit: solid body (layered see-through parts showed the inside of the head); only alpha-mapped hems fade.
+    if (S) Object.assign(o, { transparent: !!o.alphaMap, opacity: o.opacity ?? 1, emissive: P.glow, emissiveIntensity: o.emissiveIntensity ?? 0.42 });
+    const m = toon(color, o); m.userData.ink = S ? new THREE.Color(0xc87a2a) : undefined; return m;
+  };
+  const mkMap = (map, ink, o = {}) => { const m = mk(0xffffff, { map, ...o }); m.userData.ink = S ? new THREE.Color(0xc87a2a) : new THREE.Color(ink); return m; };
+  return {
+    mk, mkMap,
+    skin: mk(P.skin, { grad: GRAD_SKIN }),
+    face: mkMap(faceTex(P), shade(P.skin, 0.4), { grad: GRAD_SKIN }),
+    hair: mkMap(hairTex(P), shade(P.hair, 0.3)),
+    capTop: mkMap(capTex(P, true), shade(P.hair, 0.3)),
+    capBack: mkMap(capTex(P, false), shade(P.hair, 0.3)),
+    ribbon: mk(P.ribbon ?? (P.key === 'elder' ? P.sash : P.trim)),
+    gold: mk(P.gold, { emissive: S ? P.glow : 0x2a1800, emissiveIntensity: S ? 0.5 : 0.25 }),
+    jewel: mk(P.fused ? 0xff4020 : P.jade ?? 0x58b89a, { emissive: P.fused ? 0xff3010 : 0x000000, emissiveIntensity: P.fused ? 0.8 : 0 }),
+    petal: mk(P.petal ?? 0xf4a6b8),
+  };
 }
 
+// ---------- body ----------
+const BODY = [
+  { y: 0.8, rx: 0.118, rz: 0.09 }, { y: 0.88, rx: 0.128, rz: 0.096 }, { y: 0.95, rx: 0.112, rz: 0.083 }, { y: 1.02, rx: 0.093, rz: 0.071 },
+  { y: 1.09, rx: 0.098, rz: 0.076, z: 0.004 }, { y: 1.15, rx: 0.106, rz: 0.088, z: 0.012 }, { y: 1.21, rx: 0.112, rz: 0.08, z: 0.006 },
+  { y: 1.262, rx: 0.128, rz: 0.068 }, { y: 1.3, rx: 0.106, rz: 0.06 }, { y: 1.325, rx: 0.054, rz: 0.047 }, { y: 1.35, rx: 0.037, rz: 0.037 }, { y: 1.44, rx: 0.033, rz: 0.035, z: -0.004 },
+];
+const HEAD_Y = 1.505;
+const LEG = (s) => [[s * 0.072, 0.87, 0], [s * 0.07, 0.66, 0.006], [s * 0.066, 0.47, 0.012], [s * 0.062, 0.27, -0.004], [s * 0.06, 0.085, -0.008]];
+const LEG_R = [0.074, 0.064, 0.044, 0.049, 0.036, 0.027];
+
+function buildHand(el, M, side, grip) {
+  const h = new THREE.Group(); h.position.y = -0.232; h.rotation.y = -side * Math.PI / 2; el.add(h);
+  part(h, SPH, M.skin, { pos: [0, -0.03, 0], scale: [0.021, 0.031, 0.0105], olw: 0.6 });
+  const lens = [0.036, 0.042, 0.04, 0.032];
+  for (let f = 0; f < 4; f++) {
+    const x = -0.0135 + f * 0.009, L = lens[f];
+    part(h, tube([[x, -0.05, 0], [x, -0.05 - L * 0.5, grip * 0.013], [x, -0.05 - L * (0.92 - 0.35 * grip), grip * 0.032]], [0.0053, 0.0047, 0.0036], { tub: 8 }), M.skin, { olw: 0.5 });
+  }
+  part(h, tube([[side * 0.015, -0.02, 0.004], [side * 0.025, -0.04, 0.013], [side * 0.024, -0.056, 0.02]], [0.0062, 0.0055, 0.0042], { tub: 8 }), M.skin, { olw: 0.5 });
+  return h;
+}
+function buildArm(body, M, P, side, pose) {
+  const sh = new THREE.Group(); sh.position.set(side * 0.146, 1.258, -0.004); sh.rotation.set(pose.sx ?? 0, 0, side * pose.sz); body.add(sh);
+  part(sh, SPH, M.skin, { scale: 0.04, olw: 0.7 });
+  part(sh, tube([[0, 0.005, 0], [0, -0.13, 0], [0, -0.262, 0]], [0.039, 0.033, 0.027]), M.skin, { olw: 0.8 });
+  const el = new THREE.Group(); el.position.y = -0.262; el.rotation.x = pose.ex; sh.add(el);
+  part(el, SPH, M.skin, { scale: 0.027, olw: 0.6 });
+  part(el, tube([[0, 0.0, 0], [0, -0.12, 0.003], [0, -0.234, 0]], [0.027, 0.026, 0.0185]), M.skin, { olw: 0.8 });
+  const hand = buildHand(el, M, side, pose.grip ?? 0.35);
+  return { sh, el, hand };
+}
+
+// ---------- outfits ----------
+function ring3(parent, mat, y, rx, rz, tubeR, o = {}) { // a band of piping around a section
+  return part(parent, new THREE.TorusGeometry(1, tubeR, 6, 64).rotateX(Math.PI / 2).scale(rx, 1, rz).translate(0, y, o.z ?? 0), mat, { olw: 0.5, ...o });
+}
+function ribbonDown(parent, mat, pts, w, o = {}) { return part(parent, lock(pts, typeof w === 'function' ? w : () => w, () => 0.0028, { center: o.center ?? new THREE.Vector3(0, pts[0][1], -1), tub: 16 }), mat, { olw: 0.6 }); }
+
+const OUTFITS = {
+  elder(body, M, P, arms) {
+    const TUNIC = [{ y: 0.72, rx: 0.16, rz: 0.13 }, { y: 0.8, rx: 0.148, rz: 0.118 }, { y: 0.88, rx: 0.142, rz: 0.11 }, ...around(BODY, [0.95, 1.02, 1.09, 1.15, 1.21, 1.262, 1.3, 1.325], 0.013), { y: 1.345, rx: 0.048, rz: 0.046 }];
+    const tunic = M.mkMap(clothTex(P.cloth, [{ v0: 0, v1: 0.045, col: P.trim }, { v0: 0.045, v1: 0.055, col: P.gold }], { folds: 10 }), shade(P.cloth, 0.35), { side: THREE.DoubleSide });
+    part(body, loft(TUNIC, { fold: { n: 10, amp: (v) => 0.04 * Math.max(0, 1 - v * 2.6) ** 2 } }), tunic);
+    // crossed collar: right panel over left, rose with gold piping
+    const trim = M.mk(P.trim), gold = M.gold, sash = M.mk(P.sash);
+    const collar = (pts, w) => { const p3 = pts.map(([x, y]) => [x, y, frontZ(TUNIC, x, y, 0.004)]); ribbonDown(body, trim, p3, w, { center: new THREE.Vector3(0, 1.1, -0.3) }); part(body, tube(p3.map(([x, y, z]) => [x + 0.009, y, z + 0.004]), [0.0022, 0.0022]), gold, { olw: 0.4 }); };
+    collar([[0.05, 1.335], [0.04, 1.27], [0.0, 1.17], [-0.05, 1.08], [-0.08, 1.0]], 0.016);
+    collar([[-0.05, 1.335], [-0.035, 1.27], [-0.005, 1.205], [0.02, 1.165]], 0.015);
+    // corset-sash with lacing and gold edges
+    const beltSecs = around(TUNIC, [0.93, 0.96, 1.0, 1.04, 1.075], 0.009);
+    part(body, loft(beltSecs, { R: 48 }), M.mkMap(clothTex(P.sash, [{ v0: 0, v1: 0.1, col: P.gold }, { v0: 0.9, v1: 1, col: P.gold }], { lace: { v0: 0.12, v1: 0.88, col: 0xf4e4c4, eye: P.gold } }), shade(P.sash, 0.35)));
+    // knot at the left hip with two tails, and a jade pendant
+    const kx = 0.09, ky = 0.985, kz = frontZ(beltSecs, kx, ky, 0.012);
+    part(body, SPH, sash, { pos: [kx, ky, kz], scale: [0.018, 0.016, 0.012] });
+    for (const s of [-1, 1]) part(body, new THREE.TorusGeometry(0.02, 0.0065, 8, 18), sash, { pos: [kx + s * 0.022, ky + 0.004, kz - 0.004], rot: [0, s * 0.5, s * 0.3], scale: [1, 0.6, 1] });
+    ribbonDown(body, sash, [[kx, ky, kz], [kx + 0.012, 0.88, kz + 0.008], [kx + 0.022, 0.74, kz + 0.002]], taper(0.014, 0.01), { center: new THREE.Vector3(0, 0.9, -0.3) });
+    ribbonDown(body, sash, [[kx - 0.004, ky, kz], [kx - 0.008, 0.87, kz + 0.01], [kx - 0.004, 0.78, kz + 0.004]], taper(0.013, 0.009), { center: new THREE.Vector3(0, 0.9, -0.3) });
+    const jx = -0.075, jz = frontZ(beltSecs, jx, 0.93, 0.008);
+    part(body, tube([[jx, 0.935, jz], [jx - 0.002, 0.89, jz + 0.006], [jx - 0.002, 0.86, jz + 0.006]], [0.0018, 0.0018], { tub: 8 }), M.mk(0x8a2a2a), { olw: 0.3 });
+    part(body, new THREE.TorusGeometry(0.014, 0.0055, 8, 20), M.jewel, { pos: [jx - 0.002, 0.845, jz + 0.006] });
+    part(body, SPH, gold, { pos: [jx - 0.002, 0.861, jz + 0.006], scale: 0.0045, olw: 0.4 });
+    part(body, lock([[jx - 0.002, 0.83, jz + 0.006], [jx - 0.002, 0.79, jz + 0.008], [jx - 0.002, 0.75, jz + 0.008]], taper(0.004, 0.009), taper(0.004, 0.009), { center: new THREE.Vector3(0, 0.79, -0.3), tub: 10 }), M.mk(0xc8303a), { olw: 0.4 });
+    // tabards hanging front and back below the belt
+    const tab = M.mkMap(canvasTex(256, 128, (g, w, h) => { g.fillStyle = hex(P.cloth); g.fillRect(0, 0, w, h); g.fillStyle = hex(P.trim); g.fillRect(0, 0, w, 10); g.fillRect(0, h / 2 - 10, w, 20); g.fillRect(0, h - 10, w, 10); g.fillRect(w - 26, 0, 26, h); g.fillStyle = hex(P.gold); g.fillRect(w - 30, 0, 4, h); g.beginPath(); g.moveTo(w * 0.55, h * 0.75); g.lineTo(w * 0.62, h * 0.6); g.lineTo(w * 0.69, h * 0.75); g.lineTo(w * 0.62, h * 0.9); g.fill(); }), shade(P.cloth, 0.35));
+    for (const s of [1, -1]) {
+      const z0 = s * (secAt(beltSecs, 0.93).rz + 0.004);
+      part(body, lock([[0, 0.935, z0], [0, 0.8, z0 + s * 0.035], [0, 0.6, z0 + s * 0.05]], taper(0.07, 0.062), () => 0.003, { out: new THREE.Vector3(0, 0, s), tub: 12 }), tab, { olw: 0.6 });
+    }
+    // trousers and boots
+    const pants = M.mk(P.pants), leather = M.mk(P.leather), dark = M.mk(shade(P.leather, 0.6));
+    for (const s of [-1, 1]) {
+      const L = LEG(s);
+      part(body, tube(L.slice(0, 4), [0.086, 0.078, 0.06, 0.056], { tub: 24 }), pants);
+      part(body, tube([[L[2][0], 0.5, 0.012], L[3], [L[4][0], 0.09, -0.006]], [0.053, 0.048, 0.04], { tub: 16 }), leather);
+      ring3(body, dark, 0.49, 0.058, 0.058, 0.007, { z: 0.012 }); // fold-over cuff
+      for (const y of [0.34, 0.2]) { ring3(body, dark, y, 0.051, 0.051, 0.004, { z: 0.002 }); part(body, new THREE.BoxGeometry(0.014, 0.012, 0.006), gold, { pos: [s * 0.062 + s * 0.035, y, 0.03] }); }
+      part(body, SPH, leather, { pos: [L[4][0], 0.04, 0.03], scale: [0.04, 0.035, 0.085] });
+      part(body, SPH, dark, { pos: [L[4][0], 0.012, 0.03], scale: [0.042, 0.012, 0.088], olw: 0.5 });
+    }
+    // short puffed sleeves and leather bracers
+    for (const a of arms) {
+      part(a.sh, loft([{ y: -0.15, rx: 0.052, rz: 0.05 }, { y: -0.1, rx: 0.063, rz: 0.06 }, { y: -0.03, rx: 0.062, rz: 0.058 }, { y: 0.02, rx: 0.05, rz: 0.048 }, { y: 0.048, rx: 0.02, rz: 0.02 }], { R: 32, fold: { n: 7, amp: (v) => 0.05 * (1 - v) } }), tunic);
+      ring3(a.sh, trim, -0.15, 0.053, 0.051, 0.006);
+      part(a.el, loft([{ y: -0.215, rx: 0.025, rz: 0.024 }, { y: -0.13, rx: 0.03, rz: 0.029 }, { y: -0.04, rx: 0.031, rz: 0.03 }], { R: 24 }), leather, { olw: 0.7 });
+      ring3(a.el, gold, -0.21, 0.026, 0.025, 0.003); ring3(a.el, gold, -0.045, 0.032, 0.031, 0.003);
+    }
+    // choker
+    ring3(body, trim, 1.385, 0.036, 0.037, 0.004, { z: -0.003 });
+  },
+
+  younger(body, M, P, arms) {
+    // collarbones show above the boat neck
+    const BLOUSE = [{ y: 0.96, rx: 0.106, rz: 0.084 }, ...around(BODY, [1.02, 1.09, 1.15, 1.21], 0.012), { y: 1.252, rx: 0.142, rz: 0.084 }, { y: 1.268, rx: 0.144, rz: 0.083 }];
+    const blouse = M.mkMap(clothTex(P.blouse, [{ v0: 0.93, v1: 1, col: P.trim }], { folds: 8 }), shade(P.blouse, 0.35), { side: THREE.DoubleSide });
+    part(body, loft(BLOUSE), blouse);
+    const frill = M.mk(P.frill, { side: THREE.DoubleSide }), trim = M.mk(P.trim, { side: THREE.DoubleSide }), gold = M.gold;
+    part(body, loft([{ y: 1.256, rx: 0.146, rz: 0.086 }, { y: 1.285, rx: 0.16, rz: 0.096 }], { R: 72, sub: 2, fold: { n: 26, amp: () => 0.06 } }), trim, { olw: 0.5 });
+    // laced corset bodice
+    const CORSET = around(BLOUSE, [0.965, 1.0, 1.04, 1.08, 1.12, 1.15], 0.008);
+    part(body, loft(CORSET), M.mkMap(clothTex(P.corset, [{ v0: 0, v1: 0.07, col: P.gold }, { v0: 0.93, v1: 1, col: P.gold }], { lace: { v0: 0.1, v1: 0.9, col: P.frill, eye: P.gold } }), shade(P.corset, 0.35)));
+    // skirt with a patterned hem band and a ruffled petticoat edge
+    const SKIRT = [{ y: 0.08, rx: 0.27, rz: 0.235 }, { y: 0.25, rx: 0.245, rz: 0.21 }, { y: 0.5, rx: 0.205, rz: 0.175 }, { y: 0.75, rx: 0.16, rz: 0.135 }, { y: 0.9, rx: 0.13, rz: 0.106 }, { y: 0.975, rx: 0.114, rz: 0.091 }, { y: 1.0, rx: 0.11, rz: 0.089 }];
+    const skirtTex = clothTex(P.skirt, [{ v0: 0, v1: 0.02, col: P.gold }, { v0: 0.035, v1: 0.12, col: P.skirtBand, pat: P.fused ? 'flame' : 'diamond', col2: P.fused ? P.frill : P.gold }, { v0: 0.13, v1: 0.14, col: P.gold }], { folds: 12 });
+    part(body, loft(SKIRT, { R: 72, fold: { n: 12, amp: (v) => 0.055 * (1 - v) ** 1.5 } }), M.mkMap(skirtTex, shade(P.skirt, 0.4), { side: THREE.DoubleSide }));
+    part(body, loft([{ y: 0.035, rx: 0.285, rz: 0.25 }, { y: 0.1, rx: 0.262, rz: 0.228 }], { R: 96, sub: 2, fold: { n: 30, amp: () => 0.06 } }), frill, { olw: 0.5 });
+    // bow at the back with long tails
+    const bz = -secAt(CORSET, 1.0).rz - 0.012;
+    const bowM = M.mk(P.trim);
+    for (const s of [-1, 1]) {
+      part(body, new THREE.TorusGeometry(0.03, 0.009, 8, 20), bowM, { pos: [s * 0.034, 1.0, bz], rot: [0, 0, s * 0.35], scale: [1, 0.55, 0.6] });
+      ribbonDown(body, bowM, [[s * 0.01, 0.99, bz], [s * 0.035, 0.86, bz - 0.02], [s * 0.05, 0.7, bz - 0.04]], taper(0.016, 0.012), { center: new THREE.Vector3(0, 0.85, 0.5) });
+    }
+    part(body, SPH, bowM, { pos: [0, 1.0, bz - 0.004], scale: [0.016, 0.018, 0.012] });
+    // choker with a charm
+    ring3(body, M.mk(P.trim), 1.385, 0.036, 0.037, 0.004, { z: -0.003 });
+    part(body, SPH, P.fused ? M.jewel : gold, { pos: [0, 1.372, 0.034], scale: [0.006, 0.008, 0.004], olw: 0.4 });
+    // puffed sleeves gathered above the elbow, fitted forearm sleeves with frilled cuffs
+    for (const a of arms) {
+      part(a.sh, loft([{ y: -0.2, rx: 0.04, rz: 0.039 }, { y: -0.17, rx: 0.062, rz: 0.06 }, { y: -0.09, rx: 0.074, rz: 0.07 }, { y: -0.02, rx: 0.068, rz: 0.064 }, { y: 0.03, rx: 0.048, rz: 0.046 }, { y: 0.055, rx: 0.02, rz: 0.02 }], { R: 40, fold: { n: 9, amp: () => 0.05 } }), blouse);
+      ring3(a.sh, trim, -0.198, 0.041, 0.04, 0.0055);
+      part(a.sh, loft([{ y: -0.27, rx: 0.031, rz: 0.03 }, { y: -0.21, rx: 0.036, rz: 0.035 }], { R: 24, sub: 2 }), blouse, { olw: 0.6 });
+      part(a.el, loft([{ y: -0.2, rx: 0.028, rz: 0.027 }, { y: -0.1, rx: 0.031, rz: 0.03 }, { y: 0.0, rx: 0.031, rz: 0.03 }], { R: 24 }), blouse, { olw: 0.7 });
+      part(a.el, loft([{ y: -0.232, rx: 0.046, rz: 0.044 }, { y: -0.195, rx: 0.03, rz: 0.029 }], { R: 48, sub: 2, fold: { n: 14, amp: () => 0.1 } }), frill, { olw: 0.5 });
+    }
+    // shoes peeking out under the hem
+    const shoe = M.mk(P.shoe);
+    for (const s of [-1, 1]) {
+      part(body, tube([[s * 0.062, 0.12, -0.008], [s * 0.06, 0.06, -0.006]], [0.026, 0.028]), M.skin, { olw: 0.6 });
+      part(body, SPH, shoe, { pos: [s * 0.062, 0.035, 0.035], scale: [0.036, 0.03, 0.08] });
+      ring3(body, gold, 0.06, 0.03, 0.03, 0.003, { z: -0.004 });
+    }
+  },
+
+  spirit(body, M, P, arms) {
+    const ROBE = [{ y: 0.9, rx: 0.13, rz: 0.106 }, ...around(BODY, [0.95, 1.02, 1.09, 1.15, 1.21, 1.262, 1.3, 1.325], 0.013), { y: 1.345, rx: 0.048, rz: 0.046 }];
+    const robeTex = clothTex(P.cloth, [], { folds: 8 });
+    part(body, loft(ROBE), M.mkMap(robeTex, 0xc87a2a, { side: THREE.DoubleSide }));
+    const trim = M.mk(P.trim, { emissiveIntensity: 0.8 }), gold = M.gold;
+    const collar = (pts, w) => ribbonDown(body, trim, pts.map(([x, y]) => [x, y, frontZ(ROBE, x, y, 0.004)]), w, { center: new THREE.Vector3(0, 1.1, -0.3) });
+    collar([[0.05, 1.335], [0.04, 1.27], [0.0, 1.17], [-0.05, 1.08], [-0.075, 1.0]], 0.016);
+    collar([[-0.05, 1.335], [-0.035, 1.27], [-0.005, 1.205], [0.02, 1.165]], 0.015);
+    const sash = around(ROBE, [0.94, 0.98, 1.02, 1.05], 0.008);
+    part(body, loft(sash), trim);
+    const tie = M.mk(P.ribbon, { emissiveIntensity: 0.3 });
+    const kz = frontZ(sash, 0, 0.99, 0.01);
+    part(body, SPH, tie, { pos: [0, 0.99, kz], scale: [0.016, 0.014, 0.01] });
+    for (const s of [-1, 1]) ribbonDown(body, tie, [[s * 0.004, 0.985, kz], [s * 0.014, 0.85, kz + 0.02], [s * 0.022, 0.62, kz + 0.03]], taper(0.012, 0.008), { center: new THREE.Vector3(0, 0.8, -0.3) });
+    // gown that fades into light below the knees
+    const GOWN = [{ y: -0.04, rx: 0.36, rz: 0.31 }, { y: 0.2, rx: 0.31, rz: 0.27 }, { y: 0.45, rx: 0.25, rz: 0.215 }, { y: 0.7, rx: 0.19, rz: 0.16 }, { y: 0.86, rx: 0.145, rz: 0.12 }, { y: 0.95, rx: 0.125, rz: 0.1 }];
+    part(body, loft(GOWN, { R: 72, fold: { n: 11, amp: (v) => 0.07 * (1 - v) } }), M.mkMap(clothTex(P.cloth, [{ v0: 0.62, v1: 0.64, col: P.trim }], { folds: 11 }), 0xc87a2a, { side: THREE.DoubleSide, alphaMap: fadeAlpha, depthWrite: false }), { outline: false, shadow: false });
+    // wide trailing sleeves, fading at the ends
+    for (const a of arms) {
+      part(a.sh, loft([{ y: -0.56, rx: 0.17, rz: 0.12, z: 0.03 }, { y: -0.38, rx: 0.13, rz: 0.1, z: 0.02 }, { y: -0.2, rx: 0.08, rz: 0.07 }, { y: -0.06, rx: 0.058, rz: 0.055 }, { y: 0.03, rx: 0.046, rz: 0.044 }, { y: 0.056, rx: 0.02, rz: 0.02 }], { R: 40, fold: { n: 7, amp: (v) => 0.08 * (1 - v) } }),
+        M.mkMap(robeTex, 0xc87a2a, { side: THREE.DoubleSide, alphaMap: fadeAlpha, depthWrite: false }), { outline: false, shadow: false });
+    }
+  },
+};
+
+function buildBucket() {
+  const g = new THREE.Group();
+  const wood = toon(0x9a6438), iron = toon(0x4a4440), water = toon(0x5aa8d8, { emissive: 0x1a4a70, emissiveIntensity: 0.6 });
+  const stave = new THREE.CylinderGeometry(0.1, 0.086, 0.17, 14, 1, true); stave.computeVertexNormals();
+  part(g, stave, toon(0x9a6438, { side: THREE.DoubleSide }), { pos: [0, 0.085, 0] });
+  part(g, new THREE.CircleGeometry(0.086, 18).rotateX(-Math.PI / 2), wood, { pos: [0, 0.004, 0], outline: false });
+  ring3(g, iron, 0.14, 0.097, 0.097, 0.006); ring3(g, iron, 0.035, 0.089, 0.089, 0.006);
+  part(g, new THREE.CircleGeometry(0.094, 24).rotateX(-Math.PI / 2), water, { pos: [0, 0.15, 0], outline: false });
+  part(g, new THREE.TorusGeometry(0.1, 0.006, 6, 24, Math.PI), toon(0x6b4a2a), { pos: [0, 0.168, 0], rot: [0, Math.PI / 2, 0] });
+  for (const s of [-1, 1]) part(g, SPH, iron, { pos: [0, 0.168, s * 0.1], scale: 0.012 });
+  return g;
+}
 function buildBasket() {
   const g = new THREE.Group();
-  const weave = std(0xb08850, { roughness: 0.9, side: THREE.DoubleSide }), weave2 = std(0x8a6438, { roughness: 0.9 });
-  add(g, lathe([[0.0, 0.0], [0.08, 0.0], [0.11, 0.04], [0.125, 0.1]], 28), weave);
-  for (let i = 0; i < 4; i++) { const y = 0.015 + i * 0.026; add(g, ring(prof([[0.08, 0], [0.11, 0.04], [0.125, 0.1]], y) + 0.002, 0.005, 1, 28), weave2, 0, y, 0); }
-  add(g, ring(0.127, 0.008, 1, 28), weave2, 0, 0.1, 0);
-  add(g, new THREE.TorusGeometry(0.115, 0.008, 6, 24, Math.PI), weave2, 0, 0.1, 0);
-  const fruitCols = [0xf08a5d, 0xf4a261, 0xe76f51, 0xf0b27a, 0xd9534f, 0xf4a261];
-  const spots = [[0, 0.11, 0], [0.055, 0.1, 0.03], [-0.05, 0.1, 0.035], [0.03, 0.1, -0.055], [-0.045, 0.1, -0.04], [0.0, 0.15, 0.01]];
-  spots.forEach(([x, y, z], i) => {
-    add(g, SPH, std(fruitCols[i], { roughness: 0.55 }), x, y, z, 0.038);
-    add(g, SPH, std(0x5e8c3a, { roughness: 0.7 }), x + 0.01, y + 0.036, z, 0.016, 0.004, 0.008).rotation.z = 0.5;
+  const weaveTex = canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#b48a52'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a6438'; for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) c.fillRect(x, y, 8, 6); }, { repeat: true });
+  weaveTex.repeat.set(4, 1);
+  const weave = toon(0xffffff, { map: weaveTex, side: THREE.DoubleSide }); weave.userData.ink = new THREE.Color(0x3a2410);
+  part(g, loft([{ y: 0.0, rx: 0.075, rz: 0.075 }, { y: 0.04, rx: 0.11, rz: 0.11 }, { y: 0.1, rx: 0.126, rz: 0.126 }], { R: 32 }), weave);
+  const rim = toon(0x8a6438);
+  ring3(g, rim, 0.1, 0.127, 0.127, 0.008);
+  part(g, new THREE.TorusGeometry(0.118, 0.008, 6, 24, Math.PI), rim, { pos: [0, 0.1, 0] });
+  const fruit = [0xf49a6d, 0xf6aa66, 0xee7f5c, 0xf4b27a, 0xe9685a, 0xf6aa66];
+  [[0, 0.11, 0], [0.055, 0.1, 0.03], [-0.05, 0.1, 0.035], [0.03, 0.1, -0.055], [-0.045, 0.1, -0.04], [0.0, 0.15, 0.01]].forEach(([x, y, z], i) => {
+    part(g, SPH, toon(fruit[i]), { pos: [x, y, z], scale: 0.038, olw: 0.7 });
+    part(g, SPH, toon(0x6a9a40), { pos: [x + 0.012, y + 0.036, z], rot: [0, 0, 0.5], scale: [0.016, 0.004, 0.008], olw: 0.4 });
   });
   return g;
 }
 
-function buildGirl(p) {
-  const root = new THREE.Group();
-  const body = new THREE.Group(); root.add(body);
-  const fx = new THREE.Group(); root.add(fx);
-  const M = makeMats(p);
-  buildLegs(body, M, p);
-  const torso = buildTorso(body, M, p);
-  const head = new THREE.Group(); head.position.set(0, 1.505, 0.006); body.add(head);
-  add(head, lathe(HEAD, 48).scale(HXS, 1, HZS), M.skin);
-  buildFace(head, M, p);
-  const hairG = buildHair(head, M, p);
-
+function buildCharacter(P) {
+  const root = new THREE.Group(); const body = new THREE.Group(); const fx = new THREE.Group(); root.add(body, fx);
+  const M = makeMats(P);
+  // skin body (mostly under clothes)
+  part(body, loft(BODY, { R: 40 }), M.skin, { olw: 0.8 });
+  // head
+  const head = new THREE.Group(); head.position.set(0, HEAD_Y, 0.004); body.add(head);
+  part(head, HEAD_GEO, M.face, { olw: 0.9 });
+  for (const s of [-1, 1]) part(head, SPH, M.skin, { pos: [s * 0.088, -0.012, -0.012], scale: [0.012, 0.022, 0.01], olw: 0.5 });
+  const hairG = buildHair(head, M, P);
   const poses = {
-    elder: { r: { sz: 0.17, ex: -0.08 }, l: { sz: 0.1, ex: -0.3, sx: 0.08 } },
-    younger: { r: { sz: 0.1, ex: -0.28, sx: 0.06 }, l: { sz: 0.16, ex: -1.45, sx: 0.12 } },
+    elder: { r: { sz: 0.17, ex: -0.08, grip: 0.95 }, l: { sz: 0.1, ex: -0.32, sx: 0.08 } },
+    younger: { r: { sz: 0.1, ex: -0.28, sx: 0.06 }, l: { sz: 0.16, ex: -1.45, sx: 0.12, grip: 0.6 } },
     spirit: { r: { sz: 0.42, ex: -0.35, sx: -0.05 }, l: { sz: 0.42, ex: -0.35, sx: -0.05 } },
   };
-  const pose = poses[p.key === 'fused' ? 'younger' : p.key];
-  const armR = buildArm(body, M, p, -1, pose.r);
-  const armL = buildArm(body, M, p, 1, pose.l);
+  const pose = poses[P.outfit];
+  const armR = buildArm(body, M, P, -1, pose.r), armL = buildArm(body, M, P, 1, pose.l);
+  OUTFITS[P.outfit](body, M, P, [armR, armL]);
 
   root.updateMatrixWorld(true);
-  if (p.prop === 'bucket') {
-    const hp = armR.hand.localToWorld(new THREE.Vector3(0, -0.03, 0)); body.worldToLocal(hp);
-    const b = buildBucket(); b.position.set(hp.x - 0.01, hp.y - 0.165, hp.z); body.add(b);
-  } else if (p.prop === 'basket') {
+  if (P.prop === 'bucket') {
+    const hp = armR.hand.localToWorld(new THREE.Vector3(0, -0.055, 0)); body.worldToLocal(hp);
+    const b = buildBucket(); b.position.set(hp.x, hp.y - 0.17, hp.z); body.add(b);
+  } else if (P.prop === 'basket') {
     const fp = armL.el.localToWorld(new THREE.Vector3(0, -0.11, 0)); body.worldToLocal(fp);
     const b = buildBasket(); b.position.set(fp.x + 0.03, fp.y - 0.215, fp.z); b.rotation.y = Math.PI / 2; body.add(b);
   }
-
-  // measure before any effects are added
   const box = new THREE.Box3().setFromObject(body);
   root.userData.heightM = box.max.y - box.min.y;
 
-  const anim = [];
-  const phase = Math.random() * 6;
+  const anim = []; const phase = Math.random() * 6;
+  const torsoParts = body.children.filter((c) => c.isMesh);
   anim.push((t) => {
-    torso.scale.set(1 + T.breath * 0.5 * Math.sin(t * 2 + phase), 1 + T.breath * Math.sin(t * 2 + phase), 1);
+    const b = 1 + T.breath * Math.sin(t * 2 + phase);
+    head.position.y = HEAD_Y + (b - 1) * 0.6;
     head.rotation.z = 0.03 * Math.sin(t * 0.6 + phase);
     head.rotation.x = 0.02 * Math.sin(t * 0.45 + phase);
-    hairG.rotation.x = T.hairSway * Math.sin(t * 1.3 + phase) * (p.spirit ? 1.6 : 1);
-    head.traverse((o) => { if (o.isSprite && o.userData.flick !== undefined) { const k = 1 + 0.25 * Math.sin(t * 9 + o.userData.flick); o.scale.y = o.scale.x * 2 * k; } });
+    hairG.rotation.x = T.hairSway * Math.sin(t * 1.3 + phase) * (P.spirit ? 1.6 : 1);
+    head.traverse((o) => { if (o.isSprite && o.userData.flick !== undefined) o.scale.y = o.scale.x * 2 * (1 + 0.25 * Math.sin(t * 9 + o.userData.flick)); });
   });
-
-  if (p.spirit) addSpiritFx(root, fx, anim);
-  if (p.fused) addFireFx(fx, anim);
+  void torsoParts;
+  if (P.spirit) addSpiritFx(root, fx, anim);
+  if (P.fused) addFireFx(fx, anim);
   root.userData.update = (t) => { for (const f of anim) f(t); };
   return root;
 }
 
 function addSpiritFx(root, fx, anim) {
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex([[0, 'rgba(255,236,170,0.6)'], [0.4, 'rgba(255,190,90,0.2)'], [1, 'rgba(255,150,60,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  halo.position.set(0, 1.0, -0.2); halo.scale.set(1.8, 2.6, 1); fx.add(halo);
+  halo.position.set(0, 1.0, -0.25); halo.scale.set(1.8, 2.6, 1); fx.add(halo);
   const light = new THREE.PointLight(0xffc870, 2.4, 3.2, 1.6); light.position.set(0, 1.1, 0.4); fx.add(light);
-  // motes rising and circling
   const n = T.motes; const pos = new Float32Array(n * 3); const seed = [];
   for (let i = 0; i < n; i++) seed.push({ a: Math.random() * Math.PI * 2, r: 0.25 + Math.random() * 0.45, s: 0.15 + Math.random() * 0.3, o: Math.random() });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: dotTex, size: 0.045, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  fx.add(pts);
-  // willow leaves drifting around her
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0xf3ffc8, emissive: 0xd8d060, emissiveIntensity: 0.9, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  fx.add(new THREE.Points(geo, new THREE.PointsMaterial({ map: dotTex, size: 0.045, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  const leafMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
   const leaves = [];
-  for (let i = 0; i < 9; i++) { const l = add(fx, SPH, leafMat, 0, 0, 0, 0.012, 0.004, 0.045); l.castShadow = false; leaves.push({ l, a: (i / 9) * Math.PI * 2, y: 0.5 + (i % 3) * 0.35, r: 0.42 + (i % 2) * 0.1 }); }
+  for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(SPH, leafMat); l.scale.set(0.012, 0.004, 0.045); fx.add(l); leaves.push({ l, a: (i / 9) * Math.PI * 2, y: 0.5 + (i % 3) * 0.35, r: 0.45 + (i % 2) * 0.1 }); }
   const body = root.children[0];
   anim.push((t) => {
     body.position.y = T.spiritFloat + T.spiritBob * Math.sin(t * T.spiritBobSpeed);
@@ -571,10 +844,7 @@ function addSpiritFx(root, fx, anim) {
       pos[i * 3] = Math.cos(a) * s.r * (1 - 0.3 * k); pos[i * 3 + 1] = 0.05 + k * 2.0; pos[i * 3 + 2] = Math.sin(a) * s.r * (1 - 0.3 * k);
     }
     geo.attributes.position.needsUpdate = true;
-    for (const L of leaves) {
-      const a = L.a + t * 0.45; L.l.position.set(Math.cos(a) * L.r, L.y + 0.08 * Math.sin(t * 1.3 + L.a) + body.position.y, Math.sin(a) * L.r);
-      L.l.rotation.set(t * 0.8 + L.a, -a, 0.6 * Math.sin(t + L.a));
-    }
+    for (const L of leaves) { const a = L.a + t * 0.45; L.l.position.set(Math.cos(a) * L.r, L.y + 0.08 * Math.sin(t * 1.3 + L.a) + body.position.y, Math.sin(a) * L.r); L.l.rotation.set(t * 0.8 + L.a, -a, 0.6 * Math.sin(t + L.a)); }
   });
 }
 
@@ -582,7 +852,7 @@ function addFireFx(fx, anim) {
   const flames = [];
   for (let i = 0; i < T.flames; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    fx.add(s); flames.push({ s, a: (i / T.flames) * Math.PI * 2 + Math.random() * 0.3, r: 0.32 + Math.random() * 0.12, o: Math.random(), sp: 0.5 + Math.random() * 0.4 });
+    fx.add(s); flames.push({ s, a: (i / T.flames) * Math.PI * 2 + Math.random() * 0.3, r: 0.34 + Math.random() * 0.12, o: Math.random(), sp: 0.5 + Math.random() * 0.4 });
   }
   const n = T.embers; const pos = new Float32Array(n * 3); const seed = [];
   for (let i = 0; i < n; i++) seed.push({ a: Math.random() * 6.28, r: 0.2 + Math.random() * 0.4, s: 0.3 + Math.random() * 0.5, o: Math.random() });
@@ -593,13 +863,9 @@ function addFireFx(fx, anim) {
     for (const f of flames) {
       const k = (t * f.sp * 0.5 + f.o) % 1; const a = f.a + t * 0.25;
       f.s.position.set(Math.cos(a) * f.r, 0.05 + k * 0.9, Math.sin(a) * f.r);
-      const sz = 0.16 * Math.sin(Math.PI * k) + 0.02; f.s.scale.set(sz, sz * 2, 1);
-      f.s.material.opacity = 1 - k;
+      const sz = 0.16 * Math.sin(Math.PI * k) + 0.02; f.s.scale.set(sz, sz * 2, 1); f.s.material.opacity = 1 - k;
     }
-    for (let i = 0; i < n; i++) {
-      const s = seed[i]; const k = (t * s.s * 0.3 + s.o) % 1; const a = s.a + t * 0.5;
-      pos[i * 3] = Math.cos(a) * s.r; pos[i * 3 + 1] = 0.1 + k * 1.9; pos[i * 3 + 2] = Math.sin(a) * s.r;
-    }
+    for (let i = 0; i < n; i++) { const s = seed[i]; const k = (t * s.s * 0.3 + s.o) % 1; const a = s.a + t * 0.5; pos[i * 3] = Math.cos(a) * s.r; pos[i * 3 + 1] = 0.1 + k * 1.9; pos[i * 3 + 2] = Math.sin(a) * s.r; }
     geo.attributes.position.needsUpdate = true;
     light.intensity = 2.2 + 0.5 * Math.sin(t * 11) * Math.sin(t * 7.3);
   });
@@ -608,79 +874,70 @@ function addFireFx(fx, anim) {
 // ---------- stage: grass, pond, willow ----------
 function buildStage() {
   const g = new THREE.Group();
-  const ground = add(g, new THREE.CircleGeometry(6, 72).rotateX(-Math.PI / 2), std(0x3c5230, { roughness: 1 }));
-  ground.castShadow = false;
-  // grass tufts
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 72).rotateX(-Math.PI / 2), toon(0x4a6a38, { rim: 0 })); ground.receiveShadow = true; g.add(ground);
   const tuft = new THREE.ConeGeometry(0.018, 0.12, 4); tuft.translate(0, 0.06, 0);
-  const grass = new THREE.InstancedMesh(tuft, std(0xffffff, { roughness: 1 }), T.grassTufts);
+  const grass = new THREE.InstancedMesh(tuft, toon(0xffffff, { rim: 0 }), T.grassTufts);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   let rnd = 7; const rand = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < T.grassTufts; i++) {
     let x, z; do { x = (rand() - 0.5) * 9; z = (rand() - 0.5) * 7; } while (Math.hypot(x - 0.7, z + 1.6) < 0.85 || x * x / 20 + z * z / 12 > 1);
     v.set(x, 0, z); e.set((rand() - 0.5) * 0.4, rand() * 6, (rand() - 0.5) * 0.4); q.setFromEuler(e); const s = 0.6 + rand() * 0.9; sc.set(s, s, s);
-    m4.compose(v, q, sc); grass.setMatrixAt(i, m4); grass.setColorAt(i, col.setHSL(0.24 + rand() * 0.06, 0.4, 0.22 + rand() * 0.1));
+    m4.compose(v, q, sc); grass.setMatrixAt(i, m4); grass.setColorAt(i, col.setHSL(0.25 + rand() * 0.06, 0.45, 0.28 + rand() * 0.1));
   }
   grass.receiveShadow = true; g.add(grass);
-  // glowing pond with a stone rim
-  const pond = add(g, new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1f4e7a, roughness: 0.08, metalness: 0.2, emissive: 0x1b6fb0, emissiveIntensity: 0.55 }), 0.7, 0.006, -1.6);
-  pond.castShadow = false;
-  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.07, 0), std(0x6d6a63, { roughness: 0.95, flatShading: true }), 20);
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1f4e7a, roughness: 0.08, metalness: 0.2, emissive: 0x1b6fb0, emissiveIntensity: 0.55 }));
+  pond.position.set(0.7, 0.006, -1.6); g.add(pond);
+  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.07, 0), toon(0x7a776e, { rim: 0 }), 20);
   for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; v.set(0.7 + Math.cos(a) * 0.8, 0.02, -1.6 + Math.sin(a) * 0.8); e.set(rand(), rand(), rand()); q.setFromEuler(e); const s = 0.7 + rand() * 0.6; sc.set(s, s * 0.6, s); m4.compose(v, q, sc); stones.setMatrixAt(i, m4); }
   stones.castShadow = stones.receiveShadow = true; g.add(stones);
   const pl = new THREE.PointLight(0x4fb0ff, 1.2, 2.5, 1.8); pl.position.set(0.7, 0.3, -1.6); g.add(pl);
-  // willow
   const willow = new THREE.Group(); willow.position.set(2.1, 0, -1.9); g.add(willow);
-  const bark = std(0x4a3a2c, { roughness: 1 });
-  add(willow, strand([[0, -0.05, 0], [0.05, 0.6, 0.02], [-0.05, 1.3, 0.05], [0.05, 1.9, 0]], taperFn(0.2, 0.08, 0.1), 20, 12), bark);
-  const tips = [];
-  for (const [dx, dz] of [[-0.6, 0.3], [0.5, 0.2], [0.1, -0.5], [-0.3, -0.4], [0.4, 0.55]]) {
-    add(willow, strand([[0.02, 1.6, 0.02], [dx * 0.5, 2.05, dz * 0.5], [dx, 2.25, dz]], taperFn(0.07, 0.025), 12, 8), bark);
-    tips.push([dx, dz]);
-  }
-  const leafGeo = SPH; const leafCount = T.willowStrands * 10;
-  const leaves = new THREE.InstancedMesh(leafGeo, std(0xffffff, { roughness: 0.8 }), leafCount);
-  const strandMat = std(0x5c7a3c, { roughness: 0.9 });
+  const bark = toon(0x5a4634, { rim: 0.1 });
+  part(willow, tube([[0, -0.05, 0], [0.05, 0.6, 0.02], [-0.05, 1.3, 0.05], [0.05, 1.9, 0]], [0.2, 0.15, 0.1, 0.08], { tub: 20, rad: 12 }), bark, { olw: 0.8 });
+  for (const [dx, dz] of [[-0.6, 0.3], [0.5, 0.2], [0.1, -0.5], [-0.3, -0.4], [0.4, 0.55]]) part(willow, tube([[0.02, 1.6, 0.02], [dx * 0.5, 2.05, dz * 0.5], [dx, 2.25, dz]], [0.07, 0.04, 0.025], { tub: 12 }), bark, { olw: 0.6 });
+  const leaves = new THREE.InstancedMesh(SPH, toon(0xffffff, { rim: 0.15 }), T.willowStrands * 10);
+  const strandMat = toon(0x5c7a3c, { rim: 0 });
   let li = 0;
   for (let i = 0; i < T.willowStrands; i++) {
     const a = rand() * Math.PI * 2; const r = 0.3 + rand() * 1.0;
-    const top = new THREE.Vector3(Math.cos(a) * r, 2.15 + rand() * 0.25 - r * 0.15, Math.sin(a) * r);
-    const len = 1.0 + rand() * 0.9;
+    const top = new THREE.Vector3(Math.cos(a) * r, 2.15 + rand() * 0.25 - r * 0.15, Math.sin(a) * r); const len = 1.0 + rand() * 0.9;
     const pts = [top, new THREE.Vector3(top.x * 1.18, top.y + 0.05, top.z * 1.18), new THREE.Vector3(top.x * 1.28, top.y - len * 0.5, top.z * 1.28), new THREE.Vector3(top.x * 1.3, top.y - len, top.z * 1.3)];
-    const geo = strand(pts, taperFn(0.008, 0.003), 8, 4); const s = add(willow, geo, strandMat); s.castShadow = false;
+    willow.add(new THREE.Mesh(tube(pts, [0.008, 0.003], { tub: 8, rad: 4 }), strandMat));
     const curve = new THREE.CatmullRomCurve3(pts);
     for (let k = 0; k < 10; k++) {
-      const t = 0.15 + 0.85 * (k / 9); curve.getPointAt(t, v);
-      e.set(rand() * 0.6, rand() * 6.28, 0.3); q.setFromEuler(e); sc.set(0.012, 0.05, 0.004);
-      m4.compose(v, q, sc); leaves.setMatrixAt(li, m4); leaves.setColorAt(li, col.setHSL(0.22 + rand() * 0.06, 0.45, 0.32 + rand() * 0.12)); li++;
+      curve.getPointAt(0.15 + 0.85 * (k / 9), v); e.set(rand() * 0.6, rand() * 6.28, 0.3); q.setFromEuler(e); sc.set(0.012, 0.05, 0.004);
+      m4.compose(v, q, sc); leaves.setMatrixAt(li, m4); leaves.setColorAt(li, col.setHSL(0.23 + rand() * 0.06, 0.5, 0.36 + rand() * 0.12)); li++;
     }
   }
   leaves.castShadow = true; willow.add(leaves);
   return g;
 }
-
 scene.add(buildStage());
 
 // ---------- characters ----------
 const INFO = {
   elder: () => ({ name: 'Elder sister', role: 'The water-carrier · chapters 1–10',
-    lines: ['High ponytail tied with a rose cord; side-swept fringe and two short locks by the ears.', 'Cream crossed-collar tunic, rose piping at the collar, sleeves and hem; rose sash knotted at the side.', 'Dark brown trousers with pale ankle wraps and cloth shoes.', 'Carries a wooden water bucket with iron bands.'] }),
+    lines: ['High ponytail tied with a rose bow; side-swept fringe, short side locks and one stray lock on the crown.', 'Cream crossed-collar tunic with rose and gold edging and puffed short sleeves.', 'Rose corset-sash with gold edges and lacing, a knot with tails, and a jade pendant with a red tassel; cream tabards front and back.', 'Dark trousers in knee-high leather boots with buckled straps; leather bracers with gold bands.', 'Carries a wooden water bucket with iron bands.'] }),
   younger: (fused) => fused
     ? { name: 'Fused form (fire)', role: 'The two sisters as one · around chapter 40',
-      lines: ['Same face and long hair as the younger sister; the hair darkens to deep red and burns to ember at the tips.', 'Crimson boat-neck blouse with gold trim, gold sash and a gold flame pin in the hair.', 'Amber glowing eyes; flames and embers rise around her feet.', 'Original design, not traced from the comic.'] }
+      lines: ['Same face and long hair as the younger sister; the hair turns deep red and burns to ember at the tips.', 'Crimson blouse, black-and-gold laced corset, crimson skirt with a gold flame hem.', 'A gold phoenix pin with flame tips; amber glowing eyes; flames and embers rise around her.', 'My own design — I haven’t seen her chapter-40 panels.'] }
     : { name: 'Younger sister', role: 'The fruit-gatherer · chapters 1–10',
-      lines: ['Long loose brown hair to the waist, straight bangs, two locks framing the face; small orange ribbon.', 'Saffron boat-neck blouse with long sleeves, orange neckline and cuffs; orange sash with a bow at the back.', 'Long dark skirt with a brown hem band.', 'Carries a woven basket of peaches on her arm.'] },
+      lines: ['Long brown hair to the waist, straight bangs, locks framing the face; a pink flower pin with ribbons.', 'Saffron boat-neck blouse with a frilled orange neckline, puffed sleeves and frilled cuffs.', 'Laced brown corset, long dark skirt with a gold-patterned hem band and a cream ruffle, big orange bow at the back.', 'Carries a woven basket of peaches on her arm.'] },
   spirit: () => ({ name: 'The spirit', role: 'The sister who died · kept alive by the tree',
-    lines: ['Made of warm golden light, half see-through, glowing from within.', 'Very long wild golden hair to the knees, loose spikes at the crown, and a loop of hair on top tied with a violet ribbon.', 'Narrow red-amber eyes.', 'Pale gold crossed-collar robe with long trailing sleeves; the gown fades into light below the knees.', 'Floats above the grass; motes of light and drifting leaves circle her.'] }),
+    lines: ['Made of warm golden light, glowing from within.', 'Very long wild golden hair to the knees, loose spikes at the crown, and a loop of hair on top tied with a violet ribbon.', 'Narrow red-amber eyes.', 'Pale gold crossed-collar robe, violet sash ties, wide trailing sleeves; the gown fades into light below the knees.', 'Floats above the grass; motes of light and drifting leaves circle her.'] }),
 };
 
-const state = { view: 'all', fused: false };
+const state = { view: 'all', fused: false, face: false };
 const chars = {};
-function place(key, p) {
+function place(key, P) {
   if (chars[key]) {
     scene.remove(chars[key]);
-    chars[key].traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
+    chars[key].traverse((o) => {
+      if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => { if (!m.userData.cached) { m.map?.dispose(); m.dispose(); } });
+    });
   }
-  const c = buildGirl(p); c.position.x = T.slots[key]; c.rotation.y = T.facing[key];
+  const c = buildCharacter(P); c.position.x = T.slots[key]; c.rotation.y = T.facing[key];
   if (key === 'younger') c.scale.setScalar(T.youngerScale);
   c.userData.heightM *= c.scale.y;
   scene.add(c); chars[key] = c;
@@ -689,39 +946,41 @@ place('elder', ELDER);
 place('younger', YOUNGER);
 place('spirit', SPIRIT);
 
-// ---------- UI ----------
 const info = document.getElementById('info');
 function renderInfo() {
-  const keys = state.view === 'all' ? null : [state.view];
-  if (!keys) {
+  if (state.view === 'all') {
     const h = (k) => chars[k].userData.heightM.toFixed(2);
-    info.innerHTML = `<h2>All three</h2><div class="role">Original models · fully clothed · not traced from the comic</div>
+    info.innerHTML = `<h2>All three</h2><div class="role">Original anime-style models · fully clothed · not traced from the comic</div>
       <div class="nums"><span><b>${h('elder')} m</b>Elder</span><span><b>${h('younger')} m</b>Younger</span><span><b>${h('spirit')} m</b>Spirit</span></div>
-      <ul><li>Pick a figure below to walk up to her and read her outfit.</li><li>“Fused form” turns the younger sister into the fire form.</li></ul>`;
+      <ul><li>Pick a figure below to walk up to her; “Face close-up” zooms to her face.</li><li>“Fused form” turns the younger sister into the fire form.</li></ul>`;
     return;
   }
-  const k = keys[0]; const d = INFO[k](state.fused);
-  const parts = []; chars[k].traverse((o) => { if (o.isMesh || o.isInstancedMesh) parts.push(o); });
+  const k = state.view; const d = INFO[k](state.fused);
+  let parts = 0; chars[k].traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.isOutline) parts++; });
   info.innerHTML = `<h2>${d.name}</h2><div class="role">${d.role}</div>
-    <div class="nums"><span><b>${chars[k].userData.heightM.toFixed(2)} m</b>Height</span><span><b>${parts.length}</b>Parts</span>${k === 'spirit' ? `<span><b>${T.spiritFloat.toFixed(2)} m</b>Floats</span>` : ''}</div>
+    <div class="nums"><span><b>${chars[k].userData.heightM.toFixed(2)} m</b>Height</span><span><b>${parts}</b>Parts</span>${k === 'spirit' ? `<span><b>${T.spiritFloat.toFixed(2)} m</b>Floats</span>` : ''}</div>
     <ul>${d.lines.map((l) => `<li>${l}</li>`).join('')}</ul>`;
 }
 
 let tween = null;
-function focus(view) {
-  state.view = view;
+function focus(view, face = state.face) {
+  state.view = view; state.face = view !== 'all' && face;
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  faceBtn.setAttribute('aria-pressed', String(state.face));
   let pos, target;
   if (view === 'all') { const c = camera.aspect < 0.8 ? T.camAllTall : T.camAll; pos = new THREE.Vector3(...c.pos); target = new THREE.Vector3(...c.target); }
   else {
-    const x = T.slots[view]; const ty = T.camOne.targetY + (view === 'spirit' ? T.spiritFloat : 0);
-    target = new THREE.Vector3(x, ty, 0);
-    const a = T.facing[view]; pos = new THREE.Vector3(x + Math.sin(a) * T.camOne.dist, T.camOne.height + (view === 'spirit' ? T.spiritFloat : 0), Math.cos(a) * T.camOne.dist);
+    const cfg = state.face ? T.camFace : T.camOne;
+    const x = T.slots[view]; const lift = (view === 'spirit' ? T.spiritFloat : 0) - (view === 'younger' && state.face ? 1.5 * (1 - T.youngerScale) : 0);
+    target = new THREE.Vector3(x, cfg.targetY + lift, 0);
+    const a = T.facing[view]; pos = new THREE.Vector3(x + Math.sin(a) * cfg.dist, cfg.height + lift, Math.cos(a) * cfg.dist);
   }
   tween = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target };
   renderInfo();
 }
+const faceBtn = document.getElementById('face');
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => focus(b.dataset.view)));
+faceBtn.addEventListener('click', () => focus(state.view === 'all' ? 'younger' : state.view, !state.face));
 const fusedBtn = document.getElementById('fused');
 fusedBtn.addEventListener('click', () => {
   state.fused = !state.fused; fusedBtn.setAttribute('aria-pressed', String(state.fused));
@@ -736,12 +995,12 @@ controls.addEventListener('start', () => { tween = null; setSpin(false); });
 renderInfo();
 
 // test / debug hook
-window.__chars = { state, focus, heights: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => [k, +c.userData.heightM.toFixed(3)])), setSpin, freeze: (t) => { window.__freezeT = t; } };
+window.__chars = { state, focus, heights: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => [k, +c.userData.heightM.toFixed(3)])), setSpin, freeze: (t) => { window.__freezeT = t; }, snap: () => { if (tween) { tween.t = 1; camera.position.copy(tween.p1); controls.target.copy(tween.t1); tween = null; } } };
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
-    renderer.setSize(w, h, false); camera.aspect = w / h;
+    renderer.setSize(w, h, false);
     const wasTall = camera.aspect < 0.8; camera.fov = w / h < 0.8 ? 52 : 38; camera.aspect = w / h; camera.updateProjectionMatrix();
     if (state.view === 'all' && wasTall !== (w / h < 0.8)) focus('all');
   }
