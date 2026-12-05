@@ -25,6 +25,8 @@ import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
 import { BossMenu } from './ui/bossMenu';
+import { GiftCard } from './ui/giftCard';
+import { treePowerLevel } from './game/bossChoice';
 import { BossRaids } from './game/bossRaids';
 import { AREA_LIFE } from './data/areaLifeTypes';
 import { AreaBanner } from './ui/areaBanner';
@@ -192,6 +194,7 @@ export class TreeGame {
   /** Open world step C part 4: the areas' animals, bosses and followers. */
   private areaBosses!: AreaBosses;
   private bossMenu!: BossMenu;
+  private giftCard!: GiftCard;
   private bossRaids!: BossRaids;
   private bossMenuTimer = 0;
   private rebirthDialog: RebirthDialog;
@@ -567,6 +570,7 @@ export class TreeGame {
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
+    this.forest.creatureWorld.held = (x) => this.areaBosses?.beaten(x) ?? false; // created later (open world part 4c)
     this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it) * (it && this.abilities ? this.abilities.speed(it) : 1) * (it && this.spirit ? this.spirit.speedFactor(it) : 1);
     this.forest.creatureWorld.aura = (it, x, z, dt) => this.aura.tend(it, x, z, dt);
 
@@ -652,7 +656,7 @@ export class TreeGame {
       creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
       byIndex: (i) => all.find((x) => x.index === i),
       isFriendly: (x) => this.bonds.isFriendly(x),
-      peaceful: (x) => this.areaBosses?.peaceful(x) ?? false, // created later (open world part 4)
+      peaceful: (x) => (this.areaBosses?.peaceful(x) ?? false) || (this.bossRaids?.giftBearer(x) ?? false), // created later (open world part 4)
       raider: (x) => (this.bossRaids?.raider(x) ? { aggro: AREA_LIFE.Raid.AggroRadius } : null),
       order: (x) => this.orders.get(x),
       trunk: () => ({ x: trunk[0], z: trunk[2] }),
@@ -939,6 +943,7 @@ export class TreeGame {
       ok: (x, z) => !this.forest.water.near(x, z, 1),
       daySeconds: () => t.DayNight.DaySeconds + t.DayNight.NightSeconds,
       isFriendly: (x) => this.bonds.isBonded(x),
+      power: () => Math.max(this.spirit.summoned ? this.spirit.level : 0, treePowerLevel(AREA_LIFE.Tame, this.rank.tier)),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 2),
     });
     // A boss takes trust only once spared, and needs more of it (part 4c, user: spare it, then tame it with essence)
@@ -951,6 +956,7 @@ export class TreeGame {
       const hurt = it.events.hurt; // hurting a spared boss (or its followers) that trusts the tree breaks the trust
       it.events.hurt = (dealt, killed) => {
         this.areaBosses.hurt(it);
+        if (this.bossRaids.giftBearer(it)) this.bossRaids.attackGift(); // hurting the gift bearer starts a war
         hurt?.(dealt, killed);
       };
       const floor = it.floor; // a reigning boss stops at Boss.FloorFraction of its health (the choice menu)
@@ -1314,7 +1320,7 @@ export class TreeGame {
       },
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
       takeBlock: (x, lv) => this.areaBosses.spiritTakeBlock(x, lv),
-      peaceful: (x) => this.areaBosses.peaceful(x),
+      peaceful: (x) => this.areaBosses.peaceful(x) || this.bossRaids.giftBearer(x),
       servantDays: (x) => this.areaBosses.tameDays(x),
       fx: (kind, x, y, z, to) => {
         const gy = y || this.forest.ground(x, z);
@@ -1392,7 +1398,8 @@ export class TreeGame {
       followers: (x) => this.areaBosses.following(x).length,
       raidIn: (x) => {
         const slot = this.forest.population.slot(x.index);
-        return slot ? this.bossRaids.nextIn(slot.area.t.Id) / (t.DayNight.DaySeconds + t.DayNight.NightSeconds) : Infinity;
+        const n = slot ? this.bossRaids.nextIn(slot.area.t.Id) : { seconds: Infinity, kind: 'raid' as const };
+        return { days: n.seconds / (t.DayNight.DaySeconds + t.DayNight.NightSeconds), kind: n.kind };
       },
       levelUpIn: (x) => {
         const slot = this.forest.population.slot(x.index);
@@ -1423,6 +1430,30 @@ export class TreeGame {
       },
       kill: (x) => this.areaBosses.kill(x),
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
+    // A gift from a boss much weaker than the tree's side: Accept or Attack (ui/giftCard.ts, game/bossRaids.ts)
+    this.giftCard = new GiftCard(this.hud.element, AREA_LIFE, {
+      gift: () => this.bossRaids.gift,
+      bearerAt: () => {
+        const g = this.bossRaids.gift;
+        const it = g ? this.forest.population.slot(g.bearer.index)?.it : null;
+        return it ? (bodyOf(it)?.root.position ?? null) : null;
+      },
+      trunk: () => ({ x: this.forest.sapling.trunk[0], z: this.forest.sapling.trunk[2] }),
+      bossName: (id) => this.forest.population.groups.find((g) => g.area.t.Id === id)?.kind.BossName ?? 'boss',
+      bearerName: () => {
+        const g = this.bossRaids.gift;
+        return (g && this.forest.population.slot(g.bearer.index)?.kind.Name) || 'creature';
+      },
+      accept: () => {
+        const got = this.bossRaids.accept();
+        if (!got) return;
+        const e = this.essence.add(got.essence);
+        const n = this.resources.add('Nutrients', got.nutrients);
+        this.toast.show(`Gift accepted · Life Essence +${e} · Nutrients +${n}`, t.Interaction.ToastSeconds * 1.5);
+      },
+      attack: () => this.bossRaids.attackGift(),
+      covered: () => !!this.interaction.selection || this.bossMenu.card.isOpen,
     });
     this.spiritTapHost = this.makeSpiritTapHost(bodyOf);
     this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
@@ -2583,6 +2614,7 @@ export class TreeGame {
     if (this.bossMenuTimer >= Ui.panelRefreshSeconds) {
       this.bossMenuTimer = 0;
       this.bossMenu.refresh();
+      this.giftCard.refresh();
     }
 
     this.saveTimer += c.realDt;

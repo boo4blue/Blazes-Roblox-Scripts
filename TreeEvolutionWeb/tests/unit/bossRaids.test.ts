@@ -1,19 +1,18 @@
-// BossRaids with a fake population: an angry boss raids every Raid.EveryDays world days; a trusting one does not;
-// raiders go for any friend nearby; the raid ends after DurationSeconds and the survivors go home.
+// BossRaids with a fake population: every Raid.EveryDays world days the weakest angry boss raids (a trusting one
+// does not); the raid ends after DurationSeconds and the survivors go home. Way stronger: a gift instead, which can
+// be accepted, or attacked (war: a raid at once, then every War.EveryDays until its reign ends).
 import { describe, expect, it } from 'vitest';
 import { AREA_LIFE } from '../../src/data/areaLifeTypes';
 import { WORLD } from '../../src/data/worldTypes';
 import { compileAreas } from '../../src/world/terrain/areas';
 import { AreaBosses } from '../../src/game/areaBosses';
-import { BossRaids, ringSpot } from '../../src/game/bossRaids';
+import { BossRaids, giftAmounts, ringSpot } from '../../src/game/bossRaids';
 import type { AreaPopulation, AreaSlot } from '../../src/world/areaLife/areaPopulation';
 import type { Interactable } from '../../src/game/interactable';
 
 const DAY = 100;
 
-function world() {
-  const area = compileAreas(WORLD.Areas).find((a) => a.t.Id === 'mire')!;
-  const kind = AREA_LIFE.Kinds.find((k) => k.Area === 'mire')!;
+function world(areaIds = ['mire']) {
   const slots: AreaSlot[] = [];
   const homes = new Map<number, { x: number; z: number }>();
   const mk = (role: AreaSlot['role'], n: number) =>
@@ -43,9 +42,15 @@ function world() {
       slots.push(s);
       return s;
     });
-  const group = { kind, area, bosses: mk('boss', 2), wild: mk('wild', 2), followers: mk('follower', 40) };
+  let area = compileAreas(WORLD.Areas)[0];
+  let kind = AREA_LIFE.Kinds[0];
+  const groups = areaIds.map((id) => {
+    area = compileAreas(WORLD.Areas).find((a) => a.t.Id === id)!;
+    kind = AREA_LIFE.Kinds.find((k) => k.Area === id)!;
+    return { kind, area, bosses: mk('boss', 2), wild: mk('wild', 2), followers: mk('follower', 40) };
+  });
   const pop = {
-    groups: [group],
+    groups,
     slots,
     slot: (i: number) => slots.find((s) => s.index === i),
     homeY: () => 0,
@@ -71,16 +76,18 @@ function world() {
   });
   bosses.start();
   bosses.update(0);
-  const boss = bosses.reigning('mire')!.it as Interactable;
+  const boss = bosses.reigning(areaIds[0])!.it as Interactable;
+  const power = { level: 0 };
   const raids = new BossRaids(AREA_LIFE, pop, bosses, {
     rand: () => 0.3,
     trunk: () => ({ x: 0, z: 0 }),
     ok: () => true,
     daySeconds: () => DAY,
     isFriendly: (x) => bonded.has(x.index),
+    power: () => power.level,
     notify: (t) => notes.push(t),
   });
-  return { bosses, raids, boss, homes, trust, notes, bonded };
+  return { bosses, raids, boss, homes, trust, notes, bonded, power };
 }
 
 describe('boss raids', () => {
@@ -89,7 +96,7 @@ describe('boss raids', () => {
     const fol = bosses.following(boss);
     const before = new Map(fol.map((f) => [f.index, { ...homes.get(f.index)! }]));
     const every = AREA_LIFE.Raid.EveryDays * DAY;
-    expect(raids.nextIn('mire')).toBe(every);
+    expect(raids.nextIn('mire')).toEqual({ seconds: every, kind: 'raid' });
     raids.update(every - 1);
     expect(raids.active.length).toBe(0);
     raids.update(1);
@@ -100,7 +107,7 @@ describe('boss raids', () => {
       const h = homes.get(f.index)!;
       expect(Math.hypot(h.x, h.z)).toBeLessThanOrEqual(AREA_LIFE.Raid.CampRadius * 1.15 + 1e-9); // heading for camp by the trunk
     }
-    expect(raids.nextIn('mire')).toBe(Infinity); // no second raid while one is on
+    expect(raids.nextIn('mire').seconds).toBe(Infinity); // no second raid while one is on
     raids.update(AREA_LIFE.Raid.DurationSeconds);
     expect(raids.active.length).toBe(0);
     for (const f of fol) {
@@ -114,7 +121,7 @@ describe('boss raids', () => {
     const { bosses, raids, boss, trust } = world();
     bosses.spare(boss);
     trust.set(boss.index, 1);
-    expect(raids.nextIn('mire')).toBe(Infinity);
+    expect(raids.nextIn('mire').seconds).toBe(Infinity);
     raids.update(AREA_LIFE.Raid.EveryDays * DAY * 3);
     expect(raids.active.length).toBe(0);
   });
@@ -130,6 +137,67 @@ describe('boss raids', () => {
     expect(raids.active.length).toBe(0);
     raids.restore(save);
     expect(raids.active[0].members.length).toBe(fol.length);
+  });
+
+  it('only the weakest angry boss visits', () => {
+    const { bosses, raids } = world(['mire', 'glowdeep']);
+    const a = bosses.reigning('mire')!.it!;
+    const b = bosses.reigning('glowdeep')!.it!;
+    a.setLevel(b.getLevel() + 3);
+    expect(raids.weakest()?.area).toBe('glowdeep');
+    expect(raids.nextIn('mire').seconds).toBe(Infinity);
+    raids.update(AREA_LIFE.Raid.EveryDays * DAY);
+    expect(raids.active.map((r) => r.area)).toEqual(['glowdeep']);
+  });
+
+  it('way stronger: a gift instead; accepting gives it and sends the bearer home', () => {
+    const { raids, boss, homes, power, notes } = world();
+    power.level = boss.getLevel() + AREA_LIFE.Gift.StrongerLevels;
+    expect(raids.nextIn('mire').kind).toBe('gift');
+    raids.update(AREA_LIFE.Raid.EveryDays * DAY);
+    expect(raids.active.length).toBe(0);
+    const g = raids.gift!;
+    expect(g).toBeTruthy();
+    expect(notes.at(-1)).toMatch(/gift/);
+    const bearer = { index: g.bearer.index } as Interactable;
+    expect(raids.giftBearer(bearer)).toBe(true);
+    expect(raids.raider(bearer)).toBe(false);
+    const want = giftAmounts(AREA_LIFE.Gift, boss.getLevel());
+    expect(raids.accept()).toEqual(want);
+    expect(raids.gift).toBe(null);
+    expect(homes.get(g.bearer.index)).toEqual({ x: g.bearer.home[0], z: g.bearer.home[1] });
+  });
+
+  it('an unanswered gift leaves after WaitSeconds', () => {
+    const { raids, boss, power } = world();
+    power.level = 999;
+    raids.sendGift('mire', boss);
+    raids.update(AREA_LIFE.Gift.WaitSeconds - 1);
+    expect(raids.gift).toBeTruthy();
+    raids.update(1);
+    expect(raids.gift).toBe(null);
+  });
+
+  it('attacking the gift bearer starts a war: a raid now, then every War.EveryDays until the reign ends', () => {
+    const { bosses, raids, boss, power, notes, bonded } = world();
+    power.level = 999;
+    raids.sendGift('mire', boss);
+    expect(raids.attackGift()).toBe(true);
+    expect(raids.atWar('mire')).toBe(true);
+    expect(raids.active.length).toBe(1);
+    expect(notes.some((n) => n.startsWith('War!'))).toBe(true);
+    raids.update(AREA_LIFE.Raid.DurationSeconds); // raid over
+    expect(raids.active.length).toBe(0);
+    expect(raids.nextIn('mire').kind).toBe('war');
+    raids.update(AREA_LIFE.War.EveryDays * DAY);
+    expect(raids.active.length).toBe(1); // at war: a raid even though the tree is way stronger
+    const save = JSON.parse(JSON.stringify(raids.toSave()));
+    raids.restore(save);
+    expect(raids.atWar('mire')).toBe(true);
+    bonded.add(boss.index); // tamed: its reign ends
+    bosses.update(0);
+    raids.update(0);
+    expect(raids.atWar('mire')).toBe(false);
   });
 
   it('finds ring spots around a centre', () => {

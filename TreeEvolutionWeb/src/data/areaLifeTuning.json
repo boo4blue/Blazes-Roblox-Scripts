@@ -42,6 +42,17 @@
     "AggroRadius": 15,
     "DurationSeconds": 300
   },
+  "Gift": {
+    "StrongerLevels": 20,
+    "Essence": 2,
+    "Nutrients": 40,
+    "PerBossLevel": 0.05,
+    "WaitSeconds": 600,
+    "CardReach": 25
+  },
+  "War": {
+    "EveryDays": 5
+  },
   "Kinds": [
     {
       "Area": "mire", "Id": "toad", "Name": "Mire Toad", "BossName": "Old Jaw Bog King",

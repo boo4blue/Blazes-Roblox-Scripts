@@ -90,11 +90,22 @@ export interface AreaLifeTuning {
     MaxExtraTrust: number; // …extra trust, at most this
   };
   Raid: {
-    EveryDays: number; // world days between raids by a boss that is neither tamed nor trusting the tree
+    EveryDays: number; // world days between visits: the weakest boss neither tamed nor trusting raids (or sends a gift)
     ArriveDistance: number; // m from the trunk where the raiders show up
     CampRadius: number; // m: they head for spots this close to the trunk
     AggroRadius: number; // m: a raider goes for any friend (whatever its level) this close
     DurationSeconds: number; // world s the raid lasts; then the survivors go back to their area
+  };
+  Gift: {
+    StrongerLevels: number; // the tree's side (spirit level or tree tier level) this far above that boss: a gift, not a raid
+    Essence: number; // Life Essence in a gift…
+    Nutrients: number; // …and Nutrients…
+    PerBossLevel: number; // …each × (1 + this × the boss's level)
+    WaitSeconds: number; // world s the gift bearer waits by the tree before it goes home
+    CardReach: number; // m from the trunk: the Accept / Attack card shows once the bearer is this close
+  };
+  War: {
+    EveryDays: number; // attacking a gift bearer: its boss raids at once and then every this many world days until its reign ends
   };
   Kinds: AreaKindTuning[];
 }
@@ -137,6 +148,13 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   pos(r.AggroRadius, 'Raid.AggroRadius');
   pos(r.DurationSeconds, 'Raid.DurationSeconds');
   if (!(r.CampRadius < r.ArriveDistance)) fail('Raid.CampRadius must be below Raid.ArriveDistance');
+  const gf = t.Gift;
+  pos(gf.StrongerLevels, 'Gift.StrongerLevels');
+  pos(gf.WaitSeconds, 'Gift.WaitSeconds');
+  pos(gf.CardReach, 'Gift.CardReach');
+  if (!(gf.CardReach > r.CampRadius)) fail('Gift.CardReach must be above Raid.CampRadius (the bearer camps within CampRadius)');
+  if (!(gf.Essence >= 0 && gf.Nutrients >= 0 && gf.PerBossLevel >= 0)) fail('Gift: Essence, Nutrients, PerBossLevel must be >= 0');
+  pos(t.War.EveryDays, 'War.EveryDays');
   if (!(b.BeatenMargin >= 0)) fail('Boss.BeatenMargin must be >= 0');
   pos(b.LevelUpMinutes, 'Boss.LevelUpMinutes');
   if (!(Number.isInteger(b.MaxGrowthLevels) && b.MaxGrowthLevels >= 0)) fail('Boss.MaxGrowthLevels must be a whole number >= 0');

@@ -13,7 +13,7 @@ import type { AreaLifeTuning, AreaKindTuning, GroupPattern } from '../data/areaL
 import { areaDistance, type Area } from '../world/terrain/areas';
 import type { AreaGroup, AreaPopulation, AreaSlot } from '../world/areaLife/areaPopulation';
 import type { Interactable } from './interactable';
-import { spiritBossBlock } from './bossChoice';
+import { bossBeaten, spiritBossBlock } from './bossChoice';
 
 const SPOT_TRIES = 48;
 
@@ -208,6 +208,11 @@ export class AreaBosses {
     return !this.executing && this.isReigning(it) ? this.t.Boss.FloorFraction * it.maxHealth() : 0;
   }
   private executing = false;
+
+  /** A reigning boss beaten down to the floor: it yields and stays put until the tree chooses (creature AI hook). */
+  beaten(it: Interactable): boolean {
+    return this.isReigning(it) && bossBeaten(this.t.Boss, it.getHealth(), it.maxHealth());
+  }
 
   /** World days the spirit needs inside a boss before it is her servant; undefined for other bodies. */
   tameDays(it: Interactable): number | undefined {

@@ -66,8 +66,15 @@ const beside = (i) =>
     if (s.host >= 0) s.release();
     s.setMode?.('guard');
     const p = b.creature.root.position;
-    s.x = p.x + 1.5;
-    s.z = p.z;
+    // She keeps walking back to her post: hold her beside the boss until she takes a body or the next beside().
+    clearInterval(window.__pin);
+    const pin = () => {
+      if (s.host >= 0) return clearInterval(window.__pin);
+      s.x = p.x + 1.5;
+      s.z = p.z;
+    };
+    pin();
+    window.__pin = setInterval(pin, 16);
     return { index: b.it.index, name: b.it.definition.DisplayName, level: b.it.getLevel(), max: b.it.maxHealth(), followers: g.areaBosses.following(b.it).length };
   }, i);
 const beat = (index) =>
@@ -260,6 +267,50 @@ try {
   });
   await wait(1500);
   await shot('bc7-raid');
+
+  // 9. A gift from a boss the tree's side far outstrips: the card offers Accept / Attack (bearer placed by the tree).
+  const sendGift = (gi) => page.evaluate((gi) => {
+    const g = window.__tree;
+    const grp = g.forest.population.groups[gi];
+    const b = g.areaBosses.reigning(grp.area.t.Id);
+    g.essence.amount = 0;
+    const ok = g.bossRaids.sendGift(grp.area.t.Id, b.it);
+    const gift = g.bossRaids.gift;
+    const s = g.forest.population.slot(gift.bearer.index);
+    const h = g.forest.population.home(s); // its camp spot by the trunk: put it there (no 40 m walk in the test)
+    s.creature.moveHome(h.x, g.forest.population.homeY(s.kind, h.x, h.z), h.z);
+    g.interaction.deselect(); // a creature card open would cover the gift card (it waits until that closes)
+    g.rig.focusOn(s.it.focusPoint());
+    return { ok, essence: gift.essence, nutrients: gift.nutrients, n0: g.resources.get('Nutrients'), toast: document.getElementById('toast')?.textContent };
+  }, gi);
+  const gift = await sendGift(5);
+  console.log(JSON.stringify({ gift }));
+  if (!gift.ok || !/gift/.test(gift.toast ?? '')) problems.push(`gift not sent: ${JSON.stringify(gift)}`);
+  await wait(1200);
+  const gc = await page.evaluate(() => { const m = document.getElementById('giftcard'); return { open: !!m?.classList.contains('open'), text: m?.innerText ?? '' }; });
+  if (!gc.open || !/Life Essence \+\d+ · Nutrients \+\d+ · waits \d+:\d\d/.test(gc.text)) problems.push(`gift card: ${JSON.stringify(gc)}`);
+  await shot('bc8-gift');
+  await tapSel('#giftcard [data-tap="accept"]');
+  await wait(500);
+  const acc = await page.evaluate(() => ({ e: window.__tree.essence.amount, n: window.__tree.resources.get('Nutrients'), gift: !!window.__tree.bossRaids.gift, toast: document.getElementById('toast')?.textContent }));
+  console.log(JSON.stringify({ acc }));
+  if (!(acc.e > 0 && !acc.gift && /Gift accepted/.test(acc.toast ?? ''))) problems.push(`accept: ${JSON.stringify(acc)}`);
+
+  // 10. Attacking a gift bearer: war, a raid at once.
+  const gift2 = await sendGift(6);
+  if (!gift2.ok) problems.push(`second gift not sent: ${JSON.stringify(gift2)}`);
+  await wait(1200);
+  await tapSel('#giftcard [data-tap="attack"]');
+  await wait(500);
+  const war = await page.evaluate(() => {
+    const g = window.__tree;
+    const id = g.forest.population.groups[6].area.t.Id;
+    return { war: g.bossRaids.atWar(id), raids: g.bossRaids.active.filter((r) => r.area === id).length, toast: document.getElementById('toast')?.textContent };
+  });
+  console.log(JSON.stringify({ war }));
+  if (!(war.war && war.raids === 1 && /^Raid!/.test(war.toast ?? ''))) problems.push(`war: ${JSON.stringify(war)}`);
+  await wait(800);
+  await shot('bc9-war');
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot('bc-fail').catch(() => {});

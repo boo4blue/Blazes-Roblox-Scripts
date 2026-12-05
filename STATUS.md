@@ -808,16 +808,36 @@ boss level and stats; killing or taming the boss makes all its followers your ta
     reigning boss gains 1 level every `Boss.LevelUpMinutes` (10) of play time, up to `MaxGrowthLevels` (50) above the
     level it rose with; health fraction kept. Its tame days and needed trust grow with it. The menu shows
     "next Lv in m:ss". Save: `areaLife.growIn` / `grown`. Unit: `tests/unit/areaBossesPeace.test.ts` (2).
-  - **Raids (user: "every 10 days an untamed or untrusted boss will send its monsters to attack your base area"):**
-    `game/bossRaids.ts` (`BossRaids`). Per area a world-time clock (`Raid.EveryDays` 10 world days) runs while its
-    reigning boss is neither tamed nor peaceful; at 0 all its living followers are moved (not refreshed) to one spot
-    `ArriveDistance` (40 m) from the trunk and get camp homes within `CampRadius` (8 m) of it, so they walk in. While
-    raiding they attack any friend within `AggroRadius` (15 m) whatever its level (`CombatHost.raider` in `preyFor`).
-    After `DurationSeconds` (300 world s), or when none is left, the survivors go back to their area homes. Toasts:
-    "Raid! The … sends N … against your tree" / "The raid is over · N raiders go home". The boss menu shows
-    "raids your tree in N days". Taming / killing the boss mid-raid makes its raiders tames (they stay by the tree).
+  - **Raids (user: "every 10 days an untamed or untrusted boss will send its monsters to attack your base area";
+    then "Not each just the weakest boss at the time sends its followers / If your a crap ton stronger they will send
+    gifts instead and you can accept them or attack the gifter follower and it starts a war with them"):**
+    `game/bossRaids.ts` (`BossRaids`). ONE shared world-time clock (`Raid.EveryDays` 10 world days) runs while any
+    reigning boss is angry (neither tamed nor peaceful) and not at war; it pauses while a gift waits. At 0 only the
+    **weakest** such boss with living followers visits (lowest level, then fewest followers; `BossRaids.weakest`):
+    - **Raid** (the usual): all its living followers are moved (not refreshed) to one spot `ArriveDistance` (40 m)
+      from the trunk and get camp homes within `CampRadius` (8 m) of it, so they walk in. While raiding they attack
+      any friend within `AggroRadius` (15 m) whatever its level (`CombatHost.raider`). After `DurationSeconds` (300
+      world s), or when none is left, survivors go home. Toasts: "Raid! The … sends N … against your tree" / "The raid
+      is over · N raiders go home". Taming / killing the boss mid-raid makes its raiders tames.
+    - **Gift** when the tree's side is `Gift.StrongerLevels` (20) above the boss's level. Tree's side (`RaidHost.power`)
+      = max(summoned spirit's level, `treePowerLevel(tier)` = `Tame.TreeTierLevels`). One follower walks to a camp spot
+      carrying round(`Essence` 2 / `Nutrients` 40 × (1 + `PerBossLevel` 0.05 × boss level)) (`giftAmounts`). The
+      bearer is peaceful (combat + spirit `peaceful` hooks). Within `Gift.CardReach` (25 m) of the trunk a card
+      (`ui/giftCard.ts`, id `giftcard`) shows "Life Essence +E · Nutrients +N · waits m:ss · d m from your tree" with
+      **Accept** (adds them; the bearer goes home) and **Attack**. It waits `WaitSeconds` (600 world s), then leaves
+      with the gift. The card hides while a creature card or the boss menu is open (same spot on screen).
+    - **War**: tapping Attack, or any hurt to the bearer (`events.hurt` wrapper in `app.ts`), starts a war with its
+      boss: a raid at once (the bearer joins it), then a raid every `War.EveryDays` (5) world days on its own clock,
+      whatever the tree's strength. The war ends when that boss's reign ends (tamed / killed) or it becomes peaceful
+      (spared + trust; toast "… trusts you now · the war is over"). Bosses at war are not picked for the shared visits.
+    - The boss menu shows "raids your tree in N days" / "sends you a gift in N days" (only on the next visitor) or
+      "at war · raids your tree in N days".
     Chosen defaults: the tree has no health in this game, so raiders fight the tree's creatures, not the tree; the
-    whole follower group raids. Save: `bossRaids` (clocks, raids under way). Unit: `tests/unit/bossRaids.test.ts` (4).
+    whole follower group raids. Save: `bossRaids` (`visitIn`, raids, wars, the gift; older per-area `raidIn` ignored).
+    Unit: `tests/unit/bossRaids.test.ts` (8). E2E: `tests/e2e/bossChoice.mjs` steps 8–10 (shots bc7–bc9).
+  - **A beaten boss stays put:** `CreatureWorld.held` (world/creature.ts, set in app.ts to `AreaBosses.beaten`) stops
+    a reigning boss at its floor from moving or fleeing (unless driven/possessed), so its menu stays in reach.
+    Found by the e2e: it fled out of `MenuReach` after the last hit and the menu closed.
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 

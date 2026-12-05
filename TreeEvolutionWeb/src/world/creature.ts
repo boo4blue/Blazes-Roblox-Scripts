@@ -107,6 +107,8 @@ export interface CreatureWorld {
     /** A Lure Light drawing it there, or null. */
     lureFor(it: Interactable, x: number, z: number): { x: number; z: number } | null;
   };
+  /** A beaten area boss yields (game/areaBosses.ts): it stays where it is, so its choice menu stays in reach. */
+  held?: (it: Interactable) => boolean;
   /** Fights between creatures (game/creatureCombat.ts); beat orders, fruit and drinking. */
   combat?: OrderHook & {
     /** True while a hit should not make it flee (it is fighting, or going to rest). */
@@ -582,6 +584,10 @@ export class Creature extends InteractableProp {
     if (drive) {
       this.tickDriven(worldDt, drive);
       return;
+    }
+    if (this.interactable && this.world.held?.(this.interactable)) {
+      this.fleeHopsLeft = 0;
+      return; // a beaten boss waits (unless someone drives it) for the tree's choice
     }
     if (this.driven) this.release();
     if (this.isMoth) this.tickMoth(worldDt);
