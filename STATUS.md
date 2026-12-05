@@ -1150,6 +1150,8 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-05 17:09 · 3d18c9b · 1796479228-ac8c (the 16:09 publish was interrupted as well; height bar + full
   storage mark are pushed but not live)
 - 2026-12-05 18:09 · 165e522 · 1796479228-ac8c (the 17:09 publish was interrupted too; three builds wait to go live)
+- 2026-12-05 20:41 · published 1796503319-fa69 from 564e156 (all pending builds plus area bosses part 4c: menu,
+  spare/trust, growth, raids, gifts, war)
 
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
