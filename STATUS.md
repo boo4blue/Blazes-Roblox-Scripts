@@ -1009,12 +1009,15 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
   the branch is never force-pushed, so each SHA stays a restore point.)
 - **Restore:** code — `git revert --no-edit <sha>..HEAD` and push (keeps history); game page — pick the listed
   version in the artifact's version history, or rebuild from that SHA and republish.
-- Publishing tools are allowed without prompts in `.claude/settings.json`.
+- Publishing tools are listed as allowed in `.claude/settings.json`, but this session still shows an approval prompt
+  for `publish_files`; unattended publishes stall until the user approves.
 
 Backup log (UTC · commit SHA before the session · artifact version live before the session):
 - 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
 - 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b (finished at 13:09 after a worker restart)
 - 2026-12-05 14:09 · 9d350e0 · 1796479228-ac8c
+- 2026-12-05 16:09 · 32797c1 · 1796479228-ac8c (the 14:09 height-bar build is pushed but was never published: the
+  publish call still waits for the user's approval, so it was interrupted at 14:09 and 15:09)
 
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
