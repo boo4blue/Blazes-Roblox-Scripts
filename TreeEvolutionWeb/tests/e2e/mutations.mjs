@@ -81,6 +81,8 @@ try {
   await wait(600);
   await tapSel('#status [data-tab="evolution"]');
   await wait(400);
+  await tapSel('#open-evolution');
+  await wait(800);
   await tapSel('#evolution-tab [data-view="mutations"]');
   await wait(400);
   if (!(await page.locator('#mutation-list').isVisible())) problems.push('Mutations view not shown');
@@ -109,7 +111,7 @@ try {
   await tapSel('#evolution-tab [data-view="species"]');
   await wait(300);
   if (!(await page.locator('#evolution-tab [data-path="spirit"]').isVisible())) problems.push('Species view did not come back');
-  await tapSel('button[aria-label="Close status"]');
+  await tapSel('button[aria-label="Close evolution"]');
   await wait(300);
   await page.evaluate(() => window.__tree.saveNow());
   await page.close();

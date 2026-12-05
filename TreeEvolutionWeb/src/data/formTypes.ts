@@ -64,6 +64,39 @@ export interface TransitionTuning {
   MoteBobSpeed: number;
 }
 
+/** The evolution screen's rotatable 3D preview (part 5). */
+export interface PreviewTuning {
+  /** Slow turn while nobody touches it. */
+  AutoSpinDegPerSecond: number;
+  /** Real seconds after a drag before the auto-spin picks up again. */
+  SpinResumeSeconds: number;
+  /** Degrees of turn per screen pixel dragged. */
+  DragDegPerPixel: number;
+  PitchMinDeg: number;
+  PitchMaxDeg: number;
+  StartPitchDeg: number;
+  /** Zoom multiplies the framing distance (smaller = closer). */
+  ZoomMin: number;
+  ZoomMax: number;
+  WheelZoomPerNotch: number;
+  FieldOfViewDeg: number;
+  /** Camera distance = max(FrameMinDistance, tree height × this) × zoom. */
+  FrameDistancePerHeight: number;
+  FrameMinDistance: number;
+  LookAtHeightFraction: number;
+  /** Time constant (s) of the framing easing to a new tree height. */
+  FrameSmoothingSeconds: number;
+  /** Ground disc radius = max(FrameMinDistance, tree height) × this. */
+  GroundRadiusPerHeight: number;
+  /** Linear 0..1. */
+  GroundColor: Rgb;
+  AmbientIntensity: number;
+  SunIntensity: number;
+  RimIntensity: number;
+  /** Caps the preview canvas resolution on high-density screens. */
+  MaxPixelRatio: number;
+}
+
 export interface FormTuning {
   /** Size multiplier per Tier (index = Tier). */
   TierScale: number[];
@@ -77,6 +110,7 @@ export interface FormTuning {
   Paths: PathForm[];
   Mutations: MutationForm[];
   Transition: TransitionTuning;
+  Preview: PreviewTuning;
 }
 
 export function validateForm(t: FormTuning): FormTuning {
@@ -133,6 +167,12 @@ export function validateForm(t: FormTuning): FormTuning {
   const tr = t.Transition;
   for (const k of ['GrowSeconds', 'OrbitSeconds', 'OrbitDistancePerHeight', 'OrbitMinDistance'] as const) pos(tr[k], `Transition.${k}`);
   for (const k of ['OrbitTurns', 'OrbitRiseFraction', 'LookAtHeightFraction', 'CameraBlendSmoothing', 'CameraSizeSmoothing', 'CameraFollowsSize', 'MoteBobMetres', 'MoteBobSpeed'] as const) nonNeg(tr[k], `Transition.${k}`);
+  const pv = t.Preview;
+  for (const k of ['DragDegPerPixel', 'ZoomMin', 'ZoomMax', 'WheelZoomPerNotch', 'FieldOfViewDeg', 'FrameDistancePerHeight', 'FrameMinDistance', 'MaxPixelRatio'] as const) pos(pv[k], `Preview.${k}`);
+  for (const k of ['AutoSpinDegPerSecond', 'SpinResumeSeconds', 'LookAtHeightFraction', 'FrameSmoothingSeconds', 'GroundRadiusPerHeight', 'AmbientIntensity', 'SunIntensity', 'RimIntensity'] as const) nonNeg(pv[k], `Preview.${k}`);
+  if (!(pv.GroundColor.length === 3 && pv.GroundColor.every((v) => v >= 0 && v <= 1))) fail('Preview.GroundColor must be three numbers 0..1');
+  if (pv.ZoomMin > pv.ZoomMax) fail('Preview.ZoomMin must be <= ZoomMax');
+  if (!(pv.PitchMinDeg <= pv.StartPitchDeg && pv.StartPitchDeg <= pv.PitchMaxDeg && pv.PitchMaxDeg < 90 && pv.PitchMinDeg > -90)) fail('Preview pitch must be -90 < Min <= Start <= Max < 90');
   return t;
 }
 

@@ -1,7 +1,8 @@
 // "Evolution" tab of the Tree Status sheet (Advanced Tree Evolution): the tree's species and its
 // effects, the open species pick (with benefits, drawbacks, cost, requirements), the map of the six
 // evolution paths (chosen / revealed / hidden with progress / coming later) and the rare materials.
-// Every value is shown as a number.
+// Every value is shown as a number. Part 5: it lives in the evolution screen (ui/evolutionScreen.ts);
+// tapping a species or mutation row (not its button) reports it so the screen can try it on.
 import { COUNTER_NAMES, SPECIES, type MaterialId, type PerkId, type SpeciesDef, type SpeciesEffect, type SpeciesSkillDef } from '../data/speciesTypes';
 import type { IconName, UpgradeEffect } from '../data/types';
 import { formatPoints } from '../game/creatureStats';
@@ -89,6 +90,9 @@ export interface EvolutionTabSource {
   points(): number;
 }
 
+/** What a tapped row asks to try on. */
+export type PreviewRequest = { species: string } | { mutation: string };
+
 export class EvolutionTab {
   readonly element: HTMLElement;
   private current: HTMLElement;
@@ -103,7 +107,15 @@ export class EvolutionTab {
   private mutationList: MutationList;
   private viewButtons = new Map<'species' | 'mutations', HTMLButtonElement>();
 
-  constructor(parent: HTMLElement, private src: EvolutionTabSource, private choose: (id: string) => void, take: (id: string) => void) {
+  private previewing = '';
+
+  constructor(
+    parent: HTMLElement,
+    private src: EvolutionTabSource,
+    private choose: (id: string) => void,
+    take: (id: string) => void,
+    private preview?: (r: PreviewRequest) => void,
+  ) {
     this.element = el('div', 'st-body', parent);
     this.element.id = 'evolution-tab';
     const seg = el('div', 'seg evo-seg', this.element);
@@ -124,7 +136,7 @@ export class EvolutionTab {
     this.pathList = el('div', '', sv);
     el('div', 'st-section', sv, 'Materials');
     this.materialList = el('div', '', sv);
-    this.mutationList = new MutationList(this.element, src, take);
+    this.mutationList = new MutationList(this.element, src, take, preview ? (id) => preview({ mutation: id }) : undefined);
     this.setView('species');
   }
 
@@ -156,6 +168,10 @@ export class EvolutionTab {
   private optionRow(o: SpeciesOption): void {
     const row = el('div', 'st-row st-skill', this.pickList);
     row.dataset.species = o.def.Id;
+    if (this.preview) {
+      row.classList.add('evo-try');
+      onTap(row, () => this.preview!({ species: o.def.Id }));
+    }
     const icon = createIcon(PATH_ICONS[o.def.Path] ?? 'Plant', 52);
     icon.style.color = o.locked ? 'var(--text-disabled)' : 'var(--accent)';
     row.appendChild(icon);
@@ -178,7 +194,25 @@ export class EvolutionTab {
     onTap(b, () => this.choose(o.def.Id));
   }
 
+  /** Marks the row being tried on ('species:id' / 'mutation:id', or '' for none). */
+  setPreviewing(key: string): void {
+    this.previewing = key;
+    this.markPreviewing();
+  }
+
+  private markPreviewing(): void {
+    for (const r of this.element.querySelectorAll<HTMLElement>('.evo-try')) {
+      const k = r.dataset.species ? `species:${r.dataset.species}` : `mutation:${r.dataset.mutation}`;
+      r.classList.toggle('previewing', k === this.previewing);
+    }
+  }
+
   refresh(): void {
+    this.refreshView();
+    this.markPreviewing();
+  }
+
+  private refreshView(): void {
     if (this.view === 'mutations') {
       this.mutationList.refresh();
       return;

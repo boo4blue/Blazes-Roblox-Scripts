@@ -358,3 +358,25 @@ html, body {
 .cin-title { font-size: 34px; font-weight: 700; color: var(--accent); text-shadow: var(--shadow); white-space: nowrap; }
 .cin-detail { font-size: 26px; font-weight: 700; margin-top: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cin-time { font-size: 22px; color: var(--text-dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+/* Evolution screen (Advanced Tree Evolution part 5): 3D preview left, species / mutation lists right. */
+#evo-screen { position: absolute; inset: 0; display: none; z-index: 10; } /* above the HUD panels */
+#toast { z-index: 11; } /* purchase messages show over the evolution screen */
+#evo-screen.open { display: block; }
+#evo-screen .backdrop { position: absolute; inset: 0; background: var(--dim); }
+.evo-panel { inset: 28px; display: flex; gap: 28px; padding: 22px 28px; }
+.evo-left { flex: 0 0 44%; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.evo-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#evo-screen .st-body { max-height: none; flex: 1; min-height: 0; overflow-y: auto; }
+.evo-view { position: relative; flex: 1; min-height: 0; border-radius: 18px; border: 1.5px solid var(--panel-outline);
+  background: radial-gradient(ellipse at 50% 35%, rgba(70, 95, 80, 0.55), rgba(10, 16, 14, 0.85)); overflow: hidden; touch-action: none; }
+.evo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.evo-hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 20px; color: var(--text-dim); pointer-events: none; z-index: 1; }
+.evo-title { font-size: 30px; font-weight: 700; margin-top: 14px; color: var(--accent); }
+.evo-numbers { font-size: 24px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.evo-look { font-size: 22px; color: var(--text-dim); margin-top: 4px; min-height: 30px; }
+.evo-current { margin-top: 12px; align-self: flex-start; }
+.evo-open { margin: 18px 4px 4px; }
+.st-row.evo-try { cursor: pointer; border-radius: 12px; }
+.st-row.evo-try.pressed { background: var(--cell-pressed); }
+.st-row.evo-try.previewing { background: var(--cell-pressed); box-shadow: inset 6px 0 0 var(--accent); }

@@ -1,6 +1,7 @@
 // "Status" tab of the Tree Status sheet: race, title, Tier rank, lifespan (bar + numbers),
 // Evolution, innate talent, root / branch counts, the live stats, lives (rebirths + Legacy), and the
 // breakthrough and rebirth buttons.
+import type { TreeForm } from '../game/treeForm';
 import type { TreeMutations } from '../game/mutations';
 import type { DataStore } from '../data/dataStore';
 import { RANK } from '../data/rankTypes';
@@ -32,6 +33,8 @@ export interface StatusSource {
   materials: EvolutionMaterials;
   mutations: TreeMutations;
   record: PlayRecord;
+  /** Part 5: the tree's current form (Evolution summary). */
+  form(): TreeForm;
 }
 
 export class StatusOverview {

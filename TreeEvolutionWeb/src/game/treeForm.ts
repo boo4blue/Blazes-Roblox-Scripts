@@ -125,6 +125,17 @@ export function computeForm(t: FormTuning, base: SaplingBase, tier: number, spec
   return { ...form, key: JSON.stringify(form) };
 }
 
+/** A species or mutation to try on in the evolution screen's preview. */
+export type FormCandidate = { species: SpeciesDef } | { mutation: MutationDef } | null;
+
+/** The form the tree WOULD have with one more species or mutation (part 5 preview). Pure. A candidate
+ *  it already owns changes nothing. */
+export function formWith(t: FormTuning, base: SaplingBase, tier: number, species: readonly SpeciesDef[], mutations: readonly MutationDef[], candidate: FormCandidate): TreeForm {
+  if (candidate && 'species' in candidate && !species.some((s) => s.Id === candidate.species.Id)) species = [...species, candidate.species];
+  if (candidate && 'mutation' in candidate && !mutations.some((m) => m.Id === candidate.mutation.Id)) mutations = [...mutations, candidate.mutation];
+  return computeForm(t, base, tier, species, mutations);
+}
+
 /** Storage the tree's size adds (an upgrade bonus source). */
 export function formBonus(t: FormTuning, tier: number, effect: UpgradeEffect): number {
   return effect === 'Capacity' ? t.StoragePerTier[tierIndex(t, tier)] : 0;

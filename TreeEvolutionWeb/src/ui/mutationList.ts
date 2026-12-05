@@ -1,7 +1,7 @@
 // "Mutations" view of the Evolution tab (Advanced Tree Evolution part 3): every mutation by category.
 // Owned ones show their effects; discovered ones their effects, requirements / clash, cost (with what
 // you have) and a Take button; undiscovered ones only their rarity and reveal progress. All values
-// are numbers.
+// are numbers. Part 5: tapping a row reports it (onPreview) so the evolution screen can try it on.
 import { MUTATION_CATEGORIES, type MutationCategory } from '../data/mutationTypes';
 import { COUNTER_NAMES, SPECIES, type MaterialId } from '../data/speciesTypes';
 import type { IconName } from '../data/types';
@@ -26,7 +26,13 @@ export class MutationList {
   readonly element: HTMLElement;
   private shown = '';
 
-  constructor(parent: HTMLElement, private src: MutationListSource, private take: (id: string) => void) {
+  constructor(
+    parent: HTMLElement,
+    private src: MutationListSource,
+    private take: (id: string) => void,
+    /** Tapping a discovered mutation's row (not its Take button) tries it on (part 5). */
+    private preview?: (id: string) => void,
+  ) {
     this.element = el('div', '', parent);
     this.element.id = 'mutation-list';
   }
@@ -54,6 +60,10 @@ export class MutationList {
       const progress = d.Reveal.map((r) => `${COUNTER_NAMES[r.Counter]} ${Math.floor(Math.min(this.src.record.get(r.Counter), r.At))} / ${r.At}`);
       el('div', 'st-effect st-wrap warn', mid, `Discover: ${progress.join(' · ')}`);
       return;
+    }
+    if (this.preview && !o.owned) {
+      row.classList.add('evo-try');
+      onTap(row, () => this.preview!(d.Id));
     }
     const title = el('div', 'st-title', mid, d.Name);
     el('span', 'st-level', title, `${d.Rarity}${o.owned ? ' · Owned' : ''}`);

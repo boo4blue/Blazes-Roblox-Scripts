@@ -564,6 +564,14 @@ try {
   const regenAfter = await page.evaluate(() => window.__tree.upgrades.bonus('EnergyRegen'));
   if (!(regenAfter > regenWithered)) problems.push(`regen bonus did not recover: ${regenWithered} -> ${regenAfter}`);
   console.log(`breakthrough to Tier 1: life ${rank.life.age.toFixed(1)} / ${rank.life.cap}, regen bonus ${regenWithered.toFixed(2)} -> ${regenAfter.toFixed(2)}`);
+  // The open species pick comes first (the evolution screen); the skill choice waits on the Skills tab.
+  if (!(await page.locator('#evo-screen.open').count())) problems.push('Tier 1 breakthrough did not open the evolution screen for the species pick');
+  await tapSel('button[aria-label="Close evolution"]');
+  await wait(500);
+  await tapSel('#clock');
+  await wait(600);
+  await tapSel('#status [data-tab="skills"]');
+  await wait(500);
   await shot('10b-skill-choice');
   const offered = await page.evaluate(() => [...document.querySelectorAll('#status [data-skill]')].map((e) => e.dataset.skill));
   const hitsAtChoice = await page.evaluate(() => window.__tree.reveal.count('hit'));

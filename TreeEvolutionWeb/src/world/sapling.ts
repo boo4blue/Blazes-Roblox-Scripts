@@ -93,6 +93,12 @@ export class Sapling {
     return true;
   }
 
+  /** Frees the meshes and materials (the evolution screen's preview tree, part 5). */
+  dispose(): void {
+    this.clear();
+    this.group.removeFromParent();
+  }
+
   /** Grow animation: (1, 1) = full size. */
   setGrowScale(girth: number, height: number): void {
     this.body.scale.set(girth, height, girth);

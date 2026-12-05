@@ -743,7 +743,7 @@ picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare
   "Spirit Sapling · <species>" and "Choose your species first (Evolution tab)".
 - **Save**: `GameSave.species {picks}`, `materials {amounts, partial}`, `record` (all optional; old saves load, and an
   old Tier 1+ save simply has a pick open). Restored right after the rank. `rebornSave` drops all three.
-- **Not yet** (at Part 1): no visual change on the tree (done in Part 4), no mutations (done in Part 3), no 3D preview (Part 5). Elemental Shards / Abyssal Fragments come from surface
+- **Not yet** (at Part 1): no visual change on the tree (done in Part 4), no mutations (done in Part 3), no 3D preview (done in Part 5). Elemental Shards / Abyssal Fragments come from surface
   crystals and underground decay until step C adds Glowdeep crystals and Mire props.
 - Tests: `tests/unit/species.test.ts` (13); `tests/e2e/species.mjs` (Tier 1 breakthrough → Evolution tab → Spiritleaf →
   Mana regen up, cores spent → reload keeps it → rebirth clears it; shots sp1–sp7).
@@ -833,6 +833,44 @@ heights; each size step adds storage); **cinematic** (grow + skippable orbit).
   the 9 cm trunk, top branch at 1.52 m, storage +25 +10 +30, camera ×1.44 → Tier 2 Colossus + Pillar Trunk in one
   visit, Skip → 3.93 m tree, 8 buttresses → reload: same form, no cinematic; shots fo1–fo9).
 
+### Advanced Tree Evolution — Part 5: evolution screen + rotatable 3D preview (web only)
+User choices (2026-12-04): **own full screen**; preview shows **now + "try on"**; **drag + slow auto-spin**; **time
+slowed like the other panels**.
+- **Screen** (`ui/evolutionScreen.ts`, `#evo-screen`, close button "Close evolution", z-index 10 so the HUD panels stay
+  under it; the toast is z 11 so purchase messages show over it): left = 3D preview, "Previewing: X", numbers
+  "Height a → b m · Trunk Ø c → d cm · Branches · Roots · Size storage +N", "Look: <add-ons ×count>" (or "No visible
+  change"), **Current tree** button; right = the species / mutation lists (`EvolutionTab`, moved here, still
+  `#evolution-tab` / `#mutation-list`). Tapping a species or discovered (not owned) mutation **row** tries it on (the
+  row gets `.previewing`); the **Evolve / Take** buttons still buy. Locked / unaffordable rows can be tried on.
+- **Evolve closes the screen** (the transformation cinematic then plays on the world tree); **Take keeps it open** (the
+  preview shows the new tree, the cinematic waits for the close). Opening resets the try-on and scrolls the list up.
+- **Tree Status › Evolution** is now a summary (`ui/evolutionSummary.ts`, `#evolution-summary`: species, mutations
+  owned / takeable, picks open, tree size) + **Open Evolution** (`#open-evolution`), which closes the sheet and opens the
+  screen. A breakthrough with a species pick (or a breakthrough refused for a pending pick) opens the screen instead
+  of the tab. `StatusHandlers.chooseSpecies / takeMutation` were replaced by `openEvolution`; `StatusSource.form()`.
+- **Preview** (`world/treePreview.ts`): its own canvas + `WebGLRenderer` (alpha, ACES, SRGB, no shadows), hemisphere +
+  sun + rim lights, a ground disc, and a **second `Sapling`** built by the core (`App` now keeps `core`). `show(form)`
+  rebuilds only on a new form key; the framing eases to the tree height. Created on open, `dispose()`d on close
+  (`forceContextLoss`, canvas removed) — **no second WebGL context lingers**. Updated from the app's frame loop with
+  real time (time is slowed while open).
+- **Orbit** (`game/previewOrbit.ts`, pure): yaw / pitch / zoom; one-finger / mouse drag turns + tilts (pitch clamped),
+  pinch or wheel zooms (clamped), auto-spin pauses while touched and resumes `SpinResumeSeconds` after.
+- **Try-on form**: `formWith(tuning, base, tier, species, mutations, candidate)` in `game/treeForm.ts` (pure; an owned
+  candidate changes nothing). Uses the current Tier.
+- **Tuning**: `formTuning.json` `Preview` (spin 18°/s, resume 2.5 s, drag 0.4°/px, pitch −5…50° (start 14°), zoom
+  0.6–1.8, wheel 10 %/notch, FOV 35°, distance 2.3 × height (min 0.9 m), look-at 0.52 × height, framing ease 0.25 s,
+  ground disc 0.55 × height, light levels, pixel-ratio cap 2), validated in `formTypes.ts`.
+- **App** (`src/app.ts`): `openEvolution` / `closeEvolution` push / release the same slow time as Tree Status
+  (`evoSlow`); the screen counts as an open panel for touch input, the skill bar, quest popups, fruit and
+  `canPlayCinematic`; `debugEvolutionScreen({open, tryOn})` test hook. `chooseSpecies` now returns whether it bought.
+- Tests: `tests/unit/treeForm.test.ts` (+3: Preview validation, `formWith`, `PreviewOrbit` spin / hold / resume, drag
+  clamps, zoom clamps, wheel); `tests/e2e/evolutionScreen.mjs` (summary → open: time slowed, auto-spin, drag turns and
+  stops the spin, wheel zooms, close frees the canvas → Tier 1 breakthrough opens the screen → tap Worldroot row:
+  "2.24 → 2.13 m", roots 8 → 12, 5 buttresses, not bought → Thornfang: thorns → Current tree → Evolve closes + cinematic
+  → reopen shows the new tree; shots ev1–ev6). `species.mjs`, `mutations.mjs`, `form.mjs`, `capture.mjs` updated for
+  the moved lists / the breakthrough opening the screen.
+- Landscape only (the game shows "Turn your phone sideways" in portrait), so there is no portrait layout.
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -846,14 +884,16 @@ heights; each size step adds storage); **cinematic** (grow + skippable orbit).
      Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
      grow into helper trees over days, each adds regen).
 3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
-7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–4 done; next Part 5 full evolution screen with
-   rotatable 3D preview, Part 6 integration tests.
+7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–5 done; next Part 6 integration tests.
 8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
    props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
 
 ### Intentional quirks — do not "fix"
 - Tree form: the transformation cinematic never plays on load and waits while any panel is open or a limb / creature
   is steered (user wants it seen, not hidden behind the Evolution tab). The world keeps running during it.
+- Evolution screen: tapping a row only tries it on (never buys); Evolve closes the screen, Take does not (so several
+  mutations can be taken in one visit). The preview renderer exists only while the screen is open — do not make it
+  persistent. The preview uses the current Tier (a try-on never shows a future Tier).
 - Tree form: the size storage (+10 / +20) stacks with the Tier's own CapacityBonus (+25 / …); both are intended.
 - Tree form: trunk limbs are re-fitted from their current base every load (`fitTrunk` is idempotent); there is no saved
   "fit" value. Do not add one.

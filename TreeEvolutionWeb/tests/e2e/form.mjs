@@ -1,5 +1,5 @@
 // Headless check of the tree's physical transformation (Advanced Tree Evolution part 4; npm run build first):
-// a Tier 1 Worldroot pick waits for the Evolution tab to close, then the tree grows into a bigger, buttressed
+// a Tier 1 Worldroot pick (Evolve closes the evolution screen, part 5), then the tree grows into a bigger, buttressed
 // form while the camera orbits (caption with numbers, Skip); roots / branches start on the new trunk; storage
 // rises; the camera frames the bigger tree; Tier 2 + a look-changing mutation plays again and Skip ends it at
 // once; a reload rebuilds the same form with no cinematic. Writes tests/e2e/shots/fo*.png; exits 1 on any problem.
@@ -84,13 +84,9 @@ try {
   await tapSel('#breakthrough');
   await wait(800);
   f = await F();
-  if (f.phase !== 'waiting' || f.cinematicShown) problems.push(`cinematic should wait while the tab is open: ${f.phase}`);
+  if (f.phase !== 'waiting' || f.cinematicShown) problems.push(`cinematic should wait while the evolution screen is open: ${f.phase}`);
   await page.locator('#evolution-tab [data-species="worldroot"]').scrollIntoViewIfNeeded();
-  await tapSel('#evolution-tab [data-species="worldroot"] .st-buy');
-  await wait(500);
-  f = await F();
-  if (f.phase !== 'waiting') problems.push(`still expected to wait after the pick: ${f.phase}`);
-  await tapSel('button[aria-label="Close status"]');
+  await tapSel('#evolution-tab [data-species="worldroot"] .st-buy'); // Evolve closes the screen
   await wait(900);
   f = await F();
   const cap = await page.evaluate(() => document.getElementById('cinematic').innerText.replace(/\n/g, ' | '));
@@ -117,7 +113,7 @@ try {
   await tapSel('button[aria-label="Toggle canopy view"]');
   await wait(800);
 
-  // Tier 2: Worldroot Colossus + Pillar Trunk in one visit to the tab, then Skip.
+  // Tier 2: Pillar Trunk (Take keeps the screen open), then Worldroot Colossus (Evolve closes it), then Skip.
   await page.evaluate(() => {
     const t = window.__tree;
     t.rank.restore({ tier: 1, skills: [], choosing: false });
@@ -131,9 +127,6 @@ try {
   await wait(300);
   await tapSel('#breakthrough');
   await wait(800);
-  await page.locator('#evolution-tab [data-species="colossus"]').scrollIntoViewIfNeeded();
-  await tapSel('#evolution-tab [data-species="colossus"] .st-buy');
-  await wait(500);
   await page.locator('#evolution-tab [data-view="mutations"]').scrollIntoViewIfNeeded();
   await tapSel('#evolution-tab [data-view="mutations"]');
   await wait(400);
@@ -142,7 +135,13 @@ try {
   await wait(500);
   const owned = await page.evaluate(() => window.__tree.debugMutations().owned);
   if (owned.join() !== 'pillar_trunk') problems.push(`Pillar Trunk not taken: ${owned}`);
-  await tapSel('button[aria-label="Close status"]');
+  if (!(await page.locator('#evo-screen.open').count())) problems.push('Take closed the evolution screen');
+  if ((await F()).phase !== 'waiting') problems.push('cinematic did not wait for the open screen');
+  await page.locator('#evolution-tab [data-view="species"]').scrollIntoViewIfNeeded();
+  await tapSel('#evolution-tab [data-view="species"]');
+  await wait(400);
+  await page.locator('#evolution-tab [data-species="colossus"]').scrollIntoViewIfNeeded();
+  await tapSel('#evolution-tab [data-species="colossus"] .st-buy');
   await wait(700);
   f = await F();
   if (f.phase !== 'playing') problems.push(`Tier 2 cinematic did not start: ${f.phase}`);

@@ -13,7 +13,8 @@ import { FormTransition } from '../../src/game/formTransition';
 import { createSurfaceSpace } from '../../src/game/growth/growthSteering';
 import { LimbNetwork, type GrowthContext } from '../../src/game/growth/limbNetwork';
 import { TreeResources } from '../../src/game/treeResources';
-import { computeForm, formBonus, mutationChangesLook } from '../../src/game/treeForm';
+import { computeForm, formBonus, formWith, mutationChangesLook } from '../../src/game/treeForm';
+import { PreviewOrbit } from '../../src/game/previewOrbit';
 import { Sapling } from '../../src/world/sapling';
 import { UndergroundField } from '../../src/world/underground/undergroundField';
 import { TreeCoreWasm } from '../../src/wasm/coreBridge';
@@ -36,6 +37,9 @@ describe('form tuning', () => {
     expect(bad((t) => (t.Mutations[0].Mutation = 'nope'))).toThrow();
     expect(bad((t) => (t.Paths[0].Addons![0].Kind = 'wings' as never))).toThrow();
     expect(bad((t) => (t.Transition.GrowSeconds = 0))).toThrow();
+    expect(bad((t) => (t.Preview.ZoomMin = 3))).toThrow(); // above ZoomMax
+    expect(bad((t) => (t.Preview.StartPitchDeg = 80))).toThrow(); // outside the pitch range
+    expect(bad((t) => (t.Preview.FieldOfViewDeg = 0))).toThrow();
   });
 });
 
@@ -87,6 +91,65 @@ describe('tree form', () => {
     const many = computeForm(FORM, W, 2, [], mu('forked_boughs', 'questing_roots'));
     expect(many.branches).toBeLessThanOrEqual(FORM.MaxBranches);
     expect(many.roots).toBe(W.SaplingRoots + FORM.TierRootsAdd[2] + 3);
+  });
+});
+
+describe('try-on form (part 5)', () => {
+  it('is the form with one more species or mutation; an owned one changes nothing', () => {
+    const now = computeForm(FORM, W, 1, sp('thornfang'), mu('stone_bark'));
+    expect(formWith(FORM, W, 1, sp('thornfang'), mu('stone_bark'), null).key).toBe(now.key);
+    const withPillar = formWith(FORM, W, 1, sp('thornfang'), mu('stone_bark'), { mutation: mu('pillar_trunk')[0] });
+    expect(withPillar.key).toBe(computeForm(FORM, W, 1, sp('thornfang'), mu('stone_bark', 'pillar_trunk')).key);
+    expect(withPillar.heightCm).toBeGreaterThan(now.heightCm);
+    expect(formWith(FORM, W, 1, sp('thornfang'), mu('stone_bark'), { mutation: mu('stone_bark')[0] }).key).toBe(now.key);
+    const first = formWith(FORM, W, 1, [], [], { species: sp('worldroot')[0] });
+    expect(first.addons.map((a) => a.kind)).toEqual(['buttresses']);
+    expect(first.roots).toBeGreaterThan(computeForm(FORM, W, 1, [], []).roots);
+    const advanced = formWith(FORM, W, 2, sp('thornfang'), [], { species: sp('tyrant')[0] });
+    expect(advanced.key).toBe(computeForm(FORM, W, 2, sp('thornfang', 'tyrant'), []).key);
+  });
+});
+
+describe('preview orbit (part 5)', () => {
+  const P = FORM.Preview;
+  const DEG = Math.PI / 180;
+  it('spins on its own, stops while held, and resumes after the delay', () => {
+    const o = new PreviewOrbit(P);
+    expect(o.spinning).toBe(true);
+    o.update(1);
+    expect(o.yaw).toBeCloseTo(P.AutoSpinDegPerSecond * DEG);
+    o.hold(true);
+    const y = o.yaw;
+    o.update(10);
+    expect(o.yaw).toBe(y);
+    o.hold(false);
+    o.update(P.SpinResumeSeconds / 2);
+    expect(o.yaw).toBe(y);
+    expect(o.spinning).toBe(false);
+    o.update(P.SpinResumeSeconds);
+    expect(o.spinning).toBe(true);
+    expect(o.yaw).toBeGreaterThan(y);
+  });
+
+  it('drags turn and tilt (tilt clamped); zoom is clamped', () => {
+    const o = new PreviewOrbit(P);
+    o.drag(100, 0);
+    expect(o.yaw).toBeCloseTo(-100 * P.DragDegPerPixel * DEG);
+    o.drag(0, 100000);
+    expect(o.pitch).toBeCloseTo(P.PitchMaxDeg * DEG);
+    o.drag(0, -100000);
+    expect(o.pitch).toBeCloseTo(P.PitchMinDeg * DEG);
+    o.zoomBy(100);
+    expect(o.zoom).toBe(P.ZoomMax);
+    o.zoomBy(0.0001);
+    expect(o.zoom).toBe(P.ZoomMin);
+    o.zoomBy(NaN);
+    expect(o.zoom).toBe(P.ZoomMin);
+    o.resetView();
+    o.wheel(1);
+    expect(o.zoom).toBeCloseTo(1 + P.WheelZoomPerNotch);
+    o.wheel(-1);
+    expect(o.zoom).toBeCloseTo(1);
   });
 });
 

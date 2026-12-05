@@ -97,7 +97,10 @@ import { SpeciesSkills } from './game/speciesSkills';
 import { TreeMutations } from './game/mutations';
 import { MUTATIONS } from './data/mutationTypes';
 import { FORM } from './data/formTypes';
-import { computeForm, formBonus, type TreeForm } from './game/treeForm';
+import { computeForm, formBonus, formWith, type FormCandidate, type TreeForm } from './game/treeForm';
+import { EvolutionScreen } from './ui/evolutionScreen';
+import type { PreviewRequest } from './ui/evolutionTab';
+import { TreePreview } from './world/treePreview';
 import { TreeFormView, type FormChangeInfo } from './world/treeFormView';
 import { CinematicBar } from './ui/cinematicBar';
 import { PossessionMode } from './game/possessionMode';
@@ -224,6 +227,8 @@ export class TreeGame {
   /** Advanced Tree Evolution part 4: the tree's physical form and its transformation cinematic. */
   private formView: TreeFormView;
   private cinematicBar: CinematicBar;
+  private evoScreen!: EvolutionScreen;
+  private evoSlow = -1;
   private settings: SettingsSave;
   private atmosphere!: Atmosphere;
   private areaFog!: AreaFog;
@@ -235,7 +240,7 @@ export class TreeGame {
   private lastFrame = 0;
   private running = false;
 
-  constructor(private canvas: HTMLCanvasElement, uiParent: HTMLElement, core: TreeCoreWasm, private data: DataStore) {
+  constructor(private canvas: HTMLCanvasElement, uiParent: HTMLElement, private core: TreeCoreWasm, private data: DataStore) {
     const t = data.tuning;
     this.settings = resolveSettings(data);
     const preset = QUALITY_PRESETS[this.settings.quality];
@@ -390,6 +395,7 @@ export class TreeGame {
       materials: this.materials,
       record: this.record,
       mutations: this.mutations,
+      form: () => this.currentForm(),
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
@@ -412,7 +418,7 @@ export class TreeGame {
           const d = this.rank.def;
           this.toast.show(`Breakthrough! Tier ${this.rank.tier} · ${d.Name} · lifespan ${d.LifespanYears} yrs · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds * 1.5);
           sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
-          if (this.species.pending(this.rank.tier)) this.statusPanel.show('evolution');
+          if (this.species.pending(this.rank.tier)) this.switchToEvolution();
           else if (this.rank.choosing) this.statusPanel.show('skills');
           questBus.emit({ type: 'tier', tier: this.rank.tier });
           this.updateForm();
@@ -420,8 +426,8 @@ export class TreeGame {
         } else if (r === 'max') this.toast.show('You are at the highest tier', t.Interaction.ToastSeconds);
         else if (r === 'choosing') this.toast.show('Choose your new skill first', t.Interaction.ToastSeconds);
         else if (r === 'species') {
-          this.toast.show('Choose your species on the Evolution tab first', t.Interaction.ToastSeconds);
-          this.statusPanel.show('evolution');
+          this.toast.show('Choose your species in the Evolution screen first', t.Interaction.ToastSeconds);
+          this.switchToEvolution();
         }
         else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
         this.statusPanel.refresh();
@@ -459,10 +465,24 @@ export class TreeGame {
         }
         this.statusPanel.refresh();
       },
-      chooseSpecies: (id) => this.chooseSpecies(id),
-      takeMutation: (id) => this.takeMutation(id),
+      openEvolution: () => this.switchToEvolution(),
       closed: () => this.closeStatus(),
     });
+    this.evoScreen = new EvolutionScreen(
+      this.hud.element,
+      { species: this.species, materials: this.materials, record: this.record, mutations: this.mutations, tier: () => this.rank.tier, points: () => this.evolution.points },
+      {
+        choose: (id) => {
+          if (this.chooseSpecies(id)) this.evoScreen.close(); // the transformation plays on the world tree
+        },
+        take: (id) => this.takeMutation(id),
+        formFor: (r) => this.previewForm(r),
+        nameOf: (r) => ('species' in r ? `${SPECIES.Species.find((x) => x.Id === r.species)?.Name ?? r.species} (species)` : `${this.mutations.def(r.mutation)?.Name ?? r.mutation} (mutation)`),
+        storage: (f) => formBonus(FORM, f.tier, 'Capacity'),
+        makePreview: (host) => new TreePreview(host, this.core, t.World, FORM.Preview, FORM.Transition),
+        closed: () => this.closeEvolution(),
+      },
+    );
     this.rebirthDialog = new RebirthDialog(this.hud.element, {
       confirm: (choice) => this.rebirth(choice),
       cancel: () => this.closeStatus(),
@@ -967,7 +987,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -1177,11 +1197,25 @@ export class TreeGame {
     else if (r === 'owned') this.toast.show('Your tree already has that mutation', secs);
     else this.toast.show('That mutation cannot be taken now', secs);
     this.statusPanel.refresh();
+    this.evoScreen.refresh();
   }
 
   /** The form the tree's Tier, species and mutations give it. */
   private currentForm(): TreeForm {
     return computeForm(FORM, this.data.tuning.World, this.rank.tier, this.species.chosen, this.mutations.list);
+  }
+
+  /** The form the tree would have with a tried-on species / mutation (evolution screen preview). */
+  private previewForm(r: PreviewRequest | null): TreeForm {
+    let c: FormCandidate = null;
+    if (r && 'species' in r) {
+      const d = SPECIES.Species.find((x) => x.Id === r.species);
+      if (d) c = { species: d };
+    } else if (r) {
+      const d = this.mutations.def(r.mutation);
+      if (d) c = { mutation: d };
+    }
+    return formWith(FORM, this.data.tuning.World, this.rank.tier, this.species.chosen, this.mutations.list, c);
   }
 
   /** Queues the transformation cinematic if the tree's form changed. */
@@ -1191,7 +1225,7 @@ export class TreeGame {
 
   /** The cinematic may start: nothing open, not steering a limb or a creature. */
   private canPlayCinematic(): boolean {
-    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
     return !open && this.limbs.mode === 'tree' && !this.possession.active;
   }
 
@@ -1205,7 +1239,7 @@ export class TreeGame {
   }
 
   /** Picks a species on the Evolution tab (an open Tier 1 / Tier 2 pick). */
-  private chooseSpecies(id: string): void {
+  private chooseSpecies(id: string): boolean {
     const secs = this.data.tuning.Interaction.ToastSeconds;
     const r = this.species.choose(id, this.rank.tier);
     const d = SPECIES.Species.find((s) => s.Id === id);
@@ -1221,6 +1255,8 @@ export class TreeGame {
     else if (r === 'closed') this.toast.show('No species pick is open — the next one comes with a breakthrough', secs);
     else this.toast.show('That species cannot be chosen', secs);
     this.statusPanel.refresh();
+    this.evoScreen.refresh();
+    return r === 'ok';
   }
 
   private announceReveals(ids: SkillId[]): void {
@@ -1330,7 +1366,7 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
+    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -1432,6 +1468,26 @@ export class TreeGame {
     const t = this.data.tuning.Time;
     this.statusSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
     this.statusPanel.open(tab);
+  }
+
+  /** Tree Status → the evolution screen (closes the sheet first; the screen slows time itself). */
+  private switchToEvolution(): void {
+    this.statusPanel.close();
+    this.openEvolution();
+  }
+
+  private openEvolution(): void {
+    if (this.evoScreen.isOpen || this.settingsPanel.isOpen || this.limbs.controlling) return;
+    this.touch.reset();
+    this.interaction.deselect();
+    const t = this.data.tuning.Time;
+    this.evoSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
+    this.evoScreen.open();
+  }
+
+  private closeEvolution(): void {
+    if (this.evoSlow >= 0) this.clock.timeScale.release(this.evoSlow);
+    this.evoSlow = -1;
   }
 
   private closeStatus(): void {
@@ -1642,7 +1698,7 @@ export class TreeGame {
     this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
-    if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen) this.fruit.close();
+    if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen) this.fruit.close();
     this.fruit.update(c.realTime);
     this.helperView.update(c.realTime);
     this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
@@ -1657,11 +1713,15 @@ export class TreeGame {
     this.clockPanel.update(c.realDt);
     this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
+    if (this.evoScreen.isOpen) {
+      this.evoScreen.refresh();
+      this.evoScreen.update(c.realDt, c.realTime);
+    }
     this.toast.update(c.realDt);
     this.possession.updateHud(c.realDt);
     this.essencePanel.show(!this.limbs.controlling);
     this.essencePanel.update();
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.limbs.modalOpen);
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {
@@ -1803,6 +1863,17 @@ export class TreeGame {
       trunkRadius: net.trunkRadius,
       cinematicShown: this.cinematicBar.isOpen,
     };
+  }
+
+  /** Test hook (part 5): open / close the evolution screen, try something on, read the preview. */
+  debugEvolutionScreen(cmd?: { open?: boolean; tryOn?: PreviewRequest | null }): object {
+    if (cmd?.open === true) {
+      if (this.statusPanel.isOpen) this.switchToEvolution();
+      else this.openEvolution();
+    }
+    if (cmd?.open === false) this.evoScreen.close();
+    if (cmd && 'tryOn' in cmd) this.evoScreen.tryOn(cmd.tryOn ?? null);
+    return { ...this.evoScreen.info(), slowed: this.evoSlow >= 0, timeScale: this.clock.timeScale.getCurrent() };
   }
 
   debugMutations(): object {

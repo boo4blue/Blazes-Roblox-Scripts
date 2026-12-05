@@ -1,7 +1,8 @@
 // Tree Status sheet, opened from the day clock box. Five tabs: Status (rank, lifespan, stats,
 // breakthrough, rebirth — statusOverview.ts), Upgrades (bought with Evolution points: level, current
 // -> next value, cost), Skills (breakthrough choice + learned skills — skillsTab.ts) and Quests
-// (main + daily quests — questsTab.ts) and Evolution (species, paths, materials — evolutionTab.ts).
+// (main + daily quests — questsTab.ts) and Evolution (a summary + 'Open Evolution', evolutionSummary.ts;
+// the full species / mutation lists and 3D preview are the evolution screen, part 5).
 import type { DataStore } from '../data/dataStore';
 import type { UpgradeDef } from '../data/types';
 import { upgradeEffectText } from './upgradeText';
@@ -13,7 +14,7 @@ import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
 import { SkillsTab } from './skillsTab';
 import { QuestsTab } from './questsTab';
-import { EvolutionTab } from './evolutionTab';
+import { EvolutionSummary } from './evolutionSummary';
 import { StatusOverview, type StatusSource } from './statusOverview';
 
 export type StatusTab = 'status' | 'upgrades' | 'skills' | 'evolution' | 'quests';
@@ -43,10 +44,8 @@ export interface StatusHandlers {
   pickPower(id: PowerId): void;
   rebirth(): void;
   accept(questId: string): void;
-  /** Advanced Tree Evolution: pick a species in the open Tier 1 / Tier 2 choice. */
-  chooseSpecies(id: string): void;
-  /** Advanced Tree Evolution: buy a discovered mutation. */
-  takeMutation(id: string): void;
+  /** Advanced Tree Evolution part 5: close this sheet and open the evolution screen. */
+  openEvolution(): void;
   closed(): void;
 }
 
@@ -57,7 +56,7 @@ export class StatusPanel {
   private overview: StatusOverview;
   private skills: SkillsTab;
   private quests: QuestsTab;
-  private evolution: EvolutionTab;
+  private evolution: EvolutionSummary;
   private evolutionDot: HTMLElement;
   private bodies = new Map<StatusTab, HTMLElement>();
   private tabButtons = new Map<StatusTab, HTMLElement>();
@@ -106,11 +105,10 @@ export class StatusPanel {
     this.bodies.set('skills', this.skills.element);
     this.quests = new QuestsTab(panel, data, src.quests, (id) => this.h.accept(id));
     this.bodies.set('quests', this.quests.element);
-    this.evolution = new EvolutionTab(
+    this.evolution = new EvolutionSummary(
       panel,
-      { species: src.species, materials: src.materials, record: src.record, mutations: src.mutations, tier: () => src.rank.tier, points: () => src.tree().evolution.points },
-      (id) => this.h.chooseSpecies(id),
-      (id) => this.h.takeMutation(id),
+      { species: src.species, mutations: src.mutations, tier: () => src.rank.tier, form: () => src.form() },
+      () => this.h.openEvolution(),
     );
     this.bodies.set('evolution', this.evolution.element);
 

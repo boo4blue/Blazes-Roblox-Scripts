@@ -63,5 +63,27 @@
 		"CameraFollowsSize": 0.85,
 		"MoteBobMetres": 0.04,
 		"MoteBobSpeed": 1.6
+	},
+	"Preview": {
+		"AutoSpinDegPerSecond": 18,
+		"SpinResumeSeconds": 2.5,
+		"DragDegPerPixel": 0.4,
+		"PitchMinDeg": -5,
+		"PitchMaxDeg": 50,
+		"StartPitchDeg": 14,
+		"ZoomMin": 0.6,
+		"ZoomMax": 1.8,
+		"WheelZoomPerNotch": 0.1,
+		"FieldOfViewDeg": 35,
+		"FrameDistancePerHeight": 2.3,
+		"FrameMinDistance": 0.9,
+		"LookAtHeightFraction": 0.52,
+		"FrameSmoothingSeconds": 0.25,
+		"GroundRadiusPerHeight": 0.55,
+		"GroundColor": [0.09, 0.12, 0.07],
+		"AmbientIntensity": 1.1,
+		"SunIntensity": 2.2,
+		"RimIntensity": 0.8,
+		"MaxPixelRatio": 2
 	}
 }
