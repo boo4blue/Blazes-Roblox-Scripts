@@ -870,6 +870,14 @@ boss level and stats; killing or taming the boss makes all its followers your ta
     Found by the e2e: it fled out of `MenuReach` after the last hit and the menu closed.
   - **E2E status after part 4c (2026-12-05):** the full suite (23 files) passes except `capture.mjs`'s "Razor Leaves
     from the tip: grow false" check, which fails the same way on the build before part 4 (pre-existing, not fixed).
+    **Fixed 2026-12-05 (23:09 session), test-only:** that check read `autoGrow.active` once, 400 ms after the
+    tap. By then the growth had often finished, or the live hare had walked into range itself, so no growth was
+    needed. It now polls every 50 ms, and it also passes when the hare was already in range at the tap. The same
+    session found a second flaky check, "no friendly creature to command" (also step 5c "creatures not drinking"):
+    wild creatures attack lower-level friends (mortal friends, intended), and the script lowered the wild levels
+    only at the ponds, so the befriended hare was sometimes killed before then. The levels are now lowered right
+    after the hare is befriended, and the failure message lists every bonded creature. `capture.mjs` passed twice
+    in a row with 0 problems. The game is unchanged: nothing to republish.
     `possession.mjs` now records every toast (`watchToasts` / `seenToast`): a fight ending nearby could cover the
     snap-back / Out of Mana toast it checks.
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless

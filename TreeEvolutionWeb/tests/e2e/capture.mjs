@@ -652,9 +652,23 @@ try {
   await shot('10d2-skills-in-control');
   if (!victim) problems.push('no creature for Razor Leaves from the tip');
   else {
+    // The hare is alive and may walk into range on its own before the tap; then no growth is needed.
+    const before = await page.evaluate(({ bid, i }) => {
+      const g = window.__tree;
+      const tip = g.limbs.network.byId(bid).tip();
+      const p = g.forest.props[i].root.position;
+      return { d: Math.hypot(p.x - tip.x, p.z - tip.z), range: g.skills.def('razor_leaves').RangeMetres };
+    }, { bid: skillCtl, i: victim.i });
     await tapSel('#skillbar [data-skill="razor_leaves"]');
-    await wait(400);
-    const started = await page.evaluate(() => ({ active: window.__tree.limbs.tapAct.autoGrow.active, toast: document.getElementById('toast').textContent }));
+    let started = { active: false, toast: '' };
+    for (let k = 0; k < 8 && !started.active; k++) {
+      await wait(50);
+      started = await page.evaluate(() => ({ active: window.__tree.limbs.tapAct.autoGrow.active, toast: document.getElementById('toast').textContent }));
+    }
+    if (!started.active && before.d <= before.range) {
+      console.log(`Razor Leaves from the tip: the ${victim.name} walked into range (${before.d.toFixed(1)} m) before the tap, no growth needed`);
+      started.active = true;
+    }
     let hp = victim.health;
     for (let i = 0; i < 30 && hp >= victim.health; i++) {
       await wait(300);
@@ -960,6 +974,12 @@ try {
     if (lv1 !== lv0 + 1) problems.push(`friendly hare did not evolve: Lv ${lv0} -> ${lv1}`);
     else console.log(`hare befriended and evolved: Lv ${lv0} -> ${lv1}`);
     await esShot('13g-hare-evolved');
+    // Mortal friends: wild creatures attack lower-level friends, and the friend is needed again at the ponds
+    // (step 5c) and for orders (6a). Lower the wild ones now, not only there, so it is not killed in between.
+    await es.evaluate(() => {
+      const g = window.__tree;
+      for (const it of g.forest.interactables) if (it.isCreatureForm() && !g.bonds.isFriendly(it)) it.setLevel(1);
+    });
     await es.evaluate(() => window.__tree.interaction.deselect());
     await esWait(400);
   }
@@ -1281,7 +1301,10 @@ try {
     g.interaction.select(g.forest.interactables[i]);
     return { i, lv: g.forest.interactables[i].getLevel() };
   });
-  if (!friend) problems.push('no friendly creature to command');
+  if (!friend) {
+    const bonded = await es.evaluate(() => window.__tree.forest.interactables.filter((it) => window.__tree.bonds.isFriendly(it)).map((it) => ({ id: it.id, available: it.isAvailable(), hp: it.health })));
+    problems.push(`no friendly creature to command: ${JSON.stringify(bonded)}`);
+  }
   else {
     await esWait(700);
     await es.getByText('Drink', { exact: true }).first().tap();
