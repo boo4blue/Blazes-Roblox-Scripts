@@ -1045,6 +1045,10 @@ Built by the sessions:
   `src/app.ts` spiritHudModel; threshold `Hud.LowHealthFraction` = 0.25 in `src/data/spiritTuning.json`, validated in
   `src/data/spiritTypes.ts`): her HP number, and the body's HP while she is in one, turn amber at or below 25 % of max.
   No track outline (that stays the "full storage" signal). Test: `tests/e2e/spiritHud.mjs` (sh1c-low-health).
+- 2026-12-05 **Low Stamina / Mana mark** (same files; `Hud.LowEnergyFraction` = 0.2 in `src/data/spiritTuning.json`):
+  in a body, its ST and MP numbers turn amber at or below 20 % of max (abilities stop working there). Test:
+  `tests/e2e/spiritHud.mjs` (sh4a-low-stamina). Note: a test hare already sits at low HP when she enters it, so its
+  HP shows amber too; that is correct.
 
 Ideas queue (the sessions may build these):
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).

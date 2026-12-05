@@ -194,6 +194,20 @@ try {
     if (!re.test(t)) problems.push(`body hud missing ${re}: ${t}`);
   if (/ALT/.test(t)) problems.push(`height bar shows in a body: ${t}`);
   await shot('sh4-in-body');
+
+  // Low Stamina (<= Hud.LowEnergyFraction of max) marks the body's ST number amber; Mana stays plain.
+  // (The body's HP mark follows its own Health and is not checked here.)
+  const lowNow = () => page.evaluate(() => [...document.querySelectorAll('#spirit-hud .sh-cell.low')].map((c) => c.dataset.key).filter((k) => k !== 'b:health').join());
+  if (await lowNow()) problems.push(`low mark on a fresh body: ${await lowNow()}`);
+  const spent = await page.evaluate(() => {
+    const g = window.__tree;
+    const h = g.spirit.hostIt();
+    return g.energy.spend(h, g.energy.maxStamina(h) * 0.9, 0);
+  });
+  if (!spent) problems.push('could not spend the body stamina');
+  await wait(400);
+  if ((await lowNow()) !== 'b:stamina') problems.push(`low stamina mark: ${await lowNow()}`);
+  await shot('sh4a-low-stamina');
   await act('spirit:release');
   await wait(500);
 

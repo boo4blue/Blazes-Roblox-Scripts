@@ -107,7 +107,8 @@
     "CancelInput": 0.15
   },
   "Hud": {
-    "LowHealthFraction": 0.25
+    "LowHealthFraction": 0.25,
+    "LowEnergyFraction": 0.2
   },
   "Storage": {
     "Caps": {

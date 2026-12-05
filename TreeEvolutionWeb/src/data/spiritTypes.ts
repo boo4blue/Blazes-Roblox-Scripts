@@ -167,9 +167,10 @@ export interface SpiritStorageTuning {
   Caps: Record<ResourceId, number>; // most she holds of each resource
 }
 
-/** Her HUD (ui/spiritHud.ts): when a Health bar counts as low (number turns amber). */
+/** Her HUD (ui/spiritHud.ts): when a Health / Stamina / Mana bar counts as low (number turns amber). */
 export interface SpiritHudTuning {
   LowHealthFraction: number; // Health / max at or below this is low (her own and her body's)
+  LowEnergyFraction: number; // the body's Stamina / Mana at or below this share of max is low
 }
 
 export interface SpiritTuning {
@@ -214,6 +215,7 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0)) fail('Fly.ClimbSpeed and SpeedMultiplier must be > 0');
   if (!(F.LevelDeadzoneDeg >= 0 && F.LevelDeadzoneDeg < 45 && F.DiveLandSeconds >= 0)) fail('Fly.LevelDeadzoneDeg must be in [0, 45), DiveLandSeconds >= 0');
   if (!(s.Hud.LowHealthFraction > 0 && s.Hud.LowHealthFraction < 1)) fail('Hud.LowHealthFraction must be in (0, 1)');
+  if (!(s.Hud.LowEnergyFraction > 0 && s.Hud.LowEnergyFraction < 1)) fail('Hud.LowEnergyFraction must be in (0, 1)');
   for (const id of RESOURCE_IDS) if (!(s.Storage.Caps[id] > 0)) fail(`Storage.Caps.${id} must be > 0`);
   if (!(F.TakeoffSeconds >= 0 && F.LandSeconds >= 0 && F.AutoLandSeconds >= 0)) fail('Fly timers must be >= 0');
   for (const m of F.AutoFlyModes) if (!SPIRIT_MODES.includes(m)) fail(`Fly.AutoFlyModes: unknown mode ${m}`);
