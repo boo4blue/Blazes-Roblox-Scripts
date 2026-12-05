@@ -279,6 +279,20 @@ export class Interactable {
     return true;
   }
 
+  /** Dev tools: back to a fresh, living original at once (from remains, consumed or alive), optional level. */
+  devRefresh(level?: number): void {
+    this.consumed = false;
+    this.respawnAt = -1;
+    if (this.definitionId !== this.originalId) this.changeDefinition(this.originalId);
+    this.expireAt = -1;
+    this.dead = false;
+    this.analyzed = false;
+    if (level !== undefined && this.levelDef()) this.level = Math.max(1, Math.round(level));
+    this.health = this.maxHealth();
+    this.pool.refill();
+    this.events.respawned?.();
+  }
+
   /** Seconds until remains disappear (-1 = never). */
   expiresIn(): number {
     return this.expireAt > 0 ? Math.max(0, this.expireAt - this.clock.worldTime) : -1;

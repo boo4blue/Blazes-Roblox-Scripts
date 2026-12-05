@@ -106,6 +106,9 @@ import { CinematicBar } from './ui/cinematicBar';
 import { PossessionMode } from './game/possessionMode';
 import { creatureName, type LinkKind, type PossessAction } from './game/possession';
 import { SPIRIT } from './data/spiritTypes';
+import { servantSeconds } from './game/spiritHost';
+import { DEV, devSections, pickSpawn, type DevHost, type SpawnCandidate } from './game/devTools';
+import { DevPanel } from './ui/devPanel';
 import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
 import { SpiritBrain } from './game/spiritBrain';
 import { SpiritLink } from './game/spiritControl';
@@ -382,7 +385,7 @@ export class TreeGame {
         location.reload();
       },
       closed: () => this.closeSettings(),
-    });
+    }, (body) => new DevPanel(body, devSections(this.devHost()), (m) => this.toast.show(m, t.Interaction.ToastSeconds)));
 
     this.interaction = new InteractionController(data, this.clock, this.rig, () => this.treeContext(), {
       selectionChanged: (target) => {
@@ -1680,6 +1683,13 @@ export class TreeGame {
   private tapAt(x: number, y: number): void {
     const r = this.canvas.getBoundingClientRect();
     const input = this.data.tuning.Input;
+    if (this.devSpawn) {
+      const spot = groundAtScreen(this.camera, x, y, r.width, r.height, (gx, gz) => this.forest.ground(gx, gz), input.SelectionMaxDistance / 100);
+      if (spot) this.toast.show(this.placeSpawn(this.devSpawn.kind, this.devSpawn.level, spot.x, spot.z), this.data.tuning.Interaction.ToastSeconds);
+      else this.toast.show('Tap on the ground to place it', this.data.tuning.Interaction.ToastSeconds);
+      if (spot) this.devSpawn = null;
+      return;
+    }
     const pick = () => pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
     // Step 6a: the tap picks the spot / object for an order instead of selecting it.
     if (this.commands.targeting && this.commands.tap(pick, () => groundAtScreen(this.camera, x, y, r.width, r.height, (gx, gz) => this.forest.ground(gx, gz), input.SelectionMaxDistance / 100))) return;
@@ -1708,6 +1718,8 @@ export class TreeGame {
 
   private openSettings(): void {
     if (this.settingsPanel.isOpen) return;
+    this.devSpawn = null;
+    this.devTarget = this.interaction.selection;
     this.touch.reset();
     const t = this.data.tuning.Time;
     this.settingsSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
@@ -1904,6 +1916,133 @@ export class TreeGame {
       this.quests.rollDailies();
     }
     this.lighting.apply(this.dayClock.daylight());
+  }
+
+  // ---- Dev tab (Settings › Dev): the game side of game/devTools.ts
+  /** Waiting for a tap on the ground to place a spawned object. */
+  private devSpawn: { kind: string; level: number } | null = null;
+  /** What was selected when Settings opened (the selection may drop while it is open). */
+  private devTarget: Interactable | null = null;
+
+  private devHost(): DevHost {
+    const t = this.data.tuning;
+    const day = t.DayNight.DaySeconds + t.DayNight.NightSeconds;
+    const sel = () => this.devTarget;
+    const creature = () => {
+      const it = sel();
+      return it && it.isCreatureForm() ? it : null;
+    };
+    const name = (id: string) => this.data.findObject(id)?.DisplayName ?? id;
+    return {
+      resourceNames: () => RESOURCE_IDS.map((id) => ({ id, name: this.data.resource(id).DisplayName })),
+      giveResource: (id, n) => {
+        const got = this.resources.add(id, n);
+        return `+${formatPoints(got)} ${this.data.resource(id).DisplayName} (holds ${formatPoints(this.resources.capacity(id))})`;
+      },
+      fillResources: () => {
+        for (const id of RESOURCE_IDS) this.resources.add(id, this.resources.capacity(id));
+        return 'All resources full';
+      },
+      giveEvolution: (n) => {
+        this.evolution.restore(this.evolution.points + n);
+        return `Evolution +${formatPoints(n)} · now ${formatPoints(this.evolution.points)}`;
+      },
+      giveEssence: (n) => {
+        const got = this.essence.add(n);
+        return `Life Essence +${formatPoints(got)}${got < n ? ' (full)' : ''}`;
+      },
+      learnAllPowers: () => {
+        this.beast.noteFriendly();
+        const got = BEAST.Powers.filter((p) => this.beast.grant(p.Id)).length;
+        return got ? `Learned ${got} beast power${got === 1 ? '' : 's'}` : 'Every beast power is already known';
+      },
+      learnAllSkills: () => {
+        const all = RANK.Skills.map((k) => k.Id);
+        this.reveal.restore({ ...this.reveal.toSave(), seen: all });
+        this.rank.restore({ ...this.rank.toSave(), skills: all });
+        return `Learned all ${all.length} tree skills`;
+      },
+      setTier: (n) => {
+        this.rank.restore({ ...this.rank.toSave(), tier: n });
+        return `Tree Tier ${this.rank.tier}${this.rank.tier !== n ? ` (highest is ${RANK.Tiers.length - 1})` : ''}`;
+      },
+      advanceDays: (n) => {
+        this.advanceDay(n * day);
+        return `Skipped ${n} day${n === 1 ? '' : 's'} · Day ${this.dayClock.dayNumber}`;
+      },
+      befriendSelected: () => {
+        const it = creature();
+        if (!it) return 'Select a living creature first, then open Settings';
+        if (this.bonds.isBonded(it)) return `${creatureName(it)} is already a friend`;
+        if (this.bonds.addTrust(it, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(it);
+        return this.bonds.isBonded(it) ? `${creatureName(it)} is now a friend` : `${creatureName(it)} can't be befriended`;
+      },
+      setSelectedLevel: (n) => {
+        const it = creature();
+        if (!it || !it.levelDef()) return 'Select a living creature first, then open Settings';
+        it.setLevel(n);
+        it.heal();
+        this.refreshPanel();
+        return `${creatureName(it)} is now level ${n}`;
+      },
+      healSelected: () => {
+        const it = sel();
+        if (!it) return 'Select something first, then open Settings';
+        it.heal();
+        this.refreshPanel();
+        return `${it.definition?.DisplayName ?? 'It'} healed to full`;
+      },
+      summonSpirit: () => {
+        if (this.spirit.summoned) return 'She is already here';
+        this.beast.grant('spirit_servant');
+        if (!this.spirit.summoned) this.summonSpirit();
+        return 'Spirit Servant summoned';
+      },
+      spiritLevels: (n) => {
+        if (!this.spirit.summoned) return 'Summon her first';
+        const before = this.spirit.level;
+        this.spirit.addXp(n * SPIRIT.Level.XpPerLevel);
+        return `Spirit Lv ${before} → ${this.spirit.level}`;
+      },
+      finishServant: () => {
+        const host = this.spirit.summoned ? this.spirit.hostIt() : null;
+        if (!host) return 'She is not in a body';
+        if (this.spirit.servants.has(host.index)) return `The ${creatureName(host)} is already her servant`;
+        this.spirit.held = servantSeconds(SPIRIT.Possess, day);
+        return `The ${creatureName(host)} becomes her servant`;
+      },
+      spawnKinds: () =>
+        [...new Set(this.forest.interactables.map((it) => it.originalId))].map((id) => ({ id, name: name(id) })).sort((a, b) => a.name.localeCompare(b.name)),
+      spawn: (kind, level) => {
+        this.devSpawn = { kind, level };
+        this.settingsPanel.close();
+        this.toast.show(`Tap the ground to place: ${name(kind)}`, DEV.Spawn.BannerSeconds);
+        return '';
+      },
+    };
+  }
+
+  /** Takes an existing object of that kind (a gone one first, never a friend or a body in use), revives it and puts it there. */
+  private placeSpawn(kind: string, level: number, x: number, z: number): string {
+    const f = this.forest;
+    const list: SpawnCandidate<number>[] = f.interactables.map((it, i) => {
+      const p = f.props[i].root.position;
+      const locked = this.bonds.isBonded(it) || this.spirit.holds(it) || this.possession.link.active?.it === it || this.interaction.selection === it;
+      const remains = !!it.levelDef() && !it.isCreatureForm();
+      return { item: i, kind: it.originalId, gone: !it.isAvailable() || remains, locked, x: p.x, z: p.z };
+    });
+    const i = pickSpawn(list, kind, x, z);
+    if (i === null) return 'None of those can be moved right now';
+    const it = f.interactables[i];
+    const prop = f.props[i];
+    const y = f.ground(x, z);
+    it.devRefresh(level);
+    if (prop instanceof Creature) prop.moveHome(x, y, z);
+    else {
+      prop.root.position.set(x, y, z);
+      prop.root.updateMatrixWorld(true);
+    }
+    return `Placed: ${this.data.findObject(kind)?.DisplayName ?? kind}${it.levelDef() ? ` · Lv ${it.getLevel()}` : ''}`;
   }
 
   /** Test hook: jump the in-game clock forward (world seconds), paying dawns like normal play. */

@@ -1,5 +1,6 @@
 // Settings (port of USettingsPanelWidget, plus web-only rows): look sensitivity with its numeric
-// value, invert Y, graphics quality and reset save. Tapping outside the panel closes it.
+// value, invert Y, graphics quality and reset save. Tapping outside the panel closes it. A second tab,
+// Dev, holds the dev tools (ui/devPanel.ts), built by the caller.
 import type { QualityLevel } from '../config/webTuning';
 import { Ui } from '../config/webTuning';
 import type { CameraTuning } from '../data/types';
@@ -18,6 +19,8 @@ export interface SettingsHandlers {
   closed(): void;
 }
 
+type SettingsTab = 'settings' | 'dev';
+
 export class SettingsPanel {
   readonly element: HTMLElement;
   private slider: HTMLInputElement;
@@ -26,9 +29,11 @@ export class SettingsPanel {
   private seg: HTMLButtonElement[] = [];
   private reset: HTMLButtonElement;
   private resetTimer = 0;
+  private tabs = new Map<SettingsTab, { button: HTMLElement; body: HTMLElement }>();
   isOpen = false;
 
-  constructor(parent: HTMLElement, cam: CameraTuning, private h: SettingsHandlers) {
+  /** dev builds the Dev tab's content into the element it is given. */
+  constructor(parent: HTMLElement, cam: CameraTuning, private h: SettingsHandlers, dev?: (body: HTMLElement) => void) {
     this.element = el('div', 'hit', parent);
     this.element.id = 'settings';
     const backdrop = el('div', 'backdrop', this.element);
@@ -46,7 +51,20 @@ export class SettingsPanel {
     close.appendChild(createIcon('Close', 40));
     onTap(close, () => this.close());
 
-    const sensRow = el('div', 's-row', panel);
+    const tabRow = el('div', 'seg st-tabs', panel);
+    const main = el('div', 'st-tab-body', panel);
+    const devBody = el('div', 'st-tab-body st-dev', panel);
+    devBody.id = 'settings-dev';
+    for (const [id, label, body] of [['settings', 'Settings', main], ['dev', 'Dev', devBody]] as [SettingsTab, string, HTMLElement][]) {
+      const b = el('button', '', tabRow, label);
+      b.dataset.tab = id;
+      onTap(b, () => this.showTab(id));
+      this.tabs.set(id, { button: b, body });
+    }
+    dev?.(devBody);
+    this.showTab('settings');
+
+    const sensRow = el('div', 's-row', main);
     el('div', 's-label', sensRow, 'Look sensitivity');
     this.slider = el('input', 's-slider hit', sensRow);
     this.slider.type = 'range';
@@ -60,7 +78,7 @@ export class SettingsPanel {
       this.h.sensitivity(v);
     });
 
-    const invRow = el('div', 's-row', panel);
+    const invRow = el('div', 's-row', main);
     el('div', 's-label', invRow, 'Invert vertical look');
     this.toggle = el('button', 'toggle', invRow);
     this.toggle.setAttribute('aria-label', 'Invert vertical look');
@@ -70,7 +88,7 @@ export class SettingsPanel {
       this.h.invertY(on);
     });
 
-    const qRow = el('div', 's-row', panel);
+    const qRow = el('div', 's-row', main);
     el('div', 's-label', qRow, 'Graphics');
     const seg = el('div', 'seg', qRow);
     for (const [q, label] of QUALITY_LABELS) {
@@ -80,7 +98,7 @@ export class SettingsPanel {
       this.seg.push(b);
     }
 
-    const resetRow = el('div', 's-row', panel);
+    const resetRow = el('div', 's-row', main);
     const resetLabel = el('div', 's-label', resetRow);
     el('div', '', resetLabel, 'Progress');
     el('div', 's-note', resetLabel, 'Saved on this phone automatically');
@@ -95,6 +113,13 @@ export class SettingsPanel {
         this.reset.textContent = 'Tap again to reset';
       }
     });
+  }
+
+  private showTab(id: SettingsTab): void {
+    for (const [k, t] of this.tabs) {
+      t.button.classList.toggle('on', k === id);
+      t.body.style.display = k === id ? '' : 'none';
+    }
   }
 
   private disarm(): void {

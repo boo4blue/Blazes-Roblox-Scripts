@@ -211,6 +211,12 @@ export class Creature extends InteractableProp {
     else this.applyTransform();
   }
 
+  /** Dev tools: moves the creature and the spot it wanders around to (x, y, z). Not saved: after a reload it wanders back. */
+  moveHome(x: number, y: number, z: number): void {
+    this.home.set(x, y, z);
+    this.resetAtHome();
+  }
+
   /** A new creature appears at its home spot, upright and calm. */
   private resetAtHome(): void {
     this.state = 'rest';

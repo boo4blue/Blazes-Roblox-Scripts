@@ -917,6 +917,21 @@ them; servant after 3 in-game days; 25% of her stats added to a body; XP ×1.5 i
   buttons = the body's Attack + abilities, her skills, Release / Possess.
 - Tests: `tests/unit/spirit.test.ts`, `tests/e2e/spirit.mjs` (sp*.png).
 
+### Dev tab (web only, after the Spirit Servant)
+User request (2026-12-05): a Dev tab in Settings to give / unlock things. Answers: always visible; type a number
+per row; categories = resources & points, unlocks, Tier / time / creatures, Spirit Servant, and spawn + place.
+- Files: `src/data/devTuning.json` (defaults, limits, banner seconds), `game/devTools.ts` (the rows, `DevHost`
+  interface, number clamping, `pickSpawn`), `ui/devPanel.ts` (rows: label, number box, button; spawn kind list),
+  `ui/settingsPanel.ts` (Settings | Dev tabs; Dev content scrolls), `app.ts` `devHost()` + `placeSpawn()` + the
+  `devSpawn` tap mode in `tapAt`. Helpers: `Interactable.devRefresh(level)`, `Creature.moveHome(x, y, z)`.
+- Rows: give each resource (capped by capacity) / fill all, Evolution points, Life Essence (capped); learn every beast
+  power (also summons the Spirit Servant), learn every tree skill (marks them revealed), set Tree Tier (clamped to the
+  highest), skip days (pays dawns like normal play); selected creature: befriend, set level, heal; Spirit: summon,
+  give levels, make the body she is in her servant now; spawn & place.
+- "Selected" = what was selected when Settings opened (`devTarget`), so select a creature first, then open Settings.
+- Spawn: picks the kind + level, closes Settings and shows "Tap the ground to place"; the next tap places it.
+- Tests: `tests/unit/dev.test.ts`, `tests/e2e/dev.mjs` (dev*.png).
+
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).
 2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
@@ -1059,3 +1074,7 @@ them; servant after 3 in-game days; 25% of her stats added to a body; XP ×1.5 i
   not mark the moth "active" (its Seconds is how long the foes stay drowsy), so its button shows the cooldown.
 - Step 6c: a creature's Mana does not jump to a new maximum when it levels up; it fills up over time.
 - Step 6c: ability cooldowns / active effects are not saved (a reload ends them); Stamina / Mana are saved.
+- Dev tab spawn does not create objects: it takes an existing one of that kind (a gone / dead one first, else the one
+  farthest from the spot; never a friend, the spirit's body, the possessed creature or the selection), revives it
+  fresh and moves it. A moved creature's new home and a moved plant / rock's spot are NOT saved (after a reload they
+  are back where the world placed them). Dev numbers are not limited by Evolution costs on purpose.
