@@ -26,6 +26,11 @@ const GLOW_SIZE = 0.9; // stand-in glow, × body scale
 const HOST_GLOW_SIZE = 0.45; // m
 const HOST_GLOW_LIFT = 0.55; // m above the possessed body's origin
 
+/** The page may host the model elsewhere (a hosted copy too large for its file list): <meta name="spirit-model" content="url">. */
+function modelUrl(): string {
+  return document.querySelector<HTMLMetaElement>('meta[name="spirit-model"]')?.content || vrmUrl;
+}
+
 function glowTexture(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -87,7 +92,7 @@ export class SpiritBody {
     this.loading = true;
     Promise.all([import('../../concept/anime/characters.js'), import('../../concept/anime/outfits.js'), import('../../concept/anime/fx.js'), import('../../concept/anime/genshinShader.js')])
       .then(async ([chars, outfits, fx, shader]) => {
-        const c = await chars.loadCharacter(vrmUrl, outfits.LOOKS.spirit);
+        const c = await chars.loadCharacter(modelUrl(), outfits.LOOKS.spirit);
         this.char = c;
         this.model.add(c.root);
         this.fxTick = fx.spiritFx(c.root);
