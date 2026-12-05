@@ -197,7 +197,7 @@ export class PossessionMode {
       const s = this.input.steer();
       this.turn = s.turn;
       const yaw = (this.cam.viewYaw * Math.PI) / 180;
-      this.spirit?.steer(Math.cos(yaw) * s.forward, Math.sin(yaw) * s.forward, worldDt, Math.max(Math.abs(s.forward), Math.abs(s.turn)));
+      this.spirit?.steer(Math.cos(yaw) * s.forward, Math.sin(yaw) * s.forward, worldDt, Math.max(Math.abs(s.forward), Math.abs(s.turn)), this.cam.viewPitch, s.forward);
       return;
     }
     const l = this.link.active;

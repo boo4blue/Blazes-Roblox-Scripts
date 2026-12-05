@@ -1,8 +1,10 @@
-// Spirit Servant fly mode: ground → takeoff (a short crouch, then she climbs) → air → landing (she sinks,
-// touches down and settles) → ground. Height is metres above her normal float height. Flying only
-// changes how fast she moves (Fly.SpeedMultiplier) and how high she is; combat and possession rules stay
-// the same. The player toggles it (Fly / Land, Rise / Descend); on her own the brain decides (autoWant).
-// World time. Pure logic: the poses are world/spiritAnimator.ts.
+// Spirit Servant fly mode: ground → takeoff (a short crouch, then she climbs to CruiseHeight) → air →
+// landing (she sinks, touches down and settles) → ground. Height is metres above her normal float height.
+// Flying only changes how fast she moves (Fly.SpeedMultiplier) and how high she is; combat and possession
+// rules stay the same. The player toggles it (Fly / Land) and, in the air, flies where the camera looks:
+// climbBy() moves her up or down anywhere in LowHeight..MaxHeight and she then holds that height; diving
+// at LowHeight for DiveLandSeconds lands her. On her own the brain decides (autoWant). World time. Pure
+// logic: the poses are world/spiritAnimator.ts.
 import type { SpiritFlyTuning, SpiritMode } from '../data/spiritTypes';
 
 export type FlightPhase = 'ground' | 'takeoff' | 'air' | 'landing';
@@ -19,8 +21,10 @@ export class SpiritFlight {
   phase: FlightPhase = 'ground';
   /** m above her float height. */
   height = 0;
-  /** m she flies at (Rise / Descend change it). */
+  /** m she holds in the air (where the player last flew her; CruiseHeight after a takeoff from the ground). */
   cruise: number;
+  /** world s spent diving at LowHeight. */
+  private diving = 0;
   /** takeoff: crouch time left; landing: settle time left once down (-1 = still sinking). */
   private timer = 0;
 
@@ -37,18 +41,32 @@ export class SpiritFlight {
     if (air && (this.phase === 'ground' || this.phase === 'landing')) {
       this.phase = 'takeoff';
       this.timer = this.height < EPS ? this.t.TakeoffSeconds : 0; // no crouch when already in the air
+      if (this.height < EPS) this.cruise = this.t.CruiseHeight;
     } else if (!air && this.airborne) {
       this.phase = 'landing';
       this.timer = -1;
     }
   }
 
-  /** Rise (+1) / Descend (-1) by HeightStep, within MinHeight..MaxHeight. */
-  adjust(steps: number): void {
-    this.cruise = Math.min(this.t.MaxHeight, Math.max(this.t.MinHeight, this.cruise + steps * this.t.HeightStep));
+  /** In the air: up (+) / down (-) by dh m, within LowHeight..MaxHeight; she then holds that height. */
+  climbBy(dh: number): void {
+    if (this.phase !== 'air' || !Number.isFinite(dh)) return;
+    this.height = Math.min(this.t.MaxHeight, Math.max(this.t.LowHeight, this.height + dh));
+    this.cruise = this.height;
+  }
+
+  /** Each tick: true while the player dives. Diving at LowHeight for DiveLandSeconds lands her. */
+  dive(down: boolean, dt: number): void {
+    if (this.phase !== 'air' || !down || this.height > this.t.LowHeight + EPS) {
+      this.diving = 0;
+      return;
+    }
+    this.diving += dt;
+    if (this.diving >= this.t.DiveLandSeconds) this.set(false);
   }
 
   reset(): void {
+    this.diving = 0;
     this.phase = 'ground';
     this.height = 0;
     this.timer = 0;
@@ -88,9 +106,9 @@ export class SpiritFlight {
     return 0;
   }
 
-  /** 0 on the ground .. 1 at MinHeight and above: how much of the flying speed and pose applies. */
+  /** 0 on the ground .. 1 in the air (any height) or at MinHeight and above: how much of the flying speed and pose applies. */
   lift(): number {
-    return Math.min(1, this.height / this.t.MinHeight);
+    return this.phase === 'air' ? 1 : Math.min(1, this.height / this.t.MinHeight);
   }
 
   speedScale(): number {
@@ -111,7 +129,7 @@ export class SpiritFlight {
     this.reset();
     this.cruise = this.t.CruiseHeight;
     if (!s) return;
-    if (Number.isFinite(s.cruise)) this.cruise = Math.min(this.t.MaxHeight, Math.max(this.t.MinHeight, s.cruise));
+    if (Number.isFinite(s.cruise)) this.cruise = Math.min(this.t.MaxHeight, Math.max(this.t.LowHeight, s.cruise));
     if (s.air && Number.isFinite(s.height)) {
       this.height = Math.min(this.t.MaxHeight, Math.max(0, s.height));
       this.phase = this.height >= this.cruise - EPS ? 'air' : 'takeoff';

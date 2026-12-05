@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { DEFAULT_QUALITY, QUALITY_PRESETS, Render, Save as SaveTuning, type QualityLevel } from './config/webTuning';
 import { RESOURCE_IDS } from './core/resourceLedger';
-import type { DataStore } from './data/dataStore';
+import { linearToCss, type DataStore } from './data/dataStore';
 import type { TreeContext } from './game/actionEvaluator';
 import { CameraRig } from './game/cameraRig';
 import { GameClock } from './game/clock';
@@ -30,6 +30,7 @@ import { HudRoot } from './ui/hud';
 import { HudMetrics } from './core/hudLayout';
 import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
+import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
 import { Toast } from './ui/toast';
 import { Ui } from './config/webTuning';
@@ -111,11 +112,11 @@ import { DEV, devSections, pickSpawn, type DevHost, type SpawnCandidate } from '
 import { DevPanel } from './ui/devPanel';
 import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
 import { SpiritBrain } from './game/spiritBrain';
-import { SpiritLink } from './game/spiritControl';
+import { SpiritLink, formatWorld } from './game/spiritControl';
 import { SpiritBody } from './world/spiritBody';
 import { SpiritCard } from './ui/spiritCard';
 import { SpiritAutoMove, type AutoJob } from './game/spiritAutoMove';
-import { SpiritCarry, collectInto, collectOptions } from './game/spiritCarry';
+import { collectInto, collectOptions, type SpiritCarry } from './game/spiritCarry';
 import { spiritTapOptions, targetName, type SpiritTapHost, type TapOption } from './game/spiritTapActs';
 import { TapActionCard } from './ui/tapActionCard';
 import type { FruitTarget } from './game/fruit/fruitActions';
@@ -249,6 +250,8 @@ export class TreeGame {
   readonly gfx: GameRenderer;
   private readonly hud: HudRoot;
   private readonly resourcePanel: ResourcePanel;
+  /** Her panel in place of the resource panel while the player steers the Spirit Servant. */
+  private readonly spiritHud: SpiritHud;
   private readonly panel: InteractionPanel;
   private readonly settingsPanel: SettingsPanel;
   private readonly toast: Toast;
@@ -344,6 +347,7 @@ export class TreeGame {
     // ---- HUD
     this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings());
     this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
+    this.spiritHud = new SpiritHud(this.hud.element);
     this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution, () => this.openStatus());
     this.toast = new Toast(this.hud.element);
     this.skillBar = new SkillBar(this.hud.element, (id) => this.useSkill(id));
@@ -1281,17 +1285,13 @@ export class TreeGame {
     });
     this.spiritAuto = new SpiritAutoMove(SPIRIT.Tap);
     this.spiritAuto.onMessage = (text) => this.toast.show(text, t.Interaction.ToastSeconds);
-    this.spiritCarry = new SpiritCarry(SPIRIT.Tap.CarryCapacity);
+    this.spiritCarry = this.spirit.store;
     this.spiritLink = new SpiritLink(
       this.spirit,
       {
         bodyActions: (x) => this.spiritBodyActions(x),
         bodyAct: (x, id) => this.spiritBodyAct(x, id),
         energyText: (x) => this.energy.text(x),
-        carryText: () => {
-          const l = this.spiritCarry.list();
-          return l.length ? `Carrying ${formatAmounts(this.data, l, false)} for the tree (${Math.round(this.spiritCarry.total)} / ${this.spiritCarry.capacity})` : '';
-        },
       },
       this.spiritAuto,
     );
@@ -1333,6 +1333,45 @@ export class TreeGame {
 
   /** The control camera's eye view hides her own body. */
   private spiritEye = false;
+
+  /** Shows her panel (instead of the tree's resources) while the player steers her, and fills it. */
+  private updateSpiritHud(): void {
+    const on = this.possession.steeringSpirit;
+    if (on !== this.spiritHud.isShown) {
+      this.spiritHud.show(on);
+      this.hud.element.classList.toggle('spirit-hud', on);
+    }
+    if (on) this.spiritHud.update(this.spiritHudModel());
+  }
+
+  private spiritHudModel(): SpiritHudModel {
+    const s = this.spirit;
+    const st = s.stats();
+    const shield = s.shieldLeft();
+    const self: HudBar[] = [
+      { key: 'health', label: shield > 0 ? `HP +${shield.toFixed(0)}` : 'HP', icon: 'Protect', value: s.health, max: st.maxHealth, color: HUD_COLORS.health },
+      { key: 'xp', label: 'XP', icon: 'Seed', value: s.xp, max: SPIRIT.Level.XpPerLevel, color: HUD_COLORS.xp },
+    ];
+    const store: HudBar[] = RESOURCE_IDS.map((id) => {
+      const def = this.data.resource(id);
+      return { key: `store:${id}`, label: '', icon: id, value: s.store.amount(id), max: s.store.capacity(id), color: linearToCss(def.Color) };
+    });
+    const h = s.hostIt();
+    let bodyTitle = '';
+    const body: HudBar[] = [];
+    if (h) {
+      bodyTitle = `In the ${spiritBodyName(h)}`;
+      const left = s.servantIn();
+      const servant = s.servants.has(h.index);
+      body.push(
+        { key: 'b:health', label: 'HP', icon: 'Protect', value: h.getHealth(), max: h.maxHealth(), color: HUD_COLORS.health },
+        { key: 'b:stamina', label: 'ST', icon: 'Attack', value: this.energy.stamina(h), max: this.energy.maxStamina(h), color: HUD_COLORS.stamina },
+        { key: 'b:mana', label: 'MP', icon: 'Mana', value: this.energy.mana(h), max: this.energy.maxMana(h), color: linearToCss(this.data.resource('Mana').Color) },
+        { key: 'b:servant', label: '', icon: 'Influence', value: s.servantProgress(), max: 1, color: HUD_COLORS.servant, text: servant ? 'Servant' : `${Math.floor(s.servantProgress() * 100)}% · ${formatWorld(left, s.daySeconds())}` },
+      );
+    }
+    return { title: `Spirit Servant · Lv ${s.level}`, self, store, bodyTitle, body };
+  }
 
   private summonSpirit(): void {
     this.spirit.summon();
@@ -1626,7 +1665,8 @@ export class TreeGame {
       return;
     }
     const d = v.where ? Math.max(0, Math.hypot(v.where.x - me.x, v.where.z - me.z) - v.where.r) : Infinity;
-    const carry = this.spiritCarry.total > 0 ? ` · carrying ${Math.round(this.spiritCarry.total)} / ${this.spiritCarry.capacity}` : '';
+    const load = this.spiritCarry.list();
+    const carry = load.length ? ` · carrying ${formatAmounts(this.data, load, false)}` : '';
     const line = `${Number.isFinite(d) ? `${d.toFixed(1)} m away` : 'Not in reach'}${carry}`;
     const actions = v.options.map((o) => {
       let detail = o.block || o.detail;
@@ -2028,6 +2068,7 @@ export class TreeGame {
     this.hud.resize(w, h);
     this.hud.placeStatic(this.resourcePanel.element, this.toast);
     const r = this.hud.layout.resourcePanel;
+    this.spiritHud.place(r.x, r.y, r.w);
     this.clockPanel.place(r.x, r.y + r.h + HudMetrics.gap, r.w);
     const clockBottom = r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight;
     this.limbs.layout(clockBottom);
@@ -2359,6 +2400,7 @@ export class TreeGame {
 
     // HUD (real time)
     this.resourcePanel.update(c.realDt);
+    this.updateSpiritHud();
     this.clockPanel.update(c.realDt);
     this.updateRank();
     if (this.statusPanel.isOpen) this.statusPanel.refresh();
@@ -2430,7 +2472,7 @@ export class TreeGame {
   /** Test hook: the Spirit Servant's state. */
   debugSpirit(): object {
     const s = this.spirit;
-    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null, trip: this.spiritAuto.text(), carrying: this.spiritCarry.total, tapCard: this.spiritTapCard.isOpen };
+    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null, trip: this.spiritAuto.text(), carrying: this.spiritCarry.total, store: this.spiritCarry.toSave(), hud: this.spiritHud.isShown, tapCard: this.spiritTapCard.isOpen };
   }
 
   debugPossession(): object {

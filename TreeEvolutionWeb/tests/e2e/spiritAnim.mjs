@@ -110,11 +110,15 @@ try {
   if (!(st.pose?.fast > 0.5)) problems.push(`no flying lean: ${JSON.stringify(st.pose)}`);
   await shot('spa5-flying');
   await move(false);
-  const c0 = st.flight.cruise;
-  await act('spirit:rise');
+  // Look up and fly: she climbs.
+  const h0 = st.flight.height;
+  await page.evaluate(() => (window.__tree.possession.cam.targetPitch = 35));
+  await move(true);
+  await wait(800);
+  await move(false);
+  await page.evaluate(() => (window.__tree.possession.cam.targetPitch = 0));
   st = await S();
-  if (!(st.flight.cruise > c0)) problems.push(`rise: ${JSON.stringify(st.flight)}`);
-  await act('spirit:descend');
+  if (!(st.flight.height > h0 + 0.5)) problems.push(`look-up climb: ${h0} -> ${JSON.stringify(st.flight)}`);
 
   // Land.
   await act('spirit:fly');

@@ -54,6 +54,20 @@ html, body {
 .res-delta { position: absolute; left: calc(100% + 30px); top: 50%; transform: translateY(-50%); font-size: 27px; font-weight: 700;
   opacity: 0; font-variant-numeric: tabular-nums; text-shadow: var(--shadow); white-space: nowrap; }
 
+/* Spirit Servant HUD (ui/spiritHud.ts): replaces the resource panel (and hides the clock) while the player steers her */
+#hud.spirit-hud #resources, #hud.spirit-hud #clock { display: none; }
+#spirit-hud { padding: 12px 16px 14px; }
+.sh-title { font-size: 25px; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: var(--shadow); }
+.sh-section { font-size: 19px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase;
+  margin-top: 8px; padding-top: 6px; border-top: 1.5px solid var(--panel-outline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; row-gap: 6px; margin-top: 6px; }
+.sh-cell { min-width: 0; }
+.sh-line { display: flex; align-items: center; gap: 6px; height: 30px; }
+.sh-label { font-size: 18px; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
+.sh-value { flex: 1; text-align: right; font-size: 21px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
+.sh-cell .res-track { height: 8px; margin-top: 3px; }
+
 /* Day clock + Evolution */
 #clock { padding: 14px 18px; }
 .clk-line { display: flex; align-items: center; gap: 12px; height: 44px; }

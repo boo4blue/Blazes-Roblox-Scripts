@@ -15,6 +15,7 @@ import type { DriveInput } from '../world/creature';
 import type { CreatureLevelDef } from '../data/types';
 import type { Interactable } from './interactable';
 import { SpiritFlight, type FlightSave } from './spiritFlight';
+import { SpiritCarry, type StoreSave } from './spiritCarry';
 import { hostScale, possessBlock, servantSeconds } from './spiritHost';
 import { addLevels, clampShare, spiritStats, splitHostXp, type SpiritStats } from './spiritXp';
 
@@ -70,6 +71,7 @@ export interface SpiritSave {
   servants: number[];
   fade: number; // world s left until she re-forms (0 = not faded)
   fly?: FlightSave;
+  store?: StoreSave; // her own resources (spiritCarry.ts)
 }
 
 interface Angry {
@@ -106,10 +108,13 @@ export class SpiritServant {
   controlled = false;
   private moveX = 0;
   private moveZ = 0;
+  private moveY = 0;
   /** Where the brain wants her own body to go (null = stay). */
   goal: { x: number; z: number } | null = null;
   /** A body the player sent her to take (layout index, -1 = none). */
   sendTarget = -1;
+  /** Her own resources, carried to the tree (spiritCarry.ts). */
+  readonly store: SpiritCarry;
   /** Fly mode of her own body (spiritFlight.ts). */
   readonly flight: SpiritFlight;
   /** Called on level ups, fades, re-forms, possess / release, servants (for saving). */
@@ -123,6 +128,7 @@ export class SpiritServant {
     this.health = this.stats().maxHealth;
     this.share = t.Xp.DefaultSpiritShare;
     this.flight = new SpiritFlight(t.Fly);
+    this.store = new SpiritCarry(t.Storage.Caps);
   }
 
   /** Take off / land (her own body only). */
@@ -218,10 +224,11 @@ export class SpiritServant {
     this.onChange();
   }
 
-  /** Player steering (world direction, length 0..1). */
-  setMove(x: number, z: number): void {
+  /** Player steering (world direction, length 0..1); y = up / down, used while she flies. */
+  setMove(x: number, z: number, y = 0): void {
     this.moveX = x;
     this.moveZ = z;
+    this.moveY = y;
   }
 
   /** CreatureWorld.drive: player input for the body she is in while the player controls her. */
@@ -558,9 +565,11 @@ export class SpiritServant {
   private moveBody(dt: number): void {
     let dx = 0;
     let dz = 0;
+    let dy = 0;
     if (this.controlled) {
       dx = this.moveX;
       dz = this.moveZ;
+      if (this.flight.phase === 'air') dy = this.moveY;
     } else if (this.goal) {
       const gx = this.goal.x - this.x;
       const gz = this.goal.z - this.z;
@@ -571,10 +580,13 @@ export class SpiritServant {
         dz = gz / d;
       }
     }
-    const len = Math.hypot(dx, dz);
+    const len = Math.hypot(dx, dz, dy);
+    this.flight.dive(dy < -1e-3, dt);
     if (len < 1e-3) return;
-    const k = Math.min(1, len);
-    const step = this.stats().speed * this.flight.speedScale() * k * dt;
+    const step = this.stats().speed * this.flight.speedScale() * Math.min(1, len) * dt;
+    if (dy !== 0) this.flight.climbBy((dy / len) * step);
+    const flat = Math.hypot(dx, dz);
+    if (flat < 1e-3) return;
     this.x += (dx / len) * step;
     this.z += (dz / len) * step;
     const r = this.api.worldRadius();
@@ -632,6 +644,7 @@ export class SpiritServant {
       servants: [...this.servants],
       fade: this.reformIn(),
       fly: this.flight.toSave(),
+      store: this.store.toSave(),
     };
   }
 
@@ -642,6 +655,7 @@ export class SpiritServant {
     this.reformAt = 0;
     this.controlled = false;
     this.flight.restore(s?.fly);
+    this.store.restore(s?.store);
     if (!s) {
       this.level = this.t.Level.Start;
       this.xp = 0;

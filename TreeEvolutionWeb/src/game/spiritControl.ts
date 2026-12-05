@@ -1,7 +1,8 @@
 // Spirit Servant: the player steering her, through the Possession mode's camera, HUD and joystick
 // (possessionMode.ts). No Mana, no distance limit. In her own body the buttons are her spirit skills and
 // Possess (the nearest body she can take within reach); in a body they are that body's Attack and
-// abilities, her InHost spirit skills and Release. In her own body: Fly / Land, and Rise / Descend while flying.
+// abilities, her InHost spirit skills and Release. In her own body: Fly / Land; in the air she flies where
+// the camera looks (pitch up climbs, down dives, within ± Fly.LevelDeadzoneDeg she holds her height).
 // Tap-to-act: a trip picked on the tap card (spiritAutoMove.ts) steers her until the joystick moves.
 import type { SpiritSkillId } from '../data/spiritTypes';
 import type { Interactable } from './interactable';
@@ -15,16 +16,12 @@ export interface SpiritControlHost {
   bodyActions(it: Interactable): PossessAction[];
   bodyAct(it: Interactable, id: string): string;
   energyText(it: Interactable): string;
-  /** What she carries for the tree ('' when nothing). */
-  carryText?(): string;
 }
 
 const POSSESS = 'spirit:possess';
 const RELEASE = 'spirit:release';
 const SKILL = 'spirit:skill:';
 const FLY = 'spirit:fly';
-const RISE = 'spirit:rise';
-const DESCEND = 'spirit:descend';
 
 export class SpiritLink {
   constructor(
@@ -68,16 +65,18 @@ export class SpiritLink {
   /**
    * World time, each frame while the player steers her: the joystick (x, z) moves her; any stick input
    * (`input` 0..1, turning too) cancels a tap trip; with none the trip steers. Far trips in her own body
-   * take off first.
+   * take off first. In the air in her own body she flies along the camera: `pitchDeg` (up +) tilts the
+   * move by `forward` (-1..1, the stick's forward part) up or down.
    */
-  steer(x: number, z: number, dt: number, input = Math.hypot(x, z)): void {
+  steer(x: number, z: number, dt: number, input = Math.hypot(x, z), pitchDeg = 0, forward = Math.hypot(x, z)): void {
     const a = this.auto;
     if (a?.active && input > this.s.t.Tap.CancelInput) {
       const j = a.current!;
       a.cancel(`Stopped: ${j.verb} → ${j.label}`);
     }
     if (!a?.active) {
-      this.s.setMove(x, z);
+      const p = this.s.host < 0 && this.s.flight.phase === 'air' ? flightPitch(pitchDeg, this.s.t.Fly.LevelDeadzoneDeg) : 0;
+      this.s.setMove(x * Math.cos(p), z * Math.cos(p), forward * Math.sin(p));
       return;
     }
     const d = a.tick(dt, this.s.position());
@@ -119,14 +118,10 @@ export class SpiritLink {
       out.push({
         id: FLY,
         label: f.airborne ? 'Land' : 'Fly',
-        detail: f.airborne ? `${f.height.toFixed(1)} m up · ×${F.SpeedMultiplier} speed` : `Fly at ${f.cruise.toFixed(1)} m · ×${F.SpeedMultiplier} speed`,
+        detail: f.airborne ? `${f.height.toFixed(1)} m up · look up / down to climb / dive` : `Take off to ${F.CruiseHeight} m · ×${F.SpeedMultiplier} speed`,
         icon: 'Mana',
         enabled: !s.faded,
       });
-      if (f.airborne) {
-        out.push({ id: RISE, label: 'Rise', detail: f.cruise < F.MaxHeight ? `To ${Math.min(F.MaxHeight, f.cruise + F.HeightStep).toFixed(1)} m` : `Highest (${F.MaxHeight} m)`, icon: 'View', enabled: f.cruise < F.MaxHeight });
-        out.push({ id: DESCEND, label: 'Descend', detail: f.cruise > F.MinHeight ? `To ${Math.max(F.MinHeight, f.cruise - F.HeightStep).toFixed(1)} m` : `Lowest (${F.MinHeight} m)`, icon: 'Nutrients', enabled: f.cruise > F.MinHeight });
-      }
       const n = this.nearestBody();
       out.push({ id: POSSESS, label: 'Possess', detail: n.it ? nameOf(n.it) : n.why, icon: 'Animal', enabled: !!n.it });
     }
@@ -145,10 +140,6 @@ export class SpiritLink {
       return n.it ? s.possess(n.it) : n.why;
     }
     if (id === FLY) return s.fly(!s.flight.airborne);
-    if (id === RISE || id === DESCEND) {
-      s.flight.adjust(id === RISE ? 1 : -1);
-      return '';
-    }
     if (id.startsWith(SKILL)) return s.useSkill(id.slice(SKILL.length) as SpiritSkillId);
     return h ? this.h.bodyAct(h, id) : '';
   }
@@ -162,20 +153,23 @@ export class SpiritLink {
     if (h) {
       const left = s.servantIn();
       const servant = s.servants.has(h.index) ? 'her servant' : `servant in ${formatWorld(left, s.daySeconds())}`;
-      line = `Health ${h.getHealth().toFixed(1)} / ${h.maxHealth().toFixed(1)} · ${servant}\n${this.h.energyText(h)} · ${shareText(s.share)}`;
+      line = `${servant} · ${shareText(s.share)}`;
     } else {
-      const st = s.stats();
-      const shield = s.shieldLeft();
       const air = s.flight.airborne || s.flight.height > 0 ? `Flying · ${s.flight.height.toFixed(1)} m up` : 'On the ground';
-      line = `Health ${s.health.toFixed(1)} / ${st.maxHealth.toFixed(1)}${shield > 0 ? ` · shield ${shield.toFixed(1)}` : ''} · XP ${Math.floor(s.xp)} / ${s.t.Level.XpPerLevel}\n${air} · no Mana cost · any distance`;
+      line = `${air} · no Mana cost · any distance`;
     }
-    const carry = this.h.carryText?.() ?? '';
-    if (carry) line += `\n${carry}`;
     let warn = '';
     if (s.faded) warn = `Faded · re-forms in ${s.reformIn().toFixed(0)} s`;
     else if (!h && s.health < s.maxHealth() * s.t.Brain.WardHealthFraction) warn = 'Low health: she fades at 0 and re-forms at the tree';
     return { title, line, warn };
   }
+}
+
+/** Camera pitch (degrees, up +) → flight tilt (radians): 0 within ± deadzone, then the rest of the angle. */
+export function flightPitch(pitchDeg: number, deadzoneDeg: number): number {
+  const a = Math.abs(pitchDeg);
+  if (!Number.isFinite(a) || a <= deadzoneDeg) return 0;
+  return (Math.sign(pitchDeg) * Math.min(a - deadzoneDeg, 89) * Math.PI) / 180;
 }
 
 /** World seconds as "1.2 days" / "14 min". */

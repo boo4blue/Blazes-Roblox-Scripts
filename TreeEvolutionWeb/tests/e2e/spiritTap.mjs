@@ -161,8 +161,8 @@ try {
   await shot('st2-going');
   if (!(await until(async () => (await S()).carrying > 0, 15))) problems.push('she never picked anything up');
   else {
-    const hud = await page.locator('#pos-status').innerText();
-    if (!/Carrying .* for the tree/.test(hud)) problems.push(`carry line: ${hud}`);
+    const hud = await page.locator('#spirit-hud').innerText();
+    if (!/[\d.]*[1-9][\d.]* \/ 30/.test(hud)) problems.push(`her storage bar: ${hud}`);
     await shot('st3-carrying');
   }
   const delivered = await until(async () => (await S()).carrying === 0, 40);

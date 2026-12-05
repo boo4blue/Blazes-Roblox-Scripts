@@ -100,18 +100,27 @@
     "EatReach": 1.2,
     "DrinkReach": 1.0,
     "DepositReach": 3.0,
-    "CarryCapacity": 30,
     "StuckSeconds": 2.5,
     "StuckProgress": 0.3,
     "MaxSeconds": 90,
     "WaitMaxSeconds": 8,
     "CancelInput": 0.15
   },
+  "Storage": {
+    "Caps": {
+      "NatureEnergy": 30,
+      "Mana": 30,
+      "Water": 30,
+      "Nutrients": 30
+    }
+  },
   "Fly": {
     "CruiseHeight": 4.0,
     "MinHeight": 1.5,
-    "MaxHeight": 12.0,
-    "HeightStep": 1.5,
+    "MaxHeight": 40.0,
+    "LowHeight": 0.3,
+    "LevelDeadzoneDeg": 6,
+    "DiveLandSeconds": 0.8,
     "ClimbSpeed": 3.0,
     "SpeedMultiplier": 1.5,
     "TakeoffSeconds": 0.35,

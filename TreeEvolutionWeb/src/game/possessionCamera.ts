@@ -54,6 +54,11 @@ export class PossessionCamera {
     return this.targetYaw;
   }
 
+  /** Where the view points up (+) / down (-), degrees: the Spirit Servant flies along it. */
+  get viewPitch(): number {
+    return this.targetPitch;
+  }
+
   private turnBy(dYaw: number, dPitch: number): void {
     let y = this.targetYaw + dYaw;
     y -= Math.round(y / 360) * 360;

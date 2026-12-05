@@ -13,6 +13,7 @@ import { BeastPowers } from '../../src/game/beastPowers';
 import { CreatureBonds } from '../../src/game/creatureBond';
 import { SpiritServant, type SpiritApi } from '../../src/game/spiritServant';
 import { SpiritFlight } from '../../src/game/spiritFlight';
+import { SpiritLink, flightPitch } from '../../src/game/spiritControl';
 import { possessBlock, hostScale, servantSeconds, type BodyFacts } from '../../src/game/spiritHost';
 import { addLevels, clampShare, shareText, spiritStats, splitHostXp } from '../../src/game/spiritXp';
 
@@ -230,16 +231,47 @@ describe('spirit flight', () => {
     expect(f.phase).toBe('air');
     expect(f.height).toBeCloseTo(F.CruiseHeight, 6);
     expect(f.speedScale()).toBeCloseTo(F.SpeedMultiplier, 6);
-    f.adjust(100);
-    expect(f.cruise).toBe(F.MaxHeight);
-    f.adjust(-100);
-    expect(f.cruise).toBe(F.MinHeight);
     f.set(false);
     expect(f.phase).toBe('landing');
     for (let i = 0; i < 200 && f.phase !== 'ground'; i++) f.tick(0.05);
     expect(f.phase).toBe('ground');
     expect(f.height).toBe(0);
     expect(f.speedScale()).toBe(1);
+  });
+
+  it('climbs and dives anywhere between LowHeight and MaxHeight, holds the height, and lands after diving at the bottom', () => {
+    const f = new SpiritFlight(F);
+    f.climbBy(5); // on the ground: nothing
+    expect(f.height).toBe(0);
+    f.set(true);
+    for (let i = 0; i < 200 && f.phase !== 'air'; i++) f.tick(0.05);
+    f.climbBy(1000);
+    expect(f.height).toBe(F.MaxHeight);
+    for (let i = 0; i < 20; i++) f.tick(0.05);
+    expect(f.height).toBe(F.MaxHeight); // holds it
+    f.climbBy(-1000);
+    expect(f.height).toBe(F.LowHeight);
+    expect(f.lift()).toBe(1); // skimming still flies
+    expect(f.speedScale()).toBeCloseTo(F.SpeedMultiplier, 6);
+    f.dive(true, F.DiveLandSeconds / 2);
+    f.dive(false, 0.1); // let go: the count starts again
+    f.dive(true, F.DiveLandSeconds / 2);
+    expect(f.phase).toBe('air');
+    f.dive(true, F.DiveLandSeconds / 2 + 0.01);
+    expect(f.phase).toBe('landing');
+    for (let i = 0; i < 100 && f.phase !== 'ground'; i++) f.tick(0.05);
+    expect(f.phase).toBe('ground');
+    f.set(true); // a new takeoff from the ground goes to CruiseHeight again
+    for (let i = 0; i < 200 && f.phase !== 'air'; i++) f.tick(0.05);
+    expect(f.height).toBeCloseTo(F.CruiseHeight, 6);
+  });
+
+  it('flightPitch: level inside the deadzone, the rest of the angle outside it', () => {
+    expect(flightPitch(F.LevelDeadzoneDeg - 0.1, F.LevelDeadzoneDeg)).toBe(0);
+    expect(flightPitch(-F.LevelDeadzoneDeg, F.LevelDeadzoneDeg)).toBe(0);
+    expect(flightPitch(F.LevelDeadzoneDeg + 30, F.LevelDeadzoneDeg)).toBeCloseTo(Math.PI / 6, 9);
+    expect(flightPitch(-(F.LevelDeadzoneDeg + 30), F.LevelDeadzoneDeg)).toBeCloseTo(-Math.PI / 6, 9);
+    expect(flightPitch(NaN, F.LevelDeadzoneDeg)).toBe(0);
   });
 
   it('flies on her own to far goals and in the auto modes only', () => {
@@ -272,5 +304,56 @@ describe('spirit flight', () => {
     expect(w.spirit.possess(hare)).toBe('');
     expect(w.spirit.liftHeight()).toBe(0);
     expect(w.spirit.fly(true)).toMatch(/own body/);
+  });
+
+  it('the player flies her where the camera looks: up climbs, down dives, level keeps her height', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.fly(true);
+    for (let i = 0; i < 100; i++) w.spirit.tick(0.05);
+    const link = new SpiritLink(w.spirit, { bodyActions: () => [], bodyAct: () => '', energyText: () => '' });
+    expect(link.begin()).toBe('');
+    const v = w.spirit.stats().speed * F.SpeedMultiplier;
+    const h0 = w.spirit.flight.height;
+    const x0 = w.spirit.x;
+    const up = 30 + F.LevelDeadzoneDeg; // 30° climb after the deadzone
+    link.steer(1, 0, 1, 1, up, 1);
+    w.spirit.tick(1);
+    expect(w.spirit.flight.height - h0).toBeCloseTo(v * Math.sin(Math.PI / 6), 6);
+    expect(w.spirit.x - x0).toBeCloseTo(v * Math.cos(Math.PI / 6), 6);
+    const h1 = w.spirit.flight.height;
+    link.steer(1, 0, 1, 1, F.LevelDeadzoneDeg / 2, 1); // nearly level: holds her height
+    w.spirit.tick(1);
+    expect(w.spirit.flight.height).toBeCloseTo(h1, 6);
+    link.steer(-1, 0, 1, 1, up, -1); // backwards while looking up: back and down
+    w.spirit.tick(1);
+    expect(w.spirit.flight.height).toBeLessThan(h1);
+    link.steer(1, 0, 1, 1, -(60), 1); // dive all the way down, then she lands
+    for (let i = 0; i < 200 && w.spirit.flight.phase === 'air'; i++) w.spirit.tick(0.1);
+    expect(w.spirit.flight.phase).toBe('landing');
+    for (let i = 0; i < 50; i++) w.spirit.tick(0.1);
+    expect(w.spirit.flight.phase).toBe('ground');
+    const hx = w.spirit.x;
+    link.steer(1, 0, 1, 1, up, 1); // on the ground the camera pitch does not slow her
+    w.spirit.tick(1);
+    expect(w.spirit.x - hx).toBeCloseTo(w.spirit.stats().speed, 6);
+  });
+
+  it('her storage is saved with her and clamped to the caps', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.store.add('Water', 7);
+    w.spirit.store.add('Mana', 1000);
+    expect(w.spirit.store.amount('Mana')).toBe(SPIRIT.Storage.Caps.Mana);
+    const save = w.spirit.toSave()!;
+    w.spirit.store.clear();
+    w.spirit.restore(save);
+    expect(w.spirit.store.amount('Water')).toBe(7);
+    expect(w.spirit.store.amount('Mana')).toBe(SPIRIT.Storage.Caps.Mana);
+    w.spirit.restore({ ...save, store: { Water: 9999, Nutrients: -3, Bogus: 5 } as never });
+    expect(w.spirit.store.amount('Water')).toBe(SPIRIT.Storage.Caps.Water);
+    expect(w.spirit.store.amount('Nutrients')).toBe(0);
+    w.spirit.restore(undefined);
+    expect(w.spirit.store.total).toBe(0);
   });
 });

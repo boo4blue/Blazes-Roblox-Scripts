@@ -925,7 +925,7 @@ tree and plants NOT animated in this pass); procedural animation in code (no moc
   (ground → takeoff crouch → climb → air → landing sink + settle; height, cruise height, speed ×Fly.SpeedMultiplier,
   `autoWant`, save `SpiritSave.fly`); `world/spiritAnimator.ts` (bone poses); `world/spiritBody.ts` (feeds the
   animator, plays moments); hooks in `spiritServant.ts` (`flight`, `fly()`, `liftHeight()`), `spiritBrain.ts`
-  (`autoFly`), `spiritControl.ts` (Fly / Land, Rise, Descend buttons + "Flying · X m up" line), `ui/spiritCard.ts`
+  (`autoFly`), `spiritControl.ts` (Fly / Land button + "Flying · X m up" line; Rise / Descend were REMOVED later for look-to-fly), `ui/spiritCard.ts`
   (where-line shows flying height), `app.ts` (fx hook → `spiritBody.event`, `spiritView` fields).
 - Poses (normalized VRM bones, additive over the rest pose): float-walk stride synced to distance moved, idle arm
   drift, hover → fast flying lean by speed with bank into turns and leg flutter, takeoff / landing squat, Spirit Bolt
@@ -951,11 +951,37 @@ it". Answers: tap -> card + she goes there herself (joystick cancels); actions =
   Feed Essence / fruit gifts (feedable); friend -> Feed / gifts / Command; resource object -> the tree's Collect
   actions (Absorb, Harvest, Extract...; Break etc. stay locked by the tree's abilities); pond -> Drink (body only);
   ground / branch fruit -> Eat (body only); always Info (the tree's own card; the possession action bar hides under it).
-- Gathering: she takes at most `Tap.CarryCapacity` (all kinds) and never more than the tree has room for; the action's
+- Gathering: she takes at most what fits her own storage (`Storage.Caps`, per resource — see the next section) and never more than the tree has room for; the action's
   Cost is paid when she collects; remains pay Evolution then. She then walks back by herself; the load goes into the
   stock whenever she (or her body) is within `Tap.DepositReach` of the trunk, even after a cancel.
 - Tests: `tests/unit/spiritTap.test.ts` (7), `tests/e2e/spiritTap.mjs` (st1-st8: plant card, carry, deliver, foe card,
   bolt, possess by card, joystick cancel, Info).
+
+### Spirit storage, HUD + look-to-fly (web only, after tap-to-act)
+User request (2026-12-05): "Give her own storage bars and hud for her stuff while possessing her" + "make her flying
+fly where she looks and can fly however high or low she wants". Answers: own bars per resource (saved, still emptied
+into the tree at the trunk); her panel SWAPS IN for the tree's resource panel while steering her; stats = Health + XP
+and the body she is in; numbers = value / max only.
+- Storage: `game/spiritCarry.ts` `SpiritCarry(caps)` = her own Nature Energy / Mana / Water / Nutrients, each capped
+  by `spiritTuning.json` `Storage.Caps` (30 each). Owned by the servant (`SpiritServant.store`, saved as
+  `SpiritSave.store`, clamped to caps on load). `Tap.CarryCapacity` is gone. A full resource blocks Collect of that
+  resource only ("Her Nature Energy storage is full"). Deposit at the trunk is unchanged — and it is by horizontal
+  distance, so flying over the trunk at any height empties her storage too.
+- HUD: `ui/spiritHud.ts` (`SpiritHud`, `SpiritHudModel`, `HUD_COLORS`) — a compact 2-column grid (icon, short label,
+  value / max, bar): her HP (+shield) and XP; HER STORAGE (resource icons, no names, to fit a phone); IN THE <BODY>:
+  HP, ST, MP and servant progress (% · time left, or "Servant"). `app.ts` `updateSpiritHud()` / `spiritHudModel()`
+  each frame; `#hud.spirit-hud` hides `#resources` AND `#clock` (no room on a landscape phone). The possession status
+  box no longer repeats Health / XP / Stamina / Mana (its lines are now the flying line or servant time + XP share).
+- Look-to-fly: in the air in her own body the stick's forward moves her along the camera (`PossessionCamera.viewPitch`
+  → `SpiritLink.steer(…, pitchDeg, forward)` → `flightPitch()` → `SpiritServant.setMove(x, z, y)` → `moveBody` 3D step
+  → `SpiritFlight.climbBy`). Within ± `Fly.LevelDeadzoneDeg` (6°) she holds her height. Height range
+  `Fly.LowHeight` (0.3 m) .. `Fly.MaxHeight` (40 m); in the air she always has the full flying pose / speed
+  (`lift()` = 1), even skimming. Diving at LowHeight for `Fly.DiveLandSeconds` lands her. A takeoff from the ground
+  goes to `CruiseHeight`; after that `cruise` = wherever the player left her. Tap trips fly level. On the ground the
+  camera pitch does not slow her.
+- Tests: `tests/unit/spirit.test.ts` (flight climb / dive / land, flightPitch, 3D steering, storage save),
+  `tests/unit/spiritTap.test.ts` (per-resource caps), `tests/e2e/spiritHud.mjs` (sh1-sh5: own body, high, dive,
+  in a body, back to the tree), `spiritAnim.mjs` (look-up climb replaces Rise), `spiritTap.mjs` (storage bar).
 
 ### Dev tab (web only, after the Spirit Servant)
 User request (2026-12-05): a Dev tab in Settings to give / unlock things. Answers: always visible; type a number
@@ -1124,5 +1150,5 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
   height (the dive animation covers the drop). Possessing, fading and entering a body reset her to the ground.
 - When the player stops controlling her while flying, the brain lands her after Fly.AutoLandSeconds unless it
   sends her somewhere far / in an auto-fly mode.
-- Spirit tap-to-act: what she carries is NOT saved (a reload drops it). Tap-card Feed / fruit gifts use HER distance,
+- Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
   not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.

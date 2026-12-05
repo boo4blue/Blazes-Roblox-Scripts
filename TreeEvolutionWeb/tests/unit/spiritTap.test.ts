@@ -107,7 +107,7 @@ function setup(defId: string) {
 describe('spirit gathering', () => {
   it('offers the tree Collect actions far from the trunk and carries them, not straight into the stock', () => {
     const { resources, tree, obj } = setup('plant_sunpetal');
-    const carry = new SpiritCarry(T.CarryCapacity);
+    const carry = new SpiritCarry(SPIRIT.Storage.Caps);
     const opts = collectOptions(data, obj, tree, carry);
     const absorb = opts.find((o) => o.action.Id === 'absorb')!;
     expect(absorb.block).toBe(''); // 40 m from the trunk: no root reach needed
@@ -122,13 +122,17 @@ describe('spirit gathering', () => {
     expect(carry.total).toBe(0);
   });
 
-  it('her hands hold CarryCapacity at most; full hands block more', () => {
+  it('each resource has its own cap; a full one blocks more of it but not the others', () => {
     const { tree, obj } = setup('plant_sunpetal');
-    const carry = new SpiritCarry(2);
+    const carry = new SpiritCarry({ NatureEnergy: 2, Mana: 30, Water: 30, Nutrients: 30 });
+    carry.add('Water', 25);
+    expect(carry.room('Water')).toBe(5);
     const absorb = collectOptions(data, obj, tree, carry).find((o) => o.action.Id === 'absorb')!;
     collectInto(data, absorb.action, obj, tree, carry);
-    expect(carry.total).toBeCloseTo(2, 6);
-    expect(collectOptions(data, obj, tree, carry).find((o) => o.action.Id === 'absorb')!.block).toMatch(/hands are full/);
+    expect(carry.amount('NatureEnergy')).toBeCloseTo(2, 6);
+    expect(carry.amount('Water')).toBe(25);
+    expect(collectOptions(data, obj, tree, carry).find((o) => o.action.Id === 'absorb')!.block).toMatch(/Nature Energy storage is full/);
+    expect(collectInto(data, absorb.action, obj, tree, carry)).toMatch(/storage is full/);
   });
 
   it('keeps what the tree has no room for', () => {

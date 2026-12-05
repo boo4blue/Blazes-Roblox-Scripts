@@ -1,6 +1,7 @@
 // Spirit Servant tuning (web only): the summoned spirit girl, her levels, skills, possession, XP split and
 // auto behaviour. Numbers live in spiritTuning.json.
 import raw from './spiritTuning.json';
+import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 import type { IconName } from './types';
 
 export type SpiritSkillId = 'spirit_bolt' | 'haunt' | 'wisp_ward';
@@ -82,9 +83,11 @@ export interface SpiritBrainTuning {
 
 export interface SpiritFlyTuning {
   CruiseHeight: number; // m above her float height when she flies
-  MinHeight: number; // m: lowest / highest the player can set (Rise / Descend)
-  MaxHeight: number;
-  HeightStep: number; // m per Rise / Descend tap
+  MinHeight: number; // m: from here up she has the full flying pose and speed (takeoff / landing blend below)
+  MaxHeight: number; // m: highest she can fly
+  LowHeight: number; // m: lowest she skims while flying (the player dives down to it)
+  LevelDeadzoneDeg: number; // camera pitch within ± this keeps her height while the player flies her
+  DiveLandSeconds: number; // world s diving at LowHeight before she lands
   ClimbSpeed: number; // m per world second up or down
   SpeedMultiplier: number; // × her ground speed while flying
   TakeoffSeconds: number; // world s crouch before she leaves the ground
@@ -151,7 +154,6 @@ export interface SpiritTapTuning {
   EatReach: number; // m: eating a tapped fruit (in a body)
   DrinkReach: number; // m from the water's edge (in a body)
   DepositReach: number; // m from the trunk: what she carries goes into the tree's stock
-  CarryCapacity: number; // resources she can carry per trip (all kinds together)
   StuckSeconds: number; // no StuckProgress m closer for this long = she gives up
   StuckProgress: number; // m
   MaxSeconds: number; // a trip longer than this is given up (world s)
@@ -159,7 +161,13 @@ export interface SpiritTapTuning {
   CancelInput: number; // joystick strength that cancels a trip
 }
 
+/** Her own resource storage (game/spiritCarry.ts): what she gathers for the tree, emptied at the trunk. */
+export interface SpiritStorageTuning {
+  Caps: Record<ResourceId, number>; // most she holds of each resource
+}
+
 export interface SpiritTuning {
+  Storage: SpiritStorageTuning;
   Tap: SpiritTapTuning;
   Fly: SpiritFlyTuning;
   Anim: SpiritAnimTuning;
@@ -195,12 +203,14 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   for (const id of ['spirit_bolt', 'haunt', 'wisp_ward']) if (!ids.has(id)) fail(`missing skill ${id}`);
   if (!(s.Brain.ThinkSeconds > 0 && s.Brain.ManageSeconds > 0)) fail('Brain timers must be > 0');
   const F = s.Fly;
-  if (!(F.MinHeight > 0 && F.MinHeight <= F.CruiseHeight && F.CruiseHeight <= F.MaxHeight)) fail('Fly heights out of order');
-  if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0 && F.HeightStep > 0)) fail('Fly.ClimbSpeed, SpeedMultiplier and HeightStep must be > 0');
+  if (!(F.LowHeight >= 0 && F.LowHeight < F.MinHeight && F.MinHeight <= F.CruiseHeight && F.CruiseHeight <= F.MaxHeight)) fail('Fly heights out of order');
+  if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0)) fail('Fly.ClimbSpeed and SpeedMultiplier must be > 0');
+  if (!(F.LevelDeadzoneDeg >= 0 && F.LevelDeadzoneDeg < 45 && F.DiveLandSeconds >= 0)) fail('Fly.LevelDeadzoneDeg must be in [0, 45), DiveLandSeconds >= 0');
+  for (const id of RESOURCE_IDS) if (!(s.Storage.Caps[id] > 0)) fail(`Storage.Caps.${id} must be > 0`);
   if (!(F.TakeoffSeconds >= 0 && F.LandSeconds >= 0 && F.AutoLandSeconds >= 0)) fail('Fly timers must be >= 0');
   for (const m of F.AutoFlyModes) if (!SPIRIT_MODES.includes(m)) fail(`Fly.AutoFlyModes: unknown mode ${m}`);
   const T = s.Tap;
-  for (const k of ['AttackReach', 'SocialReach', 'CollectReach', 'EatReach', 'DrinkReach', 'DepositReach', 'CarryCapacity', 'StuckSeconds', 'MaxSeconds'] as const)
+  for (const k of ['AttackReach', 'SocialReach', 'CollectReach', 'EatReach', 'DrinkReach', 'DepositReach', 'StuckSeconds', 'MaxSeconds'] as const)
     if (!(T[k] > 0)) fail(`Tap.${k} must be > 0`);
   if (!(T.ArriveMargin >= 0 && T.StuckProgress >= 0 && T.WaitMaxSeconds >= 0 && T.CancelInput >= 0)) fail('Tap margins must be >= 0');
   const A = s.Anim;
