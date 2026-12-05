@@ -4,7 +4,9 @@
 // abilities, her InHost spirit skills and Release. In her own body: Fly / Land; in the air she flies where
 // the camera looks (pitch up climbs, down dives, within ± Fly.LevelDeadzoneDeg she holds her height).
 // Tap-to-act: a trip picked on the tap card (spiritAutoMove.ts) steers her until the joystick moves.
+// While her storage holds anything, a Drop off button starts the trip back to the trunk (own body or a body).
 import type { SpiritSkillId } from '../data/spiritTypes';
+import type { AutoJob } from './spiritAutoMove';
 import type { Interactable } from './interactable';
 import type { PossessAction } from './possession';
 import type { SpiritAutoMove } from './spiritAutoMove';
@@ -16,12 +18,20 @@ export interface SpiritControlHost {
   bodyActions(it: Interactable): PossessAction[];
   bodyAct(it: Interactable, id: string): string;
   energyText(it: Interactable): string;
+  /** The trip that takes her storage to the trunk (null when nothing is carried). */
+  dropOffJob?(): AutoJob | null;
+  /** m from her (or the body she holds) to the trunk; NaN when unknown. */
+  treeDistance?(): number;
 }
 
 const POSSESS = 'spirit:possess';
 const RELEASE = 'spirit:release';
 const SKILL = 'spirit:skill:';
 const FLY = 'spirit:fly';
+const DROP_OFF = 'spirit:dropoff';
+
+/** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
+export const DROP_OFF_VERB = 'Bring it to the tree';
 
 export class SpiritLink {
   constructor(
@@ -111,6 +121,18 @@ export class SpiritLink {
       const why = s.skillBlock(k.Id);
       out.push({ id: SKILL + k.Id, label: k.Name, detail: why || s.skillDetail(k.Id), icon: k.Icon, enabled: !why });
     }
+    const carried = s.store.total;
+    if (carried > 0 && this.h.dropOffJob) {
+      const d = this.h.treeDistance?.() ?? NaN;
+      const going = this.auto?.active && this.auto.current?.verb === DROP_OFF_VERB;
+      out.push({
+        id: DROP_OFF,
+        label: 'Drop off',
+        detail: `${carried.toFixed(1)} carried${Number.isFinite(d) ? ` · ${d.toFixed(0)}\u00a0m to the tree` : ''}${going ? ' · on the way' : ''}`,
+        icon: 'NatureEnergy',
+        enabled: !s.faded && !going,
+      });
+    }
     if (h) out.push({ id: RELEASE, label: 'Release', detail: `Leave the ${nameOf(h)}`, icon: 'Close', enabled: true });
     else {
       const f = s.flight;
@@ -140,6 +162,12 @@ export class SpiritLink {
       return n.it ? s.possess(n.it) : n.why;
     }
     if (id === FLY) return s.fly(!s.flight.airborne);
+    if (id === DROP_OFF) {
+      const j = this.h.dropOffJob?.() ?? null;
+      if (!j || !this.auto) return 'She carries nothing';
+      this.auto.start(j);
+      return '';
+    }
     if (id.startsWith(SKILL)) return s.useSkill(id.slice(SKILL.length) as SpiritSkillId);
     return h ? this.h.bodyAct(h, id) : '';
   }

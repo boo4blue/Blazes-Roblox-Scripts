@@ -13,7 +13,8 @@ import { BeastPowers } from '../../src/game/beastPowers';
 import { CreatureBonds } from '../../src/game/creatureBond';
 import { SpiritServant, type SpiritApi } from '../../src/game/spiritServant';
 import { SpiritFlight } from '../../src/game/spiritFlight';
-import { SpiritLink, flightPitch } from '../../src/game/spiritControl';
+import { DROP_OFF_VERB, SpiritLink, flightPitch } from '../../src/game/spiritControl';
+import { SpiritAutoMove, type AutoJob } from '../../src/game/spiritAutoMove';
 import { possessBlock, hostScale, servantSeconds, type BodyFacts } from '../../src/game/spiritHost';
 import { addLevels, clampShare, shareText, spiritStats, splitHostXp } from '../../src/game/spiritXp';
 
@@ -304,6 +305,34 @@ describe('spirit flight', () => {
     expect(w.spirit.possess(hare)).toBe('');
     expect(w.spirit.liftHeight()).toBe(0);
     expect(w.spirit.fly(true)).toMatch(/own body/);
+  });
+
+  it('Drop off appears while she carries something and starts the trip to the trunk', () => {
+    const w = world();
+    w.spirit.summon();
+    const auto = new SpiritAutoMove(SPIRIT.Tap);
+    let deposited = 0;
+    const job = (): AutoJob => ({ verb: DROP_OFF_VERB, label: 'the trunk', where: () => ({ x: 0, z: 0, r: 0 }), reach: SPIRIT.Tap.DepositReach, run: () => { deposited++; w.spirit.store.clear(); return ''; } });
+    const link = new SpiritLink(w.spirit, { bodyActions: () => [], bodyAct: () => '', energyText: () => '', dropOffJob: () => (w.spirit.store.total > 0 ? job() : null), treeDistance: () => Math.hypot(w.spirit.x, w.spirit.z) }, auto);
+    expect(link.begin()).toBe('');
+    w.spirit.x = 12;
+    w.spirit.z = 0;
+    expect(link.actions().some((a) => a.id === 'spirit:dropoff')).toBe(false);
+    w.spirit.store.add('Water', 5);
+    const btn = link.actions().find((a) => a.id === 'spirit:dropoff')!;
+    expect(btn.enabled).toBe(true);
+    expect(btn.detail).toMatch(/5\.0 carried · 12\u00a0m to the tree/);
+    expect(link.act('spirit:dropoff')).toBe('');
+    expect(auto.active).toBe(true);
+    const going = link.actions().find((a) => a.id === 'spirit:dropoff')!;
+    expect(going.enabled).toBe(false);
+    expect(going.detail).toMatch(/on the way/);
+    for (let i = 0; i < 400 && auto.active; i++) {
+      link.steer(0, 0, 0.05, 0);
+      w.spirit.tick(0.05);
+    }
+    expect(deposited).toBe(1);
+    expect(link.actions().some((a) => a.id === 'spirit:dropoff')).toBe(false);
   });
 
   it('the player flies her where the camera looks: up climbs, down dives, level keeps her height', () => {

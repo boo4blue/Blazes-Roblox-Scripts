@@ -1013,10 +1013,19 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 
 Backup log (UTC · commit SHA before the session · artifact version live before the session):
 - 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
-- 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b
+- 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b (finished at 13:09 after a worker restart)
+
+Built by the sessions:
+- 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
+  anything, a Drop off button (own body and in a body) shows `<total> carried · <m> to the tree` and starts the same
+  carry-back trip the tap card uses (verb `DROP_OFF_VERB`). A far trip in her own body takes off first. While the trip
+  runs, the button is greyed with "· on the way". It is hidden when she carries nothing. The joystick cancels the trip
+  as with any tap trip. Defaults chosen: no new tuning; NatureEnergy icon. Tests: `tests/unit/spirit.test.ts`,
+  `tests/e2e/spiritHud.mjs` (sh4b-dropping-off, sh4c-dropped-off).
+  Note: with 6 buttons in her own body (3 skills + Drop off + Fly + Possess), the row wraps upward. This is the HUD's
+  existing wrap-reverse layout, the same as a body with many abilities.
 
 Ideas queue (the sessions may build these):
-- Spirit: a "Drop off now" button that sends her to the trunk with her storage.
 - Spirit: a height bar (current / 40 m) while flying.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 

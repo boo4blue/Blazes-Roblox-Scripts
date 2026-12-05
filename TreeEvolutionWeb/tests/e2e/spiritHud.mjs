@@ -93,6 +93,9 @@ try {
   let t = await hudText();
   for (const re of [/HP\s*[\d.]+ \/ [\d.]+/, /XP\s*\d+ \/ 100/, /12 \/ 30/, /7\.5 \/ 30/, /HER STORAGE/i])
     if (!re.test(t)) problems.push(`hud missing ${re}: ${t}`);
+  const dropBtn = () => page.locator('.ctl-action[data-action="spirit:dropoff"]:visible');
+  if ((await dropBtn().count()) !== 1) problems.push('no Drop off button while carrying');
+  else if (!/19\.5 carried · \d+\u00a0m to the tree/.test(await dropBtn().innerText())) problems.push(`drop off detail: ${await dropBtn().innerText()}`);
   await shot('sh1-own-body');
 
   // 2. Fly, look up: she climbs high; level: she holds; look down: she dives and lands at the bottom.
@@ -151,6 +154,35 @@ try {
   await shot('sh4-in-body');
   await act('spirit:release');
   await wait(500);
+
+  // 3b. Drop off: she takes her storage to the trunk by herself and it goes into the tree.
+  await page.evaluate(() => {
+    const g = window.__tree;
+    const tr = g.forest.sapling.trunk;
+    g.spirit.x = tr[0] + 25;
+    g.spirit.z = tr[2];
+    g.spirit.store.add('Mana', 4);
+  });
+  await wait(400);
+  const before = await page.evaluate(() => window.__tree.spirit.store.total);
+  await tapSel('.ctl-action[data-action="spirit:dropoff"]:visible');
+  await wait(1500);
+  if (!(await page.evaluate(() => window.__tree.spiritAuto.active))) problems.push('Drop off did not start a trip');
+  if (!/on the way/.test(await dropBtn().innerText().catch(() => ''))) problems.push('Drop off button does not say on the way');
+  await shot('sh4b-dropping-off');
+  let emptied = false;
+  for (let i = 0; i < 60 && !emptied; i++) {
+    await wait(500);
+    emptied = await page.evaluate(() => window.__tree.spirit.store.total === 0);
+  }
+  if (!emptied) problems.push(`drop off trip did not empty her storage (was ${before}): ${JSON.stringify(await page.evaluate(() => ({ s: window.__tree.spirit.store.total, auto: window.__tree.spiritAuto.text() })))}`);
+  if ((await dropBtn().count()) !== 0) problems.push('Drop off button still shows with empty storage');
+  await shot('sh4c-dropped-off');
+  await page.evaluate(() => {
+    const g = window.__tree;
+    g.spirit.x = g.forest.sapling.trunk[0] + 20; // away from the trunk, or it goes straight in
+    g.spirit.store.add('Water', 12);
+  });
 
   // 4. Return: the tree's panel comes back; her storage survives a save round trip.
   await page.evaluate(() => window.__tree.possession.exit());

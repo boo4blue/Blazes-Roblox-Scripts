@@ -112,7 +112,7 @@ import { DEV, devSections, pickSpawn, type DevHost, type SpawnCandidate } from '
 import { DevPanel } from './ui/devPanel';
 import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
 import { SpiritBrain } from './game/spiritBrain';
-import { SpiritLink, formatWorld } from './game/spiritControl';
+import { DROP_OFF_VERB, SpiritLink, formatWorld } from './game/spiritControl';
 import { SpiritBody } from './world/spiritBody';
 import { SpiritCard } from './ui/spiritCard';
 import { SpiritAutoMove, type AutoJob } from './game/spiritAutoMove';
@@ -1292,6 +1292,12 @@ export class TreeGame {
         bodyActions: (x) => this.spiritBodyActions(x),
         bodyAct: (x, id) => this.spiritBodyAct(x, id),
         energyText: (x) => this.energy.text(x),
+        dropOffJob: () => this.spiritTapHost.carryBack(),
+        treeDistance: () => {
+          const me = this.spirit.position();
+          const tr = this.forest.sapling.trunk;
+          return me ? Math.hypot(me.x - tr[0], me.z - tr[2]) : NaN;
+        },
       },
       this.spiritAuto,
     );
@@ -1532,7 +1538,7 @@ export class TreeGame {
       carryBack: () => {
         if (this.spiritCarry.total <= 0) return null;
         const trunk = this.forest.sapling.trunk;
-        const job: AutoJob = { verb: 'Bring it to the tree', label: 'the trunk', where: () => ({ x: trunk[0], z: trunk[2], r: 0 }), reach: T.DepositReach, run: () => this.spiritDeposit() };
+        const job: AutoJob = { verb: DROP_OFF_VERB, label: 'the trunk', where: () => ({ x: trunk[0], z: trunk[2], r: 0 }), reach: T.DepositReach, run: () => this.spiritDeposit() };
         return job;
       },
       pond: (it) => {
