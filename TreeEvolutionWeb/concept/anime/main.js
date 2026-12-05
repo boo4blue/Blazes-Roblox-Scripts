@@ -25,11 +25,13 @@ scene.add(sun, new THREE.HemisphereLight(0x8fa4d0, 0x3a3a2a, 0.9));
 const back = new THREE.DirectionalLight(T.backLight, 0.6); back.position.set(-2, 3, -4); scene.add(back);
 scene.add(buildStage());
 
+// where the base model is served from: ./base.vrm by default; a hosted copy can name another url in <meta name="base-model">
+const BASE_URL = document.querySelector('meta[name="base-model"]')?.content || './base.vrm';
 const chars = {}; const fx = []; let fire = null, fused = false;
 const info = document.getElementById('info');
 async function init() {
   for (const key of ['elder', 'younger', 'spirit']) {
-    const c = await loadCharacter('./base.vrm', LOOKS[key]);
+    const c = await loadCharacter(BASE_URL, LOOKS[key]);
     c.key = key; c.root.position.x = T.slots[key]; c.root.rotation.y = T.facing[key]; c.root.scale.setScalar(T.scale[key]);
     scene.add(c.root); chars[key] = c;
   }
