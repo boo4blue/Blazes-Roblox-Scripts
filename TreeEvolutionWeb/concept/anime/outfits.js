@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { loft, lock, tube, taper, canvasTex } from './geo.js';
 import { celMaterial, addOutline, smoothNormals } from './genshinShader.js';
+import { T } from './tuning.js';
 
 // ---------- texture recolouring ----------
 const cache = new Map();
@@ -181,5 +182,5 @@ export const LOOKS = {
     },
   },
 };
-for (const k of Object.keys(LOOKS)) LOOKS[k].texture = painter(LOOKS[k].palette);
+for (const k of Object.keys(LOOKS)) { LOOKS[k].texture = painter(LOOKS[k].palette); LOOKS[k].face = T.faces[k]; }
 export const fusedTexture = painter(LOOKS.younger.fused);

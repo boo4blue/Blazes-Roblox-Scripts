@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { T } from './tuning.js';
 import { celMaterial, makeHeadUniforms, updateHead, addOutline } from './genshinShader.js';
+import { sculptFace } from './sculpt.js';
 
 const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -58,6 +59,11 @@ export async function loadCharacter(url, look) {
       m.castShadow = true; m.receiveShadow = true;
     }
     byMat[name] = m;
+  }
+  // per-character face shape and head size (before outlines, which read the final geometry)
+  if (look.face) {
+    sculptFace(byMat, look.face);
+    if (look.face.headScale) { vrm.humanoid.getRawBoneNode('head').scale.setScalar(look.face.headScale); vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.setInitState(); }
   }
   // outlines on the big shapes only (eyes and face lines have their own drawn lines)
   for (const [name, w] of [['Body_00_SKIN', 1], ['Tops_01_CLOTH', 1], ['Bottoms_01_CLOTH', 1], ['Shoes_01_CLOTH', 1], ['Hair_00_HAIR', 1], ['HairBack_00_HAIR', 1], ['Face_00_SKIN', T.outline.face]]) {

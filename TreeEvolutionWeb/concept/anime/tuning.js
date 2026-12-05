@@ -35,6 +35,15 @@ export const T = {
   },
   breath: 0.015, headSway: 0.03, blinkEvery: [2.2, 5.0], blinkTime: 0.14,
 
+  // ---- per-character face/head shape (sculpt.js); characters not listed keep the base face ----
+  faces: {
+    elder: {
+      headScale: 0.94,      // a smaller head reads older
+      chinDrop: 0.14, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
+      morphs: { 'Face_Blendshape.Fcl_BRW_Angry': 0.22, 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
+    },
+  },
+
   // ---- stage ----
   grassTufts: 520, willowStrands: 70, motes: 70, flames: 16, embers: 40,
 };
