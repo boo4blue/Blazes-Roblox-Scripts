@@ -116,11 +116,12 @@ export class SpiritHud {
   }
 }
 
-/** Whole numbers stay whole; small values keep one decimal (Health 3.5 / 6). */
+/** Rounded down to one decimal (like the tree's panel, which rounds down); whole numbers and 100+ show no decimal. */
 export function formatValue(v: number): string {
   if (!Number.isFinite(v)) return '0';
-  const r = Math.round(v * 10) / 10;
-  return Math.abs(r - Math.round(r)) < 1e-9 || Math.abs(r) >= 100 ? String(Math.floor(v + 1e-6)) : r.toFixed(1);
+  if (Math.abs(v) >= 100) return String(Math.floor(v + 1e-6));
+  const t = Math.floor(v * 10 + 1e-6) / 10;
+  return Number.isInteger(t) ? String(t) : t.toFixed(1);
 }
 
 /** Fill colours of her own and the body's bars (resources use their own colour). */
