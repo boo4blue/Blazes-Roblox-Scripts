@@ -118,7 +118,7 @@ export class SpiritLink {
       out.push({
         id: FLY,
         label: f.airborne ? 'Land' : 'Fly',
-        detail: f.airborne ? `${f.height.toFixed(1)} m up · look up / down to climb / dive` : `Take off to ${F.CruiseHeight} m · ×${F.SpeedMultiplier} speed`,
+        detail: f.airborne ? `${f.height.toFixed(1)}\u00a0m up · look up / down to climb / dive` : `Take off to ${F.CruiseHeight}\u00a0m · ×${F.SpeedMultiplier}\u00a0speed`,
         icon: 'Mana',
         enabled: !s.faded,
       });

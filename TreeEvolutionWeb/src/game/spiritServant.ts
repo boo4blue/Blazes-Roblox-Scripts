@@ -459,11 +459,13 @@ export class SpiritServant {
     return '';
   }
 
+  /** Button text: numbers with their unit kept on one line (no-break spaces); "cooldown" names the wait. */
   skillDetail(id: SpiritSkillId): string {
     const k = this.skill(id);
-    if (id === 'spirit_bolt') return `${this.boltDamage().toFixed(1)} dmg · ${k.Range} m · ${k.CooldownSeconds} s`;
-    if (id === 'haunt') return `Foes ×${k.Power} speed · ${k.Seconds} s · ${k.Range} m · ${k.CooldownSeconds} s`;
-    return `Shield ${(k.Power * this.maxHealth()).toFixed(1)} · ${k.Seconds} s · ${k.CooldownSeconds} s`;
+    const cd = `cooldown\u00a0${k.CooldownSeconds}\u00a0s`;
+    if (id === 'spirit_bolt') return `${this.boltDamage().toFixed(1)}\u00a0dmg · ${k.Range}\u00a0m · ${cd}`;
+    if (id === 'haunt') return `Foes ×${k.Power} speed for ${k.Seconds}\u00a0s · ${k.Range}\u00a0m · ${cd}`;
+    return `Shield ${(k.Power * this.maxHealth()).toFixed(1)} for ${k.Seconds}\u00a0s · ${cd}`;
   }
 
   /** Uses a skill (Spirit Bolt at `target` when given); returns a toast message ('' for none). */
