@@ -1365,7 +1365,9 @@ export class TreeGame {
     }
     const store: HudBar[] = RESOURCE_IDS.map((id) => {
       const def = this.data.resource(id);
-      return { key: `store:${id}`, label: '', icon: id, value: s.store.amount(id), max: s.store.capacity(id), color: linearToCss(def.Color) };
+      const cap = s.store.capacity(id);
+      const amt = s.store.amount(id);
+      return { key: `store:${id}`, label: '', icon: id, value: amt, max: cap, color: linearToCss(def.Color), full: cap > 0 && amt >= cap - 1e-6 };
     });
     const h = s.hostIt();
     let bodyTitle = '';

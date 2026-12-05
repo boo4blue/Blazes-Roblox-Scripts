@@ -1,6 +1,6 @@
 // Spirit Servant HUD: while the player steers her it takes the place of the tree's resource panel
 // (top left; the day clock under it hides meanwhile). Her Health and XP, her own storage (one bar per
-// resource, value / cap), her height while flying in her own body (m / Fly.MaxHeight), and in a creature body that body's Health, Stamina, Mana and how close it is to
+// resource, value / cap; a full one turns amber), her height while flying in her own body (m / Fly.MaxHeight), and in a creature body that body's Health, Stamina, Mana and how close it is to
 // being her servant: a two-column grid of small bars (icon, short label, value) so it fits a phone held
 // sideways. The game builds the numbers (SpiritHudModel, app.ts); this only draws them. Cells are rebuilt
 // when the set of bars changes.
@@ -22,6 +22,8 @@ export interface HudBar {
   color: string;
   /** Replaces "value / max" (servant progress). */
   text?: string;
+  /** At its cap (her storage): the number turns amber and the track gets an outline. */
+  full?: boolean;
 }
 
 export interface SpiritHudModel {
@@ -34,6 +36,7 @@ export interface SpiritHudModel {
 }
 
 interface Row {
+  cell: HTMLElement;
   fill: HTMLElement;
   value: HTMLElement;
 }
@@ -89,7 +92,7 @@ export class SpiritHud {
         const track = el('div', 'res-track', cell);
         const fill = el('div', 'res-fill', track);
         fill.style.background = b.color;
-        this.rows.set(b.key, { fill, value });
+        this.rows.set(b.key, { cell, fill, value });
       }
     };
     section('', m.self);
@@ -112,6 +115,7 @@ export class SpiritHud {
       const max = Math.max(b.max, 1e-6);
       r.fill.style.width = `${100 * Math.min(Math.max(b.value / max, 0), 1)}%`;
       setText(r.value, b.text ?? `${formatValue(b.value)} / ${formatValue(b.max)}`);
+      r.cell.classList.toggle('full', !!b.full);
     }
   }
 }

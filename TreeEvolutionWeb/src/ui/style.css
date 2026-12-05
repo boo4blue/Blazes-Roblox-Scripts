@@ -67,6 +67,8 @@ html, body {
 .sh-label { font-size: 18px; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
 .sh-value { flex: 1; text-align: right; font-size: 21px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: var(--shadow); }
 .sh-cell .res-track { height: 8px; margin-top: 3px; }
+.sh-cell.full .sh-value { color: var(--warning); }
+.sh-cell.full .res-track { box-shadow: 0 0 0 2px var(--warning); }
 
 /* Day clock + Evolution */
 #clock { padding: 14px 18px; }

@@ -1034,6 +1034,11 @@ Built by the sessions:
   HP / XP. It is hidden on the ground and in a creature body. Defaults chosen: View icon, light-blue fill, no new
   tuning (it reads Fly.MaxHeight). Test: `tests/e2e/spiritHud.mjs` (sh1 none, sh2-high matches flight height, sh4 none).
 
+- 2026-12-05 **Full storage mark** (`src/ui/spiritHud.ts` HudBar.full + `.sh-cell.full` in `src/ui/style.css`, set in
+  `src/app.ts` spiritHudModel): a storage bar at its cap shows its number in the warning amber (`--warning`) with a
+  2 px amber outline round its track, so a full load is seen at a glance (the Drop off button is the fix). Defaults
+  chosen: storage bars only, no new tuning, numbers unchanged. Test: `tests/e2e/spiritHud.mjs` (sh1b-storage-full).
+
 Ideas queue (the sessions may build these):
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 

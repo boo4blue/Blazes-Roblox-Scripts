@@ -99,6 +99,26 @@ try {
   if (/ALT/.test(t)) problems.push(`height bar shows on the ground: ${t}`);
   await shot('sh1-own-body');
 
+  // A full storage bar turns amber (number + track outline); the others stay plain.
+  const fullKeys = () => page.evaluate(() => [...document.querySelectorAll('#spirit-hud .sh-cell.full')].map((c) => c.dataset.key));
+  if ((await fullKeys()).length) problems.push(`full mark with nothing full: ${await fullKeys()}`);
+  await page.evaluate(() => window.__tree.spirit.store.add('Water', 100));
+  await wait(400);
+  const fk = await fullKeys();
+  if (fk.join() !== 'store:Water') problems.push(`full mark: ${fk}`);
+  if (!/30 \/ 30/.test(await hudText())) problems.push(`full Water value: ${await hudText()}`);
+  const fullColor = await page.evaluate(() => getComputedStyle(document.querySelector('#spirit-hud .sh-cell.full .sh-value')).color);
+  if (fullColor !== 'rgb(255, 199, 115)') problems.push(`full value colour: ${fullColor}`);
+  await shot('sh1b-storage-full');
+  await page.evaluate(() => {
+    const st = window.__tree.spirit.store;
+    st.clear();
+    st.add('Water', 12);
+    st.add('NatureEnergy', 7.5);
+  });
+  await wait(400);
+  if ((await fullKeys()).length) problems.push(`full mark stayed after emptying: ${await fullKeys()}`);
+
   // 2. Fly, look up: she climbs high; level: she holds; look down: she dives and lands at the bottom.
   let r = await act('spirit:fly');
   if (r) problems.push(`fly: ${r}`);
