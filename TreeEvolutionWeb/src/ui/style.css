@@ -222,6 +222,7 @@ html, body {
 #pos-seen { position: absolute; transform: translateX(-50%); padding: 10px 24px; font-size: 26px; font-weight: 700; white-space: nowrap; }
 #pos-return { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #hud.possessing #skillbar, #hud.possessing #essence-open, #hud.possessing #spirit-open, #hud.possessing #net-open { display: none !important; }
+#hud.possessing.pos-card #pos-actions { display: none; } /* the tree's card opened from the spirit's tap card */
 #dive-fade { position: absolute; inset: 0; background: #0a0603; display: none; pointer-events: none; }
 
 #markers { position: absolute; inset: 0; pointer-events: none; }

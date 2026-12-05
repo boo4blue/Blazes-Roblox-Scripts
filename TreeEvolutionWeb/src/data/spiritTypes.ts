@@ -142,7 +142,25 @@ export interface SpiritAnimTuning {
   SpinTurns: number;
 }
 
+/** Tap-to-act while the player controls her (game/spiritAutoMove.ts, spiritTapActs.ts, spiritCarry.ts). */
+export interface SpiritTapTuning {
+  ArriveMargin: number; // m: she stops this much inside an action's reach (at most 20% of it)
+  AttackReach: number; // m: a body's Attack / abilities on the tapped creature
+  SocialReach: number; // m: Feed Essence, fruit gifts, Command
+  CollectReach: number; // m: Collect actions on objects that hold resources
+  EatReach: number; // m: eating a tapped fruit (in a body)
+  DrinkReach: number; // m from the water's edge (in a body)
+  DepositReach: number; // m from the trunk: what she carries goes into the tree's stock
+  CarryCapacity: number; // resources she can carry per trip (all kinds together)
+  StuckSeconds: number; // no StuckProgress m closer for this long = she gives up
+  StuckProgress: number; // m
+  MaxSeconds: number; // a trip longer than this is given up (world s)
+  WaitMaxSeconds: number; // at the target, how long she waits for a cooldown
+  CancelInput: number; // joystick strength that cancels a trip
+}
+
 export interface SpiritTuning {
+  Tap: SpiritTapTuning;
   Fly: SpiritFlyTuning;
   Anim: SpiritAnimTuning;
   Level: SpiritLevelTuning;
@@ -181,6 +199,10 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0 && F.HeightStep > 0)) fail('Fly.ClimbSpeed, SpeedMultiplier and HeightStep must be > 0');
   if (!(F.TakeoffSeconds >= 0 && F.LandSeconds >= 0 && F.AutoLandSeconds >= 0)) fail('Fly timers must be >= 0');
   for (const m of F.AutoFlyModes) if (!SPIRIT_MODES.includes(m)) fail(`Fly.AutoFlyModes: unknown mode ${m}`);
+  const T = s.Tap;
+  for (const k of ['AttackReach', 'SocialReach', 'CollectReach', 'EatReach', 'DrinkReach', 'DepositReach', 'CarryCapacity', 'StuckSeconds', 'MaxSeconds'] as const)
+    if (!(T[k] > 0)) fail(`Tap.${k} must be > 0`);
+  if (!(T.ArriveMargin >= 0 && T.StuckProgress >= 0 && T.WaitMaxSeconds >= 0 && T.CancelInput >= 0)) fail('Tap margins must be >= 0');
   const A = s.Anim;
   for (const k of ['MoveBlendSeconds', 'FlyBlendSeconds', 'FullSpeedFraction', 'CastSeconds', 'HauntSeconds', 'WardSeconds', 'DiveSeconds', 'EmergeSeconds', 'FadeSeconds', 'ReformGrowSeconds'] as const)
     if (!(A[k] > 0)) fail(`Anim.${k} must be > 0`);

@@ -92,6 +92,21 @@
     "TakeReachFraction": 0.9,
     "BoltApproachFraction": 0.8
   },
+  "Tap": {
+    "ArriveMargin": 0.3,
+    "AttackReach": 1.6,
+    "SocialReach": 2.5,
+    "CollectReach": 2.0,
+    "EatReach": 1.2,
+    "DrinkReach": 1.0,
+    "DepositReach": 3.0,
+    "CarryCapacity": 30,
+    "StuckSeconds": 2.5,
+    "StuckProgress": 0.3,
+    "MaxSeconds": 90,
+    "WaitMaxSeconds": 8,
+    "CancelInput": 0.15
+  },
   "Fly": {
     "CruiseHeight": 4.0,
     "MinHeight": 1.5,

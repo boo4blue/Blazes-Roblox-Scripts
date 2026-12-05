@@ -426,16 +426,29 @@ export class SpiritServant {
     return this.stats().attack * (this.host >= 0 ? k.HostPower : k.Power);
   }
 
-  skillBlock(id: SpiritSkillId): string {
+  /**
+   * '' when the skill can be used now. o.target: aimed at that creature (Spirit Bolt hits it, Haunt needs
+   * it inside the circle); ignoreRange / ignoreCooldown: for the tap card, where she walks into range and
+   * waits for the cooldown herself.
+   */
+  skillBlock(id: SpiritSkillId, o: { target?: Interactable | null; ignoreRange?: boolean; ignoreCooldown?: boolean } = {}): string {
     if (!this.summoned) return 'Not summoned';
     if (this.faded) return 'Re-forming';
     const k = this.skill(id);
     if (this.host >= 0 && !k.InHost) return 'Only in her own body';
     const cd = this.cooldown(id);
-    if (cd > 0) return `Ready in ${cd.toFixed(1)} s`;
+    if (cd > 0 && !o.ignoreCooldown) return `Ready in ${cd.toFixed(1)} s`;
     const me = this.position();
     if (!me) return 'No body';
-    if (id !== 'wisp_ward' && !this.foesNear(me.x, me.z, k.Range).length) return `No enemy within ${k.Range} m`;
+    if (id === 'wisp_ward') return '';
+    if (o.target) {
+      if (!this.isFoe(o.target)) return 'Not an enemy';
+      const p = this.api.where(o.target);
+      if (!p) return 'Not here';
+      const d = Math.hypot(p.x - me.x, p.z - me.z);
+      return o.ignoreRange || d <= k.Range ? '' : `Out of range: ${d.toFixed(1)} / ${k.Range} m`;
+    }
+    if (!o.ignoreRange && !this.foesNear(me.x, me.z, k.Range).length) return `No enemy within ${k.Range} m`;
     return '';
   }
 
@@ -446,9 +459,9 @@ export class SpiritServant {
     return `Shield ${(k.Power * this.maxHealth()).toFixed(1)} · ${k.Seconds} s · ${k.CooldownSeconds} s`;
   }
 
-  /** Uses a skill; returns a toast message ('' for none). */
-  useSkill(id: SpiritSkillId): string {
-    const why = this.skillBlock(id);
+  /** Uses a skill (Spirit Bolt at `target` when given); returns a toast message ('' for none). */
+  useSkill(id: SpiritSkillId, target: Interactable | null = null): string {
+    const why = this.skillBlock(id, { target });
     if (why) return why;
     const k = this.skill(id);
     const now = this.api.now();
@@ -466,7 +479,7 @@ export class SpiritServant {
       this.api.fx?.('haunt', me.x, me.y, me.z);
       return '';
     }
-    const tg = foes[0].it;
+    const tg = target ?? foes[0].it;
     const tp = this.api.where(tg)!;
     this.api.fx?.('bolt', me.x, me.y, me.z, tp);
     this.hit(tg, this.boltDamage());

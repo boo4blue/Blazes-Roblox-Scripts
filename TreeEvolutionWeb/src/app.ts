@@ -60,7 +60,7 @@ import { ESSENCE } from './data/essenceTypes';
 import { LifeEssence } from './game/lifeEssence';
 import { CreatureBonds } from './game/creatureBond';
 import { EssencePanel } from './ui/essencePanel';
-import { rootReachM, type ActionView } from './game/actionEvaluator';
+import { formatAmounts, rootReachM, type ActionView } from './game/actionEvaluator';
 import type { Interactable } from './game/interactable';
 import { EssencePonds, pondEssenceText } from './game/essencePond';
 import { PondDrinking } from './game/pondDrinking';
@@ -114,6 +114,11 @@ import { SpiritBrain } from './game/spiritBrain';
 import { SpiritLink } from './game/spiritControl';
 import { SpiritBody } from './world/spiritBody';
 import { SpiritCard } from './ui/spiritCard';
+import { SpiritAutoMove, type AutoJob } from './game/spiritAutoMove';
+import { SpiritCarry, collectInto, collectOptions } from './game/spiritCarry';
+import { spiritTapOptions, targetName, type SpiritTapHost, type TapOption } from './game/spiritTapActs';
+import { TapActionCard } from './ui/tapActionCard';
+import type { FruitTarget } from './game/fruit/fruitActions';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -190,6 +195,12 @@ export class TreeGame {
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
   private spiritSlow = -1;
+  /** Tap-to-act while steering her: the trip, what she carries, the card and what it is for. */
+  private spiritAuto!: SpiritAutoMove;
+  private spiritCarry!: SpiritCarry;
+  private spiritTapCard!: TapActionCard;
+  private spiritTapHost!: SpiritTapHost;
+  private spiritTapTarget: { it: Interactable } | { fruit: FruitTarget } | null = null;
   private spiritReady = false; // after the save is loaded: buying the power summons her
   private essenceSlow = -1;
   /** Step 5b: essence ponds and the creatures drinking from them. */
@@ -1021,8 +1032,10 @@ export class TreeGame {
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
-        if (blocked() || this.possession.active) return;
-        if (!this.limbs.controlling) this.tapAt(x, y);
+        if (blocked()) return;
+        if (this.possession.steeringSpirit) this.spiritTapAt(x, y);
+        else if (this.possession.active) return;
+        else if (!this.limbs.controlling) this.tapAt(x, y);
         else {
           const r = this.canvas.getBoundingClientRect();
           this.limbs.tapControl(x, y, r.width, r.height);
@@ -1266,11 +1279,24 @@ export class TreeGame {
         return !!best && this.orders.giveTarget(x, 'gather', best);
       },
     });
-    this.spiritLink = new SpiritLink(this.spirit, {
-      bodyActions: (x) => this.spiritBodyActions(x),
-      bodyAct: (x, id) => this.spiritBodyAct(x, id),
-      energyText: (x) => this.energy.text(x),
-    });
+    this.spiritAuto = new SpiritAutoMove(SPIRIT.Tap);
+    this.spiritAuto.onMessage = (text) => this.toast.show(text, t.Interaction.ToastSeconds);
+    this.spiritCarry = new SpiritCarry(SPIRIT.Tap.CarryCapacity);
+    this.spiritLink = new SpiritLink(
+      this.spirit,
+      {
+        bodyActions: (x) => this.spiritBodyActions(x),
+        bodyAct: (x, id) => this.spiritBodyAct(x, id),
+        energyText: (x) => this.energy.text(x),
+        carryText: () => {
+          const l = this.spiritCarry.list();
+          return l.length ? `Carrying ${formatAmounts(this.data, l, false)} for the tree (${Math.round(this.spiritCarry.total)} / ${this.spiritCarry.capacity})` : '';
+        },
+      },
+      this.spiritAuto,
+    );
+    this.spiritTapCard = new TapActionCard(this.hud.element, { pick: (id) => this.spiritTapPick(id), close: () => this.closeSpiritTap() }, 'spirit-tapcard');
+    this.spiritTapHost = this.makeSpiritTapHost(bodyOf);
     this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.spiritBody.addTo(this.scene);
     const focus = new THREE.Vector3();
@@ -1401,6 +1427,227 @@ export class TreeGame {
       }
     }
     this.refreshPanel();
+  }
+
+  // ---- Spirit tap-to-act (while the player steers her)
+
+  /** The game glue for the spirit's tap card (game/spiritTapActs.ts). */
+  private makeSpiritTapHost(bodyOf: (x: Interactable) => Creature | null): SpiritTapHost {
+    const T = SPIRIT.Tap;
+    const pondOf = (it: Interactable) => {
+      if (!it.id.startsWith('water_')) return null;
+      const [ox, , oz] = it.origin();
+      let best: (typeof this.ponds.ponds)[number] | null = null;
+      let bestD = Infinity;
+      for (const p of this.ponds.ponds) {
+        const d = Math.hypot(p.x - ox, p.z - oz);
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      }
+      return best && bestD <= best.radius + 1 ? best : null;
+    };
+    return {
+      where: (it) => {
+        const pond = pondOf(it);
+        if (pond) return { x: pond.x, z: pond.z, r: pond.radius };
+        const b = it.isCreatureForm() ? bodyOf(it) : null;
+        if (b) return { x: b.root.position.x, z: b.root.position.z, r: 0 };
+        const [x, , z] = it.origin();
+        return { x, z, r: 0 };
+      },
+      isFriendly: (it) => this.bonds.isFriendly(it),
+      feedable: (it) => this.bonds.feedable(it),
+      strikeDamage: (body, prey) => this.orders.damageAgainst(body, prey),
+      strikeWait: () => Math.max(0, SPIRIT_STRIKE.nextStrike - this.clock.worldTime),
+      strike: (body, prey) => {
+        if (this.orders.strike(body, prey, SPIRIT_STRIKE)) this.saveNow();
+      },
+      abilities: (body) =>
+        this.abilities.list(body).map((a) => ({ id: a.Id, label: a.DisplayName, icon: a.Icon, detail: this.abilities.detail(a, body), block: this.abilities.block(body, a.Id) })),
+      useAbility: (body, id) => this.useAbility(body, id as AbilityId),
+      feedBlock: (it) => this.bonds.feedBlock(it, this.essence, true),
+      feedDetail: (it) => this.bonds.feedDetail(it),
+      feed: (it) => {
+        const r = this.bonds.feed(it, this.essence, true);
+        if (r.ok) {
+          if (r.befriended) this.onBefriended(it);
+          this.saveNow();
+        }
+        return r.message;
+      },
+      gifts: (it) => this.fruit.creatureActions(it, true).map((a) => ({ id: a.actionId, label: a.label, icon: a.icon, detail: a.description, block: a.state === 'available' ? '' : a.statusText })),
+      give: (id, it) => {
+        this.fruit.give(id, it, true); // writes its own toast
+        return '';
+      },
+      commandBlock: () => (this.beast.has('beast_command') ? '' : 'Needs the Beast Command power'),
+      openCommand: (it) => this.commands.openFor(it),
+      collect: (it) => collectOptions(this.data, it, this.treeContext(), this.spiritCarry),
+      runCollect: (o, it) => {
+        const msg = collectInto(this.data, o.action, it, this.treeContext(), this.spiritCarry);
+        this.saveNow();
+        return msg;
+      },
+      carryBack: () => {
+        if (this.spiritCarry.total <= 0) return null;
+        const trunk = this.forest.sapling.trunk;
+        const job: AutoJob = { verb: 'Bring it to the tree', label: 'the trunk', where: () => ({ x: trunk[0], z: trunk[2], r: 0 }), reach: T.DepositReach, run: () => this.spiritDeposit() };
+        return job;
+      },
+      pond: (it) => {
+        const p = pondOf(it);
+        return p ? { essence: p.essence, sip: (body, dt) => this.drinking.sipFrom(body, p, dt) } : null;
+      },
+      info: (it) => {
+        this.closeSpiritTap();
+        this.interaction.select(it);
+      },
+    };
+  }
+
+  /** What she carries goes into the tree's stock; returns the toast ('' when nothing was stored). */
+  private spiritDeposit(): string {
+    if (this.spiritCarry.total <= 0) return '';
+    const got = this.spiritCarry.deposit(this.treeContext());
+    if (!got.length) return 'The tree has no room for what she carries';
+    const c = this.data.tuning.Interaction.HighlightColor;
+    this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
+    this.saveNow();
+    return `The spirit brings ${formatAmounts(this.data, got, true)} to the tree`;
+  }
+
+  /** World time: whenever she (or the body she holds) is by the trunk with a load, it goes into the stock. */
+  private spiritDropOff(): void {
+    if (this.spiritCarry.total <= 0 || !this.spirit.summoned || this.spirit.faded) return;
+    const me = this.spirit.position();
+    const trunk = this.forest.sapling.trunk;
+    if (!me || Math.hypot(me.x - trunk[0], me.z - trunk[2]) > SPIRIT.Tap.DepositReach) return;
+    const msg = this.spiritDeposit();
+    if (msg) this.toast.show(msg, this.data.tuning.Interaction.ToastSeconds);
+  }
+
+  /** A tap while steering her: the creature / object / fruit under it opens her action card. */
+  private spiritTapAt(x: number, y: number): void {
+    const r = this.canvas.getBoundingClientRect();
+    const input = this.data.tuning.Input;
+    const hit = pickAtScreen(this.camera, x, y, r.width, r.height, this.forest.interactables, input.SelectionMaxDistance / 100, input.SelectionSweepRadius / 100);
+    const hitDistance = hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity;
+    const fruit = this.fruit.pick(x, y, r.width, r.height);
+    if (fruit && fruit.target.kind !== 'bloom' && fruit.distance <= hitDistance) this.spiritTapTarget = { fruit: fruit.target };
+    else if (hit) this.spiritTapTarget = { it: hit };
+    else {
+      this.closeSpiritTap();
+      return;
+    }
+    this.renderSpiritTap(true);
+  }
+
+  private closeSpiritTap(): void {
+    this.spiritTapTarget = null;
+    this.spiritTapCard.close();
+  }
+
+  /** The options for the tapped fruit: Eat (in a body) and Info. */
+  private spiritFruitOptions(t: FruitTarget): TapOption[] {
+    const T = SPIRIT.Tap;
+    const body = this.spirit.hostIt();
+    const where = () => {
+      if (!this.fruit.actions.alive(t)) return null;
+      const p = this.fruit.actions.position(t);
+      return { x: p.x, z: p.z, r: 0 };
+    };
+    const label = t.kind === 'ground' ? 'the fruit on the ground' : 'the fruit';
+    return [
+      {
+        id: 'eat',
+        label: 'Eat',
+        icon: 'Harvest',
+        detail: 'Heals the body she is in',
+        block: body ? '' : 'Only in a body: her spirit body does not eat',
+        reach: T.EatReach,
+        job: () => ({
+          verb: 'Eat',
+          label,
+          where,
+          reach: T.EatReach,
+          run: () => {
+            const b = this.spirit.hostIt();
+            const p = where();
+            if (!b || !p) return 'Nothing to eat';
+            const src = this.fruit.feeding.nearestFor(b, p.x, p.z, T.EatReach);
+            if (!src) return 'The body cannot reach that fruit';
+            this.fruit.feeding.eat(b, src);
+            return '';
+          },
+        }),
+      },
+      {
+        id: 'info',
+        label: 'Info',
+        icon: 'Inspect',
+        detail: 'Open its card',
+        block: '',
+        reach: 0,
+        job: () => {
+          this.closeSpiritTap();
+          this.fruit.open(t);
+          return null;
+        },
+      },
+    ];
+  }
+
+  private spiritTapOptions(): { title: string; options: TapOption[]; where: { x: number; z: number; r: number } | null } | null {
+    const tg = this.spiritTapTarget;
+    if (!tg) return null;
+    if ('fruit' in tg) {
+      if (!this.fruit.actions.alive(tg.fruit)) return null;
+      const p = this.fruit.actions.position(tg.fruit);
+      return { title: 'Spirit → Fruit', options: this.spiritFruitOptions(tg.fruit), where: { x: p.x, z: p.z, r: 0 } };
+    }
+    const it = tg.it;
+    if (!it.isAvailable()) return null;
+    return { title: `Spirit → ${targetName(it)}`, options: spiritTapOptions(this.spirit, SPIRIT.Tap, this.spiritTapHost, it), where: this.spiritTapHost.where(it) };
+  }
+
+  /** Opens / refreshes her tap card (distances and costs change while it is open). */
+  private renderSpiritTap(open = false): void {
+    if (!this.spiritTapTarget) return;
+    if (!this.possession.steeringSpirit) {
+      this.closeSpiritTap();
+      return;
+    }
+    const v = this.spiritTapOptions();
+    const me = this.spirit.position();
+    if (!v || !me) {
+      this.closeSpiritTap();
+      return;
+    }
+    const d = v.where ? Math.max(0, Math.hypot(v.where.x - me.x, v.where.z - me.z) - v.where.r) : Infinity;
+    const carry = this.spiritCarry.total > 0 ? ` · carrying ${Math.round(this.spiritCarry.total)} / ${this.spiritCarry.capacity}` : '';
+    const line = `${Number.isFinite(d) ? `${d.toFixed(1)} m away` : 'Not in reach'}${carry}`;
+    const actions = v.options.map((o) => {
+      let detail = o.block || o.detail;
+      if (!o.block && o.reach > 0) detail = `${d <= this.spiritAuto.arriveAt(o.reach) ? 'In reach' : `Go ${Math.max(0, d - this.spiritAuto.arriveAt(o.reach)).toFixed(1)} m`}${o.detail ? ` · ${o.detail}` : ''}`;
+      return { id: o.id, label: o.label, detail, icon: o.icon, enabled: !o.block };
+    });
+    if (open) this.spiritTapCard.open(v.title, line, actions, 'Nothing she can do here');
+    else this.spiritTapCard.render(line, actions, 'Nothing she can do here');
+  }
+
+  private spiritTapPick(id: string): void {
+    const o = this.spiritTapOptions()?.options.find((x) => x.id === id);
+    if (!o) return;
+    if (o.block) {
+      this.toast.show(o.block, this.data.tuning.Interaction.ToastSeconds);
+      return;
+    }
+    const job = o.job();
+    if (!job) return;
+    this.closeSpiritTap();
+    this.spiritAuto.start(job);
   }
 
   /** A creature just became friendly (essence or fruit). */
@@ -2078,6 +2325,7 @@ export class TreeGame {
     this.limbs.updateCamera(c.realDt);
     this.possession.updateWorld(c.worldDt);
     this.spirit.tick(c.worldDt);
+    this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
@@ -2120,6 +2368,9 @@ export class TreeGame {
     }
     this.toast.update(c.realDt);
     this.possession.updateHud(c.realDt);
+    if (this.spiritTapTarget) this.renderSpiritTap();
+    // Info on the spirit's tap card opens the tree's card over the control view: hide the action bar under it.
+    this.hud.element.classList.toggle('pos-card', this.possession.active && !!this.interaction.selection);
     this.essencePanel.show(!this.limbs.controlling);
     this.essencePanel.update();
     this.spiritCard.show(!this.limbs.controlling);
@@ -2179,7 +2430,7 @@ export class TreeGame {
   /** Test hook: the Spirit Servant's state. */
   debugSpirit(): object {
     const s = this.spirit;
-    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null };
+    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null, trip: this.spiritAuto.text(), carrying: this.spiritCarry.total, tapCard: this.spiritTapCard.isOpen };
   }
 
   debugPossession(): object {

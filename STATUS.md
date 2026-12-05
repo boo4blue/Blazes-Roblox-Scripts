@@ -936,6 +936,27 @@ tree and plants NOT animated in this pass); procedural animation in code (no moc
 - Tests: `tests/unit/spirit.test.ts` (flight), `tests/unit/spiritAnimator.test.ts`, `tests/e2e/spiritAnim.mjs`
   (spa*.png, 3/4 side camera).
 
+### Spirit tap-to-act (web only, after spirit animations)
+User request (2026-12-05): "the spirit can click on things and do things, just like the tree can, when I'm possessing
+it". Answers: tap -> card + she goes there herself (joystick cancels); actions = her own moves + gather for the tree
+(carried back) + the tree's social actions; works in her own body AND a body she holds; card has an Info button.
+- Files: `game/spiritTapActs.ts` (what a tapped thing offers + reach; `SpiritTapHost` glue), `game/spiritAutoMove.ts`
+  (the trip: go -> wait for cooldown -> act -> optional hold / follow-up; fails on gone / stuck / too long),
+  `game/spiritCarry.ts` (her load, `collectOptions` / `collectInto` = the tree's Collect actions judged by her reach,
+  `deposit`), `spiritTuning.json` `Tap` (all numbers). Hooks: `SpiritLink.steer` (joystick or trip; any stick input
+  incl. turning cancels; far trips in her own body take off), `SpiritServant.skillBlock(id, {target, ignoreRange,
+  ignoreCooldown})` + `useSkill(id, target)` (aimed Spirit Bolt), `app.ts` `spiritTapAt` / `renderSpiritTap` /
+  `makeSpiritTapHost` / `spiritDropOff`, card = `TapActionCard` id `#spirit-tapcard`.
+- Card per target: wild creature -> Attack + body abilities (in a body), Spirit Bolt / Haunt at it, Possess (own body),
+  Feed Essence / fruit gifts (feedable); friend -> Feed / gifts / Command; resource object -> the tree's Collect
+  actions (Absorb, Harvest, Extract...; Break etc. stay locked by the tree's abilities); pond -> Drink (body only);
+  ground / branch fruit -> Eat (body only); always Info (the tree's own card; the possession action bar hides under it).
+- Gathering: she takes at most `Tap.CarryCapacity` (all kinds) and never more than the tree has room for; the action's
+  Cost is paid when she collects; remains pay Evolution then. She then walks back by herself; the load goes into the
+  stock whenever she (or her body) is within `Tap.DepositReach` of the trunk, even after a cancel.
+- Tests: `tests/unit/spiritTap.test.ts` (7), `tests/e2e/spiritTap.mjs` (st1-st8: plant card, carry, deliver, foe card,
+  bolt, possess by card, joystick cancel, Info).
+
 ### Dev tab (web only, after the Spirit Servant)
 User request (2026-12-05): a Dev tab in Settings to give / unlock things. Answers: always visible; type a number
 per row; categories = resources & points, unlocks, Tier / time / creatures, Spirit Servant, and spawn + place.
@@ -1103,3 +1124,5 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
   height (the dive animation covers the drop). Possessing, fading and entering a body reset her to the ground.
 - When the player stops controlling her while flying, the brain lands her after Fly.AutoLandSeconds unless it
   sends her somewhere far / in an auto-fly mode.
+- Spirit tap-to-act: what she carries is NOT saved (a reload drops it). Tap-card Feed / fruit gifts use HER distance,
+  not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.

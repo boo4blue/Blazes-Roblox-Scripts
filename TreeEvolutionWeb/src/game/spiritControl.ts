@@ -2,9 +2,11 @@
 // (possessionMode.ts). No Mana, no distance limit. In her own body the buttons are her spirit skills and
 // Possess (the nearest body she can take within reach); in a body they are that body's Attack and
 // abilities, her InHost spirit skills and Release. In her own body: Fly / Land, and Rise / Descend while flying.
+// Tap-to-act: a trip picked on the tap card (spiritAutoMove.ts) steers her until the joystick moves.
 import type { SpiritSkillId } from '../data/spiritTypes';
 import type { Interactable } from './interactable';
 import type { PossessAction } from './possession';
+import type { SpiritAutoMove } from './spiritAutoMove';
 import { nameOf, type SpiritServant } from './spiritServant';
 import { shareText } from './spiritXp';
 
@@ -13,6 +15,8 @@ export interface SpiritControlHost {
   bodyActions(it: Interactable): PossessAction[];
   bodyAct(it: Interactable, id: string): string;
   energyText(it: Interactable): string;
+  /** What she carries for the tree ('' when nothing). */
+  carryText?(): string;
 }
 
 const POSSESS = 'spirit:possess';
@@ -26,6 +30,8 @@ export class SpiritLink {
   constructor(
     private s: SpiritServant,
     private h: SpiritControlHost,
+    /** The tap-to-act trip (null in tests without one). */
+    readonly auto: SpiritAutoMove | null = null,
   ) {}
 
   get active(): boolean {
@@ -49,6 +55,7 @@ export class SpiritLink {
   }
 
   end(): void {
+    this.auto?.cancel();
     this.s.controlled = false;
     this.s.setMove(0, 0);
   }
@@ -56,6 +63,26 @@ export class SpiritLink {
   /** Joystick direction in world space (length 0..1). */
   move(x: number, z: number): void {
     this.s.setMove(x, z);
+  }
+
+  /**
+   * World time, each frame while the player steers her: the joystick (x, z) moves her; any stick input
+   * (`input` 0..1, turning too) cancels a tap trip; with none the trip steers. Far trips in her own body
+   * take off first.
+   */
+  steer(x: number, z: number, dt: number, input = Math.hypot(x, z)): void {
+    const a = this.auto;
+    if (a?.active && input > this.s.t.Tap.CancelInput) {
+      const j = a.current!;
+      a.cancel(`Stopped: ${j.verb} → ${j.label}`);
+    }
+    if (!a?.active) {
+      this.s.setMove(x, z);
+      return;
+    }
+    const d = a.tick(dt, this.s.position());
+    if (a.active && a.state === 'go' && this.s.host < 0 && !this.s.flight.airborne && Number.isFinite(a.distance) && a.distance > this.s.t.Fly.AutoFlyDistance) this.s.fly(true);
+    this.s.setMove(d.x, d.z);
   }
 
   /** The nearest body she could take right now, and why not (closest one when none can be). */
@@ -129,7 +156,8 @@ export class SpiritLink {
   status(): { title: string; line: string; warn: string } {
     const s = this.s;
     const h = s.hostIt();
-    const title = h ? `Spirit in the ${nameOf(h)}` : `Spirit Servant · Lv ${s.level}`;
+    const doing = this.auto?.text() ?? '';
+    const title = (h ? `Spirit in the ${nameOf(h)}` : `Spirit Servant · Lv ${s.level}`) + (doing ? ` · ${doing}` : '');
     let line: string;
     if (h) {
       const left = s.servantIn();
@@ -141,6 +169,8 @@ export class SpiritLink {
       const air = s.flight.airborne || s.flight.height > 0 ? `Flying · ${s.flight.height.toFixed(1)} m up` : 'On the ground';
       line = `Health ${s.health.toFixed(1)} / ${st.maxHealth.toFixed(1)}${shield > 0 ? ` · shield ${shield.toFixed(1)}` : ''} · XP ${Math.floor(s.xp)} / ${s.t.Level.XpPerLevel}\n${air} · no Mana cost · any distance`;
     }
+    const carry = this.h.carryText?.() ?? '';
+    if (carry) line += `\n${carry}`;
     let warn = '';
     if (s.faded) warn = `Faded · re-forms in ${s.reformIn().toFixed(0)} s`;
     else if (!h && s.health < s.maxHealth() * s.t.Brain.WardHealthFraction) warn = 'Low health: she fades at 0 and re-forms at the tree';
