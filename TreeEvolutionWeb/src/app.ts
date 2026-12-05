@@ -24,6 +24,7 @@ import { DayNightLighting } from './render/dayNightLighting';
 import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
+import { BossMenu } from './ui/bossMenu';
 import { AREA_LIFE } from './data/areaLifeTypes';
 import { AreaBanner } from './ui/areaBanner';
 import { ClockPanel } from './ui/clockPanel';
@@ -189,6 +190,8 @@ export class TreeGame {
   private areaWatch = new AreaBannerWatch(WORLD.Banner);
   /** Open world step C part 4: the areas' animals, bosses and followers. */
   private areaBosses!: AreaBosses;
+  private bossMenu!: BossMenu;
+  private bossMenuTimer = 0;
   private rebirthDialog: RebirthDialog;
   private grown = { root: 0, branch: 0 };
   private grownPending = { root: 0, branch: 0 };
@@ -915,7 +918,8 @@ export class TreeGame {
     this.areaBosses = new AreaBosses(AREA_LIFE, this.forest.population, {
       rand: Math.random,
       dry: (x, z) => !this.forest.water.near(x, z, 1),
-      isFriendly: (x) => this.bonds.isFriendly(x),
+      // Real bonds only: the Spirit Servant merely inside a boss does not end its reign (it must become her servant).
+      isFriendly: (x) => this.bonds.isBonded(x),
       befriend: (x) => {
         if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
       },
@@ -926,6 +930,8 @@ export class TreeGame {
       const it = s.it!;
       const health = it.healthScale;
       it.healthScale = () => (health?.() ?? 1) * this.areaBosses.healthScale(it);
+      const floor = it.floor; // a reigning boss stops at Boss.FloorFraction of its health (the choice menu)
+      it.floor = () => Math.max(floor?.() ?? 0, this.areaBosses.floor(it));
       const stat = it.statScale;
       it.statScale = () => {
         const k = stat?.() ?? { health: 1, defense: 1, speed: 1 };
@@ -1282,6 +1288,8 @@ export class TreeGame {
         return { x: mx, z: mz, speed: moth ? P.MothSpeed : P.HareSpeed, hover: P.MothHoverHeight, hopHz: P.HopHz };
       },
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      takeBlock: (x, lv) => this.areaBosses.spiritTakeBlock(x, lv),
+      servantDays: (x) => this.areaBosses.tameDays(x),
       fx: (kind, x, y, z, to) => {
         const gy = y || this.forest.ground(x, z);
         this.spiritBody?.event(kind, x, gy, z, to);
@@ -1298,6 +1306,7 @@ export class TreeGame {
       creatures: living,
       isBonded: (x) => this.bonds.isBonded(x),
       isFallen: (x) => this.fallen.isFallen(x),
+      notForBrain: (x) => this.areaBosses.isBoss(x),
       orderOf: (x) => this.orders.get(x),
       giveHunt: (x) => this.orders.give(x, 'hunt'),
       giveGuard: (x, gx, gz) => this.orders.giveSpot(x, 'guard', gx, gz),
@@ -1341,6 +1350,41 @@ export class TreeGame {
       this.spiritAuto,
     );
     this.spiritTapCard = new TapActionCard(this.hud.element, { pick: (id) => this.spiritTapPick(id), close: () => this.closeSpiritTap() }, 'spirit-tapcard');
+    // ---- Open world step C part 4c: what to do with a beaten area boss (ui/bossMenu.ts, game/bossChoice.ts)
+    this.bossMenu = new BossMenu(this.hud.element, AREA_LIFE, {
+      bosses: () => this.forest.population.groups.map((g) => this.areaBosses.reigning(g.area.t.Id)?.it).filter((x): x is Interactable => !!x),
+      where: (x) => bodyOf(x)?.root.position ?? null,
+      actors: () => {
+        const out: { x: number; z: number }[] = [{ x: this.camera.position.x, z: this.camera.position.z }];
+        const sp = this.spirit.summoned ? this.spirit.position() : null;
+        if (sp) out.push(sp);
+        const tb = this.possession.link.active?.it;
+        const tp = tb ? bodyOf(tb)?.root.position : null;
+        if (tp) out.push(tp);
+        return out;
+      },
+      followers: (x) => this.areaBosses.following(x).length,
+      name: (x) => creatureName(x),
+      chooser: () => ({
+        spiritSummoned: this.spirit.summoned,
+        spiritLevel: this.spirit.summoned ? this.spirit.level : 0,
+        spiritBusy: this.spirit.faded ? 'She is re-forming' : this.spirit.host >= 0 ? 'Release her current body first' : '',
+        treeTier: this.rank.tier,
+      }),
+      possess: (x) => {
+        const me = this.spirit.position();
+        const p = bodyOf(x)?.root.position;
+        const reach = AREA_LIFE.Boss.MenuReach;
+        if (!me || !p || Math.hypot(me.x - p.x, me.z - p.z) > reach) return `Bring the Spirit Servant within ${reach} m of it`;
+        return this.spirit.possess(x, true);
+      },
+      tame: (x) => {
+        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+      },
+      spare: (x) => this.areaBosses.spare(x),
+      kill: (x) => this.areaBosses.kill(x),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
     this.spiritTapHost = this.makeSpiritTapHost(bodyOf);
     this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.spiritBody.addTo(this.scene);
@@ -2491,6 +2535,12 @@ export class TreeGame {
       this.panelAlpha = Math.min(1, this.panelAlpha + c.realDt / Ui.fadeSeconds);
       this.camera.updateMatrixWorld();
       this.hud.placePanel(this.panel.element, this.panel.visibleActions, this.camera, new THREE.Vector3(...target.focusPoint()), target.selectRadius, this.panelAlpha);
+    }
+
+    this.bossMenuTimer += c.realDt;
+    if (this.bossMenuTimer >= Ui.panelRefreshSeconds) {
+      this.bossMenuTimer = 0;
+      this.bossMenu.refresh();
     }
 
     this.saveTimer += c.realDt;

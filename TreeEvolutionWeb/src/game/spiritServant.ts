@@ -53,6 +53,12 @@ export interface SpiritApi {
   /** Player drive input for a body: speed and movement style of that kind of creature. */
   driveFor(it: Interactable, x: number, z: number): DriveInput;
   notify(text: string): void;
+  /** Open world bosses (game/bossChoice.ts): an extra rule for taking its body ('' = allowed). */
+  takeBlock?(it: Interactable, spiritLevel: number): string;
+  /** World days in this body before it is her servant, when not her usual Possess.ServantDays (a boss). */
+  servantDays?(it: Interactable): number | undefined;
+  /** Bodies her own brain leaves alone (a boss is taken only by the player's choice). */
+  notForBrain?(it: Interactable): boolean;
   fx?(kind: 'bolt' | 'haunt' | 'ward' | 'possess' | 'release' | 'fade' | 'reform', x: number, y: number, z: number, to?: { x: number; y: number; z: number }): void;
 }
 
@@ -188,12 +194,18 @@ export class SpiritServant {
   servantIn(): number {
     const h = this.hostIt();
     if (!h || this.servants.has(h.index)) return 0;
-    return Math.max(0, servantSeconds(this.t.Possess, this.api.daySeconds()) - this.held);
+    return Math.max(0, this.servantNeed(h) - this.held);
+  }
+
+  /** World s in `it` before it is her servant (longer for a boss). */
+  servantNeed(it: Interactable): number {
+    const days = this.api.servantDays?.(it);
+    return days === undefined ? servantSeconds(this.t.Possess, this.api.daySeconds()) : days * this.api.daySeconds();
   }
 
   servantProgress(): number {
-    const need = servantSeconds(this.t.Possess, this.api.daySeconds());
     const h = this.hostIt();
+    const need = h ? this.servantNeed(h) : 1;
     if (!h) return 0;
     return this.servants.has(h.index) ? 1 : Math.min(1, this.held / need);
   }
@@ -261,11 +273,12 @@ export class SpiritServant {
     if (this.faded) return 'She is re-forming';
     if (this.holds(it)) return 'She is already in it';
     if (this.host >= 0) return 'Release her current body first';
-    return possessBlock(this.t.Possess, this.level, this.facts(it), ignoreReach);
+    return possessBlock(this.t.Possess, this.level, this.facts(it), ignoreReach) || (this.api.takeBlock?.(it, this.level) ?? '');
   }
 
-  possess(it: Interactable): string {
-    const why = this.possessBlock(it);
+  /** ignoreReach: the boss menu (game/bossChoice.ts) sends her into a body a few metres away. */
+  possess(it: Interactable, ignoreReach = false): string {
+    const why = this.possessBlock(it, ignoreReach);
     if (why) return why;
     this.host = it.index;
     this.held = 0;
@@ -540,7 +553,7 @@ export class SpiritServant {
       }
       this.held += dt;
       this.api.grantBodyXp(h, this.t.Xp.HostTrickleXpPerSecond * dt);
-      if (!this.servants.has(h.index) && this.held >= servantSeconds(this.t.Possess, this.api.daySeconds())) {
+      if (!this.servants.has(h.index) && this.held >= this.servantNeed(h)) {
         this.servants.add(h.index);
         if (!this.api.isBonded(h)) this.api.befriend(h);
         this.wasFriend = true;

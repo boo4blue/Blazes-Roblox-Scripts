@@ -72,6 +72,8 @@ export interface AreaLifeTuning {
     HomeFraction: number; // its home lies within this fraction of the area's radius from the centre
     LeashFraction: number; // followers stay within this fraction of the area's radius
     MenuReach: number; // m: the Possess / Spare / Kill choice works this close
+    BeatenMargin: number; // beaten (the menu opens) at or below FloorFraction × (1 + this) of max health
+    SpareHealFraction: number; // Spare: it gets back to this fraction of max health and keeps its reign
   };
   Tame: {
     BaseDays: number; // a normal body becomes a servant after the spirit's ServantDays; a boss after this…
@@ -79,6 +81,7 @@ export interface AreaLifeTuning {
     DaysPerFollower: number; // …and this per follower…
     MaxDays: number; // …up to this
     WayStrongerLevels: number; // the spirit (or the tree's level) this many levels above it: tame it untouched
+    TreeTierLevels: number[]; // the tree's level for this purpose, per rank tier (Mortal, Awakened, Ascendant)
   };
   Kinds: AreaKindTuning[];
 }
@@ -114,8 +117,11 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   for (const [v, w] of [[b.HomeFraction, 'HomeFraction'], [b.LeashFraction, 'LeashFraction'], [t.Wild.SpreadFraction, 'Wild.SpreadFraction']] as const)
     if (!(v > 0 && v <= 1)) fail(`${w} must be in (0, 1]`);
   pos(b.MenuReach, 'Boss.MenuReach');
+  if (!(b.BeatenMargin >= 0)) fail('Boss.BeatenMargin must be >= 0');
+  if (!(b.SpareHealFraction > b.FloorFraction && b.SpareHealFraction <= 1)) fail('Boss.SpareHealFraction must be in (FloorFraction, 1]');
   const m = t.Tame;
   if (!(m.BaseDays > 0 && m.MaxDays >= m.BaseDays)) fail('Tame: BaseDays > 0 and MaxDays >= BaseDays');
+  if (!(m.TreeTierLevels.length > 0 && m.TreeTierLevels.every((v, i, a) => v >= 0 && (i === 0 || v >= a[i - 1])))) fail('Tame.TreeTierLevels must be non-decreasing numbers >= 0');
   if (!(m.DaysPerLevel >= 0 && m.DaysPerFollower >= 0 && m.WayStrongerLevels > 0)) fail('Tame: per-level / per-follower days >= 0, WayStrongerLevels > 0');
   const seen = new Set<string>();
   for (const k of t.Kinds) {

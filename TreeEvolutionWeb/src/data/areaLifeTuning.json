@@ -17,14 +17,17 @@
     "FloorFraction": 0.01,
     "HomeFraction": 0.35,
     "LeashFraction": 0.75,
-    "MenuReach": 6
+    "MenuReach": 6,
+    "BeatenMargin": 0.5,
+    "SpareHealFraction": 1
   },
   "Tame": {
     "BaseDays": 3,
     "DaysPerLevel": 0.15,
     "DaysPerFollower": 0.1,
     "MaxDays": 12,
-    "WayStrongerLevels": 10
+    "WayStrongerLevels": 10,
+    "TreeTierLevels": [10, 30, 60]
   },
   "Kinds": [
     {

@@ -2,6 +2,8 @@
 // roam it, coming back AreaLife.Wild.RespawnSeconds after they are gone) and at most one reigning boss: an
 // evolved form of that animal leading 1–40 followers. Whether the followers stand in one cluster, in packs
 // or spread out depends on the kind. The more followers, the higher the boss's level, health and defense.
+// A reigning boss never drops below Boss.FloorFraction of its health: beaten, the player chooses (part 4c,
+// game/bossChoice.ts + ui/bossMenu.ts) to let the spirit possess it, spare it or kill it.
 // Once the reigning boss is gone (killed or tamed), the next one comes Boss.SpawnMinutes of play time
 // later (time the game is open). Killing or taming the boss makes every living follower a tame.
 // The bodies live in world/areaLife/areaPopulation.ts; this file decides where they go and who leads whom.
@@ -9,6 +11,7 @@ import type { AreaLifeTuning, AreaKindTuning, GroupPattern } from '../data/areaL
 import { areaDistance, type Area } from '../world/terrain/areas';
 import type { AreaGroup, AreaPopulation, AreaSlot } from '../world/areaLife/areaPopulation';
 import type { Interactable } from './interactable';
+import { spiritBossBlock } from './bossChoice';
 
 const SPOT_TRIES = 48;
 
@@ -180,6 +183,47 @@ export class AreaBosses {
   /** Dev tools / tests: the next boss of every area rises now. */
   hurry(): void {
     for (const st of this.state.values()) st.nextIn = 0;
+  }
+
+  /** The boss leading its area right now (alive, not on the tree's side). */
+  isReigning(it: Interactable): boolean {
+    const slot = this.pop.slot(it.index);
+    return !!slot && slot.role === 'boss' && this.state.get(slot.area.t.Id)?.boss === it.index && this.wildNow(slot);
+  }
+
+  /** Lowest health damage can take a reigning boss to (Interactable.floor); 0 for anything else. */
+  floor(it: Interactable): number {
+    return !this.executing && this.isReigning(it) ? this.t.Boss.FloorFraction * it.maxHealth() : 0;
+  }
+  private executing = false;
+
+  /** World days the spirit needs inside a boss before it is her servant; undefined for other bodies. */
+  tameDays(it: Interactable): number | undefined {
+    return this.isBoss(it) ? bossTameDays(this.t.Tame, it.getLevel(), this.followersOf(it)) : undefined;
+  }
+
+  /** The spirit's extra rule for a reigning boss's body ('' = she may take it). */
+  spiritTakeBlock(it: Interactable, spiritLevel: number): string {
+    return this.isReigning(it) ? spiritBossBlock(this.t, spiritLevel, { level: it.getLevel(), health: it.getHealth(), maxHealth: it.maxHealth() }) : '';
+  }
+
+  /** Spare: it gets its strength back (Boss.SpareHealFraction) and keeps its reign and followers. */
+  spare(it: Interactable): void {
+    if (!this.isReigning(it)) return;
+    it.healBy(Math.max(0, this.t.Boss.SpareHealFraction * it.maxHealth() - it.getHealth()));
+  }
+
+  /** Kill: the reign ends (its followers become tames), then the floor lets go. Returns the followers taken. */
+  kill(it: Interactable): number {
+    if (!this.isReigning(it)) return 0;
+    const taken = this.endReign(it);
+    this.executing = true;
+    try {
+      for (let k = 0; k < 8 && it.isCreatureForm() && it.getHealth() > 0; k++) it.applyDamage(it.maxHealth() * 100, true);
+    } finally {
+      this.executing = false;
+    }
+    return taken;
   }
 
   /** The reign ends (killed, or tamed): every living follower becomes a tame and the clock starts. */

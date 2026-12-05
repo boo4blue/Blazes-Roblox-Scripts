@@ -19,6 +19,8 @@ export interface BrainApi {
   creatures(): Interactable[];
   isBonded(it: Interactable): boolean;
   isFallen(it: Interactable): boolean;
+  /** Bodies she does not take on her own (an open-world boss: only by the player's choice). */
+  notForBrain?(it: Interactable): boolean;
   orderOf(it: Interactable): OrderKind | null;
   giveHunt(it: Interactable): void;
   giveGuard(it: Interactable, x: number, z: number): void;
@@ -124,7 +126,7 @@ export class SpiritBrain {
     for (const c of this.api.creatures()) {
       if (!friends && this.api.isBonded(c)) continue;
       if (this.api.isBonded(c) && s.isServant(c)) continue; // leave her working servants alone
-      if (s.possessBlock(c, true)) continue;
+      if (this.api.notForBrain?.(c) || s.possessBlock(c, true)) continue;
       const p = this.api.where(c);
       if (!p) continue;
       const d = Math.hypot(p.x - s.x, p.z - s.z);

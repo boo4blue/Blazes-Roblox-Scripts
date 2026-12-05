@@ -1,0 +1,183 @@
+// Headless check of the area boss choice (open world step C part 4c; npm run build first): a boss is held at 1%
+// health, the Possess / Spare / Kill menu opens beside it, each choice does what it says, and a way stronger tree may
+// tame one untouched. Shots: tests/e2e/shots/bc*.png; exits 1 on any problem.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const here = fileURLToPath(new URL('.', import.meta.url));
+const dist = join(here, '../../dist');
+const out = join(here, 'shots');
+mkdirSync(out, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+const server = createServer(async (req, res) => {
+  let path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '');
+  if (path.endsWith('/')) path += 'index.html';
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+}).listen(0);
+
+const problems = [];
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+page.on('console', (m) => {
+  if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+  if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+});
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+const wait = (ms) => page.waitForTimeout(ms);
+const shot = async (name) => {
+  await page.screenshot({ path: join(out, `${name}.png`) });
+  console.log(`saved ${name}.png`);
+};
+
+
+const tapSel = async (sel) => {
+  const b = await page.locator(sel).first().boundingBox();
+  if (!b) throw new Error(`not visible: ${sel}`);
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+};
+const toastText = () => page.evaluate(() => document.getElementById('toast')?.textContent ?? '');
+const menu = () => page.evaluate(() => {
+  const m = document.getElementById('bossmenu');
+  return { open: !!m?.classList.contains('open'), text: m?.innerText ?? '', enabled: [...(m?.querySelectorAll('[data-tap]') ?? [])].filter((b) => b.style.display !== 'none' && !b.classList.contains('unavailable')).map((b) => b.dataset.tap) };
+});
+
+// Puts the spirit (summoned, guarding: she stays put) beside area `i`'s boss, the boss facing her.
+const beside = (i) =>
+  page.evaluate((i) => {
+    const g = window.__tree;
+    const grp = g.forest.population.groups[i];
+    const b = g.areaBosses.reigning(grp.area.t.Id);
+    const s = g.spirit;
+    if (!s.summoned) s.summon();
+    if (s.host >= 0) s.release();
+    s.setMode?.('guard');
+    const p = b.creature.root.position;
+    s.x = p.x + 1.5;
+    s.z = p.z;
+    return { index: b.it.index, name: b.it.definition.DisplayName, level: b.it.getLevel(), max: b.it.maxHealth(), followers: g.areaBosses.following(b.it).length };
+  }, i);
+const beat = (index) =>
+  page.evaluate((index) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === index);
+    for (let k = 0; k < 20; k++) it.applyDamage(it.maxHealth() * 10, true);
+    return { hp: it.getHealth(), max: it.maxHealth(), alive: it.isCreatureForm() && it.isAvailable() };
+  }, index);
+const boss = (index) =>
+  page.evaluate((index) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === index);
+    const slot = g.forest.population.slot(index);
+    return { hp: it.getHealth(), max: it.maxHealth(), alive: it.isCreatureForm() && it.isAvailable(), bonded: g.bonds.isBonded(it), reigning: !!g.areaBosses.reigning(slot.area.t.Id), nextIn: g.areaBosses.nextIn(slot.area.t.Id) };
+  }, index);
+
+try {
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await page.touchscreen.tap(400, 300);
+  await wait(6000); // first-quest popup fades
+
+  // 1. The Mire boss is held at 1% health; the menu opens beside it.
+  const a = await beside(0);
+  const followersBefore = await page.evaluate((index) => {
+    const g = window.__tree;
+    return g.areaBosses.following(g.forest.interactables.find((x) => x.index === index)).map((f) => f.index);
+  }, a.index);
+  const r = await beat(a.index);
+  console.log(JSON.stringify({ boss: a, after: r }));
+  if (!r.alive) problems.push('the boss died from damage (no floor)');
+  if (Math.abs(r.hp - 0.01 * r.max) > 1e-6) problems.push(`boss health ${r.hp} not at 1% of ${r.max}`);
+  await wait(700);
+  let m = await menu();
+  console.log(JSON.stringify(m));
+  if (!m.open) problems.push('menu did not open beside the beaten boss');
+  if (!/follower/.test(m.text) || !/Health [\d.]+ \/ [\d.]+ \(1%\)/.test(m.text)) problems.push(`menu numbers: ${m.text}`);
+  for (const id of ['possess', 'spare', 'kill']) if (!m.enabled.includes(id)) problems.push(`${id} not offered: ${m.enabled}`);
+  if (m.enabled.includes('tame')) problems.push('a Mortal tree may not tame a boss');
+  await shot('bc1-menu');
+
+  // 2. Possess: she goes in; her servant time is the boss's (longer than 3 days).
+  await tapSel('#bossmenu [data-tap="possess"]');
+  await wait(500);
+  const pz = await page.evaluate((index) => {
+    const g = window.__tree;
+    const it = g.forest.interactables.find((x) => x.index === index);
+    const day = g.spirit.api.daySeconds();
+    return { host: g.spirit.host, days: g.spirit.servantNeed(it) / day, still: !!g.areaBosses.reigning(g.forest.population.slot(index).area.t.Id) };
+  }, a.index);
+  console.log(JSON.stringify(pz));
+  if (pz.host !== a.index) problems.push(`possess did not take the boss: ${JSON.stringify(pz)} toast=${await toastText()}`);
+  if (!(pz.days > 3)) problems.push(`boss servant days ${pz.days} not above 3`);
+  if (!pz.still) problems.push('merely possessing the boss ended its reign');
+  await shot('bc2-possessed');
+
+  // 3. Release, then Kill: the reign ends, its followers are tames, the next boss is 30 minutes away.
+  await page.evaluate(() => window.__tree.spirit.release());
+  await beside(0);
+  await wait(700);
+  m = await menu();
+  if (!m.enabled.includes('kill')) problems.push(`kill not offered after release: ${JSON.stringify(m)}`);
+  await tapSel('#bossmenu [data-tap="kill"]');
+  await wait(500);
+  const k = await boss(a.index);
+  const tamed = await page.evaluate((ids) => ids.filter((i) => { const g = window.__tree; return g.bonds.isBonded(g.forest.interactables.find((x) => x.index === i)); }).length, followersBefore);
+  console.log(JSON.stringify({ k, tamed, of: followersBefore.length, toast: await toastText() }));
+  if (k.alive) problems.push('the boss survived Kill');
+  if (k.reigning) problems.push('the reign did not end');
+  if (!(k.nextIn > 1790)) problems.push(`next boss in ${k.nextIn} s, not 30 min`);
+  if (tamed !== followersBefore.length) problems.push(`${tamed} of ${followersBefore.length} followers became tames`);
+  if ((await menu()).open) problems.push('menu still open after Kill');
+  await shot('bc3-killed');
+
+  // 4. Spare: back to full health, keeps its reign.
+  const b = await beside(1);
+  await beat(b.index);
+  await wait(700);
+  await tapSel('#bossmenu [data-tap="spare"]');
+  await wait(400);
+  const sp = await boss(b.index);
+  console.log(JSON.stringify({ spare: sp }));
+  if (!(sp.alive && sp.reigning && Math.abs(sp.hp - sp.max) < 1e-6)) problems.push(`spare: ${JSON.stringify(sp)}`);
+  await wait(700);
+  if ((await menu()).open) problems.push('menu reopened right after Spare');
+
+  // 5. A way stronger tree (Ascendant) tames an untouched boss: it and its followers join.
+  const c = await beside(2);
+  await page.evaluate(() => { window.__tree.rank.tierValue = 2; });
+  await wait(700);
+  m = await menu();
+  console.log(JSON.stringify({ c, m }));
+  if (!m.enabled.includes('tame')) problems.push(`tame not offered to an Ascendant tree: ${JSON.stringify(m)}`);
+  if (m.enabled.includes('kill')) problems.push('kill offered on an untouched boss');
+  await shot('bc4-tame-offer');
+  await tapSel('#bossmenu [data-tap="tame"]');
+  await wait(800);
+  const tm = await boss(c.index);
+  const left = await page.evaluate((i) => window.__tree.areaBosses.following(window.__tree.forest.interactables.find((x) => x.index === i)).length, c.index);
+  console.log(JSON.stringify({ tame: tm, wildFollowersLeft: left }));
+  if (!(tm.bonded && !tm.reigning)) problems.push(`tame: ${JSON.stringify(tm)}`);
+} catch (e) {
+  problems.push(`exception: ${e.message}`);
+  await shot('bc-fail').catch(() => {});
+}
+await browser.close();
+server.close();
+if (problems.length) {
+  console.log('PROBLEMS:\n' + problems.join('\n'));
+  process.exit(1);
+}
+console.log('boss choice OK');
