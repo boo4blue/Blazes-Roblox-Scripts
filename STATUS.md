@@ -978,7 +978,8 @@ and the body she is in; numbers = value / max only.
   `Fly.LowHeight` (0.3 m) .. `Fly.MaxHeight` (40 m); in the air she always has the full flying pose / speed
   (`lift()` = 1), even skimming. Diving at LowHeight for `Fly.DiveLandSeconds` lands her. A takeoff from the ground
   goes to `CruiseHeight`; after that `cruise` = wherever the player left her. Tap trips fly level. On the ground the
-  camera pitch does not slow her.
+  camera pitch does not slow her. Pose: hips tilt back into a climb / forward into a dive by `Anim.FlyClimbTiltDeg`
+  (`AnimInput.climb` = measured height change ÷ her full speed, from `spiritBody.ts`).
 - Tests: `tests/unit/spirit.test.ts` (flight climb / dive / land, flightPitch, 3D steering, storage save),
   `tests/unit/spiritTap.test.ts` (per-resource caps), `tests/e2e/spiritHud.mjs` (sh1-sh5: own body, high, dive,
   in a body, back to the tree), `spiritAnim.mjs` (look-up climb replaces Rise), `spiritTap.mjs` (storage bar).

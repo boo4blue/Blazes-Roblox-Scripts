@@ -197,15 +197,17 @@ export class SpiritBody {
     // Measured speed (world m/s) and turn rate drive the stride and the bank.
     let speed = 0;
     let turn = 0;
+    let climb = 0;
     const worldDt = dt * v.timeScale;
     if (this.hasLast && worldDt > 1e-6) {
       speed = Math.hypot(v.x - this.last.x, v.z - this.last.z) / worldDt;
+      climb = (v.lift - this.last.y) / worldDt / Math.max(v.maxSpeed, 1e-6);
       turn = Math.atan2(Math.sin(v.heading - this.lastHeading), Math.cos(v.heading - this.lastHeading)) / worldDt;
     }
-    this.last.set(v.x, 0, v.z);
+    this.last.set(v.x, v.lift, v.z);
     this.lastHeading = v.heading;
     this.hasLast = true;
-    this.anim?.update({ dt, time, speed: speed * v.timeScale, maxSpeed: v.maxSpeed * v.timeScale, turnRate: turn, lift: v.flying, crouch: v.crouch });
+    this.anim?.update({ dt, time, speed: speed * v.timeScale, maxSpeed: v.maxSpeed * v.timeScale, turnRate: turn, lift: v.flying, crouch: v.crouch, climb });
     this.tickModel(dt, time, camera);
   }
 

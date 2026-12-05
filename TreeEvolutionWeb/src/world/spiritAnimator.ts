@@ -4,7 +4,8 @@
 //  - float-walk: legs stride and knees bend in step with how far she moved, arms swing, a slight lean;
 //  - idle: a slow arm drift (breathing / blinking / head sway stay in concept/anime/characters.js);
 //  - flying: hover (legs dangle, arms out) blending into a fast flying lean (body forward, legs trailing,
-//    arms back, head up) by speed, banking into turns, a soft leg flutter;
+//    arms back, head up) by speed, banking into turns, tilting up into a climb and down into a dive, a soft
+//    leg flutter;
 //  - crouch: the takeoff squat and the landing settle (spiritFlight.crouch());
 //  - casts: Spirit Bolt (right arm thrust toward the target, upper body turns to it), Haunt (both arms
 //    sweep wide, a lean back), Wisp Ward (arms cross over the chest).
@@ -29,6 +30,8 @@ export interface AnimInput {
   lift: number;
   /** 0..1 takeoff / landing squat. */
   crouch: number;
+  /** -1 (diving at full speed) .. 1 (climbing at full speed); 0 when level or not given. */
+  climb?: number;
 }
 
 const BONES = [
@@ -64,6 +67,7 @@ export class SpiritAnimator {
   private fly = 0;
   private fast = 0;
   private bank = 0;
+  private tilt = 0;
   private cast: { kind: CastKind; t: number; dur: number; yaw: number } | null = null;
 
   constructor(
@@ -93,8 +97,8 @@ export class SpiritAnimator {
   }
 
   /** Pose weights for tests / debug. */
-  weights(): { walk: number; fly: number; fast: number } {
-    return { walk: this.walk, fly: this.fly, fast: this.fast };
+  weights(): { walk: number; fly: number; fast: number; tilt: number } {
+    return { walk: this.walk, fly: this.fly, fast: this.fast, tilt: this.tilt };
   }
 
   private add(n: BoneName, x: number, y = 0, z = 0): void {
@@ -114,6 +118,7 @@ export class SpiritAnimator {
     this.fly = ease(this.fly, i.lift, dt, A.FlyBlendSeconds);
     this.fast = ease(this.fast, i.lift * speedFrac, dt, A.FlyBlendSeconds);
     this.bank = ease(this.bank, Math.max(-1, Math.min(1, i.turnRate * A.FlyBankPerTurnRate)), dt, A.FlyBlendSeconds);
+    this.tilt = ease(this.tilt, Math.max(-1, Math.min(1, i.climb ?? 0)) * i.lift, dt, A.FlyBlendSeconds);
     // One stride cycle = two steps.
     this.phase = (this.phase + i.speed * dt * A.StepsPerMeter * Math.PI) % (2 * Math.PI);
 
@@ -142,7 +147,7 @@ export class SpiritAnimator {
     if (f > 0) {
       const fast = Math.min(1, this.fast / Math.max(f, 1e-6));
       const lean = A.FlyHoverLeanDeg + (A.FlyLeanDeg - A.FlyHoverLeanDeg) * fast;
-      this.add('hips', lean * DEG * f, 0, A.FlyBankDeg * DEG * this.bank * f);
+      this.add('hips', (lean * f - A.FlyClimbTiltDeg * this.tilt) * DEG, 0, A.FlyBankDeg * DEG * this.bank * f);
       const flutter = A.FlyLegFlutterDeg * DEG * Math.sin(i.time * 2 * Math.PI * A.FlyFlutterHz) * f;
       const thigh = (-A.HoverLegsDeg * (1 - fast) + A.FlyLegTrailDeg * fast) * DEG * f;
       const knee = (A.HoverKneeDeg * (1 - fast) + A.FlyKneeDeg * fast) * DEG * f;

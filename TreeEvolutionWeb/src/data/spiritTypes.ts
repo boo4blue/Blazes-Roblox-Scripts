@@ -119,6 +119,7 @@ export interface SpiritAnimTuning {
   FlyArmOutDeg: number;
   FlyHeadUpDeg: number;
   FlyBankDeg: number;
+  FlyClimbTiltDeg: number; // hips tilt back at a full-speed climb / forward at a full-speed dive
   FlyBankPerTurnRate: number; // bank fraction per rad/s of turning
   HoverLegsDeg: number;
   HoverKneeDeg: number;

@@ -153,6 +153,7 @@
     "FlyArmOutDeg": 22,
     "FlyHeadUpDeg": 42,
     "FlyBankDeg": 28,
+    "FlyClimbTiltDeg": 35,
     "FlyBankPerTurnRate": 0.35,
     "HoverLegsDeg": 10,
     "HoverKneeDeg": 22,

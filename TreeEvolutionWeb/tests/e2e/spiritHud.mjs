@@ -102,6 +102,9 @@ try {
   await page.evaluate(() => (window.__tree.possession.cam.targetPitch = 50));
   await move(true);
   await wait(4500);
+  const climbing = (await S()).pose?.tilt ?? 0;
+  if (!(climbing > 0.3)) problems.push(`no climb tilt: ${climbing}`);
+  await shot('sh2b-climbing');
   await move(false);
   st = await S();
   const high = st.flight.height;
@@ -118,6 +121,7 @@ try {
   await wait(1500);
   st = await S();
   if (!(st.flight.height < high - 3)) problems.push(`dive: ${high} -> ${st.flight.height}`);
+  if (!((st.pose?.tilt ?? 0) < -0.3)) problems.push(`no dive tilt: ${st.pose?.tilt}`);
   await shot('sh3-dive');
   const landed = await (async () => {
     for (let i = 0; i < 60; i++) {

@@ -35,6 +35,24 @@ describe('spirit animator', () => {
     expect(b('neck').rotation.x).toBeLessThan(0); // head up
   });
 
+  it('tilts up into a climb and down into a dive, not on the ground', () => {
+    const level = rig();
+    const up = rig();
+    const down = rig();
+    const ground = rig();
+    for (let i = 0; i < 180; i++) {
+      const base = { time: i / 60, speed: 6, maxSpeed: 6, lift: 1 };
+      level.anim.update(input(base));
+      up.anim.update(input({ ...base, climb: 1 }));
+      down.anim.update(input({ ...base, climb: -1 }));
+      ground.anim.update(input({ time: i / 60, speed: 4, climb: 1 }));
+    }
+    const tilt = (SPIRIT.Anim.FlyClimbTiltDeg * Math.PI) / 180;
+    expect(level.b('hips').rotation.x - up.b('hips').rotation.x).toBeCloseTo(tilt, 2);
+    expect(down.b('hips').rotation.x - level.b('hips').rotation.x).toBeCloseTo(tilt, 2);
+    expect(ground.anim.weights().tilt).toBe(0);
+  });
+
   it('plays a bolt cast on the right arm and ends it', () => {
     const { anim, b } = rig();
     b('neck').rotation.y = 0.3; // idle head sway owns neck y
