@@ -35,11 +35,11 @@ export class BeastPowers {
   /** Powers not learned yet, in tuning order. */
   unlearned(): PowerId[] {
     // Hidden until the first friendly creature: not offered as a breakthrough pick before that.
+    // AlwaysOffered powers can still be bought in the Skills tab before that.
     if (!this.unlocked) return [];
     return this.t.Powers.map((p) => p.Id).filter((id) => !this.has(id));
   }
 
-  /** Call whenever a creature becomes friendly. */
   /** Returns true when this revealed the powers (the first friendly). */
   noteFriendly(): boolean {
     if (this.unlocked) return false;
@@ -51,7 +51,7 @@ export class BeastPowers {
   /** Buy with Evolution. */
   learn(id: PowerId, evolution: Evolution): LearnResult {
     if (this.has(id)) return 'known';
-    if (!this.unlocked) return 'locked';
+    if (!this.unlocked && !this.def(id).AlwaysOffered) return 'locked';
     const cost = this.def(id).EvolutionCost;
     if (cost > 0 && !evolution.spend(cost)) return 'points';
     this.learned.push(id);

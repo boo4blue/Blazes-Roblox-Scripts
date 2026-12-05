@@ -20,6 +20,14 @@
 			"Description": "See through a friendly creature's eyes while it goes about its business. Costs a little Mana every second, more the farther it is from the trunk.",
 			"Icon": "View",
 			"EvolutionCost": 1.0
+		},
+		{
+			"Id": "spirit_servant",
+			"Name": "Spirit Servant",
+			"Description": "Summon a spirit girl who serves the tree: she fights, hunts and gathers on her own, and can possess weakened, lower-level or tamed creatures and become them. A body she stays in for 3 days becomes her servant. Take control of her any time: no Mana cost, no distance limit.",
+			"Icon": "Mana",
+			"EvolutionCost": 5.0,
+			"AlwaysOffered": true
 		}
 	],
 	"Orders": {

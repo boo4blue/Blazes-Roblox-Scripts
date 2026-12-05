@@ -29,6 +29,10 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 - Missing-function warning checks the same globals the tabs call (not `getgenv()`).
 
 ### Intentional quirks — do not "fix"
+- Spirit Servant: the body she possesses counts as friendly only through `bonds.extraFriend`; fallen-friend deaths,
+  the friend skill tree and the tree's own Possession use `isBonded` on purpose (a held wild body is not a real
+  friend, and the tree cannot possess a body she holds). Guard / Smart modes attack ANY wild creature near the trunk,
+  harmless ones included (user: "fights anything that comes close").
 - Step 3: age is computed from the day clock (`daySeconds`), not stored. Debug-advancing days ages the tree.
 - Step 3: withering lowers regen through a negative EnergyRegen bonus source, so the status sheet's Energy can read +0.08/s.
 - Step 3: the breakthrough has no YES/NO confirm (buy-on-tap, as agreed for upgrades).
@@ -881,6 +885,37 @@ slowed like the other panels**.
 - Elder sister hair (final, after several experiments): she wears the base model's own hand-made hair, recoloured crimson by `palette.hair` (red eyes via `palette.iris`); headScale 0.97. The generated-hair attempts (spiky locks, then a clump system in hair.js) were removed at the user's request ("do it like the base model hair"). QUIRK: the base hair's spring bones need about a second of physics to fall into place; a screenshot taken before that (or right after the character is spun with root.rotation) shows the tips flicked out over the shoulders. That is NOT a model defect: do not trim, restyle or replace the hair to "fix" it. The scratchpad screenshot scripts settle the spring bones (300 × 1/60 s updates) before every shot. `trimHair(byMat, y, zMax)` and the `backHairCut` hook in characters.js remain but are unused.
 - Elder hair restyle (`concept/anime/hairRestyle.js`, tuning in `T.faces.elder.hairRestyle`): edits the base Hair_00_HAIR mesh in place in its bind pose, so the hand-made strands and shading stay. (1) Longer: below `longer.fromY` (1.34 m) every long strand AND its `J_Sec_Hair*` spring-bone chain is stretched by `longer.stretch` (1.6, waist -> hip); bone inverses are rebuilt (new = inverse(newWorld) * oldWorld * oldInverse) and `springBoneManager.setInitState()` is called. (2) Messy, sharper tips: strands are grouped by tip position (the mesh has layered copies of each strand that must share one random draw), each group gets its own length (±10%) and a small sideways flick, and the last 8 cm of every strand is pinched toward its centre line (seed 7, deterministic). (3) Side-swept bangs: the fringe strands (ymin > 1.3) and their 2-joint chains (roots above 1.49 m) are sheared toward +x (character's left) and the ones on that side hang 3.5 cm lower, partly covering one brow. QUIRK: spring bones turn matrixAutoUpdate off, so after moving a bone call `bone.updateMatrix()` before `updateMatrixWorld` or the inverses come out stale (the tips then sit ~30 cm too low). Runs before headScale and before outlines. Only the elder uses it; younger/spirit/fused keep the stock hair.
 - Test locally over HTTP (fetch of `base.vrm` fails on file://).
+
+### Spirit Servant (web only, after the concept models)
+User request (2026-12-05): the concept "spirit" girl becomes a summoned spirit servant: a second body and auto
+companion. Answers: unlock in the Skills tab with the full model; she fights and cannot die; auto modes = all of
+them; servant after 3 in-game days; 25% of her stats added to a body; XP ×1.5 in a body split by a slider
+(default spirit 49% / monster 51%); ×0.5 XP in her own spirit body.
+- Files: `src/data/spiritTuning.json` + `spiritTypes.ts` (ALL numbers), `game/spiritXp.ts` (stats, XP split, pure),
+  `game/spiritHost.ts` (possess rules, host stat bonus, pure), `game/spiritServant.ts` (state, possession, skills,
+  fade / re-form, servants, save), `game/spiritBrain.ts` (auto modes), `game/spiritControl.ts` (`SpiritLink`: the
+  player steering her through PossessionMode), `world/spiritBody.ts` (3D body), `ui/spiritCard.ts` (HUD row + card).
+  Wiring: `app.ts` `setupSpirit()` and the `spirit*` methods; save key `GameSave.spirit` (kept through rebirth).
+- Unlock: beast power `spirit_servant` (beastTuning.json, 5 Evolution, `AlwaysOffered`: for sale in Skills before
+  the first friendly creature, but NOT a breakthrough pick until powers are unlocked). Buying it summons her.
+- Model: the concept `base.vrm` + `LOOKS.spirit` + `spiritFx` + `updateLighting`, imported from `concept/anime/`
+  with a lazy `import()` (separate chunks + the 10.8 MB .vrm only download once she exists). A glow sprite stands
+  in until it loads. `.d.ts` files next to the concept JS let TypeScript import them. Model scale `Body.ModelScale`.
+- Possession: she may take a living creature at or below `Possess.WeakFraction` (30%) health, OR lower level than
+  her, OR tamed. Any distance, no Mana. She stays until Release. The body she is in counts as friendly
+  (`CreatureBonds.extraFriend`), so orders / combat / abilities treat it as the tree's; `isBonded` = a real friend.
+  The body gets `HostShare` (25%) of her health / attack / defense + speed via `statScale` and orders `attackScale`.
+  If the body dies she pops out unhurt. After `ServantDays` × day length in one body it becomes her servant (bonded).
+  A wild body she leaves goes back to wild (orders cleared); a servant / old friend stays a friend.
+- XP: `PondDrinking.xpFilter` routes every XP a held body earns (kills, drinking, trickle) through `bodyXp`:
+  ×HostMultiplier, her share to her level, the rest to the body. Her own-body kills give her ×SpiritBodyMultiplier.
+- Skills: Spirit Bolt (nearest foe in range), Haunt (slows foes), Wisp Ward (shield, own body only). Bolt and Haunt
+  also work in a body. Fading: 0 health -> hidden, re-forms at the trunk after `Body.ReformSeconds`.
+- Auto modes (card): Smart (default), Guard, Hunt & Possess, Gather, Manage. Manage re-orders only servants with no
+  order or one SHE gave; the player's orders are kept. "Send Spirit" on a creature card sends her to take it.
+- Control: card "Take control" or a held body's card -> PossessionMode in spirit mode (joystick, Eyes, Return);
+  buttons = the body's Attack + abilities, her skills, Release / Possess.
+- Tests: `tests/unit/spirit.test.ts`, `tests/e2e/spirit.mjs` (sp*.png).
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).

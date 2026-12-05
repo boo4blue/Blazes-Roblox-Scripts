@@ -27,6 +27,7 @@ import type { SpeciesSave } from './species';
 import type { MutationSave } from './mutations';
 import type { MaterialsSave } from './evolutionMaterials';
 import type { RecordSave } from './playRecord';
+import type { SpiritSave } from './spiritServant';
 
 export const SAVE_VERSION = 1;
 
@@ -68,6 +69,7 @@ export interface GameSave {
   materials?: MaterialsSave; // Advanced Tree Evolution: rare materials (this life)
   record?: RecordSave; // Advanced Tree Evolution: play counters that reveal paths (this life)
   mutations?: MutationSave; // Advanced Tree Evolution: mutations bought (this life)
+  spirit?: SpiritSave; // Spirit Servant: level, XP, body she is in, servants (kept through rebirth)
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

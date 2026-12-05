@@ -1,0 +1,217 @@
+// Spirit Servant: possession rules, XP split, servant time, fading, saves, the power purchase.
+import { describe, expect, it } from 'vitest';
+import tuningJson from '../../src/data/tuning.json';
+import { DataStore } from '../../src/data/dataStore';
+import type { Tuning } from '../../src/data/types';
+import { BEAST } from '../../src/data/beastTypes';
+import { ESSENCE } from '../../src/data/essenceTypes';
+import { SPIRIT } from '../../src/data/spiritTypes';
+import { GameClock } from '../../src/game/clock';
+import { Interactable } from '../../src/game/interactable';
+import { Evolution } from '../../src/game/evolution';
+import { BeastPowers } from '../../src/game/beastPowers';
+import { CreatureBonds } from '../../src/game/creatureBond';
+import { SpiritServant, type SpiritApi } from '../../src/game/spiritServant';
+import { possessBlock, hostScale, servantSeconds, type BodyFacts } from '../../src/game/spiritHost';
+import { addLevels, clampShare, shareText, spiritStats, splitHostXp } from '../../src/game/spiritXp';
+
+const data = new DataStore(tuningJson as unknown as Tuning);
+const P = SPIRIT.Possess;
+const X = SPIRIT.Xp;
+const DAY = 1200;
+
+const facts = (o: Partial<BodyFacts>): BodyFacts => ({ living: true, untouchable: false, fallen: false, heldByOther: false, level: 5, health: 10, maxHealth: 10, tamed: false, distance: 1, ...o });
+
+describe('spirit possession rules', () => {
+  it('takes weakened, lower-level or tamed bodies only, within reach', () => {
+    expect(possessBlock(P, 3, facts({}))).toMatch(/Too strong/);
+    expect(possessBlock(P, 3, facts({ health: P.WeakFraction * 10 }))).toBe('');
+    expect(possessBlock(P, 6, facts({}))).toBe('');
+    expect(possessBlock(P, 3, facts({ tamed: true }))).toBe('');
+    expect(possessBlock(P, 6, facts({ distance: P.Reach + 1 }))).not.toBe('');
+    expect(possessBlock(P, 6, facts({ distance: P.Reach + 1 }), true)).toBe('');
+    expect(possessBlock(P, 6, facts({ fallen: true }))).not.toBe('');
+    expect(possessBlock(P, 6, facts({ heldByOther: true }))).not.toBe('');
+  });
+
+  it('adds HostShare of her stats to the body', () => {
+    const sp = spiritStats(SPIRIT.Level, 5);
+    const k = hostScale(P, sp, { maxHealth: 20, defense: 0, speed: 2, attack: 2 });
+    expect(k.health).toBeCloseTo(1 + (P.HostShare * sp.maxHealth) / 20, 6);
+    expect(k.attack).toBeCloseTo(1 + (P.HostShare * sp.attack) / 2, 6);
+    expect(k.speed).toBeCloseTo(1 + P.HostShare * P.HostSpeedBonus, 6);
+    expect(k.defense).toBeGreaterThan(1);
+    expect(servantSeconds(P, DAY)).toBe(P.ServantDays * DAY);
+  });
+});
+
+describe('spirit XP', () => {
+  it('a body earns ×HostMultiplier, split by her share', () => {
+    const s = splitHostXp(X, 10, 0.49);
+    expect(s.total).toBeCloseTo(10 * X.HostMultiplier, 6);
+    expect(s.spirit).toBeCloseTo(s.total * 0.49, 6);
+    expect(s.host).toBeCloseTo(s.total * 0.51, 6);
+    expect(clampShare(X, 0)).toBe(X.MinShare);
+    expect(clampShare(X, 2)).toBe(X.MaxShare);
+    expect(shareText(0.49)).toBe('Spirit 49% · Monster 51%');
+    expect(addLevels(100, 3, 90, 215)).toEqual({ level: 6, xp: 5, gained: 3 });
+  });
+});
+
+/** A small world: creatures at fixed spots, a tree at the origin, a SpiritServant with a fake host. */
+function world() {
+  const clock = new GameClock(0.25);
+  let now = 0;
+  const pos = new Map<number, [number, number, number]>();
+  const all: Interactable[] = [];
+  const bonds = new CreatureBonds(ESSENCE);
+  const bodyXp = new Map<number, number>();
+  const notes: string[] = [];
+  const cleared: number[] = [];
+  const add = (index: number, x: number, z: number, level = 1) => {
+    pos.set(index, [x, 0, z]);
+    const it = new Interactable(index, 'animal_hare', data, clock, () => pos.get(index)!, 0.5, () => pos.get(index)!, 0.3, () => 0);
+    it.setLevel(level);
+    all.push(it);
+    bonds.attach(it);
+    return it;
+  };
+  let spirit: SpiritServant;
+  const api: SpiritApi = {
+    now: () => now,
+    daySeconds: () => DAY,
+    trunk: () => ({ x: 0, z: 0 }),
+    worldRadius: () => 0,
+    byIndex: (i) => all.find((c) => c.index === i),
+    creatures: () => all.filter((c) => c.isCreatureForm() && c.isAvailable()),
+    where: (c) => {
+      const p = pos.get(c.index);
+      return p ? { x: p[0], y: p[1], z: p[2] } : null;
+    },
+    isBonded: (c) => bonds.isBonded(c),
+    isFallen: () => false,
+    treeHolds: () => false,
+    befriend: (c) => bonds.addTrust(c, ESSENCE.Bond.TrustToBefriend),
+    attackOf: () => 1,
+    baseStats: (c) => ({ maxHealth: c.maxHealth(), defense: 0, speed: 1 }),
+    strikeAgainstHer: () => ({ damage: 1000, interval: 1 }),
+    killXp: (lv) => BEAST.Orders.KillXpPerLevel * Math.max(lv, 1),
+    rewardKill: (p) => `killed ${p.name}`,
+    grantBodyXp: (c, xp) => {
+      const keep = spirit.bodyXp(c, xp);
+      bodyXp.set(c.index, (bodyXp.get(c.index) ?? 0) + keep);
+    },
+    clearOrders: (c) => cleared.push(c.index),
+    driveFor: (_c, x, z) => ({ x, z, speed: 1, hover: 0, hopHz: 1 }),
+    notify: (t) => notes.push(t),
+  };
+  spirit = new SpiritServant(SPIRIT, api);
+  bonds.extraFriend = (c) => spirit.holds(c);
+  return { spirit, add, bonds, bodyXp, notes, cleared, advance: (s: number) => (now += s), pos };
+}
+
+describe('spirit servant', () => {
+  it('possesses a lower-level body, which counts as friendly while she is in it', () => {
+    const w = world();
+    w.spirit.summon();
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    expect(w.bonds.isFriendly(hare)).toBe(false);
+    expect(w.spirit.possess(hare)).toBe('');
+    expect(w.spirit.holds(hare)).toBe(true);
+    expect(w.bonds.isFriendly(hare)).toBe(true);
+    expect(w.bonds.isBonded(hare)).toBe(false);
+    w.spirit.release();
+    expect(w.bonds.isFriendly(hare)).toBe(false); // back to wild
+    expect(w.cleared).toEqual([1]);
+  });
+
+  it('refuses a stronger healthy body', () => {
+    const w = world();
+    w.spirit.summon();
+    const big = w.add(1, w.spirit.x + 1, 0, SPIRIT.Level.Start + 2);
+    expect(w.spirit.possess(big)).toMatch(/Too strong/);
+  });
+
+  it('splits body XP by the slider and makes the body her servant after ServantDays', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.setShare(0.49);
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    w.spirit.possess(hare);
+    const before = w.spirit.xp;
+    const keep = w.spirit.bodyXp(hare, 10);
+    expect(keep).toBeCloseTo(10 * X.HostMultiplier * 0.51, 6);
+    expect(w.spirit.xp - before).toBeCloseTo(10 * X.HostMultiplier * 0.49, 6);
+    const need = servantSeconds(P, DAY);
+    for (let t = 0; t < need + 1; t += 10) {
+      w.advance(10);
+      w.spirit.tick(10);
+    }
+    expect(w.spirit.servants.has(1)).toBe(true);
+    expect(w.bonds.isBonded(hare)).toBe(true);
+    expect((w.bodyXp.get(1) ?? 0) > 0).toBe(true); // the passive trickle
+    w.spirit.release();
+    expect(w.bonds.isFriendly(hare)).toBe(true); // stays a friend
+  });
+
+  it('pops out unhurt when the body dies', () => {
+    const w = world();
+    w.spirit.summon();
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    w.spirit.possess(hare);
+    const hp = w.spirit.health;
+    hare.applyDamage(1e6, true);
+    w.advance(0.1);
+    w.spirit.tick(0.1);
+    expect(w.spirit.host).toBe(-1);
+    expect(w.spirit.health).toBe(hp);
+  });
+
+  it('fades at 0 health and re-forms at the tree after ReformSeconds', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.hurt(1e6);
+    expect(w.spirit.faded).toBe(true);
+    w.advance(SPIRIT.Body.ReformSeconds + 0.1);
+    w.spirit.tick(0.1);
+    expect(w.spirit.faded).toBe(false);
+    expect(w.spirit.health).toBeCloseTo(w.spirit.maxHealth(), 6);
+  });
+
+  it('saves and restores level, share, mode, body and servants', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.addXp(SPIRIT.Level.XpPerLevel * 2 + 7);
+    w.spirit.setShare(0.8);
+    w.spirit.setMode('gather');
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    w.spirit.possess(hare);
+    const save = w.spirit.toSave()!;
+    expect(JSON.parse(JSON.stringify(save))).toEqual(save);
+    w.spirit.restore(undefined);
+    expect(w.spirit.summoned).toBe(false);
+    w.spirit.restore(save);
+    expect(w.spirit.level).toBe(SPIRIT.Level.Start + 2);
+    expect(w.spirit.share).toBeCloseTo(0.8, 6);
+    expect(w.spirit.mode).toBe('gather');
+    expect(w.spirit.holds(hare)).toBe(true);
+    expect(stats(w.spirit.level).maxHealth).toBeCloseTo(w.spirit.maxHealth(), 6);
+  });
+});
+
+function stats(level: number) {
+  return spiritStats(SPIRIT.Level, level);
+}
+
+describe('spirit servant power', () => {
+  it('can be bought before any friendly creature, for 5 Evolution', () => {
+    const b = new BeastPowers(BEAST);
+    const ev = new Evolution();
+    ev.restore(10);
+    expect(b.def('spirit_servant').EvolutionCost).toBe(5);
+    expect(b.learn('possession', ev)).toBe('locked');
+    expect(b.learn('spirit_servant', ev)).toBe('ok');
+    expect(ev.points).toBeCloseTo(5, 6);
+    expect(b.unlearned()).toEqual([]); // still not a breakthrough pick before the first friend
+  });
+});

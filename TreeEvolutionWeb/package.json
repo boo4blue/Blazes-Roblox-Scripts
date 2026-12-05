@@ -12,6 +12,7 @@
     "shots": "node tests/e2e/capture.mjs"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "3.6.1",
     "three": "^0.170.0"
   },
   "devDependencies": {

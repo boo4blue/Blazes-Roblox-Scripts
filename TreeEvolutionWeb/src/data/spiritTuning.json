@@ -1,0 +1,95 @@
+{
+  "Level": {
+    "Start": 3,
+    "XpPerLevel": 100,
+    "HealthBase": 40,
+    "HealthPerLevel": 8,
+    "AttackBase": 4,
+    "AttackPerLevel": 0.8,
+    "DefenseBase": 0.05,
+    "DefensePerLevel": 0.01,
+    "MaxDefense": 0.6,
+    "SpeedBase": 3.2,
+    "SpeedPerLevel": 0.03
+  },
+  "Body": {
+    "ModelScale": 0.8,
+    "FloatHeight": 0.12,
+    "BobHeight": 0.035,
+    "BobHz": 0.18,
+    "TurnRateDeg": 300,
+    "ArriveReach": 0.3,
+    "ReformSeconds": 30,
+    "RegenFractionPerSecond": 0.02,
+    "RegenDelaySeconds": 5,
+    "RoamRadius": 0,
+    "CameraTargetHeight": 0.9
+  },
+  "Possess": {
+    "Reach": 2.0,
+    "WeakFraction": 0.3,
+    "HostShare": 0.25,
+    "HostSpeedBonus": 0.4,
+    "ServantDays": 3,
+    "ExitGap": 1.2
+  },
+  "Xp": {
+    "HostMultiplier": 1.5,
+    "SpiritBodyMultiplier": 0.5,
+    "HostTrickleXpPerSecond": 0.05,
+    "DefaultSpiritShare": 0.49,
+    "MinShare": 0.01,
+    "MaxShare": 1.0
+  },
+  "Skills": [
+    {
+      "Id": "spirit_bolt",
+      "Name": "Spirit Bolt",
+      "Description": "A bolt of spirit light at the nearest enemy.",
+      "Icon": "Attack",
+      "Range": 9,
+      "Power": 1.0,
+      "HostPower": 0.6,
+      "Seconds": 0,
+      "CooldownSeconds": 1.6,
+      "InHost": true
+    },
+    {
+      "Id": "haunt",
+      "Name": "Haunt",
+      "Description": "Enemies nearby are slowed by dread.",
+      "Icon": "View",
+      "Range": 6,
+      "Power": 0.5,
+      "HostPower": 0.5,
+      "Seconds": 4,
+      "CooldownSeconds": 12,
+      "InHost": true
+    },
+    {
+      "Id": "wisp_ward",
+      "Name": "Wisp Ward",
+      "Description": "A shield of wisps soaks up damage.",
+      "Icon": "Protect",
+      "Range": 0,
+      "Power": 0.3,
+      "HostPower": 0,
+      "Seconds": 6,
+      "CooldownSeconds": 20,
+      "InHost": false
+    }
+  ],
+  "Brain": {
+    "ThinkSeconds": 0.5,
+    "GuardRadius": 12,
+    "FollowDistance": 3,
+    "HuntRadius": 30,
+    "ManageSeconds": 5,
+    "RetaliateRange": 2.0,
+    "RetaliateSeconds": 6,
+    "WardHealthFraction": 0.5,
+    "FollowSlack": 1.5,
+    "TakeReachFraction": 0.9,
+    "BoltApproachFraction": 0.8
+  }
+}

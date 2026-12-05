@@ -39,6 +39,8 @@ export class PondDrinking {
   private lastSip = new Map<number, number>();
   /** Called when a creature gains a level from drinking. */
   onLevel: ((it: Interactable, level: number) => void) | null = null;
+  /** Takes part of a creature's XP before it lands (Spirit Servant split); returns what the creature keeps. */
+  xpFilter: ((it: Interactable, amount: number) => number) | null = null;
 
   constructor(
     private t: EssenceTuning,
@@ -191,6 +193,12 @@ export class PondDrinking {
 
   /** Adds XP (drinking, Step 6 kills and adventures); every XpPerLevel is one level, no cap. */
   grantXp(it: Interactable, amount: number): void {
+    if (this.xpFilter) amount = this.xpFilter(it, amount);
+    this.addXp(it, amount);
+  }
+
+  /** Adds XP without the filter (the Spirit Servant's own share already applied). */
+  addXp(it: Interactable, amount: number): void {
     if (!(amount > 0) || !it.isCreatureForm()) return;
     let level = it.getLevel();
     let xp = (this.xp.get(it.index) ?? 0) + amount;

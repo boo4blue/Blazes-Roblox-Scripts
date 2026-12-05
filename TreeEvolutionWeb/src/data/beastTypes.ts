@@ -4,7 +4,7 @@ import raw from './beastTuning.json';
 import { RESOURCE_IDS, type ResourceId } from '../core/resourceLedger';
 import type { IconName } from './types';
 
-export type PowerId = 'beast_command' | 'possession' | 'shared_sight';
+export type PowerId = 'beast_command' | 'possession' | 'shared_sight' | 'spirit_servant';
 
 export interface PowerDef {
   Id: PowerId;
@@ -13,6 +13,8 @@ export interface PowerDef {
   Icon: IconName;
   /** Evolution to learn it from the Skills tab (once you have had a friendly creature). */
   EvolutionCost: number;
+  /** For sale from the start (not only after the first friendly creature). */
+  AlwaysOffered?: boolean;
 }
 
 export interface OrderTuning {

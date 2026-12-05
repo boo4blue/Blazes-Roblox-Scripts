@@ -18,6 +18,8 @@ export class CreatureBonds {
   private bonds = new Map<number, Bond>();
   /** Extra trust on every trust gain (species perk BondTrust). */
   extraTrust: () => number = () => 0;
+  /** Counts a creature as on the tree's side without a bond (the body the Spirit Servant is in). */
+  extraFriend: (it: Interactable) => boolean = () => false;
 
   constructor(private t: EssenceTuning) {}
 
@@ -30,7 +32,13 @@ export class CreatureBonds {
     return this.bonds.get(it.index) ?? { trust: 0, friendly: false };
   }
 
+  /** On the tree's side: bonded, or a body the Spirit Servant is in. */
   isFriendly(it: Interactable): boolean {
+    return this.isBonded(it) || (it.isCreatureForm() && this.extraFriend(it));
+  }
+
+  /** Befriended through trust (a real friend, not just a body the spirit holds). */
+  isBonded(it: Interactable): boolean {
     return it.isCreatureForm() && !!this.bonds.get(it.index)?.friendly;
   }
 

@@ -210,7 +210,7 @@ html, body {
 #pos-status .pos-line { white-space: pre-line; } /* Step 6c: a second line with Stamina / Mana */
 #pos-seen { position: absolute; transform: translateX(-50%); padding: 10px 24px; font-size: 26px; font-weight: 700; white-space: nowrap; }
 #pos-return { display: flex; align-items: center; justify-content: center; gap: 10px; }
-#hud.possessing #skillbar, #hud.possessing #essence-open, #hud.possessing #net-open { display: none !important; }
+#hud.possessing #skillbar, #hud.possessing #essence-open, #hud.possessing #spirit-open, #hud.possessing #net-open { display: none !important; }
 #dive-fade { position: absolute; inset: 0; background: #0a0603; display: none; pointer-events: none; }
 
 #markers { position: absolute; inset: 0; pointer-events: none; }
@@ -279,6 +279,22 @@ html, body {
 #essence .panel { width: 940px; padding: 24px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .warn-text { color: var(--warning); }
 .es-gifts { color: var(--accent); font-size: 24px; }
+
+/* Spirit Servant: HUD row + card */
+#spirit-open { display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 20px; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+#spirit-open:active, #spirit-open.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+#spirit-open .res-mid { flex: 1; min-width: 0; }
+#spirit { position: absolute; inset: 0; display: none; }
+#spirit.open { display: block; }
+#spirit .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#spirit .panel { width: 1000px; padding: 24px 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 1000px; overflow-y: auto; }
+.sp-modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 6px 0 8px; }
+.sp-mode { min-width: 0; padding: 0 6px; font-size: 22px; }
+.sp-mode.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
+.sp-share { display: flex; align-items: center; gap: 20px; margin: 6px 0; }
+.sp-slider { flex: 1; height: 56px; accent-color: #ffe6a8; }
+.sp-share-val { font-size: 26px; font-weight: 700; min-width: 360px; text-align: right; font-variant-numeric: tabular-nums; }
+.sp-buttons { display: flex; gap: 18px; justify-content: flex-end; margin-top: 18px; }
 
 /* Step 6a: command sheet for a friendly creature + the tap-a-target banner */
 #command { position: absolute; inset: 0; display: none; }

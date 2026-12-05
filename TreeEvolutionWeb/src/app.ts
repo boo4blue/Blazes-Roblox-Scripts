@@ -8,7 +8,7 @@ import type { TreeContext } from './game/actionEvaluator';
 import { CameraRig } from './game/cameraRig';
 import { GameClock } from './game/clock';
 import { InteractionController } from './game/interaction';
-import { formatPoints } from './game/creatureStats';
+import { formatPoints, killPoints, statsFor } from './game/creatureStats';
 import { DayNightClock } from './game/dayNight';
 import { Evolution } from './game/evolution';
 import { TreeUpgrades } from './game/upgrades';
@@ -104,7 +104,13 @@ import { TreePreview } from './world/treePreview';
 import { TreeFormView, type FormChangeInfo } from './world/treeFormView';
 import { CinematicBar } from './ui/cinematicBar';
 import { PossessionMode } from './game/possessionMode';
-import { creatureName, type LinkKind } from './game/possession';
+import { creatureName, type LinkKind, type PossessAction } from './game/possession';
+import { SPIRIT } from './data/spiritTypes';
+import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
+import { SpiritBrain } from './game/spiritBrain';
+import { SpiritLink } from './game/spiritControl';
+import { SpiritBody } from './world/spiritBody';
+import { SpiritCard } from './ui/spiritCard';
 
 const FEED_ACTION = 'feed_essence'; // Step 5: extra button on creature cards
 const DRINK_ACTION = 'drink_order'; // Step 5b: friendly creature: Drink / Stop drinking
@@ -113,6 +119,10 @@ const COMMAND_ACTION = 'beast_command'; // Step 6a: friendly creature: open the 
 const ABILITY_PREFIX = 'ability_'; // Step 6c: a friend's ability buttons on its card
 const SKILL_TREE_ACTION = 'skill_tree'; // friend skill tree: opens the friend's own menu
 const REVIVE_ACTION = 'revive_friend'; // mortal friends: a fallen friend's body
+const SPIRIT_SEND_ACTION = 'spirit_send'; // Spirit Servant: send her to take this creature
+const SPIRIT_RELEASE_ACTION = 'spirit_release'; // Spirit Servant: leave the body she is in
+const SPIRIT_CONTROL_ACTION = 'spirit_control'; // Spirit Servant: take control of her (in this body)
+const SPIRIT_STRIKE = { nextStrike: 0 }; // her body's Attack button cooldown (one body at a time)
 
 /** An object's focus point as a Point3 (visual effects). */
 function at(it: Interactable): Point3 {
@@ -170,6 +180,14 @@ export class TreeGame {
   readonly essence = new LifeEssence(ESSENCE);
   readonly bonds = new CreatureBonds(ESSENCE);
   private essencePanel!: EssencePanel;
+  /** Spirit Servant (bought in Tree Status › Skills). */
+  private spirit!: SpiritServant;
+  private spiritBrain!: SpiritBrain;
+  private spiritLink!: SpiritLink;
+  private spiritBody!: SpiritBody;
+  private spiritCard!: SpiritCard;
+  private spiritSlow = -1;
+  private spiritReady = false; // after the save is loaded: buying the power summons her
   private essenceSlow = -1;
   /** Step 5b: essence ponds and the creatures drinking from them. */
   ponds!: EssencePonds;
@@ -517,7 +535,7 @@ export class TreeGame {
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
-    this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it) * (it && this.abilities ? this.abilities.speed(it) : 1);
+    this.forest.creatureWorld.speedFactor = (x, z, it) => this.skills.speedFactor(x, z) * this.aura.speedFactor(x, z, it) * (it && this.abilities ? this.abilities.speed(it) : 1) * (it && this.spirit ? this.spirit.speedFactor(it) : 1);
     this.forest.creatureWorld.aura = (it, x, z, dt) => this.aura.tend(it, x, z, dt);
 
     // ---- Step 5: Life Essence
@@ -540,7 +558,7 @@ export class TreeGame {
       const prevDied = it.events.died;
       it.events.died = () => {
         // Still in creature form here: a friend killed by a creature leaves a body to revive.
-        if (this.bonds.isFriendly(it)) this.fallen.died(it, it.getLevel());
+        if (this.bonds.isBonded(it)) this.fallen.died(it, it.getLevel());
         this.combat.forget(it);
         prevDied?.();
       };
@@ -594,7 +612,7 @@ export class TreeGame {
       now: () => this.clock.worldTime,
       rand: Math.random,
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
-      attackScale: (x) => this.fallen.attackScale(x) * this.skillTree.scale(x, 'attack'),
+      attackScale: (x) => this.fallen.attackScale(x) * this.skillTree.scale(x, 'attack') * (this.spirit?.hostScale(x)?.attack ?? 1),
       provoked: (victim, attacker) => this.combat.provoked(victim, attacker),
     });
     cw.orders = this.orders;
@@ -706,7 +724,7 @@ export class TreeGame {
         mana: () => this.resources.get('Mana'),
         spendMana: (n) => this.resources.spend([{ Resource: 'Mana', Amount: n }]),
         hasPower: (id) => this.beast.has(id),
-        isFriendly: (x) => this.bonds.isFriendly(x),
+        isFriendly: (x) => this.bonds.isFriendly(x) && !this.spirit?.holds(x),
         trunk: () => ({ x: trunk[0], z: trunk[2] }),
         where: (x) => bodyOf(x)?.root.position ?? null,
         foodNear: (x, px, pz, reach) => {
@@ -755,10 +773,10 @@ export class TreeGame {
       toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
       save: () => this.saveNow(),
     });
-    cw.drive = (x) => this.possession.link.drive(x);
+    cw.drive = (x) => this.possession.link.drive(x) ?? this.spirit?.drive(x) ?? null;
     // ---- Step 6c: creature Stamina / Mana and abilities
     // Friend skill tree: points per level go into stats and abilities (created first: energy reads its bonus).
-    this.skillTree = new CreatureSkillTree(BEAST.SkillTree, { isFriendly: (x) => this.bonds.isFriendly(x), abilities: (x) => this.abilities.list(x), rand: Math.random });
+    this.skillTree = new CreatureSkillTree(BEAST.SkillTree, { isFriendly: (x) => this.bonds.isBonded(x), abilities: (x) => this.abilities.list(x), rand: Math.random });
     const tree = this.skillTree;
     this.energy = new CreatureEnergy(BEAST.Energy, (x) => this.drinking.isDrinking(x), (x) => ({ stamina: tree.flat(x, 'stamina'), mana: tree.flat(x, 'mana') }));
     this.abilityFx = new AbilityFx((x, z) => this.forest.ground(x, z));
@@ -855,7 +873,11 @@ export class TreeGame {
     for (const it of all) {
       if (!it.levelDef()) continue;
       it.untouchable = () => this.abilities.untouchable(it);
-      it.statScale = () => ({ health: tree.scale(it, 'health'), defense: tree.scale(it, 'defense'), speed: tree.scale(it, 'speed') });
+      it.statScale = () => {
+        const k = { health: tree.scale(it, 'health'), defense: tree.scale(it, 'defense'), speed: tree.scale(it, 'speed') };
+        const sp = this.spirit?.hostScale(it); // the body the Spirit Servant is in: + part of her stats
+        return sp ? { health: k.health * sp.health, defense: k.defense * sp.defense, speed: k.speed * sp.speed } : k;
+      };
     }
     this.skillMenu = new CreatureSkillMenu(this.hud.element, BEAST.SkillTree, {
       tree,
@@ -881,13 +903,16 @@ export class TreeGame {
     });
     this.helperView = new HelperTreesView(this.seeds, (x, z) => this.forest.ground(x, z));
     this.scene.add(this.helperView.group);
+    this.setupSpirit(bodyOf);
     this.panel.extras = {
       actions: (it) => {
+        if (this.spirit.holds(it)) return this.spiritCardActions(it);
         if (this.fallen.isFallen(it)) {
           const why = this.fallen.reviveBlock(it);
           return [{ actionId: REVIVE_ACTION, label: 'Revive', description: this.fallen.reviveDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
         }
         if (!this.bonds.feedable(it)) return [];
+        const spiritSend = this.spiritSendAction(it);
         const why = this.bonds.feedBlock(it, this.essence, this.inRootReach(it));
         const out: ActionView[] = [{ actionId: FEED_ACTION, label: 'Feed Essence', description: this.bonds.feedDetail(it), icon: 'Influence', state: why ? 'unavailable' : 'available', statusText: why }];
         out.push(...this.fruit.creatureActions(it, this.inRootReach(it)));
@@ -923,10 +948,11 @@ export class TreeGame {
             },
           );
         }
+        if (spiritSend) out.push(spiritSend);
         return out;
       },
       hidden: (it) => (this.bonds.isFriendly(it) ? ['attack'] : []),
-      tag: (it) => (this.fallen.isFallen(it) ? 'Fallen friend' : this.bonds.isFriendly(it) ? 'Friendly' : ''),
+      tag: (it) => (this.fallen.isFallen(it) ? 'Fallen friend' : this.spirit.holds(it) ? 'Spirit body' : this.bonds.isFriendly(it) ? 'Friendly' : ''),
       note: (it) => {
         if (this.fallen.isFallen(it)) return this.fallen.note(it);
         if (it.id.startsWith('water_')) {
@@ -936,7 +962,8 @@ export class TreeGame {
         }
         if (!it.isCreatureForm()) return '';
         const lines: string[] = [];
-        if (this.bonds.isFriendly(it)) {
+        if (this.spirit.holds(it)) lines.push(this.spiritLink.status().line);
+        else if (this.bonds.isFriendly(it)) {
           lines.push(this.combat.describe(it) || this.orders.describe(it) || 'Friendly: it trusts you and will not flee from you');
           const weak = this.fallen.note(it);
           if (weak) lines.push(weak);
@@ -987,7 +1014,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -1005,6 +1032,8 @@ export class TreeGame {
     this.formView.onStart = (info) => this.showTransformation(info);
     this.formView.onEnd = () => this.cinematicBar.hide();
     this.loadSave();
+    this.spiritReady = true;
+    if (this.beast.has('spirit_servant') && !this.spirit.summoned) this.summonSpirit(); // a save from before she existed
     this.formView.applyNow(this.currentForm()); // the saved Tier / species / mutations, no cinematic
     // Growth counts from here: limbs restored from the save are not new growth.
     for (const kind of ['root', 'branch'] as const) this.grown[kind] = this.limbs.network.ofKind(kind).reduce((n, l) => n + l.length, 0);
@@ -1040,6 +1069,7 @@ export class TreeGame {
   private extraAction(id: string): boolean {
     if (id === FEED_ACTION) this.feedSelected();
     else if (id === REVIVE_ACTION) this.reviveSelected();
+    else if (id === SPIRIT_SEND_ACTION || id === SPIRIT_RELEASE_ACTION || id === SPIRIT_CONTROL_ACTION) this.spiritAction(id);
     else if (id === SKILL_TREE_ACTION) {
       const it = this.interaction.selection;
       if (it) this.skillMenu.open(it);
@@ -1146,6 +1176,229 @@ export class TreeGame {
     this.refreshPanel();
   }
 
+  // ---- Spirit Servant
+  /** Builds the spirit, her brain, player control, 3D body and card; hooks her into bonds, XP and possession. */
+  private setupSpirit(bodyOf: (x: Interactable) => Creature | null): void {
+    const t = this.data.tuning;
+    const trunk = this.forest.sapling.trunk;
+    const all = this.forest.interactables;
+    const where = (x: Interactable) => bodyOf(x)?.root.position ?? null;
+    const living = () => all.filter((x) => x.isCreatureForm() && x.isAvailable() && !x.away);
+    const day = () => t.DayNight.DaySeconds + t.DayNight.NightSeconds;
+    const tree = this.skillTree;
+    this.spirit = new SpiritServant(SPIRIT, {
+      now: () => this.clock.worldTime,
+      daySeconds: day,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      worldRadius: () => WORLD.Walk.Radius,
+      byIndex: (i) => all.find((x) => x.index === i),
+      creatures: living,
+      where,
+      isBonded: (x) => this.bonds.isBonded(x),
+      isFallen: (x) => this.fallen.isFallen(x),
+      treeHolds: (x) => this.possession.link.isHost(x),
+      befriend: (x) => {
+        if (this.bonds.addTrust(x, ESSENCE.Bond.TrustToBefriend)) this.onBefriended(x);
+      },
+      attackOf: (x) => this.orders.attackDamage(x.getLevel()) * this.fallen.attackScale(x) * tree.scale(x, 'attack'),
+      baseStats: (x) => {
+        const def = x.levelDef();
+        const st = def ? statsFor(def, x.getLevel()) : { maxHealth: x.maxHealth(), defense: 0, speed: 1 };
+        return { maxHealth: st.maxHealth * tree.scale(x, 'health'), defense: st.defense, speed: st.speed * tree.scale(x, 'speed') };
+      },
+      strikeAgainstHer: (x) => ({ damage: this.orders.attackDamage(x.getLevel()), interval: BEAST.Orders.AttackIntervalSeconds }),
+      killXp: (lv) => BEAST.Orders.KillXpPerLevel * Math.max(lv, 1),
+      rewardKill: (prey, by) => {
+        questBus.emit({ type: 'kill', target: prey.kind, by: 'friend', level: prey.level });
+        let text = `${by} killed the ${prey.name}${prey.level > 0 ? ` Lv ${prey.level}` : ''}`;
+        if (prey.def) {
+          const pts = killPoints(prey.def, prey.level);
+          this.evolution.add(pts, 'kill');
+          text += ` · Evolution +${formatPoints(pts)}`;
+        }
+        this.saveNow();
+        return text;
+      },
+      grantBodyXp: (x, xp) => this.drinking.grantXp(x, xp),
+      clearOrders: (x) => this.orders.clear(x),
+      driveFor: (x, mx, mz) => {
+        const P = BEAST.Possession;
+        const moth = x.id.includes('moth');
+        return { x: mx, z: mz, speed: moth ? P.MothSpeed : P.HareSpeed, hover: P.MothHoverHeight, hopHz: P.HopHz };
+      },
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      fx: (kind, x, y, z) => {
+        const gy = y || this.forest.ground(x, z);
+        if (kind === 'possess' || kind === 'reform' || kind === 'release') this.momentFx.moment('befriend', { x, y: gy + 0.5, z });
+      },
+    });
+    this.spirit.onChange = () => this.saveNow();
+    this.bonds.extraFriend = (x) => this.spirit.holds(x);
+    this.drinking.xpFilter = (x, amount) => this.spirit.bodyXp(x, amount);
+    this.spiritBrain = new SpiritBrain(this.spirit, {
+      now: () => this.clock.worldTime,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      where,
+      creatures: living,
+      isBonded: (x) => this.bonds.isBonded(x),
+      isFallen: (x) => this.fallen.isFallen(x),
+      orderOf: (x) => this.orders.get(x),
+      giveHunt: (x) => this.orders.give(x, 'hunt'),
+      giveGuard: (x, gx, gz) => this.orders.giveSpot(x, 'guard', gx, gz),
+      giveGather: (x) => {
+        const p = where(x);
+        if (!p) return false;
+        let best: Interactable | null = null;
+        let bestD = Infinity;
+        for (const o of all) {
+          if (o.isCreatureForm() || this.orders.targetBlock('gather', x, o)) continue;
+          const [ox, , oz] = o.origin();
+          const d = Math.hypot(ox - p.x, oz - p.z);
+          if (d < bestD) {
+            bestD = d;
+            best = o;
+          }
+        }
+        return !!best && this.orders.giveTarget(x, 'gather', best);
+      },
+    });
+    this.spiritLink = new SpiritLink(this.spirit, {
+      bodyActions: (x) => this.spiritBodyActions(x),
+      bodyAct: (x, id) => this.spiritBodyAct(x, id),
+      energyText: (x) => this.energy.text(x),
+    });
+    this.spiritBody = new SpiritBody(SPIRIT.Body, (x, z) => this.forest.ground(x, z));
+    this.spiritBody.addTo(this.scene);
+    const focus = new THREE.Vector3();
+    this.possession.attachSpirit(this.spiritLink, () => {
+      const h = this.spirit.hostIt();
+      if (h) {
+        const b = bodyOf(h);
+        if (!b) return null;
+        return { pos: b.root.position, heading: -b.root.rotation.y, setHidden: (on) => (b.bodyHidden = on) };
+      }
+      if (!this.spirit.summoned || this.spirit.faded) return null;
+      return { pos: this.spiritBody.focus(focus), heading: this.spirit.heading, setHidden: (on) => (this.spiritEye = on) };
+    });
+    this.spiritCard = new SpiritCard(this.hud.element, this.spirit, {
+      control: () => {
+        this.spiritCard.close();
+        this.possession.startSpirit();
+      },
+      release: () => this.spirit.release(),
+      opened: () => {
+        this.touch.reset();
+        this.interaction.deselect();
+        if (this.spiritSlow < 0) this.spiritSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+      },
+      closed: () => {
+        if (this.spiritSlow >= 0) this.clock.timeScale.release(this.spiritSlow);
+        this.spiritSlow = -1;
+      },
+    });
+    this.beast.onChange(() => {
+      if (this.spiritReady && this.beast.has('spirit_servant') && !this.spirit.summoned) this.summonSpirit();
+    });
+  }
+
+  /** The control camera's eye view hides her own body. */
+  private spiritEye = false;
+
+  private summonSpirit(): void {
+    this.spirit.summon();
+    this.spiritBody.load();
+    this.saveNow();
+  }
+
+  private spiritView() {
+    const s = this.spirit;
+    const h = s.hostIt();
+    const p = h ? (this.forest.props.find((_, i) => this.forest.interactables[i] === h) as Creature | undefined)?.root.position : null;
+    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit };
+  }
+
+  /** Attack and the body's own abilities while the player steers the spirit in a body. */
+  private spiritBodyActions(it: Interactable): PossessAction[] {
+    const prey = this.spiritPrey(it);
+    const wait = Math.max(0, SPIRIT_STRIKE.nextStrike - this.clock.worldTime);
+    const out: PossessAction[] = [
+      {
+        id: 'attack',
+        label: 'Attack',
+        detail: prey ? `${creatureName(prey)} · ${this.orders.damageAgainst(it, prey).toFixed(1)} dmg${wait > 0 ? ` · ${wait.toFixed(1)} s` : ''}` : 'No wild creature in reach',
+        icon: 'Attack',
+        enabled: !!prey && wait <= 0,
+      },
+    ];
+    for (const a of this.abilities.list(it)) {
+      const why = this.abilities.block(it, a.Id);
+      out.push({ id: a.Id, label: a.DisplayName, detail: why || this.abilities.detail(a, it), icon: a.Icon, enabled: !why });
+    }
+    return out;
+  }
+
+  private spiritBodyAct(it: Interactable, id: string): string {
+    if (id !== 'attack') return this.useAbility(it, id as AbilityId);
+    const prey = this.spiritPrey(it);
+    if (!prey) return 'No wild creature in reach';
+    if (this.orders.strike(it, prey, SPIRIT_STRIKE)) this.saveNow();
+    return '';
+  }
+
+  /** The nearest wild creature within Possession.ActionReach of the body she is in. */
+  private spiritPrey(it: Interactable): Interactable | null {
+    const [px, , pz] = it.origin();
+    let best: Interactable | null = null;
+    let bestD = BEAST.Possession.ActionReach;
+    for (const o of this.forest.interactables) {
+      if (o === it || !o.isCreatureForm() || !o.isAvailable() || o.away || o.untouchable?.() || this.bonds.isFriendly(o)) continue;
+      const [ox, , oz] = o.origin();
+      const d = Math.hypot(ox - px, oz - pz);
+      if (d <= bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /** "Send Spirit" on a creature card (null when she is not summoned). */
+  private spiritSendAction(it: Interactable): ActionView | null {
+    const s = this.spirit;
+    if (!s.summoned || !it.isCreatureForm()) return null;
+    const why = s.possessBlock(it, true);
+    const going = s.sendTarget === it.index;
+    return { actionId: SPIRIT_SEND_ACTION, label: going ? 'Spirit on her way' : 'Send Spirit', description: going ? 'She is going to take it' : 'She goes to it and possesses it', icon: 'Mana', state: why || going ? 'unavailable' : 'available', statusText: why };
+  }
+
+  /** The card of the body she is in: Take control and Release only. */
+  private spiritCardActions(it: Interactable): ActionView[] {
+    return [
+      { actionId: SPIRIT_CONTROL_ACTION, label: 'Take control', description: `Steer the spirit in the ${spiritBodyName(it)} · no Mana`, icon: 'Animal', state: 'available', statusText: '' },
+      { actionId: SPIRIT_RELEASE_ACTION, label: 'Release', description: 'The spirit leaves this body', icon: 'Close', state: 'available', statusText: '' },
+      ...this.abilityButtons(it),
+    ];
+  }
+
+  private spiritAction(id: string): void {
+    const it = this.interaction.selection;
+    if (!it) return;
+    if (id === SPIRIT_RELEASE_ACTION) this.spirit.release();
+    else if (id === SPIRIT_CONTROL_ACTION) {
+      this.interaction.deselect();
+      this.possession.startSpirit();
+      return;
+    } else {
+      const why = this.spirit.possessBlock(it, true);
+      if (why) this.toast.show(why, this.data.tuning.Interaction.ToastSeconds);
+      else {
+        this.spirit.sendTarget = it.index;
+        this.toast.show(`The spirit goes to take the ${spiritBodyName(it)}`, this.data.tuning.Interaction.ToastSeconds);
+      }
+    }
+    this.refreshPanel();
+  }
+
   /** A creature just became friendly (essence or fruit). */
   private onBefriended(it: Interactable): void {
     this.momentFx.moment('befriend', at(it));
@@ -1225,7 +1478,7 @@ export class TreeGame {
 
   /** The cinematic may start: nothing open, not steering a limb or a creature. */
   private canPlayCinematic(): boolean {
-    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
     return !open && this.limbs.mode === 'tree' && !this.possession.active;
   }
 
@@ -1366,7 +1619,7 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
+    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -1519,7 +1772,9 @@ export class TreeGame {
     const clockBottom = r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight;
     this.limbs.layout(clockBottom);
     this.possession.layout();
-    this.essencePanel.place(r.x, clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap, r.w); // under Roots & Branches
+    const essenceTop = clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap;
+    this.essencePanel.place(r.x, essenceTop, r.w); // under Roots & Branches
+    this.spiritCard.place(r.x, essenceTop + NET_BUTTON_H + HudMetrics.gap, r.w); // under Life Essence (same row height)
     const L = this.hud.layout;
     this.skillBarX = r.x;
     this.skillBarBottom = L.safe.y + L.safe.h - HudMetrics.margin;
@@ -1570,6 +1825,7 @@ export class TreeGame {
       materials: this.materials.toSave(),
       record: this.record.toSave(),
       mutations: this.mutations.toSave(),
+      spirit: this.spirit.toSave(),
     };
   }
 
@@ -1622,6 +1878,8 @@ export class TreeGame {
     this.skillTree.restore(s.skills); // before energy: Stamina / Mana points raise the pools
     this.energy.restore(s.energy);
     this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
+    this.spirit.restore(s.spirit); // after the objects: the body she is in must be there
+    if (this.spirit.summoned) this.spiritBody.load();
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
     if (s.rebirth?.pending) {
@@ -1679,7 +1937,10 @@ export class TreeGame {
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
     this.possession.updateWorld(c.worldDt);
+    this.spirit.tick(c.worldDt);
+    this.spiritBrain.tick(c.worldDt);
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
+    this.spiritBody.update(c.realDt, c.realTime, this.spiritView(), this.camera);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
@@ -1721,7 +1982,9 @@ export class TreeGame {
     this.possession.updateHud(c.realDt);
     this.essencePanel.show(!this.limbs.controlling);
     this.essencePanel.update();
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.limbs.modalOpen);
+    this.spiritCard.show(!this.limbs.controlling);
+    this.spiritCard.update();
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {
@@ -1773,6 +2036,12 @@ export class TreeGame {
   }
 
   /** Test hook for Step 6b: the current Possession / Shared Sight link. */
+  /** Test hook: the Spirit Servant's state. */
+  debugSpirit(): object {
+    const s = this.spirit;
+    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen };
+  }
+
   debugPossession(): object {
     const l = this.possession.link.active;
     return { kind: l?.kind ?? null, index: l?.it.index ?? -1, rate: this.possession.link.rate(), view: this.possession.viewMode, drinking: this.possession.link.drinking, mana: this.resources.get('Mana') };

@@ -89,7 +89,7 @@ export class SkillsTab {
     el('div', 'st-title', mid, mode === 'pick' ? `${d.Name} (beast power)` : d.Name);
     el('div', 'st-effect st-wrap', mid, d.Description);
     if (mode === 'known') {
-      el('div', 'st-effect st-wrap', mid, 'Learned · use it from a friendly creature\'s card');
+      el('div', 'st-effect st-wrap', mid, d.Id === 'spirit_servant' ? 'Learned · open her card from the Spirit button at the top' : 'Learned · use it from a friendly creature\'s card');
       return;
     }
     if (mode === 'buy') el('div', 'st-effect st-wrap', mid, `Costs ${formatPoints(d.EvolutionCost)} Evolution (you have ${formatPoints(this.points())})`);
@@ -136,8 +136,8 @@ export class SkillsTab {
     const showAll = this.beast.unlocked;
     for (const p of this.beast.t.Powers) {
       if (known.includes(p.Id)) this.powerRow(this.beastList, p, 'known');
-      else if (showAll && p.Id !== offer) this.powerRow(this.beastList, p, 'buy');
+      else if ((showAll || p.AlwaysOffered) && p.Id !== offer) this.powerRow(this.beastList, p, 'buy');
     }
-    this.beastHead.style.display = showAll || known.length ? '' : 'none';
+    this.beastHead.style.display = showAll || known.length || this.beast.t.Powers.some((p) => p.AlwaysOffered) ? '' : 'none';
   }
 }
