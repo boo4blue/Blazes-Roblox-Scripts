@@ -97,6 +97,8 @@ const T = {
   slots: { elder: -1.15, younger: 0, spirit: 1.15 },
   facing: { elder: 0.22, younger: 0, spirit: -0.22 },
   youngerScale: 0.96,
+  // body build: arm thickness (sleeves scale with it), hand size, neck thickness, waist/chest width
+  build: { limb: 1.22, hand: 1.3, neck: 1.18, torso: 1.06 },
   spiritFloat: 0.16, spiritBob: 0.05, spiritBobSpeed: 1.2,
   camAll: { pos: [0, 1.55, 5.0], target: [0, 0.9, 0] },
   camAllTall: { pos: [0, 1.5, 8.6], target: [0, 0.1, 0] }, // portrait screens (width ÷ height < 0.8)
@@ -565,14 +567,14 @@ const SPIRIT = {
   key: 'spirit', hairStyle: 'long', wild: true, outfit: 'spirit', prop: null, spirit: true, glow: 0xffa83a,
   skin: 0xfff2dc, blush: 0xffb48a, lip: 0xe8907a, lash: 0x8a4a18,
   hair: 0xffd56c, hairShine: 0xfff6c8, hairTip: 0xffe9a0, iris: [0x6a0c06, 0xd0301c, 0xffa04a], eyeOpen: 0.8, eyeTilt: 0.9, browTilt: 0.6, mouth: 'flat',
-  cloth: 0xfff4d8, trim: 0xffd27a, sash: 0xffd27a, gold: 0xffd27a, ribbon: 0x8a3fd0,
+  cloth: 0xfff4d8, trim: 0xffd27a, sash: 0xffd27a, gold: 0xffd27a, ribbon: 0x4232c4,
 };
 
 function makeMats(P) {
   const S = !!P.spirit;
   const mk = (color, o = {}) => {
     // Spirit: solid body (layered see-through parts showed the inside of the head); only alpha-mapped hems fade.
-    if (S) Object.assign(o, { transparent: !!o.alphaMap, opacity: o.opacity ?? 1, emissive: P.glow, emissiveIntensity: o.emissiveIntensity ?? 0.42 });
+    if (S) Object.assign(o, { transparent: !!o.alphaMap, opacity: o.opacity ?? 1, emissive: o.emissive ?? P.glow, emissiveIntensity: o.emissiveIntensity ?? 0.42 });
     const m = toon(color, o); m.userData.ink = S ? new THREE.Color(0xc87a2a) : undefined; return m;
   };
   const mkMap = (map, ink, o = {}) => { const m = mk(0xffffff, { map, ...o }); m.userData.ink = S ? new THREE.Color(0xc87a2a) : new THREE.Color(ink); return m; };
@@ -583,7 +585,7 @@ function makeMats(P) {
     hair: mkMap(hairTex(P), shade(P.hair, 0.3)),
     capTop: mkMap(capTex(P, true), shade(P.hair, 0.3)),
     capBack: mkMap(capTex(P, false), shade(P.hair, 0.3)),
-    ribbon: mk(P.ribbon ?? (P.key === 'elder' ? P.sash : P.trim)),
+    ribbon: mk(P.ribbon ?? (P.key === 'elder' ? P.sash : P.trim), S && P.ribbon ? { emissive: P.ribbon, emissiveIntensity: 0.35 } : {}),
     gold: mk(P.gold, { emissive: S ? P.glow : 0x2a1800, emissiveIntensity: S ? 0.5 : 0.25 }),
     jewel: mk(P.fused ? 0xff4020 : P.jade ?? 0x58b89a, { emissive: P.fused ? 0xff3010 : 0x000000, emissiveIntensity: P.fused ? 0.8 : 0 }),
     petal: mk(P.petal ?? 0xf4a6b8),
@@ -595,13 +597,19 @@ const BODY = [
   { y: 0.8, rx: 0.118, rz: 0.09 }, { y: 0.88, rx: 0.128, rz: 0.096 }, { y: 0.95, rx: 0.112, rz: 0.083 }, { y: 1.02, rx: 0.093, rz: 0.071 },
   { y: 1.09, rx: 0.098, rz: 0.076, z: 0.004 }, { y: 1.15, rx: 0.106, rz: 0.088, z: 0.012 }, { y: 1.21, rx: 0.112, rz: 0.08, z: 0.006 },
   { y: 1.262, rx: 0.128, rz: 0.068 }, { y: 1.3, rx: 0.106, rz: 0.06 }, { y: 1.325, rx: 0.054, rz: 0.047 }, { y: 1.35, rx: 0.037, rz: 0.037 }, { y: 1.44, rx: 0.033, rz: 0.035, z: -0.004 },
-];
+].map((s) => {
+  const k = s.y >= 1.34 ? T.build.neck : s.y >= 1.0 && s.y <= 1.22 ? T.build.torso : 1;
+  return { ...s, rx: s.rx * k, rz: s.rz * k };
+});
+const CHOKER_R = 0.038 * T.build.neck; // sits just outside the neck at y 1.385
 const HEAD_Y = 1.505;
 const LEG = (s) => [[s * 0.072, 0.87, 0], [s * 0.07, 0.66, 0.006], [s * 0.066, 0.47, 0.012], [s * 0.062, 0.27, -0.004], [s * 0.06, 0.085, -0.008]];
 const LEG_R = [0.074, 0.064, 0.044, 0.049, 0.036, 0.027];
 
 function buildHand(el, M, side, grip) {
   const h = new THREE.Group(); h.position.y = -0.232; h.rotation.y = -side * Math.PI / 2; el.add(h);
+  // the arm group is widened by T.build.limb; undo that here so the hand scales evenly by T.build.hand
+  h.scale.set(T.build.hand / T.build.limb, T.build.hand, T.build.hand / T.build.limb);
   part(h, SPH, M.skin, { pos: [0, -0.03, 0], scale: [0.021, 0.031, 0.0105], olw: 0.6 });
   const lens = [0.036, 0.042, 0.04, 0.032];
   for (let f = 0; f < 4; f++) {
@@ -613,6 +621,7 @@ function buildHand(el, M, side, grip) {
 }
 function buildArm(body, M, P, side, pose) {
   const sh = new THREE.Group(); sh.position.set(side * 0.146, 1.258, -0.004); sh.rotation.set(pose.sx ?? 0, 0, side * pose.sz); body.add(sh);
+  sh.scale.set(T.build.limb, 1, T.build.limb); // thicker arms; sleeves/bracers are children, so they widen with them
   part(sh, SPH, M.skin, { scale: 0.04, olw: 0.7 });
   part(sh, tube([[0, 0.005, 0], [0, -0.13, 0], [0, -0.262, 0]], [0.039, 0.033, 0.027]), M.skin, { olw: 0.8 });
   const el = new THREE.Group(); el.position.y = -0.262; el.rotation.x = pose.ex; sh.add(el);
@@ -677,7 +686,7 @@ const OUTFITS = {
       ring3(a.el, gold, -0.21, 0.026, 0.025, 0.003); ring3(a.el, gold, -0.045, 0.032, 0.031, 0.003);
     }
     // choker
-    ring3(body, trim, 1.385, 0.036, 0.037, 0.004, { z: -0.003 });
+    ring3(body, trim, 1.385, CHOKER_R, CHOKER_R + 0.001, 0.004, { z: -0.003 });
   },
 
   younger(body, M, P, arms) {
@@ -704,8 +713,8 @@ const OUTFITS = {
     }
     part(body, SPH, bowM, { pos: [0, 1.0, bz - 0.004], scale: [0.016, 0.018, 0.012] });
     // choker with a charm
-    ring3(body, M.mk(P.trim), 1.385, 0.036, 0.037, 0.004, { z: -0.003 });
-    part(body, SPH, P.fused ? M.jewel : gold, { pos: [0, 1.372, 0.034], scale: [0.006, 0.008, 0.004], olw: 0.4 });
+    ring3(body, M.mk(P.trim), 1.385, CHOKER_R, CHOKER_R + 0.001, 0.004, { z: -0.003 });
+    part(body, SPH, P.fused ? M.jewel : gold, { pos: [0, 1.372, CHOKER_R - 0.002], scale: [0.006, 0.008, 0.004], olw: 0.4 });
     // puffed sleeves gathered above the elbow, fitted forearm sleeves with frilled cuffs
     for (const a of arms) {
       part(a.sh, loft([{ y: -0.2, rx: 0.04, rz: 0.039 }, { y: -0.17, rx: 0.062, rz: 0.06 }, { y: -0.09, rx: 0.074, rz: 0.07 }, { y: -0.02, rx: 0.068, rz: 0.064 }, { y: 0.03, rx: 0.048, rz: 0.046 }, { y: 0.055, rx: 0.02, rz: 0.02 }], { R: 40, fold: { n: 9, amp: () => 0.05 } }), blouse);
@@ -733,12 +742,16 @@ const OUTFITS = {
     collar([[-0.05, 1.335], [-0.035, 1.27], [-0.005, 1.205], [0.02, 1.165]], 0.015);
     const sash = around(ROBE, [0.94, 0.98, 1.02, 1.05], 0.008);
     part(body, loft(sash), trim);
-    const tie = M.mk(P.ribbon, { emissiveIntensity: 0.3 });
+    // gown sections (the ties below lie on its surface)
+    const GOWN = [{ y: -0.04, rx: 0.36, rz: 0.31 }, { y: 0.2, rx: 0.31, rz: 0.27 }, { y: 0.45, rx: 0.25, rz: 0.215 }, { y: 0.7, rx: 0.19, rz: 0.16 }, { y: 0.86, rx: 0.145, rz: 0.12 }, { y: 0.95, rx: 0.125, rz: 0.1 }];
+    // violet ties: glow in their own colour (gold glow + violet read as pink), and lie on top of the
+    // see-through gown so it does not tint them
+    const tie = M.mk(P.ribbon, { emissive: P.ribbon, emissiveIntensity: 0.1 });
     const kz = frontZ(sash, 0, 0.99, 0.01);
     part(body, SPH, tie, { pos: [0, 0.99, kz], scale: [0.016, 0.014, 0.01] });
-    for (const s of [-1, 1]) ribbonDown(body, tie, [[s * 0.004, 0.985, kz], [s * 0.014, 0.85, kz + 0.02], [s * 0.022, 0.62, kz + 0.03]], taper(0.012, 0.008), { center: new THREE.Vector3(0, 0.8, -0.3) });
+    const onGown = (x, y) => [x, y, Math.max(frontZ(GOWN, x, y, 0.012), kz)];
+    for (const s of [-1, 1]) ribbonDown(body, tie, [[s * 0.004, 0.985, kz], onGown(s * 0.014, 0.85), onGown(s * 0.02, 0.72), onGown(s * 0.024, 0.6)], taper(0.012, 0.008), { center: new THREE.Vector3(0, 0.8, -0.3) });
     // gown that fades into light below the knees
-    const GOWN = [{ y: -0.04, rx: 0.36, rz: 0.31 }, { y: 0.2, rx: 0.31, rz: 0.27 }, { y: 0.45, rx: 0.25, rz: 0.215 }, { y: 0.7, rx: 0.19, rz: 0.16 }, { y: 0.86, rx: 0.145, rz: 0.12 }, { y: 0.95, rx: 0.125, rz: 0.1 }];
     part(body, loft(GOWN, { R: 72, fold: { n: 11, amp: (v) => 0.07 * (1 - v) } }), M.mkMap(clothTex(P.cloth, [{ v0: 0.62, v1: 0.64, col: P.trim }], { folds: 11 }), 0xc87a2a, { side: THREE.DoubleSide, alphaMap: fadeAlpha, depthWrite: false }), { outline: false, shadow: false });
     // wide trailing sleeves, fading at the ends
     for (const a of arms) {
