@@ -38,25 +38,10 @@ export const T = {
   // ---- per-character face/head shape (sculpt.js); characters not listed keep the base face ----
   faces: {
     elder: {
-      headScale: 0.94,      // a smaller head reads older
+      headScale: 0.97,      // a slightly smaller head reads older (0.94 made the head look small inside the hair)
       chinDrop: 0.08, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
       brow: { thin: 0.6, length: 1.1, tilt: 0.16, lift: 0.004 }, // thin, straight, outer ends swept up
       morphs: { 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
-      // her hair is entirely hair.js (the base model's hair is hidden). Angles in degrees round the head from the face (th) and
-      // latitude on the head (ph); lengths in metres along the lock; lift = how far a layer stands off the skull (fraction of head radius);
-      // w = clump width. frontMax: clumps rooted closer than this to the face fall in front of the shoulders, the rest go down the back.
-      hair: {
-        seed: 7, faceGap: 48, frontMax: 62, sub: [1, 2], fan: 0.14, wave: 0.005, bangTipY: 1.485, bangJag: 0.018,
-        hairline: [30, -12, -38], // cap edge latitude at [front, side, back]
-        inner: { n: 26, ph: [62, 80], lift: [0.02, 0.04], w: [0.08, 0.1], len: [0.5, 0.64] },
-        outer: { n: 40, ph: [55, 84], lift: [0.06, 0.12], w: [0.085, 0.11], len: [0.56, 0.76] },
-        frame: { n: 6, th: [50, 70], ph: [20, 45], w: [0.045, 0.06], len: [0.36, 0.5] },
-        bangs: { n: 11, span: 46, ph: [52, 68], lift: [0.06, 0.1], w: [0.045, 0.06] },
-        ahoge: { h: 0.075, w: 0.012 },
-        swayAmp: 0.022, swaySpeed: 1.2,
-        colors: { outer: ['#9a1a22', '#b0212a', '#c22a30', '#d23a38', '#e04a42'], inner: ['#4a080e', '#5e0c14', '#701018', '#80141c'], tip: '#ff8a5a' },
-        outline: 0x2a0508,
-      },
     },
   },
 

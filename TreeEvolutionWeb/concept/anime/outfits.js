@@ -3,7 +3,6 @@
 // garments built on top and parented to the skeleton.
 import * as THREE from 'three';
 import { loft, lock, tube, taper, canvasTex } from './geo.js';
-import { buildHair, hairTex } from './hair.js';
 import { celMaterial, addOutline, smoothNormals } from './genshinShader.js';
 import { T } from './tuning.js';
 
@@ -113,7 +112,7 @@ function sway(meshes, amp, speed) {
 // Palettes are dark → light stops for the gradient map.
 export const LOOKS = {
   elder: {
-    name: 'Elder sister', role: 'The fierce one: long, messy, spiky red hair, red eyes, a long dark skirt and rose sash.',
+    name: 'Elder sister', role: 'The fierce one: long crimson hair, red eyes, a long dark skirt and rose sash.',
     palette: {
       hair: ['#1a0406', '#5c0c14', '#a8202a', '#ec6a5c'], iris: ['#120203', '#5a0a0e', '#c8202a', '#ffb4a0'], brow: ['#2a0608', '#5c1014'],
       top: ['#a89a84', '#ddd0b8', '#f6efe0'], bottoms: ['#141416', '#2a2a30'], shoes: ['#1c1512', '#3f2f25', '#6a5242'],
@@ -125,15 +124,9 @@ export const LOOKS = {
       const sash = place(ctx, 'hips', new THREE.Mesh(sashGeo(), garmentMat(0xb4545e)), 0x3a1418);
       const panel = place(ctx, 'hips', new THREE.Mesh(lock([[0, 0.97, 0.13], [0, 0.75, 0.185], [0, 0.42, 0.235]], taper(0.06, 0.075), () => 0.004, { out: new THREE.Vector3(0, 0, 1), tub: 24, rad: 8 }), garmentMat(0x8c3b46)), 0x2a0d12);
       const tails = ribbonTails(0.02, 0.99, -0.115, 0.42, 0.028).map((g) => place(ctx, 'hips', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 1, [0.02, 0.99, -0.115]));
-      ctx.hide('Hair_00_HAIR'); ctx.hide('HairBack_00_HAIR'); // all of her hair is the added hair below
-      const H = T.faces.elder.hair, hs = T.faces.elder.headScale ?? 1, hair = buildHair(H, hs);
-      const outerM = celMaterial({ map: hairTex(H.colors.outer, { tip: H.colors.tip }), kind: 'hair', side: THREE.DoubleSide });
-      const innerM = celMaterial({ map: hairTex(H.colors.inner, { root: 0.6, tipAmt: 0.12, seed: 9 }), kind: 'hair', side: THREE.DoubleSide });
-      const inner = place(ctx, 'head', new THREE.Mesh(hair.inner, innerM), H.outline, 0.6);
-      const crown = place(ctx, 'head', new THREE.Mesh(hair.crown, outerM), H.outline, 0.8);
-      const locks = hair.sway.map((s) => place(ctx, 'head', new THREE.Mesh(s.geo, outerM), H.outline, 0.8, s.pivot));
-      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7), swayC = sway(locks, H.swayAmp, H.swaySpeed);
-      return { parts: [skirt, sash, panel, ...tails, inner, crown, ...locks], update: (dt, t) => { swayA(dt, t); swayB(dt, t); swayC(dt, t); } };
+      // her hair is the base model's own hair, recoloured crimson by palette.hair (its spring bones make it hang and sway)
+      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7);
+      return { parts: [skirt, sash, panel, ...tails], update: (dt, t) => { swayA(dt, t); swayB(dt, t); } };
     },
   },
   younger: {
