@@ -1020,6 +1020,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
   publish call still waits for the user's approval, so it was interrupted at 14:09 and 15:09)
 - 2026-12-05 17:09 · 3d18c9b · 1796479228-ac8c (the 16:09 publish was interrupted as well; height bar + full
   storage mark are pushed but not live)
+- 2026-12-05 18:09 · 165e522 · 1796479228-ac8c (the 17:09 publish was interrupted too; three builds wait to go live)
 
 Built by the sessions:
 - 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
