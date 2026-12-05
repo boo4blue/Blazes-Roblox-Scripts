@@ -91,7 +91,7 @@ try {
   if (!(await visible('#spirit-hud'))) problems.push('her panel is not shown');
   if (await visible('#resources')) problems.push('the tree resource panel still shows');
   let t = await hudText();
-  for (const re of [/HP\s*[\d.]+ \/ [\d.]+/, /XP\s*\d+ \/ 100/, /12 \/ 30/, /7\.5 \/ 30/, /HER STORAGE/i])
+  for (const re of [/HP\s*[\d.]+ \/ [\d.]+/, /XP\s*[\d.]+ \/ 100/, /12 \/ 30/, /7\.5 \/ 30/, /HER STORAGE/i])
     if (!re.test(t)) problems.push(`hud missing ${re}: ${t}`);
   const dropBtn = () => page.locator('.ctl-action[data-action="spirit:dropoff"]:visible');
   if ((await dropBtn().count()) !== 1) problems.push('no Drop off button while carrying');

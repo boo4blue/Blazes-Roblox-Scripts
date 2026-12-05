@@ -1472,6 +1472,10 @@ export class TreeGame {
         this.possession.startSpirit();
       },
       release: () => this.spirit.release(),
+      arriving: () => {
+        const text = this.spiritBody.loadingText;
+        return text ? { text, fraction: this.spiritBody.loadedFraction } : null;
+      },
       opened: () => {
         this.touch.reset();
         this.interaction.deselect();

@@ -1196,6 +1196,16 @@ Built by the sessions:
   `tests/e2e/spiritHud.mjs` (sh4a-low-stamina). Note: a test hare already sits at low HP when she enters it, so its
   HP shows amber too; that is correct.
 
+- 2026-12-05 **Spirit "arriving N%" while her model loads** (user noticed she "takes a while to load in"; only her glow
+  shows until the 10.8 MB model is in). `concept/anime/characters.js` `loadCharacter(url, look, onProgress?)` streams
+  the download when given a callback (the concept viewer passes none and is unchanged; typed in `characters.d.ts`).
+  `SpiritBody.received / total / loadedFraction / loadingText` ("arriving…" before the first bytes, then "arriving N%"
+  capped at 99 while the model is set up, or "arriving X.X MB" if the size is unknown; '' once loaded or on failure).
+  `SpiritCard` handler `arriving()` (wired in `app.ts`): the left HUD's Spirit row shows that text instead of
+  "Lv · HP" (short, so the row's "Spirit" label is not cut) and its bar fills with the download. Not done: downloading
+  her before the first summon (offered to the user, waiting on their choice). Test: `tests/e2e/spiritLoading.mjs`
+  (serves the .vrm in 40 chunks; shots sl1-arriving, sl2-arrived). `spiritHud.mjs`'s XP check now allows decimals.
+
 Ideas queue (the sessions may build these):
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 

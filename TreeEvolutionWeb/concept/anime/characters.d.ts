@@ -11,4 +11,5 @@ export interface LoadedCharacter {
   extras: { parts: THREE.Object3D[]; update: ((dt: number, t: number) => void) | null };
 }
 
-export function loadCharacter(url: string, look: unknown): Promise<LoadedCharacter>;
+/** onProgress(received, total) while the model downloads; total is 0 when the size is unknown. */
+export function loadCharacter(url: string, look: unknown, onProgress?: (received: number, total: number) => void): Promise<LoadedCharacter>;

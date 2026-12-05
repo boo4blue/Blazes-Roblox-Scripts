@@ -15,6 +15,8 @@ export interface SpiritCardHandlers {
   release(): void;
   opened(): void;
   closed(): void;
+  /** Her body still loading (only her glow shows): e.g. "arriving 45%" and how much is in (0..1); null when she is here. */
+  arriving?(): { text: string; fraction: number } | null;
 }
 
 const SPIRIT_COLOR = '#ffe6a8';
@@ -191,8 +193,15 @@ export class SpiritCard {
       this.rowFill.style.width = `${Math.min(1, host.getHealth() / Math.max(host.maxHealth(), 1e-6)) * 100}%`;
     } else {
       const max = s.maxHealth();
-      setText(this.rowValue, `Lv ${s.level} · ${s.health.toFixed(0)} / ${max.toFixed(0)}`);
-      this.rowFill.style.width = `${Math.min(1, s.health / max) * 100}%`;
+      const arriving = this.h.arriving?.() ?? null;
+      if (arriving) {
+        // Short, so the row's "Spirit" label is not cut; the bar shows the download.
+        setText(this.rowValue, arriving.text);
+        this.rowFill.style.width = `${arriving.fraction * 100}%`;
+      } else {
+        setText(this.rowValue, `Lv ${s.level} · ${s.health.toFixed(0)} / ${max.toFixed(0)}`);
+        this.rowFill.style.width = `${Math.min(1, s.health / max) * 100}%`;
+      }
     }
     if (this.isOpen) this.refresh();
   }

@@ -80,6 +80,9 @@ export class SpiritBody {
   private lastHost: THREE.Vector3 | null = null;
   /** Set when the model failed to load (the glow stays). */
   failed = false;
+  /** Bytes of her model downloaded so far, and the total (0: not known yet). */
+  received = 0;
+  total = 0;
 
   constructor(
     private t: SpiritBodyTuning,
@@ -110,13 +113,29 @@ export class SpiritBody {
     return !!this.char;
   }
 
+  /** While her body loads (only the glow shows): "arriving…", then "arriving 45%" (or "arriving 4.2 MB" if the size is unknown); '' once loaded or not loading. */
+  /** 0..1 of her model downloaded (0 while the size is unknown). */
+  get loadedFraction(): number {
+    return this.total > 0 ? Math.min(1, this.received / this.total) : 0;
+  }
+
+  get loadingText(): string {
+    if (this.char || !this.loading || this.failed) return ''; // failed: the glow stays (warned in the console)
+    if (this.received <= 0) return 'arriving…';
+    if (this.total > 0) return `arriving ${Math.min(99, Math.floor((100 * this.received) / this.total))}%`;
+    return `arriving ${(this.received / 1e6).toFixed(1)} MB`;
+  }
+
   /** Starts downloading her model and its code (once). */
   load(): void {
     if (this.loading) return;
     this.loading = true;
     Promise.all([import('../../concept/anime/characters.js'), import('../../concept/anime/outfits.js'), import('../../concept/anime/fx.js'), import('../../concept/anime/genshinShader.js')])
       .then(async ([chars, outfits, fx, shader]) => {
-        const c = await chars.loadCharacter(modelUrl(), outfits.LOOKS.spirit);
+        const c = await chars.loadCharacter(modelUrl(), outfits.LOOKS.spirit, (got, total) => {
+          this.received = got;
+          this.total = total;
+        });
         this.char = c;
         this.model.add(c.root);
         this.fxTick = fx.spiritFx(c.root);

@@ -12,11 +12,29 @@ const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
 
 let baseBuffer = null;
-async function fetchBase(url) {
+// onProgress(received, total) is optional: total is 0 when the server does not say the size.
+async function fetchBase(url, onProgress) {
   if (!baseBuffer) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`Could not load the base model (${r.status})`);
-    baseBuffer = await r.arrayBuffer();
+    const total = Number(r.headers.get('content-length')) || 0;
+    if (!onProgress || !r.body) baseBuffer = await r.arrayBuffer();
+    else {
+      const reader = r.body.getReader();
+      const parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        onProgress(got, total);
+      }
+      const buf = new Uint8Array(got);
+      let at = 0;
+      for (const p of parts) { buf.set(p, at); at += p.length; }
+      baseBuffer = buf.buffer;
+    }
   }
   return baseBuffer;
 }
@@ -31,8 +49,8 @@ const baseName = (n) => n.replace(/ \(.*\)$/, '');
  * Build one character. `look` (from outfits.js) supplies: textures(matName, image) → texture or null,
  * outline colours, garments(ctx) and an optional per-frame hook.
  */
-export async function loadCharacter(url, look) {
-  const gltf = await parse(await fetchBase(url));
+export async function loadCharacter(url, look, onProgress) {
+  const gltf = await parse(await fetchBase(url, onProgress));
   const vrm = gltf.userData.vrm;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons?.(gltf.scene);
