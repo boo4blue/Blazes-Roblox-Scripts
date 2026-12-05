@@ -1068,11 +1068,31 @@ function exportGLB() {
     });
     copy.name = k; out.add(copy);
   }
-  new GLTFExporter().parse(out, (buf) => {
+  const name = `${keys.length > 1 ? 'sisters' : keys[0] === 'younger' && state.fused ? 'fused' : keys[0]}${state.low ? '-4096' : ''}`;
+  new GLTFExporter().parse(out, async (buf) => {
+    // Inside Claude the viewer only saves allow-listed types (.glb is not one), so the model goes out as a .zip holding the .glb.
+    const dl = await downloadsP;
+    if (dl) {
+      try { await dl.save({ filename: `${name}.zip`, data: zipStore(`${name}.glb`, new Uint8Array(buf)) }); setGlbNote(`Saved ${name}.zip (contains ${name}.glb).`); }
+      catch (e) { setGlbNote(e?.code === 'declined' ? 'Download cancelled.' : 'Download is not available here.'); }
+      return;
+    }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
-    a.download = `${keys.length > 1 ? 'sisters' : keys[0]}${state.low ? '-4096' : ''}.glb`; a.click();
+    a.download = `${name}.glb`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }, (e) => console.error(e), { binary: true });
+  }, (e) => { console.error(e); setGlbNote('Export failed.'); }, { binary: true });
+}
+const downloadsP = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+const setGlbNote = (t) => { document.getElementById('glb').title = t; document.getElementById('glb').textContent = t.startsWith('Saved') ? 'Saved ✓' : 'Download .glb'; setTimeout(() => { document.getElementById('glb').textContent = 'Download .glb'; }, 2500); };
+/** One-file .zip with no compression (method 0): local header, data, central directory, end record. */
+function zipStore(fname, data) {
+  const crcT = zipStore.t ??= Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  let crc = 0xffffffff; for (let i = 0; i < data.length; i++) crc = crcT[(crc ^ data[i]) & 0xff] ^ (crc >>> 8); crc = (crc ^ 0xffffffff) >>> 0;
+  const nm = new TextEncoder().encode(fname), n = data.length;
+  const loc = new DataView(new ArrayBuffer(30)); [[0, 0x04034b50, 4], [4, 20, 2], [12, 0x21, 2], [14, crc, 4], [18, n, 4], [22, n, 4], [26, nm.length, 2]].forEach(([o, v, w]) => (w === 4 ? loc.setUint32(o, v, true) : loc.setUint16(o, v, true)));
+  const cen = new DataView(new ArrayBuffer(46)); [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [14, 0x21, 2], [16, crc, 4], [20, n, 4], [24, n, 4], [28, nm.length, 2]].forEach(([o, v, w]) => (w === 4 ? cen.setUint32(o, v, true) : cen.setUint16(o, v, true)));
+  const end = new DataView(new ArrayBuffer(22)); [[0, 0x06054b50, 4], [8, 1, 2], [10, 1, 2], [12, 46 + nm.length, 4], [16, 30 + nm.length + n, 4]].forEach(([o, v, w]) => (w === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true)));
+  return new Blob([loc, nm, data, cen, nm, end]);
 }
 document.getElementById('glb').addEventListener('click', exportGLB);
 renderInfo();
