@@ -10,6 +10,7 @@
 import type { OrderKind } from './monsterOrders';
 import type { Interactable } from './interactable';
 import type { SpiritServant } from './spiritServant';
+import { SpiritFlight } from './spiritFlight';
 
 export interface BrainApi {
   now(): number;
@@ -30,6 +31,8 @@ export class SpiritBrain {
   private manage = 0;
   /** Servants whose current order she gave (she may change those). */
   private managed = new Map<number, OrderKind>();
+  /** World s she has had nowhere to go while flying on her own. */
+  private idleAir = 0;
 
   constructor(
     private s: SpiritServant,
@@ -44,11 +47,37 @@ export class SpiritBrain {
       this.manage = s.t.Brain.ManageSeconds;
       if (s.mode === 'smart' || s.mode === 'manage') this.manageServants();
     }
+    this.autoFly(dt);
     this.think -= dt;
     if (this.think > 0 || s.faded || s.controlled) return;
     this.think = s.t.Brain.ThinkSeconds;
     if (s.host >= 0) this.inBody();
     else this.ownBody();
+  }
+
+  /** Fly mode on her own: take off for far goals (and in AutoFlyModes), land after AutoLandSeconds idle. */
+  private autoFly(dt: number): void {
+    const s = this.s;
+    if (s.controlled || s.faded || s.host >= 0) {
+      this.idleAir = 0;
+      return;
+    }
+    const F = s.t.Fly;
+    const d = s.goal ? Math.hypot(s.goal.x - s.x, s.goal.z - s.z) : null;
+    if (SpiritFlight.autoWant(F, s.mode, d)) {
+      this.idleAir = 0;
+      s.fly(true);
+      return;
+    }
+    if (d !== null || !s.flight.airborne) {
+      this.idleAir = 0;
+      return;
+    }
+    this.idleAir += dt;
+    if (this.idleAir >= F.AutoLandSeconds) {
+      this.idleAir = 0;
+      s.fly(false);
+    }
   }
 
   /** Wild creatures within GuardRadius of the trunk. */

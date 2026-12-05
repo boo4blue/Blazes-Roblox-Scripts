@@ -14,6 +14,7 @@ import { SPIRIT_MODES } from '../data/spiritTypes';
 import type { DriveInput } from '../world/creature';
 import type { CreatureLevelDef } from '../data/types';
 import type { Interactable } from './interactable';
+import { SpiritFlight, type FlightSave } from './spiritFlight';
 import { hostScale, possessBlock, servantSeconds } from './spiritHost';
 import { addLevels, clampShare, spiritStats, splitHostXp, type SpiritStats } from './spiritXp';
 
@@ -68,6 +69,7 @@ export interface SpiritSave {
   wasFriend: boolean;
   servants: number[];
   fade: number; // world s left until she re-forms (0 = not faded)
+  fly?: FlightSave;
 }
 
 interface Angry {
@@ -108,6 +110,8 @@ export class SpiritServant {
   goal: { x: number; z: number } | null = null;
   /** A body the player sent her to take (layout index, -1 = none). */
   sendTarget = -1;
+  /** Fly mode of her own body (spiritFlight.ts). */
+  readonly flight: SpiritFlight;
   /** Called on level ups, fades, re-forms, possess / release, servants (for saving). */
   onChange: () => void = () => {};
 
@@ -118,6 +122,21 @@ export class SpiritServant {
     this.level = t.Level.Start;
     this.health = this.stats().maxHealth;
     this.share = t.Xp.DefaultSpiritShare;
+    this.flight = new SpiritFlight(t.Fly);
+  }
+
+  /** Take off / land (her own body only). */
+  fly(air: boolean): string {
+    if (!this.summoned) return 'Summon the Spirit Servant first';
+    if (this.faded) return 'She is re-forming';
+    if (this.host >= 0) return 'Only in her own body';
+    this.flight.set(air);
+    return '';
+  }
+
+  /** m above the ground she floats / flies at (0 in a body or faded). */
+  liftHeight(): number {
+    return this.host >= 0 || this.faded ? 0 : this.flight.height;
   }
 
   // ---------- state
@@ -247,6 +266,7 @@ export class SpiritServant {
     this.goal = null;
     this.sendTarget = -1;
     this.angry.clear();
+    this.flight.reset();
     const p = this.api.where(it)!;
     this.api.fx?.('possess', p.x, p.y, p.z);
     this.api.notify(`The spirit possesses the ${nameOf(it)}`);
@@ -375,6 +395,7 @@ export class SpiritServant {
     this.angry.clear();
     this.goal = null;
     this.wardShield = 0;
+    this.flight.reset();
     this.api.fx?.('fade', this.x, 0, this.z);
     this.api.notify(`The Spirit Servant fades · she re-forms at the tree in ${this.t.Body.ReformSeconds} s`);
     this.onChange();
@@ -511,6 +532,7 @@ export class SpiritServant {
       }
       return;
     }
+    this.flight.tick(dt);
     this.moveBody(dt);
     this.retaliate(now);
     if (now - this.lastHurt > this.t.Body.RegenDelaySeconds) this.health = Math.min(this.maxHealth(), this.health + this.t.Body.RegenFractionPerSecond * this.maxHealth() * dt);
@@ -539,7 +561,7 @@ export class SpiritServant {
     const len = Math.hypot(dx, dz);
     if (len < 1e-3) return;
     const k = Math.min(1, len);
-    const step = this.stats().speed * k * dt;
+    const step = this.stats().speed * this.flight.speedScale() * k * dt;
     this.x += (dx / len) * step;
     this.z += (dz / len) * step;
     const r = this.api.worldRadius();
@@ -596,6 +618,7 @@ export class SpiritServant {
       wasFriend: this.wasFriend,
       servants: [...this.servants],
       fade: this.reformIn(),
+      fly: this.flight.toSave(),
     };
   }
 
@@ -605,6 +628,7 @@ export class SpiritServant {
     this.servants.clear();
     this.reformAt = 0;
     this.controlled = false;
+    this.flight.restore(s?.fly);
     if (!s) {
       this.level = this.t.Level.Start;
       this.xp = 0;
@@ -626,6 +650,7 @@ export class SpiritServant {
     const h = Number.isInteger(s.host) && s.host >= 0 ? this.api.byIndex(s.host) : undefined;
     if (h && h.isCreatureForm() && h.isAvailable()) {
       this.host = h.index;
+      this.flight.reset();
       this.held = Math.max(0, num(s.held, 0));
       this.wasFriend = !!s.wasFriend;
     }

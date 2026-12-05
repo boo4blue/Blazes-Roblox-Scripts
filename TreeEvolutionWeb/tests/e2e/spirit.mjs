@@ -108,7 +108,7 @@ try {
   st = await S();
   if (!st.steering || !st.controlled) problems.push(`control did not start: ${JSON.stringify(st)}`);
   const hud = await page.locator('#pos-status').innerText();
-  if (!/No Mana cost/.test(hud)) problems.push(`status: ${hud}`);
+  if (!/no Mana cost/i.test(hud)) problems.push(`status: ${hud}`);
   const x0 = st.x;
   const z0 = st.z;
   await page.keyboard.down('w');

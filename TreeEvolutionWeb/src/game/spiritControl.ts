@@ -1,7 +1,7 @@
 // Spirit Servant: the player steering her, through the Possession mode's camera, HUD and joystick
 // (possessionMode.ts). No Mana, no distance limit. In her own body the buttons are her spirit skills and
 // Possess (the nearest body she can take within reach); in a body they are that body's Attack and
-// abilities, her InHost spirit skills and Release.
+// abilities, her InHost spirit skills and Release. In her own body: Fly / Land, and Rise / Descend while flying.
 import type { SpiritSkillId } from '../data/spiritTypes';
 import type { Interactable } from './interactable';
 import type { PossessAction } from './possession';
@@ -18,6 +18,9 @@ export interface SpiritControlHost {
 const POSSESS = 'spirit:possess';
 const RELEASE = 'spirit:release';
 const SKILL = 'spirit:skill:';
+const FLY = 'spirit:fly';
+const RISE = 'spirit:rise';
+const DESCEND = 'spirit:descend';
 
 export class SpiritLink {
   constructor(
@@ -84,6 +87,19 @@ export class SpiritLink {
     }
     if (h) out.push({ id: RELEASE, label: 'Release', detail: `Leave the ${nameOf(h)}`, icon: 'Close', enabled: true });
     else {
+      const f = s.flight;
+      const F = s.t.Fly;
+      out.push({
+        id: FLY,
+        label: f.airborne ? 'Land' : 'Fly',
+        detail: f.airborne ? `${f.height.toFixed(1)} m up · ×${F.SpeedMultiplier} speed` : `Fly at ${f.cruise.toFixed(1)} m · ×${F.SpeedMultiplier} speed`,
+        icon: 'Mana',
+        enabled: !s.faded,
+      });
+      if (f.airborne) {
+        out.push({ id: RISE, label: 'Rise', detail: f.cruise < F.MaxHeight ? `To ${Math.min(F.MaxHeight, f.cruise + F.HeightStep).toFixed(1)} m` : `Highest (${F.MaxHeight} m)`, icon: 'View', enabled: f.cruise < F.MaxHeight });
+        out.push({ id: DESCEND, label: 'Descend', detail: f.cruise > F.MinHeight ? `To ${Math.max(F.MinHeight, f.cruise - F.HeightStep).toFixed(1)} m` : `Lowest (${F.MinHeight} m)`, icon: 'Nutrients', enabled: f.cruise > F.MinHeight });
+      }
       const n = this.nearestBody();
       out.push({ id: POSSESS, label: 'Possess', detail: n.it ? nameOf(n.it) : n.why, icon: 'Animal', enabled: !!n.it });
     }
@@ -101,6 +117,11 @@ export class SpiritLink {
       const n = this.nearestBody();
       return n.it ? s.possess(n.it) : n.why;
     }
+    if (id === FLY) return s.fly(!s.flight.airborne);
+    if (id === RISE || id === DESCEND) {
+      s.flight.adjust(id === RISE ? 1 : -1);
+      return '';
+    }
     if (id.startsWith(SKILL)) return s.useSkill(id.slice(SKILL.length) as SpiritSkillId);
     return h ? this.h.bodyAct(h, id) : '';
   }
@@ -117,7 +138,8 @@ export class SpiritLink {
     } else {
       const st = s.stats();
       const shield = s.shieldLeft();
-      line = `Health ${s.health.toFixed(1)} / ${st.maxHealth.toFixed(1)}${shield > 0 ? ` · shield ${shield.toFixed(1)}` : ''} · XP ${Math.floor(s.xp)} / ${s.t.Level.XpPerLevel}\nNo Mana cost · any distance`;
+      const air = s.flight.airborne || s.flight.height > 0 ? `Flying · ${s.flight.height.toFixed(1)} m up` : 'On the ground';
+      line = `Health ${s.health.toFixed(1)} / ${st.maxHealth.toFixed(1)}${shield > 0 ? ` · shield ${shield.toFixed(1)}` : ''} · XP ${Math.floor(s.xp)} / ${s.t.Level.XpPerLevel}\n${air} · no Mana cost · any distance`;
     }
     let warn = '';
     if (s.faded) warn = `Faded · re-forms in ${s.reformIn().toFixed(0)} s`;

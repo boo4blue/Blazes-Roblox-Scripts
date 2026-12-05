@@ -1,10 +1,13 @@
 // Spirit Servant 3D body: the anime spirit from the character viewer (concept/anime: shared VRM base body,
 // cel shader, pale-gold look, motes and halo). The model and its code are only downloaded once she is
 // summoned (dynamic import, ~11 MB model). Until it arrives a soft glow stands in for her. She floats a
-// little above the ground with a slow bob, is hidden while faded or inside a body (a small glow then
-// rides above the body she possesses).
+// little above the ground with a slow bob (higher while flying), is hidden while faded or inside a body (a
+// small glow then rides above the body she possesses). Her poses: world/spiritAnimator.ts. Moments
+// (event()): she dives into a body she possesses and rises out of it on release, sinks and dissolves
+// when she fades, and grows back when she re-forms or is summoned.
 import * as THREE from 'three';
-import type { SpiritBodyTuning } from '../data/spiritTypes';
+import type { SpiritAnimTuning, SpiritBodyTuning } from '../data/spiritTypes';
+import { SpiritAnimator, type CastKind } from './spiritAnimator';
 import type { LoadedCharacter } from '../../concept/anime/characters.js';
 import vrmUrl from '../../concept/anime/base.vrm?url';
 
@@ -19,7 +22,21 @@ export interface SpiritView {
   host: { x: number; y: number; z: number } | null;
   /** Hide her own body (the control camera's eye view). */
   eyeView: boolean;
+  /** m above her float height (flying). */
+  lift: number;
+  /** 0..1: how much of the flying pose applies (spiritFlight.lift()). */
+  flying: number;
+  /** 0..1 takeoff / landing squat. */
+  crouch: number;
+  /** m per world second that counts as her full speed now. */
+  maxSpeed: number;
+  /** World seconds per real second right now (menus slow the world). */
+  timeScale: number;
 }
+
+export type SpiritMoment = 'bolt' | 'haunt' | 'ward' | 'possess' | 'release' | 'fade' | 'reform';
+
+type Move = { kind: 'dive' | 'emerge' | 'fade' | 'reform'; t: number; dur: number; from: THREE.Vector3; to: THREE.Vector3; prevSpin?: number };
 
 const MODEL_HEIGHT = 1.6; // m: the base model's height
 const GLOW_SIZE = 0.9; // stand-in glow, × body scale
@@ -55,11 +72,18 @@ export class SpiritBody {
   private fxTick: ((dt: number, t: number) => void) | null = null;
   private lighting: ((camera: THREE.Camera) => void) | null = null;
   private loading = false;
+  private anim: SpiritAnimator | null = null;
+  private move: Move | null = null;
+  private last = new THREE.Vector3();
+  private lastHeading = 0;
+  private hasLast = false;
+  private lastHost: THREE.Vector3 | null = null;
   /** Set when the model failed to load (the glow stays). */
   failed = false;
 
   constructor(
     private t: SpiritBodyTuning,
+    private a: SpiritAnimTuning,
     private ground: (x: number, z: number) => number,
   ) {
     this.group.name = 'spirit';
@@ -97,6 +121,8 @@ export class SpiritBody {
         this.model.add(c.root);
         this.fxTick = fx.spiritFx(c.root);
         this.lighting = shader.updateLighting;
+        const vrm = c.vrm as { humanoid?: { getNormalizedBoneNode(n: string): THREE.Object3D | null } };
+        this.anim = new SpiritAnimator(this.a, (n) => vrm.humanoid?.getNormalizedBoneNode(n));
         this.standIn.visible = false;
       })
       .catch((e: unknown) => {
@@ -105,26 +131,115 @@ export class SpiritBody {
       });
   }
 
+  /** A moment of hers: skill casts play a pose, the others a short move of her whole body. */
+  event(kind: SpiritMoment, x: number, y: number, z: number, to?: { x: number; y: number; z: number }): void {
+    if (kind === 'bolt' || kind === 'haunt' || kind === 'ward') {
+      if (!this.group.visible) return; // cast from inside a body
+      let yaw = 0;
+      if (to) {
+        yaw = Math.atan2(to.x - this.group.position.x, to.z - this.group.position.z) - this.group.rotation.y;
+        yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      }
+      this.anim?.play(kind as CastKind, yaw);
+      return;
+    }
+    const A = this.a;
+    const here = this.group.position.clone();
+    const at = new THREE.Vector3(x, y, z);
+    if (kind === 'possess') this.move = { kind: 'dive', t: 0, dur: A.DiveSeconds, from: this.hasLast ? here : at.clone(), to: at };
+    else if (kind === 'release') this.move = { kind: 'emerge', t: 0, dur: A.EmergeSeconds, from: this.lastHost?.clone() ?? at.clone(), to: at.setY(this.ground(x, z) + this.t.FloatHeight) };
+    else if (kind === 'fade') this.move = { kind: 'fade', t: 0, dur: A.FadeSeconds, from: here, to: here.clone().setY(here.y - A.FadeSink) };
+    else {
+      at.setY(this.ground(x, z) + this.t.FloatHeight);
+      this.move = { kind: 'reform', t: 0, dur: A.ReformGrowSeconds, from: at, to: at.clone() };
+    }
+  }
+
+  /** The moment playing now ('' when none), for tests. */
+  get moment(): string {
+    return this.move?.kind ?? '';
+  }
+
+  /** Animator for tests / debug (null until the model has loaded). */
+  get animator(): SpiritAnimator | null {
+    return this.anim;
+  }
+
   update(dt: number, time: number, v: SpiritView, camera: THREE.Camera): void {
     const own = v.summoned && !v.faded && !v.host;
-    this.group.visible = own;
     this.hostGlow.visible = v.summoned && !!v.host;
     if (v.host) {
       this.hostGlow.position.set(v.host.x, v.host.y + HOST_GLOW_LIFT, v.host.z);
       (this.hostGlow.material as THREE.SpriteMaterial).opacity = 0.6 + 0.25 * Math.sin(time * 2);
+      this.lastHost = new THREE.Vector3(v.host.x, v.host.y, v.host.z);
     }
-    if (!own) return;
+    const m = this.move;
+    if (m) {
+      m.t += dt;
+      if (m.t >= m.dur) this.move = null;
+    }
+    if (m && this.move) {
+      this.playMove(m, dt, time, camera);
+      return;
+    }
+    this.group.visible = own;
+    this.group.scale.setScalar(1);
+    if (!own) {
+      this.hasLast = false;
+      return;
+    }
     const bob = this.t.BobHeight * Math.sin(time * Math.PI * 2 * this.t.BobHz);
-    this.group.position.set(v.x, this.ground(v.x, v.z) + this.t.FloatHeight + bob, v.z);
+    this.group.position.set(v.x, this.ground(v.x, v.z) + this.t.FloatHeight + v.lift + bob, v.z);
     // The model faces +Z; heading h points along (cos h, sin h).
     this.group.rotation.y = Math.PI / 2 - v.heading;
     this.model.visible = !v.eyeView;
     this.standIn.visible = !this.char && !v.eyeView;
-    if (this.char) {
-      this.char.update(dt, time);
-      this.fxTick?.(dt, time);
-      this.lighting?.(camera);
+    // Measured speed (world m/s) and turn rate drive the stride and the bank.
+    let speed = 0;
+    let turn = 0;
+    const worldDt = dt * v.timeScale;
+    if (this.hasLast && worldDt > 1e-6) {
+      speed = Math.hypot(v.x - this.last.x, v.z - this.last.z) / worldDt;
+      turn = Math.atan2(Math.sin(v.heading - this.lastHeading), Math.cos(v.heading - this.lastHeading)) / worldDt;
     }
+    this.last.set(v.x, 0, v.z);
+    this.lastHeading = v.heading;
+    this.hasLast = true;
+    this.anim?.update({ dt, time, speed: speed * v.timeScale, maxSpeed: v.maxSpeed * v.timeScale, turnRate: turn, lift: v.flying, crouch: v.crouch });
+    this.tickModel(dt, time, camera);
+  }
+
+  private tickModel(dt: number, time: number, camera: THREE.Camera): void {
+    if (!this.char) return;
+    this.char.update(dt, time);
+    this.fxTick?.(dt, time);
+    this.lighting?.(camera);
+  }
+
+  /** Dive / emerge / fade / re-form: her whole body moves, spins and scales. */
+  private playMove(m: Move, dt: number, time: number, camera: THREE.Camera): void {
+    const A = this.a;
+    const k = Math.min(1, m.t / m.dur);
+    const e = k * k * (3 - 2 * k); // smoothstep
+    this.group.visible = true;
+    this.model.visible = true;
+    this.standIn.visible = !this.char;
+    this.group.position.lerpVectors(m.from, m.to, e);
+    let scale = 1;
+    if (m.kind === 'dive') {
+      this.group.position.y += A.DiveArc * Math.sin(Math.PI * k);
+      scale = 1 + (A.DiveEndScale - 1) * e;
+    } else if (m.kind === 'emerge') {
+      this.group.position.y += A.DiveArc * Math.sin(Math.PI * k);
+      scale = A.DiveEndScale + (1 - A.DiveEndScale) * e;
+    } else if (m.kind === 'fade') scale = 1 - e;
+    else scale = Math.max(0.001, e);
+    this.group.scale.setScalar(Math.max(0.001, scale));
+    const spin = m.kind === 'dive' || m.kind === 'fade' ? e : 1 - e;
+    this.group.rotation.y += A.SpinTurns * 2 * Math.PI * (spin - (m.prevSpin ?? 0));
+    m.prevSpin = spin;
+    this.anim?.update({ dt, time, speed: 0, maxSpeed: 1, turnRate: 0, lift: m.kind === 'dive' ? 1 : 0, crouch: 0 });
+    this.tickModel(dt, time, camera);
   }
 
   /** Where the control camera looks. */

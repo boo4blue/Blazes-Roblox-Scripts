@@ -12,6 +12,7 @@ import { Evolution } from '../../src/game/evolution';
 import { BeastPowers } from '../../src/game/beastPowers';
 import { CreatureBonds } from '../../src/game/creatureBond';
 import { SpiritServant, type SpiritApi } from '../../src/game/spiritServant';
+import { SpiritFlight } from '../../src/game/spiritFlight';
 import { possessBlock, hostScale, servantSeconds, type BodyFacts } from '../../src/game/spiritHost';
 import { addLevels, clampShare, shareText, spiritStats, splitHostXp } from '../../src/game/spiritXp';
 
@@ -213,5 +214,63 @@ describe('spirit servant power', () => {
     expect(b.learn('spirit_servant', ev)).toBe('ok');
     expect(ev.points).toBeCloseTo(5, 6);
     expect(b.unlearned()).toEqual([]); // still not a breakthrough pick before the first friend
+  });
+});
+
+describe('spirit flight', () => {
+  const F = SPIRIT.Fly;
+  it('crouches, climbs to cruise height, flies faster, then sinks and settles', () => {
+    const f = new SpiritFlight(F);
+    f.set(true);
+    expect(f.phase).toBe('takeoff');
+    f.tick(F.TakeoffSeconds / 2);
+    expect(f.height).toBe(0);
+    expect(f.crouch()).toBeGreaterThan(0);
+    for (let i = 0; i < 200; i++) f.tick(0.05);
+    expect(f.phase).toBe('air');
+    expect(f.height).toBeCloseTo(F.CruiseHeight, 6);
+    expect(f.speedScale()).toBeCloseTo(F.SpeedMultiplier, 6);
+    f.adjust(100);
+    expect(f.cruise).toBe(F.MaxHeight);
+    f.adjust(-100);
+    expect(f.cruise).toBe(F.MinHeight);
+    f.set(false);
+    expect(f.phase).toBe('landing');
+    for (let i = 0; i < 200 && f.phase !== 'ground'; i++) f.tick(0.05);
+    expect(f.phase).toBe('ground');
+    expect(f.height).toBe(0);
+    expect(f.speedScale()).toBe(1);
+  });
+
+  it('flies on her own to far goals and in the auto modes only', () => {
+    expect(SpiritFlight.autoWant(F, 'smart', null)).toBe(false);
+    expect(SpiritFlight.autoWant(F, 'smart', F.AutoFlyDistance / 2)).toBe(false);
+    expect(SpiritFlight.autoWant(F, 'smart', F.AutoFlyDistance + 1)).toBe(true);
+    for (const m of F.AutoFlyModes) expect(SpiritFlight.autoWant(F, m, 1)).toBe(true);
+  });
+
+  it('moves faster in the air, drops out of the air when possessing, and saves her height', () => {
+    const w = world();
+    w.spirit.summon();
+    expect(w.spirit.fly(true)).toBe('');
+    for (let i = 0; i < 100; i++) {
+      w.advance(0.05);
+      w.spirit.tick(0.05);
+    }
+    expect(w.spirit.flight.phase).toBe('air');
+    const save = w.spirit.toSave()!;
+    expect(save.fly?.air).toBe(true);
+    w.spirit.restore(save);
+    expect(w.spirit.flight.height).toBeCloseTo(F.CruiseHeight, 6);
+    const x0 = w.spirit.x;
+    w.spirit.controlled = true;
+    w.spirit.setMove(1, 0);
+    w.spirit.tick(1);
+    expect(w.spirit.x - x0).toBeCloseTo(w.spirit.stats().speed * F.SpeedMultiplier, 6);
+    w.spirit.setMove(0, 0);
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    expect(w.spirit.possess(hare)).toBe('');
+    expect(w.spirit.liftHeight()).toBe(0);
+    expect(w.spirit.fly(true)).toMatch(/own body/);
   });
 });

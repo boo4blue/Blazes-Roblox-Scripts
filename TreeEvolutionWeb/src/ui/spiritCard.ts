@@ -208,7 +208,7 @@ export class SpiritCard {
     this.healthFill.style.width = `${s.faded ? 0 : Math.min(1, s.health / st.maxHealth) * 100}%`;
     setText(this.stats, `Spirit Bolt ${s.boltDamage().toFixed(1)} dmg · defense ${(st.defense * PERCENT).toFixed(0)}% · speed ${st.speed.toFixed(1)} m/s · bodies she can take: ≤ ${(s.t.Possess.WeakFraction * PERCENT).toFixed(0)}% health, below Lv ${s.level}, or tamed`);
     const host = s.hostIt();
-    setText(this.where, host ? `In the ${nameOf(host)} · health ${host.getHealth().toFixed(1)} / ${host.maxHealth().toFixed(1)} · +${(s.t.Possess.HostShare * PERCENT).toFixed(0)}% of her stats` : s.faded ? 'Re-forming at the tree' : 'In her own spirit body');
+    setText(this.where, host ? `In the ${nameOf(host)} · health ${host.getHealth().toFixed(1)} / ${host.maxHealth().toFixed(1)} · +${(s.t.Possess.HostShare * PERCENT).toFixed(0)}% of her stats` : s.faded ? 'Re-forming at the tree' : s.flight.height > 0 || s.flight.airborne ? `In her own spirit body · flying ${s.flight.height.toFixed(1)} m up` : 'In her own spirit body · on the ground');
     this.servantRow.style.display = host ? '' : 'none';
     if (host) {
       const done = s.servants.has(host.index);

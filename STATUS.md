@@ -917,6 +917,25 @@ them; servant after 3 in-game days; 25% of her stats added to a body; XP ×1.5 i
   buttons = the body's Attack + abilities, her skills, Release / Possess.
 - Tests: `tests/unit/spirit.test.ts`, `tests/e2e/spirit.mjs` (sp*.png).
 
+### Spirit animations + fly mode (web only, after the Dev tab)
+User request (2026-12-05): animations for the spirit and a fly mode. Answers: fly = Fly / Land toggle when you
+control her + automatic on her own; flying is faster only (no other rule changes); scope = the spirit only (creatures,
+tree and plants NOT animated in this pass); procedural animation in code (no mocap clips).
+- Files: `data/spiritTuning.json` `Fly` + `Anim` blocks (all numbers) and `spiritTypes.ts`; `game/spiritFlight.ts`
+  (ground → takeoff crouch → climb → air → landing sink + settle; height, cruise height, speed ×Fly.SpeedMultiplier,
+  `autoWant`, save `SpiritSave.fly`); `world/spiritAnimator.ts` (bone poses); `world/spiritBody.ts` (feeds the
+  animator, plays moments); hooks in `spiritServant.ts` (`flight`, `fly()`, `liftHeight()`), `spiritBrain.ts`
+  (`autoFly`), `spiritControl.ts` (Fly / Land, Rise, Descend buttons + "Flying · X m up" line), `ui/spiritCard.ts`
+  (where-line shows flying height), `app.ts` (fx hook → `spiritBody.event`, `spiritView` fields).
+- Poses (normalized VRM bones, additive over the rest pose): float-walk stride synced to distance moved, idle arm
+  drift, hover → fast flying lean by speed with bank into turns and leg flutter, takeoff / landing squat, Spirit Bolt
+  arm thrust (upper body turns to the target), Haunt arms sweep, Wisp Ward arms cross. Moments (whole body): dive
+  into a possessed body, emerge on release, sink + shrink + spin on fade, grow on re-form / summon.
+- Auto flying: on her own she flies to goals farther than `Fly.AutoFlyDistance` and whenever she moves in
+  `Fly.AutoFlyModes` (hunt, gather); she lands after `Fly.AutoLandSeconds` with nowhere to go.
+- Tests: `tests/unit/spirit.test.ts` (flight), `tests/unit/spiritAnimator.test.ts`, `tests/e2e/spiritAnim.mjs`
+  (spa*.png, 3/4 side camera).
+
 ### Dev tab (web only, after the Spirit Servant)
 User request (2026-12-05): a Dev tab in Settings to give / unlock things. Answers: always visible; type a number
 per row; categories = resources & points, unlocks, Tier / time / creatures, Spirit Servant, and spawn + place.
@@ -1078,3 +1097,9 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
   farthest from the spot; never a friend, the spirit's body, the possessed creature or the selection), revives it
   fresh and moves it. A moved creature's new home and a moved plant / rock's spot are NOT saved (after a reload they
   are back where the world placed them). Dev numbers are not limited by Evolution costs on purpose.
+- Spirit animator never writes the axes concept/anime/characters.js animates each frame (chest / upper chest x,
+  shoulders z, neck y, head z) and must run BEFORE the character's update (that copies bones to the mesh).
+- Spirit flight is only faster: ground creatures still reach her in the air, she can possess and cast from any
+  height (the dive animation covers the drop). Possessing, fading and entering a body reset her to the ground.
+- When the player stops controlling her while flying, the brain lands her after Fly.AutoLandSeconds unless it
+  sends her somewhere far / in an auto-fly mode.

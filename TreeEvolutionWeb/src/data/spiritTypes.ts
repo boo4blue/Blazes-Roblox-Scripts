@@ -80,7 +80,71 @@ export interface SpiritBrainTuning {
   BoltApproachFraction: number; // she fights from Spirit Bolt range × this
 }
 
+export interface SpiritFlyTuning {
+  CruiseHeight: number; // m above her float height when she flies
+  MinHeight: number; // m: lowest / highest the player can set (Rise / Descend)
+  MaxHeight: number;
+  HeightStep: number; // m per Rise / Descend tap
+  ClimbSpeed: number; // m per world second up or down
+  SpeedMultiplier: number; // × her ground speed while flying
+  TakeoffSeconds: number; // world s crouch before she leaves the ground
+  LandSeconds: number; // world s settling after touching down
+  AutoFlyDistance: number; // m: on her own she flies to anything farther than this
+  AutoFlyModes: SpiritMode[]; // modes in which she flies whenever she moves on her own
+  AutoLandSeconds: number; // world s with nowhere to go before she lands on her own
+}
+
+/** Procedural pose numbers (degrees, seconds, metres). Real-time seconds (it is only the look). */
+export interface SpiritAnimTuning {
+  MoveBlendSeconds: number;
+  FlyBlendSeconds: number;
+  FullSpeedFraction: number; // speed / her max speed that counts as full stride / full flying lean
+  StepsPerMeter: number;
+  WalkStrideDeg: number;
+  WalkKneeDeg: number;
+  WalkArmSwingDeg: number;
+  WalkLeanDeg: number;
+  IdleArmDriftDeg: number;
+  IdleArmDriftHz: number;
+  FlyLeanDeg: number;
+  FlyHoverLeanDeg: number;
+  FlyLegTrailDeg: number;
+  FlyKneeDeg: number;
+  FlyLegFlutterDeg: number;
+  FlyFlutterHz: number;
+  FlyArmBackDeg: number;
+  FlyArmOutDeg: number;
+  FlyHeadUpDeg: number;
+  FlyBankDeg: number;
+  FlyBankPerTurnRate: number; // bank fraction per rad/s of turning
+  HoverLegsDeg: number;
+  HoverKneeDeg: number;
+  CrouchThighDeg: number;
+  CrouchKneeDeg: number;
+  CrouchLeanDeg: number;
+  CrouchDrop: number; // m the hips drop at full crouch
+  CastSeconds: number;
+  CastArmDeg: number;
+  CastTwistDeg: number;
+  HauntSeconds: number;
+  HauntArmDeg: number;
+  HauntLeanBackDeg: number;
+  WardSeconds: number;
+  WardArmDeg: number;
+  WardElbowDeg: number;
+  DiveSeconds: number;
+  DiveArc: number; // m the dive arcs up
+  DiveEndScale: number;
+  EmergeSeconds: number;
+  FadeSeconds: number;
+  FadeSink: number; // m
+  ReformGrowSeconds: number;
+  SpinTurns: number;
+}
+
 export interface SpiritTuning {
+  Fly: SpiritFlyTuning;
+  Anim: SpiritAnimTuning;
   Level: SpiritLevelTuning;
   Body: SpiritBodyTuning;
   Possess: SpiritPossessTuning;
@@ -112,6 +176,14 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   }
   for (const id of ['spirit_bolt', 'haunt', 'wisp_ward']) if (!ids.has(id)) fail(`missing skill ${id}`);
   if (!(s.Brain.ThinkSeconds > 0 && s.Brain.ManageSeconds > 0)) fail('Brain timers must be > 0');
+  const F = s.Fly;
+  if (!(F.MinHeight > 0 && F.MinHeight <= F.CruiseHeight && F.CruiseHeight <= F.MaxHeight)) fail('Fly heights out of order');
+  if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0 && F.HeightStep > 0)) fail('Fly.ClimbSpeed, SpeedMultiplier and HeightStep must be > 0');
+  if (!(F.TakeoffSeconds >= 0 && F.LandSeconds >= 0 && F.AutoLandSeconds >= 0)) fail('Fly timers must be >= 0');
+  for (const m of F.AutoFlyModes) if (!SPIRIT_MODES.includes(m)) fail(`Fly.AutoFlyModes: unknown mode ${m}`);
+  const A = s.Anim;
+  for (const k of ['MoveBlendSeconds', 'FlyBlendSeconds', 'FullSpeedFraction', 'CastSeconds', 'HauntSeconds', 'WardSeconds', 'DiveSeconds', 'EmergeSeconds', 'FadeSeconds', 'ReformGrowSeconds'] as const)
+    if (!(A[k] > 0)) fail(`Anim.${k} must be > 0`);
   return s;
 }
 

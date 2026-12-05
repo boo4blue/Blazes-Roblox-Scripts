@@ -1230,8 +1230,9 @@ export class TreeGame {
         return { x: mx, z: mz, speed: moth ? P.MothSpeed : P.HareSpeed, hover: P.MothHoverHeight, hopHz: P.HopHz };
       },
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
-      fx: (kind, x, y, z) => {
+      fx: (kind, x, y, z, to) => {
         const gy = y || this.forest.ground(x, z);
+        this.spiritBody?.event(kind, x, gy, z, to);
         if (kind === 'possess' || kind === 'reform' || kind === 'release') this.momentFx.moment('befriend', { x, y: gy + 0.5, z });
       },
     });
@@ -1270,7 +1271,7 @@ export class TreeGame {
       bodyAct: (x, id) => this.spiritBodyAct(x, id),
       energyText: (x) => this.energy.text(x),
     });
-    this.spiritBody = new SpiritBody(SPIRIT.Body, (x, z) => this.forest.ground(x, z));
+    this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.spiritBody.addTo(this.scene);
     const focus = new THREE.Vector3();
     this.possession.attachSpirit(this.spiritLink, () => {
@@ -1313,11 +1314,11 @@ export class TreeGame {
     this.saveNow();
   }
 
-  private spiritView() {
+  private spiritView(timeScale = 1) {
     const s = this.spirit;
     const h = s.hostIt();
     const p = h ? (this.forest.props.find((_, i) => this.forest.interactables[i] === h) as Creature | undefined)?.root.position : null;
-    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit };
+    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit, lift: s.liftHeight(), flying: s.host >= 0 ? 0 : s.flight.lift(), crouch: s.host >= 0 ? 0 : s.flight.crouch(), maxSpeed: s.stats().speed * s.flight.speedScale(), timeScale };
   }
 
   /** Attack and the body's own abilities while the player steers the spirit in a body. */
@@ -2079,7 +2080,7 @@ export class TreeGame {
     this.spirit.tick(c.worldDt);
     this.spiritBrain.tick(c.worldDt);
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
-    this.spiritBody.update(c.realDt, c.realTime, this.spiritView(), this.camera);
+    this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
@@ -2178,7 +2179,7 @@ export class TreeGame {
   /** Test hook: the Spirit Servant's state. */
   debugSpirit(): object {
     const s = this.spirit;
-    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen };
+    return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null };
   }
 
   debugPossession(): object {
