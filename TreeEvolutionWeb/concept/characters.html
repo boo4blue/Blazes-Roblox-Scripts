@@ -78,6 +78,8 @@ LAYOUT: title top-left, details card bottom-left, view chips along the bottom; s
     <button id="fused" aria-pressed="false">Fused form (fire)</button>
     <button id="face" aria-pressed="false">Face close-up</button>
     <button id="spin" aria-pressed="true">Turn</button>
+    <button id="lowpoly" aria-pressed="true">4096-triangle models</button>
+    <button id="glb" aria-pressed="false">Download .glb</button>
   </div>
 </div>
 <div id="err"></div>
@@ -91,12 +93,19 @@ LAYOUT: title top-left, details card bottom-left, view chips along the bottom; s
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
+// Detail level: 1 = full; lower values cut every generator's segment counts (see setLOD / buildFitted).
+let LOD = 1;
 // ---------- tuning (all scene numbers live here) ----------
 const T = {
   slots: { elder: -1.15, younger: 0, spirit: 1.15 },
   facing: { elder: 0.22, younger: 0, spirit: -0.22 },
   youngerScale: 0.96,
+  // low-poly mode: each character is fitted to at most this many triangles (ink outlines and effects not counted)
+  polyBudget: 4096,
+  lowPolyRim: 0.3, // rim-light strength in low-poly mode (big faces spread the rim into wide pale bands)
+  fitSteps: 7, // binary-search steps when fitting the detail level to the budget
   // body build: arm thickness (sleeves scale with it), hand size, neck thickness, waist/chest width
   build: { limb: 1.22, hand: 1.3, neck: 1.18, torso: 1.06 },
   spiritFloat: 0.16, spiritBob: 0.05, spiritBobSpeed: 1.2,
@@ -168,6 +177,7 @@ function gradTex(levels) {
 const GRAD = gradTex(T.toonSteps), GRAD_SKIN = gradTex(T.skinSteps);
 const RIM_COLOR = new THREE.Color(0xfff0dc);
 function toon(color, { rim = T.rim, grad = GRAD, ...o } = {}) {
+  if (LOD < 1) rim *= T.lowPolyRim;
   const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, ...o });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRim = { value: RIM_COLOR.clone().multiplyScalar(rim) };
@@ -211,7 +221,10 @@ function part(parent, geo, mat, { pos, rot, scale, outline = true, olw = 1, ink,
 }
 
 // ---------- geometry ----------
-const SPH = new THREE.SphereGeometry(1, 32, 20); SPH.userData.shared = true;
+const seg = (n, min) => Math.max(min, Math.round(n * LOD));
+const geoCache = new Map();
+const cached = (key, make) => { if (!geoCache.has(key)) { const g = make(); g.userData.shared = true; geoCache.set(key, g); } return geoCache.get(key); };
+let SPH = cached('sph|32|20', () => new THREE.SphereGeometry(1, 32, 20));
 const v3 = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
 function catmull(arr, t) {
   const n = arr.length; if (n === 1) return arr[0];
@@ -235,6 +248,7 @@ function gridGeo(pos, uv, rows, R, probe, dir) {
 }
 /** Smooth shell through elliptical sections [{y, rx, rz, z, x}] (bottom → top). uv.y runs 0 at the first section → 1 at the last. */
 function loft(secs, { R = 48, sub = 4, fold = null } = {}) {
+  R = seg(R, 6); sub = Math.max(1, Math.round(sub * LOD));
   const K = ['y', 'rx', 'rz', 'z', 'x']; const cols = {};
   for (const k of K) cols[k] = secs.map((s) => s[k] ?? 0);
   const rows = (secs.length - 1) * sub + 1; const S = [];
@@ -251,10 +265,11 @@ function loft(secs, { R = 48, sub = 4, fold = null } = {}) {
     }
   }
   const mr = Math.floor(rows / 2);
-  return gridGeo(pos, uv, rows, R, mr * (R + 1) + R / 2, new THREE.Vector3(0, 0, 1));
+  return gridGeo(pos, uv, rows, R, mr * (R + 1) + Math.floor(R / 2), new THREE.Vector3(0, 0, 1));
 }
 /** A lock / ribbon / limb along a curve: width wf(t) across, thickness tf(t) facing `out` (or away from `center`). */
-function lock(pts, wf, tf, { center = null, out = null, tub = 20, rad = 8, curl = 0 } = {}) {
+function lock(pts, wf, tf, { center = null, out = null, tub = 20, rad = 8, curl = 0, radMin = 4 } = {}) {
+  tub = seg(tub, 2); rad = seg(rad, radMin);
   const curve = new THREE.CatmullRomCurve3(pts.map(v3), false, 'centripetal');
   const pos = [], uv = []; const prev = new THREE.Vector3(0, 0, 1);
   const P = new THREE.Vector3(), Tn = new THREE.Vector3(), O = new THREE.Vector3(), W = new THREE.Vector3(); let midO = null;
@@ -271,9 +286,10 @@ function lock(pts, wf, tf, { center = null, out = null, tub = 20, rad = 8, curl 
       pos.push(P.x + W.x * ow + O.x * oo, P.y + W.y * ow + O.y * oo, P.z + W.z * ow + O.z * oo); uv.push(t, j / rad);
     }
   }
-  return gridGeo(pos, uv, tub + 1, rad, Math.floor(tub / 2) * (rad + 1) + rad / 4, midO);
+  return gridGeo(pos, uv, tub + 1, rad, Math.floor(tub / 2) * (rad + 1) + Math.floor(rad / 4), midO);
 }
-const tube = (pts, radii, o = {}) => { const f = sampler(radii); return lock(pts, f, f, { rad: 10, ...o }); };
+// round limbs keep at least 6 sides: 4-sided tubes catch the rim light in wide pale bands
+const tube = (pts, radii, o = {}) => { const f = sampler(radii); return lock(pts, f, f, { rad: 10, radMin: 6, ...o }); };
 const taper = (w0, w1 = 0, bulge = 0, pw = 1) => (t) => (w0 + (w1 - w0) * Math.pow(t, pw)) * (1 + bulge * Math.sin(Math.PI * t));
 /** Interpolated section of a section list at height y. */
 function secAt(secs, y) {
@@ -426,8 +442,8 @@ function drawEye(g, cx, cy, s, P) {
 
 // ---------- head and hair ----------
 const HEAD_S = [0.092, 0.107, 0.098];
-function headGeo() {
-  const g = new THREE.SphereGeometry(1, 72, 54, -Math.PI / 2); // seam at the back, face at u = 0.5
+function headGeo(W = 72, H = 54) {
+  const g = new THREE.SphereGeometry(1, W, H, -Math.PI / 2); // seam at the back, face at u = 0.5
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -441,10 +457,17 @@ function headGeo() {
   }
   g.computeVertexNormals();
   const n = g.attributes.normal, A = new THREE.Vector3(), B = new THREE.Vector3();
-  for (let r = 0; r <= 54; r++) { const i0 = r * 73, i1 = i0 + 72; A.fromBufferAttribute(n, i0); B.fromBufferAttribute(n, i1); A.add(B).normalize(); n.setXYZ(i0, A.x, A.y, A.z); n.setXYZ(i1, A.x, A.y, A.z); }
+  for (let r = 0; r <= H; r++) { const i0 = r * (W + 1), i1 = i0 + W; A.fromBufferAttribute(n, i0); B.fromBufferAttribute(n, i1); A.add(B).normalize(); n.setXYZ(i0, A.x, A.y, A.z); n.setXYZ(i1, A.x, A.y, A.z); }
   return g;
 }
-const HEAD_GEO = headGeo(); HEAD_GEO.userData.shared = true;
+let HEAD_GEO = cached('head|72|54', () => headGeo(72, 54));
+/** Set the detail level used by every geometry generator for the next character build. */
+function setLOD(d) {
+  LOD = d;
+  const sw = seg(32, 6), sh = seg(20, 4); SPH = cached(`sph|${sw}|${sh}`, () => new THREE.SphereGeometry(1, sw, sh));
+  const hw = Math.max(16, Math.round(72 * Math.sqrt(d))), hh = Math.max(12, Math.round(54 * Math.sqrt(d))); // the face texture needs a rounder head
+  HEAD_GEO = cached(`head|${hw}|${hh}`, () => headGeo(hw, hh));
+}
 // The hair cap is an ellipsoid around the skull: radii CAP, centre (0, CAP_Y, CAP_Z).
 const CAP = [0.1, 0.116, 0.106], CAP_Y = 0.008, CAP_Z = -0.004;
 /** A point on the cap: prel = angle round from the front (+ toward the character's left), th = angle down from the crown. */
@@ -454,8 +477,8 @@ const HC = new THREE.Vector3(0, 0.0, -0.01);
 
 function buildHair(head, M, P) {
   const hairG = new THREE.Group(); head.add(hairG);
-  const capTop = part(head, new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, 1.22), M.capTop, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
-  part(head, new THREE.SphereGeometry(1, 48, 20, Math.PI / 2 + 1.0, Math.PI * 2 - 2.0, 1.0, P.hairStyle === 'ponytail' ? 1.05 : 1.2), M.capBack, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
+  const capTop = part(head, new THREE.SphereGeometry(1, seg(48, 10), seg(20, 4), 0, Math.PI * 2, 0, 1.22), M.capTop, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
+  part(head, new THREE.SphereGeometry(1, seg(48, 8), seg(20, 4), Math.PI / 2 + 1.0, Math.PI * 2 - 2.0, 1.0, P.hairStyle === 'ponytail' ? 1.05 : 1.2), M.capBack, { pos: [0, CAP_Y, CAP_Z], scale: CAP });
   const L = (pts, wf, tf, parent = head, o = {}) => part(parent, lock(pts, wf, tf, { center: HC, tub: o.tub ?? 22, curl: o.curl ?? 0.25 }), M.hair, { olw: o.olw ?? 0.8 });
   // ahoge: one stray lock springing from the crown
   L([capPt(0.15, 0.25, 0.02), capPt(0.2, 0.08, 0.25), [0.012, 0.165, 0.02], [0.03, 0.15, 0.05]], taper(0.012, 0.0, 0.3), taper(0.004, 0.001));
@@ -493,9 +516,9 @@ function buildHair(head, M, P) {
     sideLocks(-0.12, 0.05);
     // the tie, a bow, and the tail
     const tie = capPt(Math.PI, 0.55, 0.05);
-    part(head, new THREE.TorusGeometry(0.02, 0.009, 8, 20), M.ribbon, { pos: [tie.x, tie.y, tie.z], rot: [0.9, 0, 0] });
+    part(head, new THREE.TorusGeometry(0.02, 0.009, seg(8, 3), seg(20, 6)), M.ribbon, { pos: [tie.x, tie.y, tie.z], rot: [0.9, 0, 0] });
     for (const s of [-1, 1]) {
-      part(head, new THREE.TorusGeometry(0.022, 0.007, 8, 18), M.ribbon, { pos: [tie.x + s * 0.026, tie.y + 0.012, tie.z - 0.008], rot: [0.3, s * 0.5, s * 0.4], scale: [1, 0.55, 1] });
+      part(head, new THREE.TorusGeometry(0.022, 0.007, seg(8, 3), seg(18, 6)), M.ribbon, { pos: [tie.x + s * 0.026, tie.y + 0.012, tie.z - 0.008], rot: [0.3, s * 0.5, s * 0.4], scale: [1, 0.55, 1] });
       part(head, lock([[tie.x + s * 0.006, tie.y - 0.01, tie.z - 0.01], [s * 0.025, tie.y - 0.07, tie.z - 0.04], [s * 0.035, tie.y - 0.15, tie.z - 0.045]], taper(0.011, 0.008), () => 0.0025, { center: new THREE.Vector3(0, tie.y, 0.2) }), M.ribbon, { olw: 0.7 });
     }
     for (let i = 0; i < 16; i++) {
@@ -520,7 +543,7 @@ function buildHair(head, M, P) {
       // a loop of hair on top tied with a violet ribbon
       part(head, lock([[0.0, 0.12, -0.03], [0.034, 0.2, -0.05], [0.0, 0.255, -0.07], [-0.036, 0.2, -0.06], [-0.004, 0.13, -0.04]], () => 0.017, () => 0.009, { center: new THREE.Vector3(0, 0.19, -0.06), tub: 30 }), M.hair, { olw: 0.8 });
       for (const s of [-1, 1]) {
-        part(head, new THREE.TorusGeometry(0.018, 0.006, 8, 16), M.ribbon, { pos: [s * 0.022, 0.138, -0.045], rot: [0.2, s * 0.4, s * 0.5], scale: [1, 0.55, 1] });
+        part(head, new THREE.TorusGeometry(0.018, 0.006, seg(8, 3), seg(16, 6)), M.ribbon, { pos: [s * 0.022, 0.138, -0.045], rot: [0.2, s * 0.4, s * 0.5], scale: [1, 0.55, 1] });
         part(head, lock([[s * 0.005, 0.13, -0.045], [s * 0.03, 0.09, -0.07], [s * 0.04, 0.03, -0.08]], taper(0.009, 0.006), () => 0.0022, { center: new THREE.Vector3(0, 0.1, 0.3) }), M.ribbon, { olw: 0.7 });
       }
       part(head, SPH, M.ribbon, { pos: [0, 0.135, -0.045], scale: [0.012, 0.011, 0.011] });
@@ -633,7 +656,8 @@ function buildArm(body, M, P, side, pose) {
 
 // ---------- outfits ----------
 function ring3(parent, mat, y, rx, rz, tubeR, o = {}) { // a band of piping around a section
-  return part(parent, new THREE.TorusGeometry(1, tubeR, 6, 64).rotateX(Math.PI / 2).scale(rx, 1, rz).translate(0, y, o.z ?? 0), mat, { olw: 0.5, ...o });
+  const n = seg(64, 10), k = 1 / Math.cos(Math.PI / n); // a polygon ring sits inside its circle: widen it so it never sinks into the body
+  return part(parent, new THREE.TorusGeometry(1, tubeR, seg(6, 3), n).rotateX(Math.PI / 2).scale(rx * k, 1, rz * k).translate(0, y, o.z ?? 0), mat, { olw: 0.5, ...o });
 }
 function ribbonDown(parent, mat, pts, w, o = {}) { return part(parent, lock(pts, typeof w === 'function' ? w : () => w, () => 0.0028, { center: o.center ?? new THREE.Vector3(0, pts[0][1], -1), tub: 16 }), mat, { olw: 0.6 }); }
 
@@ -653,12 +677,12 @@ const OUTFITS = {
     // knot at the left hip with two tails, and a jade pendant
     const kx = 0.09, ky = 0.985, kz = frontZ(beltSecs, kx, ky, 0.012);
     part(body, SPH, sash, { pos: [kx, ky, kz], scale: [0.018, 0.016, 0.012] });
-    for (const s of [-1, 1]) part(body, new THREE.TorusGeometry(0.02, 0.0065, 8, 18), sash, { pos: [kx + s * 0.022, ky + 0.004, kz - 0.004], rot: [0, s * 0.5, s * 0.3], scale: [1, 0.6, 1] });
+    for (const s of [-1, 1]) part(body, new THREE.TorusGeometry(0.02, 0.0065, seg(8, 3), seg(18, 6)), sash, { pos: [kx + s * 0.022, ky + 0.004, kz - 0.004], rot: [0, s * 0.5, s * 0.3], scale: [1, 0.6, 1] });
     ribbonDown(body, sash, [[kx, ky, kz], [kx + 0.012, 0.88, kz + 0.008], [kx + 0.022, 0.74, kz + 0.002]], taper(0.014, 0.01), { center: new THREE.Vector3(0, 0.9, -0.3) });
     ribbonDown(body, sash, [[kx - 0.004, ky, kz], [kx - 0.008, 0.87, kz + 0.01], [kx - 0.004, 0.78, kz + 0.004]], taper(0.013, 0.009), { center: new THREE.Vector3(0, 0.9, -0.3) });
     const jx = -0.075, jz = frontZ(beltSecs, jx, 0.93, 0.008);
     part(body, tube([[jx, 0.935, jz], [jx - 0.002, 0.89, jz + 0.006], [jx - 0.002, 0.86, jz + 0.006]], [0.0018, 0.0018], { tub: 8 }), M.mk(0x8a2a2a), { olw: 0.3 });
-    part(body, new THREE.TorusGeometry(0.014, 0.0055, 8, 20), M.jewel, { pos: [jx - 0.002, 0.845, jz + 0.006] });
+    part(body, new THREE.TorusGeometry(0.014, 0.0055, seg(8, 3), seg(20, 6)), M.jewel, { pos: [jx - 0.002, 0.845, jz + 0.006] });
     part(body, SPH, gold, { pos: [jx - 0.002, 0.861, jz + 0.006], scale: 0.0045, olw: 0.4 });
     part(body, lock([[jx - 0.002, 0.83, jz + 0.006], [jx - 0.002, 0.79, jz + 0.008], [jx - 0.002, 0.75, jz + 0.008]], taper(0.004, 0.009), taper(0.004, 0.009), { center: new THREE.Vector3(0, 0.79, -0.3), tub: 10 }), M.mk(0xc8303a), { olw: 0.4 });
     // tabards hanging front and back below the belt
@@ -708,7 +732,7 @@ const OUTFITS = {
     const bz = -secAt(CORSET, 1.0).rz - 0.012;
     const bowM = M.mk(P.trim);
     for (const s of [-1, 1]) {
-      part(body, new THREE.TorusGeometry(0.03, 0.009, 8, 20), bowM, { pos: [s * 0.034, 1.0, bz], rot: [0, 0, s * 0.35], scale: [1, 0.55, 0.6] });
+      part(body, new THREE.TorusGeometry(0.03, 0.009, seg(8, 3), seg(20, 6)), bowM, { pos: [s * 0.034, 1.0, bz], rot: [0, 0, s * 0.35], scale: [1, 0.55, 0.6] });
       ribbonDown(body, bowM, [[s * 0.01, 0.99, bz], [s * 0.035, 0.86, bz - 0.02], [s * 0.05, 0.7, bz - 0.04]], taper(0.016, 0.012), { center: new THREE.Vector3(0, 0.85, 0.5) });
     }
     part(body, SPH, bowM, { pos: [0, 1.0, bz - 0.004], scale: [0.016, 0.018, 0.012] });
@@ -764,12 +788,12 @@ const OUTFITS = {
 function buildBucket() {
   const g = new THREE.Group();
   const wood = toon(0x9a6438), iron = toon(0x4a4440), water = toon(0x5aa8d8, { emissive: 0x1a4a70, emissiveIntensity: 0.6 });
-  const stave = new THREE.CylinderGeometry(0.1, 0.086, 0.17, 14, 1, true); stave.computeVertexNormals();
+  const stave = new THREE.CylinderGeometry(0.1, 0.086, 0.17, seg(14, 6), 1, true); stave.computeVertexNormals();
   part(g, stave, toon(0x9a6438, { side: THREE.DoubleSide }), { pos: [0, 0.085, 0] });
-  part(g, new THREE.CircleGeometry(0.086, 18).rotateX(-Math.PI / 2), wood, { pos: [0, 0.004, 0], outline: false });
+  part(g, new THREE.CircleGeometry(0.086, seg(18, 6)).rotateX(-Math.PI / 2), wood, { pos: [0, 0.004, 0], outline: false });
   ring3(g, iron, 0.14, 0.097, 0.097, 0.006); ring3(g, iron, 0.035, 0.089, 0.089, 0.006);
-  part(g, new THREE.CircleGeometry(0.094, 24).rotateX(-Math.PI / 2), water, { pos: [0, 0.15, 0], outline: false });
-  part(g, new THREE.TorusGeometry(0.1, 0.006, 6, 24, Math.PI), toon(0x6b4a2a), { pos: [0, 0.168, 0], rot: [0, Math.PI / 2, 0] });
+  part(g, new THREE.CircleGeometry(0.094, seg(24, 6)).rotateX(-Math.PI / 2), water, { pos: [0, 0.15, 0], outline: false });
+  part(g, new THREE.TorusGeometry(0.1, 0.006, seg(6, 3), seg(24, 6), Math.PI), toon(0x6b4a2a), { pos: [0, 0.168, 0], rot: [0, Math.PI / 2, 0] });
   for (const s of [-1, 1]) part(g, SPH, iron, { pos: [0, 0.168, s * 0.1], scale: 0.012 });
   return g;
 }
@@ -781,7 +805,7 @@ function buildBasket() {
   part(g, loft([{ y: 0.0, rx: 0.075, rz: 0.075 }, { y: 0.04, rx: 0.11, rz: 0.11 }, { y: 0.1, rx: 0.126, rz: 0.126 }], { R: 32 }), weave);
   const rim = toon(0x8a6438);
   ring3(g, rim, 0.1, 0.127, 0.127, 0.008);
-  part(g, new THREE.TorusGeometry(0.118, 0.008, 6, 24, Math.PI), rim, { pos: [0, 0.1, 0] });
+  part(g, new THREE.TorusGeometry(0.118, 0.008, seg(6, 3), seg(24, 6), Math.PI), rim, { pos: [0, 0.1, 0] });
   const fruit = [0xf49a6d, 0xf6aa66, 0xee7f5c, 0xf4b27a, 0xe9685a, 0xf6aa66];
   [[0, 0.11, 0], [0.055, 0.1, 0.03], [-0.05, 0.1, 0.035], [0.03, 0.1, -0.055], [-0.045, 0.1, -0.04], [0.0, 0.15, 0.01]].forEach(([x, y, z], i) => {
     part(g, SPH, toon(fruit[i]), { pos: [x, y, z], scale: 0.038, olw: 0.7 });
@@ -940,19 +964,34 @@ const INFO = {
     lines: ['Made of warm golden light, glowing from within.', 'Very long wild golden hair to the knees, loose spikes at the crown, and a loop of hair on top tied with a violet ribbon.', 'Narrow red-amber eyes.', 'Pale gold crossed-collar robe, violet sash ties, wide trailing sleeves; the gown fades into light below the knees.', 'Floats above the grass; motes of light and drifting leaves circle her.'] }),
 };
 
-const state = { view: 'all', fused: false, face: false };
+const state = { view: 'all', fused: false, face: false, low: true };
 const chars = {};
-function place(key, P) {
-  if (chars[key]) {
-    scene.remove(chars[key]);
-    chars[key].traverse((o) => {
-      if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-      if (o.material) [].concat(o.material).forEach((m) => { if (!m.userData.cached) { m.map?.dispose(); m.dispose(); } });
-    });
+function disposeChar(c) {
+  if (!c) return;
+  c.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.material) [].concat(o.material).forEach((m) => { if (!m.userData.cached) { m.map?.dispose(); m.dispose(); } });
+  });
+}
+/** Build a character; in low-poly mode, at the highest detail level that stays within T.polyBudget triangles. */
+function buildFitted(P) {
+  if (!state.low) { setLOD(1); const c = buildCharacter(P); c.userData.lod = 1; return c; }
+  let lo = 0, hi = 1, best = null;
+  for (let i = 0; i < T.fitSteps; i++) {
+    const mid = (lo + hi) / 2; setLOD(mid);
+    const c = buildCharacter(P); c.userData.lod = mid;
+    if (modelTris(c) <= T.polyBudget) { disposeChar(best); best = c; lo = mid; } else { disposeChar(c); hi = mid; }
   }
-  const c = buildCharacter(P); c.position.x = T.slots[key]; c.rotation.y = T.facing[key];
+  if (!best) { setLOD(0); best = buildCharacter(P); best.userData.lod = 0; } // over budget even at minimum detail: shown honestly in the card
+  setLOD(1);
+  return best;
+}
+function place(key, P) {
+  if (chars[key]) { scene.remove(chars[key]); disposeChar(chars[key]); }
+  const c = buildFitted(P); c.position.x = T.slots[key]; c.rotation.y = T.facing[key];
   if (key === 'younger') c.scale.setScalar(T.youngerScale);
   c.userData.heightM *= c.scale.y;
+  c.userData.tris = modelTris(c);
   scene.add(c); chars[key] = c;
 }
 place('elder', ELDER);
@@ -963,15 +1002,17 @@ const info = document.getElementById('info');
 function renderInfo() {
   if (state.view === 'all') {
     const h = (k) => chars[k].userData.heightM.toFixed(2);
+    const tri = (k) => chars[k].userData.tris.toLocaleString('en-US');
     info.innerHTML = `<h2>All three</h2><div class="role">Original anime-style models · fully clothed · not traced from the comic</div>
       <div class="nums"><span><b>${h('elder')} m</b>Elder</span><span><b>${h('younger')} m</b>Younger</span><span><b>${h('spirit')} m</b>Spirit</span></div>
-      <ul><li>Pick a figure below to walk up to her; “Face close-up” zooms to her face.</li><li>“Fused form” turns the younger sister into the fire form.</li></ul>`;
+      <div class="nums"><span><b>${tri('elder')}</b>Elder tris</span><span><b>${tri('younger')}</b>Younger tris</span><span><b>${tri('spirit')}</b>Spirit tris</span></div>
+      <ul><li>Pick a figure below to walk up to her; “Face close-up” zooms to her face.</li><li>“Fused form” turns the younger sister into the fire form.</li><li>${state.low ? `Low-poly: each model fitted to ${T.polyBudget.toLocaleString('en-US')} triangles or fewer (outlines and effects not counted). Turn it off for full detail.` : 'Full detail. Turn on “4096-triangle models” for the game-ready versions.'}</li><li>“Download .glb” saves the model(s) in view.</li></ul>`;
     return;
   }
   const k = state.view; const d = INFO[k](state.fused);
   let parts = 0; chars[k].traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && !o.userData.isOutline) parts++; });
   info.innerHTML = `<h2>${d.name}</h2><div class="role">${d.role}</div>
-    <div class="nums"><span><b>${chars[k].userData.heightM.toFixed(2)} m</b>Height</span><span><b>${parts}</b>Parts</span>${k === 'spirit' ? `<span><b>${T.spiritFloat.toFixed(2)} m</b>Floats</span>` : ''}</div>
+    <div class="nums"><span><b>${chars[k].userData.heightM.toFixed(2)} m</b>Height</span><span><b>${parts}</b>Parts</span><span><b>${chars[k].userData.tris.toLocaleString('en-US')}</b>Triangles</span>${k === 'spirit' ? `<span><b>${T.spiritFloat.toFixed(2)} m</b>Floats</span>` : ''}</div>
     <ul>${d.lines.map((l) => `<li>${l}</li>`).join('')}</ul>`;
 }
 
@@ -1005,10 +1046,45 @@ const setSpin = (on) => { controls.autoRotate = on; spinBtn.setAttribute('aria-p
 setSpin(controls.autoRotate);
 spinBtn.addEventListener('click', () => setSpin(!controls.autoRotate));
 controls.addEventListener('start', () => { tween = null; setSpin(false); });
+const lowBtn = document.getElementById('lowpoly');
+lowBtn.addEventListener('click', () => {
+  state.low = !state.low; lowBtn.setAttribute('aria-pressed', String(state.low));
+  place('elder', ELDER); place('younger', state.fused ? FUSED : YOUNGER); place('spirit', SPIRIT);
+  renderInfo();
+});
+/** The model(s) in view as a .glb: outlines and effects removed, toon materials swapped for standard ones. */
+function exportGLB() {
+  const keys = state.view === 'all' ? ['elder', 'younger', 'spirit'] : [state.view];
+  const out = new THREE.Group();
+  for (const k of keys) {
+    const c = chars[k]; const copy = c.children[0].clone(true);
+    copy.position.x += c.position.x; copy.rotation.y = c.rotation.y; copy.scale.copy(c.scale);
+    const drop = []; copy.traverse((o) => { if (o.userData.isOutline) drop.push(o); });
+    for (const o of drop) o.removeFromParent();
+    copy.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      o.material = new THREE.MeshStandardMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, alphaMap: m.alphaMap, side: m.side, roughness: 0.85, metalness: 0 });
+    });
+    copy.name = k; out.add(copy);
+  }
+  new GLTFExporter().parse(out, (buf) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
+    a.download = `${keys.length > 1 ? 'sisters' : keys[0]}${state.low ? '-4096' : ''}.glb`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, (e) => console.error(e), { binary: true });
+}
+document.getElementById('glb').addEventListener('click', exportGLB);
 renderInfo();
 
 // test / debug hook
-window.__chars = { state, focus, heights: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => [k, +c.userData.heightM.toFixed(3)])), setSpin, freeze: (t) => { window.__freezeT = t; }, snap: () => { if (tween) { tween.t = 1; camera.position.copy(tween.p1); controls.target.copy(tween.t1); tween = null; } } };
+/** Model triangles (body only: no ink-outline copies, no particle/light effects). */
+function modelTris(c) {
+  let n = 0;
+  c.children[0].traverse((o) => { if (o.isMesh && !o.userData.isOutline) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); });
+  return Math.round(n);
+}
+window.__chars = { state, focus, exportGLB, orbit: (ang) => { const t = controls.target, o = camera.position.clone().sub(t); o.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang); camera.position.copy(t).add(o); controls.update(); }, meshes: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => { let n = 0; c.children[0].traverse((o) => { if (o.isMesh && !o.userData.isOutline) n++; }); return [k, n]; })), tris: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => [k, modelTris(c)])), heights: () => Object.fromEntries(Object.entries(chars).map(([k, c]) => [k, +c.userData.heightM.toFixed(3)])), setSpin, freeze: (t) => { window.__freezeT = t; }, snap: () => { if (tween) { tween.t = 1; camera.position.copy(tween.p1); controls.target.copy(tween.t1); tween = null; } } };
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
