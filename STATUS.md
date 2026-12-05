@@ -1013,6 +1013,7 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 
 Backup log (UTC · commit SHA before the session · artifact version live before the session):
 - 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
+- 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b
 
 Ideas queue (the sessions may build these):
 - Spirit: a "Drop off now" button that sends her to the trunk with her storage.
