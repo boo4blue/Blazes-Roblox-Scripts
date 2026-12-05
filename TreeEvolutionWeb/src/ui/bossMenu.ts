@@ -19,6 +19,8 @@ export interface BossMenuHost {
   followers(it: Interactable): number;
   /** Play seconds until it gains a level (Infinity: no more growth). */
   levelUpIn(it: Interactable): number;
+  /** World days until it sends its followers to raid the base (Infinity: it will not). */
+  raidIn(it: Interactable): number;
   name(it: Interactable): string;
   chooser(): ChooserFacts;
   possess(it: Interactable): string; // '' = done, otherwise why not
@@ -78,7 +80,9 @@ export class BossMenu {
     const hp = `${it.getHealth().toFixed(1)} / ${it.maxHealth().toFixed(1)}`;
     const up = this.h.levelUpIn(it);
     const grow = Number.isFinite(up) ? ` · next Lv in ${Math.floor(up / 60)}:${String(Math.floor(up % 60)).padStart(2, '0')}` : '';
-    const line = `Lv ${it.getLevel()}${grow} · Health ${hp} (${Math.round((100 * it.getHealth()) / Math.max(1e-9, it.maxHealth()))}%) · ${n} follower${n === 1 ? '' : 's'} · ${f.d.toFixed(1)} m`;
+    const raid = this.h.raidIn(it);
+    const raidText = Number.isFinite(raid) ? ` · raids your tree in ${raid.toFixed(1)} days` : '';
+    const line = `Lv ${it.getLevel()}${grow}${raidText} · Health ${hp} (${Math.round((100 * it.getHealth()) / Math.max(1e-9, it.maxHealth()))}%) · ${n} follower${n === 1 ? '' : 's'} · ${f.d.toFixed(1)} m`;
     const actions: TapCardAction[] = [
       { id: 'possess', label: 'Possess', detail: f.o.possess || `Spirit Servant · her servant after ${days.toFixed(1)} days inside`, icon: 'Influence', enabled: !f.o.possess },
       { id: 'tame', label: 'Tame', detail: f.o.tame || `The tree is way stronger · ${n} follower${n === 1 ? '' : 's'} join too`, icon: 'Animal', enabled: !f.o.tame },

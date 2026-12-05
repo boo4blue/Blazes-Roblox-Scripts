@@ -22,6 +22,8 @@ export interface CombatHost {
   isFriendly(it: Interactable): boolean;
   /** A wild creature that starts no fights with the tree's side (a spared open-world boss that trusts the tree). */
   peaceful?(it: Interactable): boolean;
+  /** A wild creature raiding the tree's base (game/bossRaids.ts): it goes for any friend within `aggro` m. */
+  raider?(it: Interactable): { aggro: number } | null;
   /** A friend's current order (null = none). */
   order(it: Interactable): OrderKind | null;
   trunk(): { x: number; z: number };
@@ -139,10 +141,11 @@ export class CreatureCombat {
   /** A lower-level friend close enough for a wild creature to attack. */
   private preyFor(it: Interactable, x: number, z: number): Interactable | undefined {
     if (this.host.peaceful?.(it)) return undefined;
-    let best = this.c.AggroRadius;
+    const raid = this.host.raider?.(it) ?? null; // raiders attack friends of any level, from farther away
+    let best = raid ? raid.aggro : this.c.AggroRadius;
     let out: Interactable | undefined;
     for (const f of this.host.creatures()) {
-      if (f === it || !this.host.isFriendly(f) || this.resting.has(f.index) || f.untouchable?.() || f.getLevel() >= it.getLevel()) continue;
+      if (f === it || !this.host.isFriendly(f) || this.resting.has(f.index) || f.untouchable?.() || (!raid && f.getLevel() >= it.getLevel())) continue;
       const d = f.horizontalDistanceFrom(x, z);
       if (d <= best) {
         best = d;

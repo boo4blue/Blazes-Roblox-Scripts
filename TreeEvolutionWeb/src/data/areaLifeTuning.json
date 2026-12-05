@@ -35,6 +35,13 @@
     "TrustPerFollower": 0.1,
     "MaxExtraTrust": 9
   },
+  "Raid": {
+    "EveryDays": 10,
+    "ArriveDistance": 40,
+    "CampRadius": 8,
+    "AggroRadius": 15,
+    "DurationSeconds": 300
+  },
   "Kinds": [
     {
       "Area": "mire", "Id": "toad", "Name": "Mire Toad", "BossName": "Old Jaw Bog King",

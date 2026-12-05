@@ -25,6 +25,7 @@ import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
 import { BossMenu } from './ui/bossMenu';
+import { BossRaids } from './game/bossRaids';
 import { AREA_LIFE } from './data/areaLifeTypes';
 import { AreaBanner } from './ui/areaBanner';
 import { ClockPanel } from './ui/clockPanel';
@@ -191,6 +192,7 @@ export class TreeGame {
   /** Open world step C part 4: the areas' animals, bosses and followers. */
   private areaBosses!: AreaBosses;
   private bossMenu!: BossMenu;
+  private bossRaids!: BossRaids;
   private bossMenuTimer = 0;
   private rebirthDialog: RebirthDialog;
   private grown = { root: 0, branch: 0 };
@@ -651,6 +653,7 @@ export class TreeGame {
       byIndex: (i) => all.find((x) => x.index === i),
       isFriendly: (x) => this.bonds.isFriendly(x),
       peaceful: (x) => this.areaBosses?.peaceful(x) ?? false, // created later (open world part 4)
+      raider: (x) => (this.bossRaids?.raider(x) ? { aggro: AREA_LIFE.Raid.AggroRadius } : null),
       order: (x) => this.orders.get(x),
       trunk: () => ({ x: trunk[0], z: trunk[2] }),
       now: () => this.clock.worldTime,
@@ -928,6 +931,15 @@ export class TreeGame {
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
       trust: (x) => this.bonds.get(x).trust,
       forgetTrust: (x) => this.bonds.forget(x),
+    });
+    // Raids: every Raid.EveryDays an angry boss's followers attack the base (game/bossRaids.ts)
+    this.bossRaids = new BossRaids(AREA_LIFE, this.forest.population, this.areaBosses, {
+      rand: Math.random,
+      trunk: () => ({ x: this.forest.sapling.trunk[0], z: this.forest.sapling.trunk[2] }),
+      ok: (x, z) => !this.forest.water.near(x, z, 1),
+      daySeconds: () => t.DayNight.DaySeconds + t.DayNight.NightSeconds,
+      isFriendly: (x) => this.bonds.isBonded(x),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 2),
     });
     // A boss takes trust only once spared, and needs more of it (part 4c, user: spare it, then tame it with essence)
     this.bonds.trustNeeded = (x) => ESSENCE.Bond.TrustToBefriend + this.areaBosses.extraTrust(x);
@@ -1378,6 +1390,10 @@ export class TreeGame {
         return out;
       },
       followers: (x) => this.areaBosses.following(x).length,
+      raidIn: (x) => {
+        const slot = this.forest.population.slot(x.index);
+        return slot ? this.bossRaids.nextIn(slot.area.t.Id) / (t.DayNight.DaySeconds + t.DayNight.NightSeconds) : Infinity;
+      },
       levelUpIn: (x) => {
         const slot = this.forest.population.slot(x.index);
         return slot ? this.areaBosses.levelUpIn(slot.area.t.Id) : Infinity;
@@ -2250,6 +2266,7 @@ export class TreeGame {
       mutations: this.mutations.toSave(),
       spirit: this.spirit.toSave(),
       areaLife: this.areaBosses.toSave(),
+      bossRaids: this.bossRaids.toSave(),
     };
   }
 
@@ -2294,6 +2311,7 @@ export class TreeGame {
       if (c && prop instanceof Creature) prop.restoreCreature(c);
     });
     this.areaBosses.restore(s.areaLife); // after the objects: which slots are alive comes from them
+    this.bossRaids.restore(s.bossRaids);
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
@@ -2494,6 +2512,7 @@ export class TreeGame {
     this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
     this.areaBosses.update(c.realDt); // play time: bosses rise every Boss.SpawnMinutes the game is open
+    this.bossRaids.update(c.worldDt); // world days: raids by bosses neither tamed nor trusting
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one

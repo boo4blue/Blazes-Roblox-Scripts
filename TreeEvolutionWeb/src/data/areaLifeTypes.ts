@@ -89,6 +89,13 @@ export interface AreaLifeTuning {
     TrustPerFollower: number;
     MaxExtraTrust: number; // …extra trust, at most this
   };
+  Raid: {
+    EveryDays: number; // world days between raids by a boss that is neither tamed nor trusting the tree
+    ArriveDistance: number; // m from the trunk where the raiders show up
+    CampRadius: number; // m: they head for spots this close to the trunk
+    AggroRadius: number; // m: a raider goes for any friend (whatever its level) this close
+    DurationSeconds: number; // world s the raid lasts; then the survivors go back to their area
+  };
   Kinds: AreaKindTuning[];
 }
 
@@ -123,6 +130,13 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   for (const [v, w] of [[b.HomeFraction, 'HomeFraction'], [b.LeashFraction, 'LeashFraction'], [t.Wild.SpreadFraction, 'Wild.SpreadFraction']] as const)
     if (!(v > 0 && v <= 1)) fail(`${w} must be in (0, 1]`);
   pos(b.MenuReach, 'Boss.MenuReach');
+  const r = t.Raid;
+  pos(r.EveryDays, 'Raid.EveryDays');
+  pos(r.ArriveDistance, 'Raid.ArriveDistance');
+  pos(r.CampRadius, 'Raid.CampRadius');
+  pos(r.AggroRadius, 'Raid.AggroRadius');
+  pos(r.DurationSeconds, 'Raid.DurationSeconds');
+  if (!(r.CampRadius < r.ArriveDistance)) fail('Raid.CampRadius must be below Raid.ArriveDistance');
   if (!(b.BeatenMargin >= 0)) fail('Boss.BeatenMargin must be >= 0');
   pos(b.LevelUpMinutes, 'Boss.LevelUpMinutes');
   if (!(Number.isInteger(b.MaxGrowthLevels) && b.MaxGrowthLevels >= 0)) fail('Boss.MaxGrowthLevels must be a whole number >= 0');

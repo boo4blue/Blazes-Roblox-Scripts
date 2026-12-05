@@ -808,6 +808,16 @@ boss level and stats; killing or taming the boss makes all its followers your ta
     reigning boss gains 1 level every `Boss.LevelUpMinutes` (10) of play time, up to `MaxGrowthLevels` (50) above the
     level it rose with; health fraction kept. Its tame days and needed trust grow with it. The menu shows
     "next Lv in m:ss". Save: `areaLife.growIn` / `grown`. Unit: `tests/unit/areaBossesPeace.test.ts` (2).
+  - **Raids (user: "every 10 days an untamed or untrusted boss will send its monsters to attack your base area"):**
+    `game/bossRaids.ts` (`BossRaids`). Per area a world-time clock (`Raid.EveryDays` 10 world days) runs while its
+    reigning boss is neither tamed nor peaceful; at 0 all its living followers are moved (not refreshed) to one spot
+    `ArriveDistance` (40 m) from the trunk and get camp homes within `CampRadius` (8 m) of it, so they walk in. While
+    raiding they attack any friend within `AggroRadius` (15 m) whatever its level (`CombatHost.raider` in `preyFor`).
+    After `DurationSeconds` (300 world s), or when none is left, the survivors go back to their area homes. Toasts:
+    "Raid! The … sends N … against your tree" / "The raid is over · N raiders go home". The boss menu shows
+    "raids your tree in N days". Taming / killing the boss mid-raid makes its raiders tames (they stay by the tree).
+    Chosen defaults: the tree has no health in this game, so raiders fight the tree's creatures, not the tree; the
+    whole follower group raids. Save: `bossRaids` (clocks, raids under way). Unit: `tests/unit/bossRaids.test.ts` (4).
 - Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
   Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
 

@@ -234,6 +234,32 @@ try {
   await wait(700);
   const mg = await menu();
   if (!/next Lv in \d+:\d\d/.test(mg.text)) problems.push(`menu has no level-up countdown: ${mg.text}`);
+
+  // 8. A raid: an angry boss's followers show up by the tree and head for it; then the camera looks at them.
+  const raid = await page.evaluate(() => {
+    const g = window.__tree;
+    const grp = g.forest.population.groups[4];
+    const b = g.areaBosses.reigning(grp.area.t.Id);
+    const n = g.bossRaids.start(grp.area.t.Id, b.it);
+    const [tx, , tz] = g.forest.sapling.trunk;
+    const fol = g.areaBosses.following(b.it);
+    const far = fol.map((f) => { const p = g.forest.population.slot(f.index).creature.root.position; return Math.hypot(p.x - tx, p.z - tz); });
+    return { n, raiders: fol.filter((f) => g.bossRaids.raider(f)).length, maxD: Math.max(...far), minD: Math.min(...far), toast: document.getElementById('toast')?.textContent };
+  });
+  console.log(JSON.stringify({ raid }));
+  if (!(raid.n >= 1 && raid.raiders === raid.n)) problems.push(`raid: ${JSON.stringify(raid)}`);
+  if (!(raid.maxD < 60)) problems.push(`raiders did not arrive by the tree: ${JSON.stringify(raid)}`);
+  if (!/^Raid!/.test(raid.toast ?? '')) problems.push(`no raid toast: ${raid.toast}`);
+  await wait(3000);
+  await page.evaluate(() => {
+    const g = window.__tree;
+    const grp = g.forest.population.groups[4];
+    const b = g.areaBosses.reigning(grp.area.t.Id);
+    const f = g.areaBosses.following(b.it)[0];
+    g.interaction.select(f);
+  });
+  await wait(1500);
+  await shot('bc7-raid');
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot('bc-fail').catch(() => {});
