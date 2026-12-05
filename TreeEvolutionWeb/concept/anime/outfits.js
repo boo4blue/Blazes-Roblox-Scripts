@@ -3,6 +3,7 @@
 // garments built on top and parented to the skeleton.
 import * as THREE from 'three';
 import { loft, lock, tube, taper, canvasTex } from './geo.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { celMaterial, addOutline, smoothNormals } from './genshinShader.js';
 import { T } from './tuning.js';
 
@@ -132,28 +133,67 @@ function ponytailGeos(base, len) {
 /** Bind-pose point on a head scaled by s about the head bone (the base head bone is at y 1.395). */
 const onHead = (s, [x, y, z]) => [x * s, 1.395 + (y - 1.395) * s, 0.004 + (z - 0.004) * s];
 
+/**
+ * Long messy spiky hair: pointed locks rooted on the head (an ellipsoid round the hair cap of the base model),
+ * in four groups — crown spikes, side spikes, a few bangs that stop above the brows, and long jagged back strands.
+ * Returns two merged geometries (crown stays still, back sways) and the back's pivot.
+ */
+function spikyHair(o, hs) {
+  let r = o.seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647); const R = (a, b) => a + (b - a) * rnd();
+  const C = [0, 1.49, -0.015], RAD = [0.108, 0.118, 0.118];
+  const onCap = (th, ph, k = 0.96) => new THREE.Vector3(Math.sin(th) * Math.cos(ph) * RAD[0] * k, C[1] + Math.sin(ph) * RAD[1] * k, C[2] + Math.cos(th) * Math.cos(ph) * RAD[2] * k);
+  const outward = (th, ph) => new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph));
+  const sc = (v) => new THREE.Vector3(...onHead(hs, [v.x, v.y, v.z]));
+  const spike = (th, ph, len, w, droop, kink = 0.02) => {
+    const b = onCap(th, ph), n = outward(th, ph), down = new THREE.Vector3(0, -1, 0);
+    const side = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th));
+    const d1 = n.clone().multiplyScalar(0.45).addScaledVector(down, droop * 0.5).normalize();
+    const d2 = n.clone().multiplyScalar(0.35).addScaledVector(down, droop).normalize();
+    const p1 = b.clone().addScaledVector(d1, len * 0.4).addScaledVector(side, R(-kink, kink));
+    const p2 = p1.clone().addScaledVector(d2, len * 0.6).addScaledVector(side, R(-kink, kink) * 1.5);
+    return lock([sc(b.clone().addScaledVector(n, -0.01)), sc(p1), sc(p2)], taper(w, 0.0006, 0.25, 1.2), taper(w * 0.45, 0.0005, 0.2, 1.2), { out: n, tub: 16, rad: 8 });
+  };
+  const crown = [], back = []; const deg = Math.PI / 180;
+  for (let i = 0; i < o.top; i++) { const th = R(50, 310) * deg; crown.push(spike(th, R(25, 65) * deg, R(...o.topLen), R(0.024, 0.034), R(1.0, 1.7))); }
+  for (let i = 0; i < o.side; i++) { const s = i % 2 ? 1 : -1; crown.push(spike(s * R(65, 125) * deg, R(-5, 30) * deg, R(...o.sideLen), R(0.022, 0.032), R(1.7, 2.6), 0.03)); }
+  for (let i = 0; i < o.bangs; i++) {
+    const th = R(-38, 38) * deg, ph = R(40, 58) * deg, b = onCap(th, ph);
+    const len = Math.max(0.03, Math.min(R(0.07, 0.1), (b.y - 1.53) / 0.8)); // tips stop above the brows (about y 1.5)
+    crown.push(spike(th, ph, len, R(0.018, 0.026), 1.6, 0.012));
+  }
+  // long jagged strands down the back: several kinks each, uneven lengths, pointed ends
+  for (let i = 0; i < o.back; i++) {
+    const th = R(120, 240) * deg, ph = R(-10, 35) * deg, b = onCap(th, ph), n = outward(th, ph), L = R(...o.backLen);
+    const pts = [b.clone().addScaledVector(n, -0.01)]; let p = b.clone();
+    for (let k = 1; k <= 4; k++) { p = p.clone().add(new THREE.Vector3(n.x * 0.02 + R(-0.025, 0.025), -L / 4, n.z * 0.02 + R(-0.012, 0.012))); pts.push(p); }
+    back.push(lock(pts.map(sc), taper(R(0.03, 0.045), 0.0006, 0.3, 1.1), taper(0.016, 0.0005, 0.2, 1.1), { out: n, tub: 30, rad: 8 }));
+  }
+  return { crown: mergeGeometries(crown), back: mergeGeometries(back), backPivot: onHead(hs, [0, 1.47, -0.12]) };
+}
+
 // ---------- the three characters ----------
 // Palettes are dark → light stops for the gradient map.
 export const LOOKS = {
   elder: {
-    name: 'Elder sister', role: 'The calm one: grey-blue eyes, a high ponytail tied with a rose ribbon, a long dark skirt and rose sash.',
+    name: 'Elder sister', role: 'The fierce one: long, messy, spiky red hair, red eyes, a long dark skirt and rose sash.',
     palette: {
-      hair: ['#0c0f18', '#1e2538', '#3d4a6a', '#7486ac'], iris: ['#070c16', '#1f3452', '#5a82ae', '#d2e4f6'], brow: ['#10131c', '#2c3346'],
+      hair: ['#1a0406', '#5c0c14', '#a8202a', '#ec6a5c'], iris: ['#120203', '#5a0a0e', '#c8202a', '#ffb4a0'], brow: ['#2a0608', '#5c1014'],
       top: ['#a89a84', '#ddd0b8', '#f6efe0'], bottoms: ['#141416', '#2a2a30'], shoes: ['#1c1512', '#3f2f25', '#6a5242'],
     },
-    outline: { skin: 0x5a2f2a, face: 0x6a3a33, hair: 0x0b0d14, cloth: 0x2a2026 },
+    outline: { skin: 0x5a2f2a, face: 0x6a3a33, hair: 0x2a0508, cloth: 0x2a2026 },
     garments(ctx) {
       ctx.hide('Bottoms_01_CLOTH'); tuck(ctx.byMat.Tops_01_CLOTH, 1.04);
       const skirt = place(ctx, 'hips', new THREE.Mesh(skirtGeo({ hem: 0.16, flare: 0.1, folds: 11, foldAmp: 0.03 }), garmentMat(0xffffff, { map: skirtTex('#2b3550', '#b4545e', '#d9c9a8') })), 0x10131d, 1, [0, 1.0, 0.03]);
       const sash = place(ctx, 'hips', new THREE.Mesh(sashGeo(), garmentMat(0xb4545e)), 0x3a1418);
       const panel = place(ctx, 'hips', new THREE.Mesh(lock([[0, 0.97, 0.13], [0, 0.75, 0.185], [0, 0.42, 0.235]], taper(0.06, 0.075), () => 0.004, { out: new THREE.Vector3(0, 0, 1), tub: 24, rad: 8 }), garmentMat(0x8c3b46)), 0x2a0d12);
       const tails = ribbonTails(0.02, 0.99, -0.115, 0.42, 0.028).map((g) => place(ctx, 'hips', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 1, [0.02, 0.99, -0.115]));
-      const hs = T.faces.elder?.headScale ?? 1, tie = onHead(hs, [0, 1.535, -0.15]);
-      const hairM = celMaterial({ map: strandTex(['#141a2a', '#1b2236', '#232c44', '#2c3854', '#38476a']), kind: 'hair', side: THREE.DoubleSide });
-      const tail = ponytailGeos(tie, 0.58).map((g) => place(ctx, 'head', new THREE.Mesh(g, hairM), 0x0b0d14, 0.8, tie));
-      const bow = bowGeo(tie[0], tie[1] + 0.008, tie[2] - 0.035, 0.048).map((g) => place(ctx, 'head', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 0.8));
-      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7), swayC = sway(tail, 0.035, 1.3);
-      return { parts: [skirt, sash, panel, ...tails, ...bow, ...tail], update: (dt, t) => { swayA(dt, t); swayB(dt, t); swayC(dt, t); } };
+      const hs = T.faces.elder?.headScale ?? 1;
+      const hairM = celMaterial({ map: strandTex(['#8a1820', '#a01e28', '#b0242c', '#c03034', '#d0423e']), kind: 'hair', side: THREE.DoubleSide });
+      const sp = spikyHair(T.faces.elder.spikes, hs);
+      const crown = place(ctx, 'head', new THREE.Mesh(sp.crown, hairM), 0x2a0508, 0.8);
+      const mane = place(ctx, 'head', new THREE.Mesh(sp.back, hairM), 0x2a0508, 0.8, sp.backPivot);
+      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7), swayC = sway([mane], 0.03, 1.2);
+      return { parts: [skirt, sash, panel, ...tails, crown, mane], update: (dt, t) => { swayA(dt, t); swayB(dt, t); swayC(dt, t); } };
     },
   },
   younger: {

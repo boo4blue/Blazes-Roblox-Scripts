@@ -42,7 +42,8 @@ export const T = {
       chinDrop: 0.08, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
       brow: { thin: 0.6, length: 1.1, tilt: 0.16, lift: 0.004 }, // thin, straight, outer ends swept up
       morphs: { 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
-      hairCut: 1.31,        // base long hair trimmed to shoulder length (a ponytail is added in outfits.js)
+      // long messy spiky hair added over the base long hair (outfits.js spikyHair); counts per region, lengths in metres
+      spikes: { seed: 11, top: 12, side: 10, bangs: 6, back: 16, topLen: [0.1, 0.17], sideLen: [0.2, 0.32], backLen: [0.34, 0.52] },
     },
   },
 
