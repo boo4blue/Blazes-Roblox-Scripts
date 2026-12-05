@@ -144,28 +144,30 @@ function spikyHair(o, hs) {
   const onCap = (th, ph, k = 0.96) => new THREE.Vector3(Math.sin(th) * Math.cos(ph) * RAD[0] * k, C[1] + Math.sin(ph) * RAD[1] * k, C[2] + Math.cos(th) * Math.cos(ph) * RAD[2] * k);
   const outward = (th, ph) => new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph));
   const sc = (v) => new THREE.Vector3(...onHead(hs, [v.x, v.y, v.z]));
-  const spike = (th, ph, len, w, droop, kink = 0.02) => {
+  // a lock that lies along the skull (down the cap's surface, lifted just off it), then falls straight down
+  const spike = (th, ph, len, w, lift, kink = 0.02) => {
     const b = onCap(th, ph), n = outward(th, ph), down = new THREE.Vector3(0, -1, 0);
-    const side = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th));
-    const d1 = n.clone().multiplyScalar(0.45).addScaledVector(down, droop * 0.5).normalize();
-    const d2 = n.clone().multiplyScalar(0.35).addScaledVector(down, droop).normalize();
+    const side = new THREE.Vector3(Math.cos(th), 0, -Math.sin(th)), h = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+    const tDown = h.clone().multiplyScalar(Math.sin(ph)).addScaledVector(down, Math.cos(ph)); // down the surface
+    const d1 = tDown.addScaledVector(n, lift).normalize();
+    const d2 = down.clone().addScaledVector(h, lift * 0.6).normalize();
     const p1 = b.clone().addScaledVector(d1, len * 0.4).addScaledVector(side, R(-kink, kink));
     const p2 = p1.clone().addScaledVector(d2, len * 0.6).addScaledVector(side, R(-kink, kink) * 1.5);
     return lock([sc(b.clone().addScaledVector(n, -0.01)), sc(p1), sc(p2)], taper(w, 0.0006, 0.25, 1.2), taper(w * 0.45, 0.0005, 0.2, 1.2), { out: n, tub: 16, rad: 8 });
   };
   const crown = [], back = []; const deg = Math.PI / 180;
-  for (let i = 0; i < o.top; i++) { const th = R(50, 310) * deg; crown.push(spike(th, R(25, 65) * deg, R(...o.topLen), R(0.024, 0.034), R(1.0, 1.7))); }
-  for (let i = 0; i < o.side; i++) { const s = i % 2 ? 1 : -1; crown.push(spike(s * R(65, 125) * deg, R(-5, 30) * deg, R(...o.sideLen), R(0.022, 0.032), R(1.7, 2.6), 0.03)); }
+  for (let i = 0; i < o.top; i++) { const th = R(50, 310) * deg; crown.push(spike(th, R(25, 65) * deg, R(...o.topLen), R(0.024, 0.034), R(...o.lift))); }
+  for (let i = 0; i < o.side; i++) { const s = i % 2 ? 1 : -1; crown.push(spike(s * R(65, 125) * deg, R(-5, 30) * deg, R(...o.sideLen), R(0.022, 0.032), R(...o.lift), 0.015)); }
   for (let i = 0; i < o.bangs; i++) {
     const th = R(-38, 38) * deg, ph = R(40, 58) * deg, b = onCap(th, ph);
     const len = Math.max(0.03, Math.min(R(0.07, 0.1), (b.y - 1.53) / 0.8)); // tips stop above the brows (about y 1.5)
-    crown.push(spike(th, ph, len, R(0.018, 0.026), 1.6, 0.012));
+    crown.push(spike(th, ph, len, R(0.018, 0.026), o.lift[1], 0.012));
   }
   // long jagged strands down the back: several kinks each, uneven lengths, pointed ends
   for (let i = 0; i < o.back; i++) {
     const th = R(120, 240) * deg, ph = R(-10, 35) * deg, b = onCap(th, ph), n = outward(th, ph), L = R(...o.backLen);
     const pts = [b.clone().addScaledVector(n, -0.01)]; let p = b.clone();
-    for (let k = 1; k <= 4; k++) { p = p.clone().add(new THREE.Vector3(n.x * 0.02 + R(-0.025, 0.025), -L / 4, n.z * 0.02 + R(-0.012, 0.012))); pts.push(p); }
+    for (let k = 1; k <= 4; k++) { p = p.clone().add(new THREE.Vector3(n.x * o.backDrift + R(-o.backJitter, o.backJitter), -L / 4, n.z * o.backDrift + R(-o.backJitter * 0.6, o.backJitter * 0.6))); pts.push(p); }
     back.push(lock(pts.map(sc), taper(R(0.03, 0.045), 0.0006, 0.3, 1.1), taper(0.016, 0.0005, 0.2, 1.1), { out: n, tub: 30, rad: 8 }));
   }
   return { crown: mergeGeometries(crown), back: mergeGeometries(back), backPivot: onHead(hs, [0, 1.47, -0.12]) };

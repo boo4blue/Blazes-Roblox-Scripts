@@ -64,6 +64,7 @@ export async function loadCharacter(url, look) {
   if (look.face) {
     sculptFace(byMat, look.face);
     if (look.face.hairCut) trimHair(byMat, look.face.hairCut);
+    if (look.face.backHairCut) trimHair(byMat, look.face.backHairCut.y, look.face.backHairCut.z);
     if (look.face.headScale) { vrm.humanoid.getRawBoneNode('head').scale.setScalar(look.face.headScale); vrm.scene.updateMatrixWorld(true); vrm.springBoneManager?.setInitState(); }
   }
   // outlines on the big shapes only (eyes and face lines have their own drawn lines)

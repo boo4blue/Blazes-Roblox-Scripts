@@ -42,8 +42,11 @@ export const T = {
       chinDrop: 0.08, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
       brow: { thin: 0.6, length: 1.1, tilt: 0.16, lift: 0.004 }, // thin, straight, outer ends swept up
       morphs: { 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
+      // base back hair cut off below y (behind z) because its tips flip out over the shoulders; the added strands replace it
+      backHairCut: { y: 1.3, z: -0.02 },
       // long messy spiky hair added over the base long hair (outfits.js spikyHair); counts per region, lengths in metres
-      spikes: { seed: 11, top: 12, side: 10, bangs: 6, back: 16, topLen: [0.1, 0.17], sideLen: [0.2, 0.32], backLen: [0.34, 0.52] },
+      spikes: { seed: 11, top: 12, side: 10, bangs: 6, back: 26, topLen: [0.1, 0.17], sideLen: [0.12, 0.2], backLen: [0.46, 0.66],
+        lift: [0.12, 0.22], backDrift: 0.006, backJitter: 0.01 }, // lift: how far locks stand off the skull (0 = flat); back strands hang straight
     },
   },
 

@@ -69,14 +69,17 @@ export function sculptFace(byMat, f) {
   }
 }
 
-/** Shorten the base hair: drop every triangle that lies wholly below yCut (bind pose). */
-export function trimHair(byMat, yCut) {
+/**
+ * Shorten the base hair: drop every triangle that lies wholly below yCut (bind pose).
+ * With zMax, only triangles wholly behind z = zMax go (trims the back, keeps the front locks).
+ */
+export function trimHair(byMat, yCut, zMax = Infinity) {
   for (const part of ['Hair_00_HAIR', 'HairBack_00_HAIR']) {
     const m = byMat[part]; if (!m) continue;
     const g = m.geometry, p = g.attributes.position, ix = g.index.array, keep = [];
     for (let k = 0; k < ix.length; k += 3) {
       const a = ix[k], b = ix[k + 1], c = ix[k + 2];
-      if (Math.max(p.getY(a), p.getY(b), p.getY(c)) >= yCut) keep.push(a, b, c);
+      if (Math.max(p.getY(a), p.getY(b), p.getY(c)) >= yCut || Math.max(p.getZ(a), p.getZ(b), p.getZ(c)) > zMax) keep.push(a, b, c);
     }
     g.setIndex(keep);
   }
