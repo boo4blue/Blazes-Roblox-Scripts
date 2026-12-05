@@ -24,6 +24,8 @@ function bakeMorph(byMat, name, weight) {
  *  jawNarrow   – x squeeze at the chin, fading to 0 at eye level
  *  cheekNarrow – x squeeze of the whole face front below the brow
  *  eyeScale    – eye parts scaled about each eye's centre
+ *  brow        – { thin, length, tilt, lift }: brow thickness / length scale about each brow's centre,
+ *                tilt in radians (+ = outer ends up), lift in metres
  */
 export function sculptFace(byMat, f) {
   for (const [name, w] of Object.entries(f.morphs ?? {})) bakeMorph(byMat, name, w);
@@ -31,6 +33,11 @@ export function sculptFace(byMat, f) {
   const iris = byMat.EyeIris_00_EYE?.geometry.attributes.position; const cen = { l: new THREE.Vector3(), r: new THREE.Vector3() }; const n = { l: 0, r: 0 };
   if (iris) for (let i = 0; i < iris.count; i++) { const s = iris.getX(i) > 0 ? 'l' : 'r'; cen[s].x += iris.getX(i); cen[s].y += iris.getY(i); cen[s].z += iris.getZ(i); n[s]++; }
   for (const s of ['l', 'r']) if (n[s]) cen[s].divideScalar(n[s]);
+
+  // brow centres
+  const bp = byMat.FaceBrow_00_FACE?.geometry.attributes.position; const bc = { l: new THREE.Vector3(), r: new THREE.Vector3() }; const bn = { l: 0, r: 0 };
+  if (bp) for (let i = 0; i < bp.count; i++) { if (Math.abs(bp.getY(i) - 1.5) > 0.06) continue; const s = bp.getX(i) > 0 ? 'l' : 'r'; bc[s].x += bp.getX(i); bc[s].y += bp.getY(i); bn[s]++; }
+  for (const s of ['l', 'r']) if (bn[s]) bc[s].divideScalar(bn[s]);
 
   for (const part of FACE_PARTS) {
     const m = byMat[part]; if (!m) continue;
@@ -45,6 +52,11 @@ export function sculptFace(byMat, f) {
         const c = x > 0 ? cen.l : cen.r, k = f.eyeScale;
         x = c.x + (x - c.x) * k; y = c.y + (y - c.y) * k + (f.eyeLift ?? 0); sx = sy = k;
       }
+      if (part === 'FaceBrow_00_FACE' && f.brow) {
+        const side = x > 0 ? 1 : -1, c = side > 0 ? bc.l : bc.r, B = f.brow;
+        const dx = (x - c.x) * (B.length ?? 1), dy = (y - c.y) * (B.thin ?? 1), a = (B.tilt ?? 0) * side, ca = Math.cos(a), sa = Math.sin(a);
+        x = c.x + dx * ca - dy * sa; y = c.y + dx * sa + dy * ca + (B.lift ?? 0); sx *= B.length ?? 1; sy *= B.thin ?? 1;
+      }
       const below = sstep(EYE_Y, CHIN_Y, y); // 0 at the eyes → 1 at the chin
       const xs = 1 - front * ((f.jawNarrow ?? 0) * below + (f.cheekNarrow ?? 0) * sstep(1.5, EYE_Y, y));
       x *= xs; sx *= xs;
@@ -54,5 +66,18 @@ export function sculptFace(byMat, f) {
     }
     p.needsUpdate = true; for (const d of morphs) d.needsUpdate = true;
     g.computeBoundingBox(); g.computeBoundingSphere(); // normals kept: the base face has hand-tuned anime normals
+  }
+}
+
+/** Shorten the base hair: drop every triangle that lies wholly below yCut (bind pose). */
+export function trimHair(byMat, yCut) {
+  for (const part of ['Hair_00_HAIR', 'HairBack_00_HAIR']) {
+    const m = byMat[part]; if (!m) continue;
+    const g = m.geometry, p = g.attributes.position, ix = g.index.array, keep = [];
+    for (let k = 0; k < ix.length; k += 3) {
+      const a = ix[k], b = ix[k + 1], c = ix[k + 2];
+      if (Math.max(p.getY(a), p.getY(b), p.getY(c)) >= yCut) keep.push(a, b, c);
+    }
+    g.setIndex(keep);
   }
 }

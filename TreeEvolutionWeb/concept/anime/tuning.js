@@ -39,8 +39,10 @@ export const T = {
   faces: {
     elder: {
       headScale: 0.94,      // a smaller head reads older
-      chinDrop: 0.14, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
-      morphs: { 'Face_Blendshape.Fcl_BRW_Angry': 0.22, 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
+      chinDrop: 0.08, jawNarrow: 0.12, cheekNarrow: 0.04, eyeScale: 0.9, eyeLift: 0,
+      brow: { thin: 0.6, length: 1.1, tilt: 0.16, lift: 0.004 }, // thin, straight, outer ends swept up
+      morphs: { 'Face_Blendshape.Fcl_MTH_Small': 0.35 },
+      hairCut: 1.31,        // base long hair trimmed to shoulder length (a ponytail is added in outfits.js)
     },
   },
 

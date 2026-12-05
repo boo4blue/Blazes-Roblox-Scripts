@@ -108,13 +108,37 @@ function sway(meshes, amp, speed) {
   return (dt, t) => meshes.forEach((m, i) => { m.rotation.x = base[i].x + amp * Math.sin(t * speed + i * 0.7); m.rotation.z = base[i].z + amp * 0.6 * Math.sin(t * speed * 0.8 + 1.3 + i); });
 }
 
+/** Strand texture for added hair: streaks run along the lock (u), shade varies across it (v). */
+function strandTex(stops, seed = 3) {
+  let r = seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  return canvasTex(64, 128, (g, w, h) => {
+    for (let y = 0; y < h; y++) { g.fillStyle = stops[Math.floor(rnd() * stops.length)]; g.fillRect(0, y, w, 1); }
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,0.25)'); gr.addColorStop(0.3, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.15)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+}
+/** A high ponytail: a few overlapping tapered locks from the crown, hanging down the back. Points are on the unscaled head. */
+function ponytailGeos(base, len) {
+  const [bx, by, bz] = base; const locks = [];
+  for (const [ox, oz, w, l, sw] of [[0, 0, 0.05, 1, 0], [-0.02, 0.008, 0.038, 0.88, -1], [0.02, 0.008, 0.038, 0.92, 1], [0, -0.016, 0.036, 0.8, 0]]) {
+    const L = len * l;
+    const pts = [[bx + ox, by, bz + oz], [bx + ox * 1.2, by + 0.02, bz - 0.05 + oz], [bx + ox * 1.5 + sw * 0.01, by - 0.06, bz - 0.09 + oz], [bx + ox * 1.6 + sw * 0.02, by - L * 0.45, bz - 0.065 + oz], [bx + ox + sw * 0.03, by - L, bz - 0.01 + oz]];
+    // gathered at the tie, full just below it, then tapering to a point
+    const prof = (t) => (t < 0.14 ? 0.28 + (t / 0.14) * 0.72 : 1 - 0.88 * ((t - 0.14) / 0.86) ** 1.3);
+    locks.push(lock(pts, (t) => w * prof(t), (t) => w * 0.9 * prof(t), { out: new THREE.Vector3(0, 0.3, -1).normalize(), tub: 44, rad: 12 }));
+  }
+  return locks;
+}
+/** Bind-pose point on a head scaled by s about the head bone (the base head bone is at y 1.395). */
+const onHead = (s, [x, y, z]) => [x * s, 1.395 + (y - 1.395) * s, 0.004 + (z - 0.004) * s];
+
 // ---------- the three characters ----------
 // Palettes are dark → light stops for the gradient map.
 export const LOOKS = {
   elder: {
-    name: 'Elder sister', role: 'The calm one: a long dark skirt, rose sash, hair tied back with a ribbon.',
+    name: 'Elder sister', role: 'The calm one: grey-blue eyes, a high ponytail tied with a rose ribbon, a long dark skirt and rose sash.',
     palette: {
-      hair: ['#0c0f18', '#1e2538', '#3d4a6a', '#7486ac'], iris: ['#140c08', '#4a2a17', '#9c6a3a', '#e7c189'], brow: ['#10131c', '#2c3346'],
+      hair: ['#0c0f18', '#1e2538', '#3d4a6a', '#7486ac'], iris: ['#070c16', '#1f3452', '#5a82ae', '#d2e4f6'], brow: ['#10131c', '#2c3346'],
       top: ['#a89a84', '#ddd0b8', '#f6efe0'], bottoms: ['#141416', '#2a2a30'], shoes: ['#1c1512', '#3f2f25', '#6a5242'],
     },
     outline: { skin: 0x5a2f2a, face: 0x6a3a33, hair: 0x0b0d14, cloth: 0x2a2026 },
@@ -124,9 +148,12 @@ export const LOOKS = {
       const sash = place(ctx, 'hips', new THREE.Mesh(sashGeo(), garmentMat(0xb4545e)), 0x3a1418);
       const panel = place(ctx, 'hips', new THREE.Mesh(lock([[0, 0.97, 0.13], [0, 0.75, 0.185], [0, 0.42, 0.235]], taper(0.06, 0.075), () => 0.004, { out: new THREE.Vector3(0, 0, 1), tub: 24, rad: 8 }), garmentMat(0x8c3b46)), 0x2a0d12);
       const tails = ribbonTails(0.02, 0.99, -0.115, 0.42, 0.028).map((g) => place(ctx, 'hips', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 1, [0.02, 0.99, -0.115]));
-      const bow = bowGeo(0, 1.47, -0.128, 0.05).map((g) => place(ctx, 'head', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 0.8));
-      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7);
-      return { parts: [skirt, sash, panel, ...tails, ...bow], update: (dt, t) => { swayA(dt, t); swayB(dt, t); } };
+      const hs = T.faces.elder?.headScale ?? 1, tie = onHead(hs, [0, 1.535, -0.15]);
+      const hairM = celMaterial({ map: strandTex(['#141a2a', '#1b2236', '#232c44', '#2c3854', '#38476a']), kind: 'hair', side: THREE.DoubleSide });
+      const tail = ponytailGeos(tie, 0.58).map((g) => place(ctx, 'head', new THREE.Mesh(g, hairM), 0x0b0d14, 0.8, tie));
+      const bow = bowGeo(tie[0], tie[1] + 0.008, tie[2] - 0.035, 0.048).map((g) => place(ctx, 'head', new THREE.Mesh(g, garmentMat(0xb4545e)), 0x3a1418, 0.8));
+      const swayA = sway([skirt], 0.012, 1.1), swayB = sway(tails, 0.06, 1.7), swayC = sway(tail, 0.035, 1.3);
+      return { parts: [skirt, sash, panel, ...tails, ...bow, ...tail], update: (dt, t) => { swayA(dt, t); swayB(dt, t); swayC(dt, t); } };
     },
   },
   younger: {

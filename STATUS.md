@@ -877,6 +877,7 @@ slowed like the other panels**.
 - Files: `tuning.js` (all numbers), `genshinShader.js` (cel shader + outlines), `characters.js` (load, material swap, pose, idle life), `outfits.js` (palettes + garments), `fx.js`, `stage.js`, `geo.js`, `main.js`, `index.html`.
 - Quirks to keep: the face-shadow frame uses the **normalized** head bone (raw VRoid bones are rotated ~90°, which put a pink band across the face); garments are re-centred on a pivot before `bone.attach` so sway turns about the waist; the base shirt is tucked by moving its bind-pose vertices; base shorts (and the spirit's shoes) are hidden, not deleted; the GLSL variable is `castSh` because `cast` is reserved.
 - Face shapes: `sculpt.js` reshapes one character's bind-pose face (stretch, jaw/cheek squeeze, eye scale, baked morphs) with numbers in `T.faces`; only the elder sister has one so far (longer face, pointed chin, smaller eyes, slightly serious brows, smaller mouth, head ×0.94). Face normals are deliberately NOT recomputed. Baking `Fcl_EYE_Close` was tried and dropped (white showed above the iris).
+- Elder sister (2nd pass): chinDrop 0.08 (was 0.14, user: too long), thin upswept brows (`brow` in T.faces), grey-blue eyes, base hair trimmed at y 1.31 (`trimHair` drops triangles below the cut) plus an added high ponytail with the rose ribbon (outfits.js `ponytailGeos`; points scaled with the head via `onHead`).
 - Test locally over HTTP (fetch of `base.vrm` fails on file://).
 
 ### Queued work (user-approved order, 2026-12-04)
