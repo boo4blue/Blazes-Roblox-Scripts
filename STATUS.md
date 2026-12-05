@@ -1004,14 +1004,15 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
   instead of the "grill me" questions, then verify, commit, push and republish the game artifact. All other rules
   (REJECTED.md, quirks below, tuning files, one system per file, screenshots + zero console errors) still apply.
-- **Backups first, every session:** before any change, push a git tag `auto-backup-<UTC yyyymmdd-hhmm>` on the current
-  HEAD and add a line below with the tag and the live artifact version.
-- **Restore:** code — `git checkout -B claude/tree-evolution-mobile-3d-slxpo5 <tag>` then push (or revert the commits
-  after the tag); game page — republish that tag's build, or pick the listed version in the artifact's version history.
+- **Backups first, every session:** before any change, write a line below with the UTC time, the current HEAD commit
+  SHA and the live artifact version, and commit + push it. (Tag and extra-branch pushes are refused by the git proxy;
+  the branch is never force-pushed, so each SHA stays a restore point.)
+- **Restore:** code — `git revert --no-edit <sha>..HEAD` and push (keeps history); game page — pick the listed
+  version in the artifact's version history, or rebuild from that SHA and republish.
 - Publishing tools are allowed without prompts in `.claude/settings.json`.
 
-Backup log (tag · artifact version live before the session):
-- auto-backup-20261205-setup · 1796468937-fd1b
+Backup log (UTC · commit SHA before the session · artifact version live before the session):
+- 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
 
 Ideas queue (the sessions may build these):
 - Spirit: a "Drop off now" button that sends her to the trunk with her storage.
