@@ -1,6 +1,6 @@
 // Spirit Servant HUD: while the player steers her it takes the place of the tree's resource panel
 // (top left; the day clock under it hides meanwhile). Her Health and XP, her own storage (one bar per
-// resource, value / cap), and in a creature body that body's Health, Stamina, Mana and how close it is to
+// resource, value / cap), her height while flying in her own body (m / Fly.MaxHeight), and in a creature body that body's Health, Stamina, Mana and how close it is to
 // being her servant: a two-column grid of small bars (icon, short label, value) so it fits a phone held
 // sideways. The game builds the numbers (SpiritHudModel, app.ts); this only draws them. Cells are rebuilt
 // when the set of bars changes.
@@ -130,4 +130,5 @@ export const HUD_COLORS = {
   xp: '#ffd66b',
   stamina: '#ffc773',
   servant: '#c8a2ff',
+  height: '#8fd3ff',
 } as const;

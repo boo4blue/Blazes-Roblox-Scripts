@@ -1026,8 +1026,12 @@ Built by the sessions:
   Note: with 6 buttons in her own body (3 skills + Drop off + Fly + Possess), the row wraps upward. This is the HUD's
   existing wrap-reverse layout, the same as a body with many abilities.
 
+- 2026-12-05 **Spirit height bar** (`src/app.ts` spiritHudModel, colour in `src/ui/spiritHud.ts` HUD_COLORS.height):
+  in her own body, while she flies (or is still above the ground), her HUD shows `ALT <m> / <Fly.MaxHeight> m` under
+  HP / XP. It is hidden on the ground and in a creature body. Defaults chosen: View icon, light-blue fill, no new
+  tuning (it reads Fly.MaxHeight). Test: `tests/e2e/spiritHud.mjs` (sh1 none, sh2-high matches flight height, sh4 none).
+
 Ideas queue (the sessions may build these):
-- Spirit: a height bar (current / 40 m) while flying.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 
 ### Queued work (user-approved order, 2026-12-04)

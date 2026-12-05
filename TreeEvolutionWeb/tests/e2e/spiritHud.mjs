@@ -96,6 +96,7 @@ try {
   const dropBtn = () => page.locator('.ctl-action[data-action="spirit:dropoff"]:visible');
   if ((await dropBtn().count()) !== 1) problems.push('no Drop off button while carrying');
   else if (!/19\.5 carried · \d+\u00a0m to the tree/.test(await dropBtn().innerText())) problems.push(`drop off detail: ${await dropBtn().innerText()}`);
+  if (/ALT/.test(t)) problems.push(`height bar shows on the ground: ${t}`);
   await shot('sh1-own-body');
 
   // 2. Fly, look up: she climbs high; level: she holds; look down: she dives and lands at the bottom.
@@ -112,6 +113,10 @@ try {
   st = await S();
   const high = st.flight.height;
   if (!(high > 12)) problems.push(`look-up climb too low: ${JSON.stringify(st.flight)}`);
+  t = await hudText();
+  const alt = /ALT\s*([\d.]+) \/ 40\u00a0m/.exec(t);
+  if (!alt) problems.push(`no height bar while flying: ${t}`);
+  else if (Math.abs(Number(alt[1]) - high) > 0.2) problems.push(`height bar ${alt[1]} vs flight ${high}`);
   await shot('sh2-high');
   await page.evaluate(() => (window.__tree.possession.cam.targetPitch = 0));
   await move(true);
@@ -151,6 +156,7 @@ try {
   t = await hudText();
   for (const re of [/In the Hare/i, /ST\s*[\d.]+ \/ [\d.]+/, /MP\s*[\d.]+ \/ [\d.]+/, /\d+% · /, /12 \/ 30/])
     if (!re.test(t)) problems.push(`body hud missing ${re}: ${t}`);
+  if (/ALT/.test(t)) problems.push(`height bar shows in a body: ${t}`);
   await shot('sh4-in-body');
   await act('spirit:release');
   await wait(500);

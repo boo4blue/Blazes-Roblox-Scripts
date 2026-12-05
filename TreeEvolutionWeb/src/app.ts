@@ -1358,6 +1358,11 @@ export class TreeGame {
       { key: 'health', label: shield > 0 ? `HP +${shield.toFixed(0)}` : 'HP', icon: 'Protect', value: s.health, max: st.maxHealth, color: HUD_COLORS.health },
       { key: 'xp', label: 'XP', icon: 'Seed', value: s.xp, max: SPIRIT.Level.XpPerLevel, color: HUD_COLORS.xp },
     ];
+    if (s.host < 0 && (s.flight.airborne || s.flight.height > 0)) {
+      const alt = s.flight.height;
+      const top = SPIRIT.Fly.MaxHeight;
+      self.push({ key: 'height', label: 'ALT', icon: 'View', value: alt, max: top, color: HUD_COLORS.height, text: `${alt.toFixed(1)} / ${top}\u00a0m` });
+    }
     const store: HudBar[] = RESOURCE_IDS.map((id) => {
       const def = this.data.resource(id);
       return { key: `store:${id}`, label: '', icon: id, value: s.store.amount(id), max: s.store.capacity(id), color: linearToCss(def.Color) };
