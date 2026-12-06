@@ -1255,6 +1255,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 00:53 · published 1796518414-36e5 from 7dbaf94 (tamed monster management screen, phase 1)
 - 2026-12-06 00:57 · 146a17a · 1796518414-36e5 (the 00:09 session: fired during the live monster-screen work, which it covers)
 - 2026-12-06 01:09 · 0a00cf2 · 1796518414-36e5 (the 01:09 session: publishes the spirit dash, then taps on her as the tree)
+- 2026-12-06 02:09 · 5bef70c · 1796518414-36e5 (the 02:09 session; the dash publish waits for approval again)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
