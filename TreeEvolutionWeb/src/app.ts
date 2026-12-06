@@ -21,6 +21,7 @@ import { createAtmosphere, shadowCentre, type Atmosphere } from './render/atmosp
 import { installFogCurve } from './render/fogCurve';
 import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
+import { TwilightLook } from './render/twilight';
 import { AreaFog } from './world/areaFog';
 import { AreaSky } from './world/areaSky';
 import { AreaGrade } from './world/areaGrade';
@@ -302,6 +303,7 @@ export class TreeGame {
   private statusSlow = -1;
   readonly dayClock: DayNightClock;
   private readonly lighting: DayNightLighting;
+  private readonly twilight: TwilightLook;
   private readonly clockPanel: ClockPanel;
   readonly gfx: GameRenderer;
   private readonly hud: HudRoot;
@@ -347,6 +349,7 @@ export class TreeGame {
     atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
     this.dayClock = new DayNightClock(t.DayNight);
     this.lighting = new DayNightLighting(this.scene, atmosphere, t.Atmosphere, t.DayNight);
+    this.twilight = new TwilightLook(this.scene, atmosphere);
     this.gfx.onShadowsChanged = (enabled, size) => {
       atmosphere.setShadows(enabled, size);
       this.scene.traverse((o) => {
@@ -1213,6 +1216,7 @@ export class TreeGame {
     // Growth counts from here: limbs restored from the save are not new growth.
     for (const kind of ['root', 'branch'] as const) this.grown[kind] = this.limbs.network.ofKind(kind).reduce((n, l) => n + l.length, 0);
     this.lighting.apply(this.dayClock.daylight());
+    this.twilight.apply(this.dayClock.daylight());
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
@@ -2929,6 +2933,7 @@ export class TreeGame {
       this.quests.rollDailies();
     }
     this.lighting.apply(this.dayClock.daylight());
+    this.twilight.apply(this.dayClock.daylight());
   }
 
   // ---- Dev tab (Settings › Dev): the game side of game/devTools.ts

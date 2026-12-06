@@ -83,6 +83,30 @@ export const SkyLook = {
   cloudHorizonFade: 0.12,
 };
 
+/** Dawn / dusk colours, stars and moonlight (render/twilight.ts, render/skyDome.ts). */
+export const Twilight = {
+  horizonColor: 0xf09868, // sky horizon and haze at dawn / dusk
+  topColor: 0x6a6aa8, // sky top drifts to dusky violet
+  sunColor: 0xff9a50, // the low sun
+  fogColor: 0xc89078, // warm haze in the fog
+  cloudColor: 0xf6a88a, // clouds catch pink-orange light
+  horizonMix: 0.75,
+  topMix: 0.35,
+  fogMix: 0.45,
+  sunMix: 0.7,
+  nightSideShare: 0.45, // the glow is weaker on the night side of dusk / dawn
+  nightCloudColor: 0x1c2234, // clouds at night (dark, faintly moonlit)
+  moonBoost: 1.5, // moon light × this (web only)
+  moonSkyColor: 0x5a6a96, // night sky light drifts to a softer moon blue-grey...
+  moonSkyMix: 0.5,
+  nightSkyBoost: 1.6, // ...and is this much brighter, so the forest reads as moonlit
+  starScale: 120, // star grid cells across the dome (higher = smaller, denser)
+  starDensity: 0.22, // share of cells holding a star
+  starSize: 0.09, // radius in cells
+  starBrightness: 1.6,
+  starTwinkle: 2.2,
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,

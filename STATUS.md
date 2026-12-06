@@ -1753,7 +1753,15 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    shader, every quality. Numbers: `SkyLook` in webTuning.ts. Per area (AreaGrade, worldTuning `Grade`): SkyTop /
    SkyHorizon colour multipliers and Clouds added to the cover (Mistveil +0.3, Silkhollow +0.22, Mire +0.15, Hawk
    Cliffs -0.15 clear, Monkey Crown -0.08). Test: areaGrade.test.ts (sky case).
-4. Day-night upgrade: dawn and dusk colours, stars and moonlight at night, glowing areas stand out after dark.
+4. ~~Day-night upgrade~~ — done 2026-12-06. `render/twilight.ts` (TwilightLook, run right after DayNightLighting
+   in both app.ts spots): glow = (1 - strength)^2 (×0.45 on the night side) lerps the sky horizon / haze to orange-pink,
+   the top to dusky violet, the fog warm and the low sun orange; clouds take the glow colour, then go dark at night;
+   night = (0.5 - colorMix)×2 drives the new `stars` uniform (skyDome.ts: twinkling hashed star grid, hidden by clouds
+   and near the horizon). Moonlight (web only, over tuning.json's night values): moon light ×1.5, night sky light
+   drifts to a softer blue-grey ×1.6 brighter, so the forest reads as moonlit; emissive / glowing things ignore light
+   and so stand out. Numbers: `Twilight` in webTuning.ts. Tests: tests/unit/twilight.test.ts; e2e shots:
+   tests/e2e/dayNightShots.mjs (dn*.png: west sky + clearing at midday, dusk, nightfall, night, dawn).
+   Quirk: TwilightLook owns the sky's haze / cloud colours / stars every frame (SkyLook holds the day values).
 5. God rays through the canopy, plus bloom on the glowing things (High only).
 6. Ambient occlusion: soft contact shadows (High only).
 7. Better water: rippling, reflective stream and pools with shoreline foam.
