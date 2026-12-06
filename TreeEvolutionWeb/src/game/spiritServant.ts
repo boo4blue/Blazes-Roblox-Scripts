@@ -19,6 +19,7 @@ import { SpiritDash } from './spiritDash';
 import { SpiritCarry, type StoreSave } from './spiritCarry';
 import { hostScale, possessBlock, servantSeconds } from './spiritHost';
 import { addLevels, clampShare, spiritStats, splitHostXp, type SpiritStats } from './spiritXp';
+import { SpiritProgress, type ProgressSave } from './spiritProgress';
 
 export interface SpiritApi {
   now(): number;
@@ -83,6 +84,7 @@ export interface SpiritSave {
   fade: number; // world s left until she re-forms (0 = not faded)
   fly?: FlightSave;
   store?: StoreSave; // her own resources (spiritCarry.ts)
+  progress?: ProgressSave; // Spirit Essence, skill points, form, quests, upgrades (spiritProgress.ts)
 }
 
 interface Angry {
@@ -130,6 +132,8 @@ export class SpiritServant {
   readonly flight: SpiritFlight;
   /** Her dash in her own body (spiritDash.ts). */
   readonly dash: SpiritDash;
+  /** Her own progression: Spirit Essence, skill points, forms, quests, upgrades (her menu). */
+  readonly progress: SpiritProgress;
   /** Called on level ups, fades, re-forms, possess / release, servants (for saving). */
   onChange: () => void = () => {};
 
@@ -138,6 +142,16 @@ export class SpiritServant {
     private api: SpiritApi,
   ) {
     this.level = t.Level.Start;
+    this.progress = new SpiritProgress(t.Level.Start, {
+      level: () => this.level,
+      baseStats: () => spiritStats(t.Level, this.level),
+      addXp: (n) => this.addXp(n),
+      notify: (text) => api.notify(text),
+    });
+    this.progress.onChange = () => {
+      this.store.setScale(this.progress.upgradeScale('storage'));
+      this.onChange();
+    };
     this.health = this.stats().maxHealth;
     this.share = t.Xp.DefaultSpiritShare;
     this.flight = new SpiritFlight(t.Fly);
@@ -162,7 +176,18 @@ export class SpiritServant {
   // ---------- state
 
   stats(): SpiritStats {
-    return spiritStats(this.t.Level, this.level);
+    return this.progress.apply(spiritStats(this.t.Level, this.level));
+  }
+
+  /** World s she takes to re-form after fading (Re-form time upgrade). */
+  reformSeconds(): number {
+    return this.t.Body.ReformSeconds * this.progress.upgradeScale('reform');
+  }
+
+  /** Dash speed multiplier and cooldown (s) with her Dash points and Dash cooldown upgrade. */
+  dashNumbers(): { speed: number; seconds: number; cooldown: number } {
+    const D = this.t.Dash;
+    return { speed: D.SpeedMultiplier * this.progress.dashScale(), seconds: D.Seconds, cooldown: D.CooldownSeconds * this.progress.upgradeScale('dashCooldown') };
   }
 
   maxHealth(): number {
@@ -256,7 +281,7 @@ export class SpiritServant {
   /** The player's Dash button: a burst along the stick (or straight ahead). '' or why not. */
   dashNow(): string {
     const why = this.dashBlock();
-    return why || this.dash.start(this.api.now(), this.moveX, this.moveZ, this.heading);
+    return why || this.dash.start(this.api.now(), this.moveX, this.moveZ, this.heading, this.progress.upgradeScale('dashCooldown'));
   }
 
   /** Player steering (world direction, length 0..1); y = up / down, used while she flies. */
@@ -359,6 +384,7 @@ export class SpiritServant {
     this.xp = r.xp;
     if (r.gained > 0) {
       this.level = r.level;
+      this.progress.onLevel(); // Auto spends the new skill points
       this.health = Math.min(this.maxHealth(), this.health + (this.maxHealth() - before));
       this.api.notify(`The Spirit Servant grows stronger · Lv ${this.level}`);
       this.onChange();
@@ -435,14 +461,15 @@ export class SpiritServant {
   }
 
   private fade(): void {
-    this.reformAt = this.api.now() + this.t.Body.ReformSeconds;
+    const reform = this.reformSeconds();
+    this.reformAt = this.api.now() + reform;
     this.angry.clear();
     this.goal = null;
     this.wardShield = 0;
     this.dash.stop();
     this.flight.reset();
     this.api.fx?.('fade', this.x, 0, this.z);
-    this.api.notify(`The Spirit Servant fades · she re-forms at the tree in ${this.t.Body.ReformSeconds} s`);
+    this.api.notify(`The Spirit Servant fades · she re-forms at the tree in ${reform.toFixed(0)} s`);
     this.onChange();
   }
 
@@ -550,7 +577,8 @@ export class SpiritServant {
     const xp = this.api.killXp(prey.level);
     if (h) this.api.grantBodyXp(h, xp);
     else this.addXp(xp * this.t.Xp.SpiritBodyMultiplier);
-    this.api.notify(text);
+    const gain = this.progress.onKill(prey.level, !h);
+    this.api.notify(gain > 0 ? `${text} · +${gain.toFixed(1)} Spirit Essence` : text);
   }
 
   // ---------- world time
@@ -596,7 +624,7 @@ export class SpiritServant {
     this.flight.tick(dt);
     this.moveBody(dt);
     this.retaliate(now);
-    if (now - this.lastHurt > this.t.Body.RegenDelaySeconds) this.health = Math.min(this.maxHealth(), this.health + this.t.Body.RegenFractionPerSecond * this.maxHealth() * dt);
+    if (now - this.lastHurt > this.t.Body.RegenDelaySeconds) this.health = Math.min(this.maxHealth(), this.health + this.t.Body.RegenFractionPerSecond * this.progress.upgradeScale('regen') * this.maxHealth() * dt);
     for (const i of this.servants) {
       const s = this.api.byIndex(i);
       if (!s || !this.api.isBonded(s)) this.servants.delete(i); // died and came back as a new creature
@@ -631,12 +659,13 @@ export class SpiritServant {
     const len = Math.hypot(dx, dz, dy);
     this.flight.dive(dy < -1e-3, dt);
     if (len < 1e-3) return;
-    const step = this.stats().speed * this.flight.speedScale() * (dashing ? this.dash.scale(now) : 1) * Math.min(1, len) * dt;
+    const step = this.stats().speed * this.flight.speedScale(this.progress.flyScale()) * (dashing ? this.dash.scale(now) * this.progress.dashScale() : 1) * Math.min(1, len) * dt;
     if (dy !== 0) this.flight.climbBy((dy / len) * step);
     const flat = Math.hypot(dx, dz);
     if (flat < 1e-3) return;
     this.x += (dx / len) * step;
     this.z += (dz / len) * step;
+    if (this.flight.airborne) this.progress.onFly((flat / len) * step);
     const r = this.api.worldRadius();
     const rr = Math.hypot(this.x, this.z);
     if (r > 0 && rr > r) {
@@ -693,6 +722,7 @@ export class SpiritServant {
       fade: this.reformIn(),
       fly: this.flight.toSave(),
       store: this.store.toSave(),
+      progress: this.progress.toSave(),
     };
   }
 
@@ -703,6 +733,8 @@ export class SpiritServant {
     this.reformAt = 0;
     this.controlled = false;
     this.flight.restore(s?.fly);
+    this.progress.restore(s?.progress);
+    this.store.setScale(this.progress.upgradeScale('storage'));
     this.store.restore(s?.store);
     if (!s) {
       this.level = this.t.Level.Start;

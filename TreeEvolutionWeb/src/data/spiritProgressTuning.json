@@ -1,0 +1,42 @@
+{
+  "Essence": {
+    "PerKill": 1.0,
+    "PerKillLevel": 0.2,
+    "PerDeliveredUnit": 0.1
+  },
+  "Points": {
+    "PerLevel": 1,
+    "Stats": [
+      { "Id": "health", "Label": "Health", "PerPoint": 0.06, "MaxPoints": 50 },
+      { "Id": "power", "Label": "Power", "PerPoint": 0.06, "MaxPoints": 50 },
+      { "Id": "defense", "Label": "Defense", "PerPoint": 0.01, "MaxPoints": 40 },
+      { "Id": "speed", "Label": "Speed", "PerPoint": 0.03, "MaxPoints": 40 },
+      { "Id": "fly", "Label": "Fly speed", "PerPoint": 0.04, "MaxPoints": 40 },
+      { "Id": "dash", "Label": "Dash", "PerPoint": 0.05, "MaxPoints": 40 }
+    ],
+    "MaxDefense": 0.75
+  },
+  "Forms": [
+    { "Name": "Spirit", "Level": 1, "Cost": 0, "StatMultiplier": 1.0, "Color": "#ffe6a8", "AuraSize": 0, "BodyScale": 1.0 },
+    { "Name": "Bright Spirit", "Level": 10, "Cost": 30, "StatMultiplier": 1.15, "Color": "#8fe3ff", "AuraSize": 1.5, "BodyScale": 1.04 },
+    { "Name": "Radiant Spirit", "Level": 25, "Cost": 120, "StatMultiplier": 1.35, "Color": "#c59bff", "AuraSize": 1.9, "BodyScale": 1.08 },
+    { "Name": "Ascended Spirit", "Level": 50, "Cost": 400, "StatMultiplier": 1.6, "Color": "#ffd36b", "AuraSize": 2.3, "BodyScale": 1.12 }
+  ],
+  "AuraOpacity": 0.4,
+  "AuraPulse": 0.15,
+  "AuraPulseHz": 0.6,
+  "Quests": {
+    "GrowthPerDone": 0.25,
+    "Kinds": [
+      { "Kind": "kill", "Title": "Defeat creatures in her own body", "Target": 5, "Essence": 10, "Xp": 40 },
+      { "Kind": "fly", "Title": "Fly", "Unit": "m", "Target": 300, "Essence": 8, "Xp": 30 },
+      { "Kind": "carry", "Title": "Carry resources to the tree", "Target": 50, "Essence": 10, "Xp": 40 }
+    ]
+  },
+  "Upgrades": [
+    { "Id": "storage", "Label": "Storage", "MaxLevel": 5, "BaseCost": 15, "CostGrowth": 1.6, "PerLevel": 0.25 },
+    { "Id": "regen", "Label": "Health regen", "MaxLevel": 5, "BaseCost": 10, "CostGrowth": 1.6, "PerLevel": 0.3 },
+    { "Id": "dashCooldown", "Label": "Dash cooldown", "MaxLevel": 5, "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 },
+    { "Id": "reform", "Label": "Re-form time", "MaxLevel": 5, "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 }
+  ]
+}

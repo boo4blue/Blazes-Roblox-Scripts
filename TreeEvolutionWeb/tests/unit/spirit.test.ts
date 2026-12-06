@@ -427,3 +427,47 @@ describe('spirit dash', () => {
     expect(w.spirit.dashBlock()).toMatch(/own body/);
   });
 });
+
+describe('spirit progression in play', () => {
+  it('her kills pay Spirit Essence; flying counts for her fly quest; dash cooldown upgrade shortens it', () => {
+    const w = world();
+    w.spirit.summon();
+    const hare = w.add(1, w.spirit.x + 1, 0, 1);
+    hare.applyDamage(hare.getHealth() - 0.01, true);
+    expect(w.spirit.useSkill('spirit_bolt', hare)).toBe('');
+    expect(w.spirit.progress.essence.amount).toBeGreaterThan(0);
+    expect(w.notes.at(-1)).toMatch(/Spirit Essence/);
+    expect(w.spirit.progress.quests.view('kill').progress).toBe(1);
+    w.spirit.controlled = true;
+    w.spirit.fly(true);
+    for (let i = 0; i < 40; i++) {
+      w.advance(0.1);
+      w.spirit.setMove(1, 0);
+      w.spirit.tick(0.1);
+    }
+    expect(w.spirit.progress.quests.view('fly').progress).toBeGreaterThan(0);
+    w.spirit.progress.essence.add(1000);
+    expect(w.spirit.progress.buyUpgrade('dashCooldown')).toBe('');
+    const D = SPIRIT.Dash;
+    expect(w.spirit.dashNumbers().cooldown).toBeCloseTo(D.CooldownSeconds * w.spirit.progress.upgradeScale('dashCooldown'), 6);
+    expect(w.spirit.dashNow()).toBe('');
+    w.advance(D.Seconds + w.spirit.dashNumbers().cooldown + 1e-3);
+    expect(w.spirit.dashBlock()).toBe('');
+  });
+
+  it('the Storage upgrade raises her caps; progression is saved with her', () => {
+    const w = world();
+    w.spirit.summon();
+    const cap = w.spirit.store.capacity('Water');
+    w.spirit.progress.essence.add(1000);
+    expect(w.spirit.progress.buyUpgrade('storage')).toBe('');
+    expect(w.spirit.store.capacity('Water')).toBeCloseTo(cap * w.spirit.progress.upgradeScale('storage'), 6);
+    w.spirit.store.add('Water', 1e9);
+    const save = w.spirit.toSave()!;
+    w.spirit.restore(undefined);
+    expect(w.spirit.store.capacity('Water')).toBeCloseTo(cap, 6);
+    w.spirit.restore(save);
+    expect(w.spirit.progress.upgrades.level('storage')).toBe(1);
+    expect(w.spirit.store.amount('Water')).toBeCloseTo(cap * w.spirit.progress.upgradeScale('storage'), 6);
+  });
+});

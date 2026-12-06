@@ -122,7 +122,8 @@ import { DevPanel } from './ui/devPanel';
 import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
 import { SpiritBrain } from './game/spiritBrain';
 import { DROP_OFF_VERB, SpiritLink, formatWorld } from './game/spiritControl';
-import { SpiritBody } from './world/spiritBody';
+import { SpiritBody, type SpiritLook } from './world/spiritBody';
+import { SpiritMenu } from './ui/spiritMenu';
 import { SpiritCard } from './ui/spiritCard';
 import { SpiritCare } from './game/spiritCare';
 import { MonsterScreen } from './ui/monsterScreen';
@@ -216,6 +217,8 @@ export class TreeGame {
   private spiritLink!: SpiritLink;
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
+  private spiritMenu!: SpiritMenu;
+  private spiritMenuSlow = -1;
   spiritCare!: SpiritCare;
   private spiritSlow = -1;
   private monsterScreen!: MonsterScreen;
@@ -1127,7 +1130,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -1528,6 +1531,11 @@ export class TreeGame {
         this.possession.startSpirit();
       },
       release: () => this.spirit.release(),
+      menu: () => {
+        this.spiritCard.close();
+        this.spiritMenu.open();
+      },
+      news: () => this.spiritMenu.hasNews(),
       arriving: () => {
         const text = this.spiritBody.loadingText;
         return text ? { text, fraction: this.spiritBody.loadedFraction } : null;
@@ -1542,6 +1550,20 @@ export class TreeGame {
         this.spiritSlow = -1;
       },
     });
+    this.spiritMenu = new SpiritMenu(this.hud.element, this.spirit, {
+      toast: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+      opened: () => {
+        this.touch.reset();
+        this.interaction.deselect();
+        if (this.spiritMenuSlow < 0) this.spiritMenuSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+      },
+      closed: () => {
+        if (this.spiritMenuSlow >= 0) this.clock.timeScale.release(this.spiritMenuSlow);
+        this.spiritMenuSlow = -1;
+        this.saveNow();
+      },
+    });
+    this.possession.onSpiritStatus = () => this.spiritMenu.open();
     this.buildMonsterScreen();
     this.beast.onChange(() => {
       if (this.spiritReady && this.beast.has('spirit_servant') && !this.spirit.summoned) this.summonSpirit();
@@ -1705,7 +1727,14 @@ export class TreeGame {
     const s = this.spirit;
     const h = s.hostIt();
     const p = h ? (this.forest.props.find((_, i) => this.forest.interactables[i] === h) as Creature | undefined)?.root.position : null;
-    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit, lift: s.liftHeight(), flying: s.host >= 0 ? 0 : s.flight.lift(), crouch: s.host >= 0 ? 0 : s.flight.crouch(), maxSpeed: s.stats().speed * s.flight.speedScale(), timeScale };
+    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit, lift: s.liftHeight(), flying: s.host >= 0 ? 0 : s.flight.lift(), crouch: s.host >= 0 ? 0 : s.flight.crouch(), maxSpeed: s.stats().speed * s.flight.speedScale(s.progress.flyScale()), timeScale, look: this.spiritLook() };
+  }
+
+  /** Her form's look for the 3D body (spiritForms.ts). */
+  private spiritLook(): SpiritLook {
+    const f = this.spirit.progress.forms.current;
+    const P = this.spirit.progress.t;
+    return { color: f.Color, aura: f.AuraSize, scale: f.BodyScale, opacity: P.AuraOpacity, pulse: P.AuraPulse, pulseHz: P.AuraPulseHz };
   }
 
   /** Attack and the body's own abilities while the player steers the spirit in a body. */
@@ -1877,8 +1906,9 @@ export class TreeGame {
     if (!got.length) return 'The tree has no room for what she carries';
     const c = this.data.tuning.Interaction.HighlightColor;
     this.forest.sapling.playGainPulse(new THREE.Color(c.R, c.G, c.B));
+    const gain = this.spirit.progress.onDeliver(got.reduce((n, g) => n + g.Amount, 0));
     this.saveNow();
-    return `The spirit brings ${formatAmounts(this.data, got, true)} to the tree`;
+    return `The spirit brings ${formatAmounts(this.data, got, true)} to the tree${gain > 0 ? ` · +${gain.toFixed(1)} Spirit Essence` : ''}`;
   }
 
   /** World time: whenever she (or the body she holds) is by the trunk with a load, it goes into the stock. */
@@ -2093,7 +2123,7 @@ export class TreeGame {
 
   /** The cinematic may start: nothing open, not steering a limb or a creature. */
   private canPlayCinematic(): boolean {
-    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     return !open && this.limbs.mode === 'tree' && !this.possession.active;
   }
 
@@ -2234,7 +2264,7 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
+    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -2790,6 +2820,7 @@ export class TreeGame {
     this.essencePanel.update();
     this.spiritCard.show(!this.limbs.controlling);
     this.spiritCard.update();
+    this.spiritMenu.update();
     this.placeMonsterRow();
     this.monsterRefresh -= c.realDt;
     if (this.monsterRefresh <= 0) {
@@ -2797,7 +2828,7 @@ export class TreeGame {
       this.monsterScreen.refreshRow(this.limbs.controlling ? 0 : roster(this.rosterHost).length);
       this.monsterScreen.refresh();
     }
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.monsterScreen.isOpen && !this.limbs.modalOpen);
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.monsterScreen.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {

@@ -1234,6 +1234,36 @@ User chose: Control / Release / Return, open her menu, give Life Essence / fruit
 - Tests: `tests/unit/spiritCare.test.ts` (3); `tests/e2e/spiritCare.mjs` (tap opens the card, each action, a tap
   beside her does not; shots sc1–sc3).
 
+### Spirit's own menu (web only, user 2026-12-06: "when i click the stats ui it pops up actions for skill points or evolving and quest for the spirit and upgrades")
+Opened from **"Spirit menu"** on her card (also after tapping her as the tree) and by **tapping her status panel**
+while the player steers her (`#pos-status` gets `.hit.sm-open` + a "Tap for her menu ›" line; `PossessionHud.setStatusTap`,
+`PossessionMode.onSpiritStatus`). Tree Evolution stays separate. All numbers: `src/data/spiritProgressTuning.json`
+(types/validation `spiritProgressTypes.ts`); everything saved in `SpiritSave.progress`.
+- Files: `game/spiritProgress.ts` (ties it together; `SpiritServant.progress`), `spiritEssence.ts`, `spiritSkillPoints.ts`,
+  `spiritForms.ts`, `spiritQuests.ts`, `spiritUpgrades.ts`, `ui/spiritMenu.ts` (`#spirit-menu`, tabs Skills / Evolve /
+  Quests / Upgrades with a dot when something waits; rows update in place).
+- **Spirit Essence** (her own currency): +1 per kill (+0.2 per creature level), +0.1 per resource unit she brings to
+  the tree, and quest rewards. Shown in the menu header, on her card ("Spirit · 12.5 Spirit Essence · 3 free skill
+  points") and in kill / delivery toasts. The HUD Spirit row shows a **dot** when something waits in her menu (the row
+  has no room for the number).
+- **Skills:** 1 point per level above her start level (worked out from her level; only spent points are saved):
+  Health +6%, Power +6%, Defense +1% (her defense never goes past 75%), Speed +3%, Fly speed +4%, Dash +5%
+  (per point). **Auto** puts each free point where she has the fewest (list order breaks ties), now and on level up.
+- **Evolve:** Bright Spirit Lv 10 / 30, Radiant Spirit Lv 25 / 120, Ascended Spirit Lv 50 / 400 Spirit Essence:
+  all stats ×1.15 / ×1.35 / ×1.6, a tinted aura (cyan / violet / gold, `spiritBody.ts` sprite) and ×1.04–1.12 body size.
+  Same model. One way.
+- **Quests:** always 3, one of each: defeat 5 creatures in her own body, fly 300 m, carry 50 resources to the tree.
+  Claimed in the menu (+Spirit Essence +XP); the next one of that kind is 25% bigger (target and rewards).
+- **Upgrades** (Spirit Essence, 5 levels, cost ×1.6 per level): Storage +25%/level (her carry caps), Health regen
+  +30%/level, Dash cooldown −12%/level, Re-form time −12%/level. The dash button text shows the upgraded numbers.
+- **Deviations from the plan:** no Mana skill / Mana regen upgrade (she costs no Mana by design) → Defense skill and
+  Health regen upgrade; no "flight duration" (her flight has no limit) → Re-form time.
+- Also fixed on her card: "Lv 12 · XP 15 / 100" wrapped onto two lines at two-digit levels (`#spirit .st-life-val`
+  wider, no wrap).
+- Tests: `tests/unit/spiritProgress.test.ts` (8) + 2 in `spirit.test.ts` ("spirit progression in play");
+  `tests/e2e/spiritMenu.mjs` (card → menu, point + Auto, evolve + aura, quest claim, upgrade, menu from her steering
+  HUD, kept through a reload; shots sm0–sm7).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

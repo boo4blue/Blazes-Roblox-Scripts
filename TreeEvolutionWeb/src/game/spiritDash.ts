@@ -21,15 +21,16 @@ export class SpiritDash {
     return now < this.until;
   }
 
-  /** Starts a dash along (x, z) (normalised here; a zero vector uses `heading`). '' or why not. */
-  start(now: number, x: number, z: number, heading: number): string {
+  /** Starts a dash along (x, z) (normalised here; a zero vector uses `heading`). '' or why not.
+   *  cooldownScale: × CooldownSeconds (her Dash cooldown upgrade). */
+  start(now: number, x: number, z: number, heading: number, cooldownScale = 1): string {
     const left = this.cooldownLeft(now);
     if (left > 0) return `Dash ready in ${left.toFixed(1)} s`;
     const len = Math.hypot(x, z);
     this.dirX = len > 1e-3 ? x / len : Math.cos(heading);
     this.dirZ = len > 1e-3 ? z / len : Math.sin(heading);
     this.until = now + this.t.Seconds;
-    this.readyAt = now + this.t.Seconds + this.t.CooldownSeconds;
+    this.readyAt = now + this.t.Seconds + this.t.CooldownSeconds * cooldownScale;
     return '';
   }
 

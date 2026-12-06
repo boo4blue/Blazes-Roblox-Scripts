@@ -14,6 +14,8 @@ export interface PossessionHudHandlers {
   exit(): void;
   toggleView(): void;
   action(id: string): void;
+  /** The status panel was tapped (while steering the Spirit Servant: her menu). */
+  statusTap?(): void;
 }
 
 const JOY_BASE = 330; // UI units
@@ -52,6 +54,9 @@ export class PossessionHud {
     this.title = el('div', 'ctl-title pos-title', this.status);
     this.line = el('div', 'pos-line', this.status);
     this.warn = el('div', 'pos-warn', this.status);
+    onTap(this.status, () => {
+      if (this.status.classList.contains('sm-open')) this.h.statusTap?.();
+    });
     this.seen = el('div', 'panel', this.element);
     this.seen.id = 'pos-seen';
 
@@ -112,6 +117,12 @@ export class PossessionHud {
     this.actions.style.width = `${Math.max(right - actionsLeft, ACTION_W)}px`;
     this.actions.style.top = `${bottom - ACTION_H}px`;
     this.actions.style.height = `${ACTION_H}px`;
+  }
+
+  /** The status panel opens the spirit's menu (tappable, with a hint line). */
+  setStatusTap(on: boolean): void {
+    this.status.classList.toggle('hit', on);
+    this.status.classList.toggle('sm-open', on);
   }
 
   setStatus(title: string, line: string, warn: string, seen: string, view: ViewMode): void {

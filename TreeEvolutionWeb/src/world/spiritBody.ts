@@ -32,6 +32,20 @@ export interface SpiritView {
   maxSpeed: number;
   /** World seconds per real second right now (menus slow the world). */
   timeScale: number;
+  /** Her form's look (spiritForms.ts): aura colour and size, body size; omitted = her starting look. */
+  look?: SpiritLook;
+}
+
+export interface SpiritLook {
+  color: string;
+  /** m (0 = no aura). */
+  aura: number;
+  /** × body size. */
+  scale: number;
+  opacity: number;
+  /** ± opacity of the slow pulse, and its rate. */
+  pulse: number;
+  pulseHz: number;
 }
 
 export type SpiritMoment = 'bolt' | 'haunt' | 'ward' | 'possess' | 'release' | 'fade' | 'reform';
@@ -46,6 +60,22 @@ const HOST_GLOW_LIFT = 0.55; // m above the possessed body's origin
 /** The page may host the model elsewhere (a hosted copy too large for its file list): <meta name="spirit-model" content="url">. */
 function modelUrl(): string {
   return document.querySelector<HTMLMetaElement>('meta[name="spirit-model"]')?.content || vrmUrl;
+}
+
+/** White soft disc for the form aura (tinted by the form's colour). */
+function auraTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function glowTexture(): THREE.Texture {
@@ -68,6 +98,9 @@ export class SpiritBody {
   private model = new THREE.Group();
   private standIn: THREE.Sprite;
   private hostGlow: THREE.Sprite;
+  /** Her form's aura (behind her, tinted); hidden in her starting form. */
+  private aura: THREE.Sprite;
+  private auraColor = '';
   private char: LoadedCharacter | null = null;
   private fxTick: ((dt: number, t: number) => void) | null = null;
   private lighting: ((camera: THREE.Camera) => void) | null = null;
@@ -102,6 +135,35 @@ export class SpiritBody {
     this.hostGlow = new THREE.Sprite(mat());
     this.hostGlow.scale.setScalar(HOST_GLOW_SIZE);
     this.hostGlow.visible = false;
+    this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.aura.name = 'spirit-aura';
+    this.aura.position.y = (MODEL_HEIGHT * t.ModelScale) / 2;
+    this.aura.renderOrder = -1;
+    this.aura.visible = false;
+    this.group.add(this.aura);
+  }
+
+  /** Her form's aura and body size. */
+  private applyLook(look: SpiritLook | undefined, time: number, hidden: boolean): void {
+    const scale = look?.scale ?? 1;
+    this.model.scale.setScalar(this.t.ModelScale * scale);
+    this.standIn.scale.set(GLOW_SIZE * this.t.ModelScale * scale, MODEL_HEIGHT * this.t.ModelScale * scale, 1);
+    const on = !!look && look.aura > 0 && !hidden;
+    this.aura.visible = on;
+    if (!on || !look) return;
+    const m = this.aura.material as THREE.SpriteMaterial;
+    if (this.auraColor !== look.color) {
+      m.color.set(look.color);
+      this.auraColor = look.color;
+    }
+    this.aura.position.y = (MODEL_HEIGHT * this.t.ModelScale * scale) / 2;
+    this.aura.scale.set(look.aura, look.aura * 1.25, 1);
+    m.opacity = Math.max(0, Math.min(1, look.opacity + look.pulse * Math.sin(time * Math.PI * 2 * look.pulseHz)));
+  }
+
+  /** The aura showing now and its colour (tests). */
+  get auraState(): { visible: boolean; color: string; size: number } {
+    return { visible: this.aura.visible, color: this.auraColor, size: this.aura.scale.x };
   }
 
   /** Add to the scene (the host glow lives outside her group). */
@@ -218,6 +280,7 @@ export class SpiritBody {
     this.group.rotation.y = Math.PI / 2 - v.heading;
     this.model.visible = !v.eyeView;
     this.standIn.visible = !this.char && !v.eyeView;
+    this.applyLook(v.look, time, v.eyeView);
     // Measured speed (world m/s) and turn rate drive the stride and the bank.
     let speed = 0;
     let turn = 0;

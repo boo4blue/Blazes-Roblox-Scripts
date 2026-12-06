@@ -50,6 +50,8 @@ export class PossessionMode {
   private spirit: SpiritLink | null = null;
   private spiritFocus: () => SpiritFocus | null = () => null;
   private spiritOn = false;
+  /** Tapping the status panel while steering her (app: opens her menu). */
+  onSpiritStatus: (() => void) | null = null;
 
   constructor(private d: PossessionModeDeps) {
     this.link = new Possession(d.tuning, d.host);
@@ -60,6 +62,9 @@ export class PossessionMode {
       exit: () => this.exit(),
       toggleView: () => this.toggleView(),
       action: (id) => this.act(id as PossessActionId),
+      statusTap: () => {
+        if (this.spiritOn) this.onSpiritStatus?.();
+      },
     });
     this.link.onEnd = (reason, kind, it) => this.ended(reason, kind, it);
   }
@@ -96,6 +101,7 @@ export class PossessionMode {
     this.input.enabled = true;
     this.input.reset();
     this.hudView.show(true, true);
+    this.hudView.setStatusTap(true);
     this.d.modeChanged(true);
     this.refresh = HUD_REFRESH_SECONDS;
     this.d.toast('You take over the Spirit Servant');
@@ -110,6 +116,7 @@ export class PossessionMode {
     this.input.enabled = false;
     this.input.reset();
     this.hudView.show(false, false);
+    this.hudView.setStatusTap(false);
     this.cam.beginGlide();
     this.returning = true;
     this.d.modeChanged(false);

@@ -111,8 +111,9 @@ export class SpiritFlight {
     return this.phase === 'air' ? 1 : Math.min(1, this.height / this.t.MinHeight);
   }
 
-  speedScale(): number {
-    return 1 + (this.t.SpeedMultiplier - 1) * this.lift();
+  /** boost: × her flight speed bonus (Fly speed skill points, spiritProgress.ts). */
+  speedScale(boost = 1): number {
+    return 1 + (this.t.SpeedMultiplier * boost - 1) * this.lift();
   }
 
   /** On her own: fly to far goals and whenever she moves in AutoFlyModes. */

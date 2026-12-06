@@ -149,12 +149,12 @@ export class SpiritLink {
     else {
       const f = s.flight;
       const F = s.t.Fly;
-      const T = s.t.Dash;
+      const T = s.dashNumbers();
       const dashWhy = s.dashBlock();
       out.push({
         id: DASH,
         label: 'Dash',
-        detail: dashWhy || `×${T.SpeedMultiplier}\u00a0speed for ${T.Seconds}\u00a0s · ${T.CooldownSeconds}\u00a0s cooldown`,
+        detail: dashWhy || `×${+T.speed.toFixed(2)}\u00a0speed for ${T.seconds}\u00a0s · ${+T.cooldown.toFixed(2)}\u00a0s cooldown`,
         icon: 'View',
         enabled: !dashWhy,
       });

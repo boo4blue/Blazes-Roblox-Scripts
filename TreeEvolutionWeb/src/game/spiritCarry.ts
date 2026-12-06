@@ -19,11 +19,19 @@ export type StoreSave = Partial<Record<ResourceId, number>>;
 
 export class SpiritCarry {
   private load = new Map<ResourceId, number>();
+  private base: Record<ResourceId, number>;
   private caps: Record<ResourceId, number>;
 
   /** caps: per resource, or one number for every resource. */
   constructor(caps: number | Record<ResourceId, number>) {
-    this.caps = Object.fromEntries(RESOURCE_IDS.map((id) => [id, typeof caps === 'number' ? caps : caps[id]])) as Record<ResourceId, number>;
+    this.base = Object.fromEntries(RESOURCE_IDS.map((id) => [id, typeof caps === 'number' ? caps : caps[id]])) as Record<ResourceId, number>;
+    this.caps = { ...this.base };
+  }
+
+  /** × every cap (her Storage upgrade, spiritProgress.ts). What she holds is kept even above a smaller cap. */
+  setScale(k: number): void {
+    const f = Number.isFinite(k) && k > 0 ? k : 1;
+    for (const id of RESOURCE_IDS) this.caps[id] = this.base[id] * f;
   }
 
   get total(): number {
