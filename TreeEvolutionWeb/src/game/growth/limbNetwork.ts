@@ -12,6 +12,7 @@ import { NO_MODS, type LimbMods } from './limbUpgrades';
 export interface GrowthContext {
   resources: TreeResources;
   rootReachBonus: number; // Deep Roots fraction
+  branchReachBonus?: number; // Long Boughs fraction
   boostFactor: number; // Mana-branch transfer speed factor
   space(kind: LimbKind): GrowthSpace;
 }
@@ -162,8 +163,8 @@ export class LimbNetwork {
     }
   }
 
-  maxLength(limb: Limb, rootReachBonus: number): number {
-    return maxLength(limb, rootReachBonus);
+  maxLength(limb: Limb, rootReachBonus: number, branchReachBonus = 0): number {
+    return maxLength(limb, rootReachBonus, branchReachBonus);
   }
 
   /** Why the limb cannot be pulled back right now ('' if it can). */
@@ -197,7 +198,7 @@ export class LimbNetwork {
     }
 
     if (forward > DEADZONE) {
-      const max = maxLength(limb, ctx.rootReachBonus);
+      const max = maxLength(limb, ctx.rootReachBonus, ctx.branchReachBonus ?? 0);
       if (limb.sealed) limb.blockReason = `Split into ${this.children(limb).map((k) => k.name).join(' and ')}`;
       else if (limb.withered) limb.blockReason = 'Withered - pull it back to heal';
       else if (limb.connection !== null) limb.blockReason = 'Connected - disconnect to grow';
@@ -311,19 +312,24 @@ export class LimbNetwork {
     if (limb.withered) return 'Withered - pull it back to heal';
     if (limb.length < t.MinSplitLength) return `Grow it to ${t.MinSplitLength.toFixed(1)} m to split`;
     if (splitChildRadius(limb) <= 0) return 'Too thin to split again';
-    if (this.tipCount(limb.kind) + t.SplitCount - 1 > this.maxTips(limb.kind)) return `Tip limit reached (${this.maxTips(limb.kind)})`;
+    if (this.tipCount(limb.kind) + this.splitCount(limb) - 1 > this.maxTips(limb.kind)) return `Tip limit reached (${this.maxTips(limb.kind)})`;
     if (resources.get('NatureEnergy') + 1e-9 < t.SplitEnergy) return `Needs ${t.SplitEnergy} Nature Energy`;
     return '';
   }
 
-  /** Divides the tip into SplitCount thinner tips fanned around its heading. */
+  /** Tips a split makes: SplitCount, plus Forked Growth's extra sub-branches for a branch. */
+  splitCount(limb: Limb): number {
+    return Math.max(1, Math.round(limb.t.SplitCount)) + (limb.kind === 'branch' ? this.mods.splitChildren : 0);
+  }
+
+  /** Divides the tip into splitCount() thinner tips fanned around its heading. */
   split(limb: Limb, ctx: GrowthContext): { ok: boolean; reason: string; children: Limb[] } {
     const reason = this.splitBlock(limb, ctx.resources);
     if (reason) return { ok: false, reason, children: [] };
     const t = limb.t;
     if (!ctx.resources.spend([{ Resource: 'NatureEnergy', Amount: t.SplitEnergy }])) return { ok: false, reason: 'Not enough Nature Energy', children: [] };
     const radius = splitChildRadius(limb);
-    const n = Math.max(1, Math.round(t.SplitCount));
+    const n = this.splitCount(limb);
     const kids: Limb[] = [];
     const space = ctx.space(limb.kind);
     for (let i = 0; i < n; i++) {

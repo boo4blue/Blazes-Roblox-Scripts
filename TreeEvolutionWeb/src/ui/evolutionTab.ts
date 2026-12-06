@@ -43,6 +43,9 @@ export function speciesEffectText(e: SpeciesEffect): string {
     Ironbark: `Ironbark ${pct(v)}`,
     SpiritField: `Verdant Aura ${signed(v)} level`,
     SeedNurture: `Seed Nurture ${signed(v)} level`,
+    BranchReach: `Branch length ${pct(v)}`,
+    LeafDensity: `Leaves per metre ${pct(v)}`,
+    SplitChildren: `Sub-branches per split ${signed(v)}`,
   };
   return map[e.Effect];
 }

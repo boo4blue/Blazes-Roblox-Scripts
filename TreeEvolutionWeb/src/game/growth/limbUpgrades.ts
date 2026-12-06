@@ -16,6 +16,8 @@ export interface LimbMods {
   taprootDepth: number; // absorb fraction per metre of depth
   taprootHealth: number; // fraction
   paralyse: number; // seconds
+  splitChildren: number; // extra sub-branches per branch split (Forked Growth)
+  leafDensity: number; // extra leaves per metre, fraction (Lush Canopy)
 }
 
 export const NO_MODS: LimbMods = {
@@ -30,6 +32,8 @@ export const NO_MODS: LimbMods = {
   taprootDepth: 0,
   taprootHealth: 0,
   paralyse: 0,
+  splitChildren: 0,
+  leafDensity: 0,
 };
 
 export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
@@ -45,5 +49,7 @@ export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
     taprootDepth: bonus('TaprootDepth'),
     taprootHealth: bonus('TaprootHealth'),
     paralyse: bonus('ParalyseSeconds'),
+    splitChildren: Math.floor(bonus('SplitChildren')),
+    leafDensity: Math.max(0, bonus('LeafDensity')),
   };
 }

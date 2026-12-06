@@ -178,6 +178,52 @@
           "PerLevel": 1
         }
       ]
+    },
+    {
+      "Id": "long_boughs",
+      "DisplayName": "Long Boughs",
+      "Description": "Your branches reach farther.",
+      "Icon": "Plant",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "BranchReach",
+          "PerLevel": 0.15
+        }
+      ]
+    },
+    {
+      "Id": "lush_canopy",
+      "DisplayName": "Lush Canopy",
+      "Description": "More leaves on every metre of branch; each leaf adds Nature Energy.",
+      "Icon": "NatureEnergy",
+      "BaseCost": 0.4,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "LeafDensity",
+          "PerLevel": 0.25
+        }
+      ]
+    },
+    {
+      "Id": "forked_growth",
+      "DisplayName": "Forked Growth",
+      "Description": "A branch splits into one more sub-branch per level, and the tree can hold one more branch tip.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.6,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "SplitChildren",
+          "PerLevel": 1
+        },
+        {
+          "Effect": "BranchTips",
+          "PerLevel": 1
+        }
+      ]
     }
   ],
   "SpiritField": {

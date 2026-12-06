@@ -208,7 +208,7 @@ export class LimbControl {
         camera: d.camera,
         world: this.world,
         controlled: () => (this.mode === 'control' ? this.controlled : null),
-        lengthLeft: (l) => this.network.maxLength(l, this.ctx.rootReachBonus) - l.length,
+        lengthLeft: (l) => this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0) - l.length,
         runAction: (id) => this.runAction(id),
         skillPlans: (l, t) => d.skillPlans(l, t),
         runSkill: (id, t, o) => d.runSkill(id, t, o),
@@ -462,7 +462,7 @@ export class LimbControl {
   }
 
   private lengthText(l: Limb): string {
-    return `${fmt1(l.length)} / ${fmt1(this.network.maxLength(l, this.ctx.rootReachBonus))} m`;
+    return `${fmt1(l.length)} / ${fmt1(this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0))} m`;
   }
 
   private refreshCard(): void {
@@ -599,6 +599,7 @@ export class LimbControl {
   updateWorld(dt: number): void {
     const ug = this.d.tree().upgrades;
     this.ctx.rootReachBonus = ug.bonus('RootReach');
+    this.ctx.branchReachBonus = ug.bonus('BranchReach');
     this.network.mods = limbMods((e) => ug.bonus(e));
     this.network.applyMods();
     let steer = NO_STEER;

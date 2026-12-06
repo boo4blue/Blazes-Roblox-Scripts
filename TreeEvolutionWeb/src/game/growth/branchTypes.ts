@@ -205,7 +205,7 @@ export class BranchTypeSystem {
 
   /** Total leaves on all branches (each adds Nature Energy regeneration). */
   totalLeaves(): number {
-    const spacing = this.world.growth.Branches.LeafSpacing;
+    const spacing = this.world.growth.Branches.LeafSpacing / (1 + this.world.network.mods.leafDensity);
     return this.world.network.limbs.reduce((s, l) => s + leafCount(l, spacing), 0);
   }
 

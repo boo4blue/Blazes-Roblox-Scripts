@@ -1398,6 +1398,24 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - Tests: `tests/unit/manaSense.test.ts` (7); `tests/e2e/manaSense.mjs` ms1 quest, ms2 card, ms3 learned, ms4 labels,
   ms5 pinned (a root point pushed next to an off-screen hare), ms6 reload. treefx / mortal / spiritEyes / upgrades pass.
 
+### Tree picture Upgrades tab + Long Boughs / Lush Canopy / Forked Growth (web only, user 2026-12-06) — phase 3 of 4
+- **Upgrades tab = a drawn tree** (`src/ui/treePicture.ts`, SVG, layout units only) next to a part list
+  (`src/ui/upgradesTab.ts`). Tap a part on the drawing or in the list → that part glows gold, the rest dim, and the
+  side shows a Back button, the part's name + description and its upgrade rows (level, "now → next" numbers, cost,
+  Upgrade). Back → whole tree again. Part buttons show "N upgrades · L levels" and glow when something can be bought.
+- **Which upgrades a part opens:** `src/data/treePartsTuning.json` (+ `treePartsTypes.ts`, validated: no upgrade on two
+  parts). Roots: deep_roots, thorned_roots, hungry_roots, taproot · Trunk: heartwood, ironbark, regrowth, verdant_aura,
+  seed_nurture · Branches: wild_boughs, long_boughs · Sub-branches: forked_growth · Leaves: broad_leaves, lush_canopy.
+  An upgrade missing from the file is listed under the Trunk. The Vines part is drawn only once the file has it (phase 4).
+- **New upgrades** (`upgradeTuning.json`, no highest level): Long Boughs (BranchReach +15 % branch max length per level —
+  roots keep Deep Roots' RootReach), Lush Canopy (LeafDensity +25 % leaves per metre per level: Nature Energy leaf count
+  in `branchTypes.totalLeaves` and the drawn leaves in `limbDecor`), Forked Growth (SplitChildren +1 sub-branch per branch
+  split per level, plus BranchTips +1). New effects are in `UPGRADE_EFFECTS`, `LimbMods.splitChildren / leafDensity`,
+  `GrowthContext.branchReachBonus`, `LimbNetwork.splitCount()`, `upgradeText.ts`, `evolutionTab.ts`.
+- Known limit: drawn leaves stay capped at `GrowthLook.maxLeaves` (700) for speed; Nature Energy counts every leaf.
+- Tests: `tests/unit/treeParts.test.ts` (3: every upgrade on one part); `tests/e2e/upgrades.mjs` (picture, leaves
+  highlight + Back, buying the three new upgrades and their growth numbers); `capture.mjs` opens Roots before Deep Roots.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

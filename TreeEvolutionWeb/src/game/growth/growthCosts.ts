@@ -9,8 +9,8 @@ export function costPerMetre(t: LimbKindTuning, baseRadius: number): number {
 }
 
 /** Max length in metres; rootReachBonus is the Deep Roots fraction (0.15 per level). */
-export function maxLength(limb: Limb, rootReachBonus: number): number {
-  return limb.t.MaxLength * (limb.kind === 'root' ? 1 + Math.max(rootReachBonus, 0) : 1);
+export function maxLength(limb: Limb, rootReachBonus: number, branchReachBonus = 0): number {
+  return limb.t.MaxLength * (1 + Math.max(limb.kind === 'root' ? rootReachBonus : branchReachBonus, 0));
 }
 
 /** Growth speed in m/s at full joystick. */

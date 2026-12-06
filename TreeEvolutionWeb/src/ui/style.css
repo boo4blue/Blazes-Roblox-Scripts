@@ -540,3 +540,37 @@ html, body {
 .tree-waypoint > * { transform: translateX(-50%); }
 .tw-arrow { width: 0; height: 0; margin: -16px 0 0 0; border-left: 26px solid currentColor; border-top: 15px solid transparent; border-bottom: 15px solid transparent; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.6)); position: relative; left: 0; }
 .tw-text { font-size: 20px; font-weight: 800; white-space: nowrap; padding: 2px 10px; margin-top: 6px; border-radius: 10px; background: rgba(10, 18, 14, 0.62); text-shadow: var(--shadow); }
+
+/* Tree Status > Upgrades: the drawn tree (ui/treePicture.ts) and its parts (ui/upgradesTab.ts). */
+.tp-wrap { display: flex; gap: 22px; align-items: flex-start; }
+.tp-picture { flex: 0 0 400px; position: sticky; top: 0; transition: flex-basis 0.2s; }
+.up-body.part-open .tp-picture { flex-basis: 250px; }
+.tree-picture { width: 100%; height: auto; display: block; border-radius: 18px; border: 1.5px solid var(--panel-outline); touch-action: pan-y; }
+.tp-side { flex: 1; min-width: 0; }
+.tp-sky { fill: #16302a; }
+.tp-soil { fill: #2b1d13; }
+.tp-ground { stroke: #6b8f4e; stroke-width: 3; }
+.tp-part { cursor: pointer; transition: opacity 0.2s; }
+.tp-part.dim { opacity: 0.3; }
+.tp-part.on { filter: url(#tp-glow); }
+.tp-root { stroke: #b07a46; fill: none; stroke-linecap: round; }
+.tp-trunk { fill: #8a5a35; stroke: #5e3b22; stroke-width: 2; }
+.tp-branch { stroke: #95623a; fill: none; stroke-linecap: round; }
+.tp-sub { stroke: #a8743f; fill: none; stroke-linecap: round; }
+.tp-leaf { fill: #4fae55; fill-opacity: 0.88; stroke: #2f7a3a; stroke-width: 1.5; }
+.tp-vine { stroke: #7fd04a; fill: none; stroke-linecap: round; stroke-dasharray: 2 0; }
+.tp-part.on .tp-root, .tp-part.on .tp-branch, .tp-part.on .tp-sub, .tp-part.on .tp-vine { stroke: #ffd34d; }
+.tp-part.on .tp-trunk, .tp-part.on .tp-leaf { fill: #ffd34d; stroke: #fff2b0; }
+.tp-hit { stroke: transparent; fill: none; pointer-events: stroke; stroke-linecap: round; }
+.tp-hit-fill { fill: transparent; pointer-events: all; }
+.tp-parts { display: flex; flex-direction: column; gap: 10px; }
+.tp-parts .st-section { margin-top: 0; }
+.tp-part-btn { height: auto; min-height: 76px; padding: 8px 22px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; }
+.tp-part-btn.ready { border-color: var(--accent); }
+.tp-part-name { font-size: 27px; font-weight: 700; }
+.tp-part-sub { font-size: 21px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.tp-head { display: flex; align-items: center; gap: 18px; margin-bottom: 4px; }
+.tp-back { min-width: 150px; }
+.tp-title { font-size: 32px; font-weight: 800; color: #ffd34d; }
+.tp-partview .st-row { height: auto; min-height: 100px; padding: 10px 4px; }
+.tp-partview .st-buy { min-width: 190px; }

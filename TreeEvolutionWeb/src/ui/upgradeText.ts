@@ -41,6 +41,18 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
     }
     case 'BranchTips':
       return show('Branch tips', String(GROWTH.Branches.MaxTips + Math.floor(now)), String(GROWTH.Branches.MaxTips + Math.floor(next)));
+    case 'BranchReach': {
+      const m = (b: number) => `${(GROWTH.Branches.MaxLength * (1 + b)).toFixed(1)} m`;
+      return show('Branch length', m(now), m(next));
+    }
+    case 'LeafDensity': {
+      const per = (b: number) => `${((1 + b) / GROWTH.Branches.LeafSpacing).toFixed(1)}`;
+      return show('Leaves per metre', per(now), per(next));
+    }
+    case 'SplitChildren': {
+      const n = (b: number) => String(Math.max(1, Math.round(GROWTH.Branches.SplitCount)) + Math.floor(b));
+      return show('Sub-branches per split', n(now), n(next));
+    }
     case 'RootTips':
       return show('Root tips', String(GROWTH.Roots.MaxTips + Math.floor(now)), String(GROWTH.Roots.MaxTips + Math.floor(next)));
     case 'BranchGrowSpeed':

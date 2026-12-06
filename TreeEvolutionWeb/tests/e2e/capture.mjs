@@ -164,8 +164,12 @@ try {
   const upTab = await page.locator('#status [data-tab="upgrades"]').boundingBox();
   await page.touchscreen.tap(upTab.x + upTab.width / 2, upTab.y + upTab.height / 2);
   await wait(400);
+  // The Upgrades tab is a drawn tree: open the Roots part first (user 2026-12-06).
+  const rootsBtn = await page.locator('#status .tp-part-btn[data-part="roots"]').boundingBox();
+  await page.touchscreen.tap(rootsBtn.x + rootsBtn.width / 2, rootsBtn.y + rootsBtn.height / 2);
+  await wait(400);
   const evoBefore = await page.evaluate(() => window.__tree.evolution.points);
-  const buy = await page.locator('[data-upgrade="deep_roots"]').boundingBox();
+  const buy =await page.locator('[data-upgrade="deep_roots"]').boundingBox();
   await page.touchscreen.tap(buy.x + buy.width / 2, buy.y + buy.height / 2);
   await wait(500);
   const bought = await page.evaluate(() => ({ lv: window.__tree.upgrades.level('deep_roots'), pts: window.__tree.evolution.points }));

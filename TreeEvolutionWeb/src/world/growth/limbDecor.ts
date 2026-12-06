@@ -87,8 +87,11 @@ export class LimbDecor {
     this.fruit.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.maxFruit * 3), 3);
   }
 
+  /** Lush Canopy: extra leaves per metre (fraction); spacing = LeafSpacing / (1 + this). */
+  leafDensity = 0;
+
   update(limbs: Limb[], barriers: Barrier[]): void {
-    const key = limbs.filter((l) => l.kind === 'branch').map((l) => `${l.id}:${l.version}:${l.type}:${l.withered ? 1 : 0}`).join('|');
+    const key = this.leafDensity + '#' + limbs.filter((l) => l.kind === 'branch').map((l) => `${l.id}:${l.version}:${l.type}:${l.withered ? 1 : 0}`).join('|');
     if (key !== this.key) {
       this.key = key;
       this.placeLeavesAndThorns(limbs);
@@ -109,8 +112,9 @@ export class LimbDecor {
       if (l.kind !== 'branch' || l.withered) continue;
       const len = l.length;
       // Leaves
-      for (let k = 0; (k + 0.5) * this.b.LeafSpacing < len && leaves < L.maxLeaves; k++) {
-        const d = (k + 0.5) * this.b.LeafSpacing;
+      const spacing = this.b.LeafSpacing / (1 + this.leafDensity);
+      for (let k = 0; (k + 0.5) * spacing < len && leaves < L.maxLeaves; k++) {
+        const d = (k + 0.5) * spacing;
         if (!sampleAt(l.points, d, this.p, this.t)) break;
         const r = l.radiusAt(d / len);
         const angle = k * GOLDEN + l.id;
@@ -121,7 +125,7 @@ export class LimbDecor {
         // Leaf points outward (side), lifted toward the branch direction.
         const dir = this.side.clone().multiplyScalar(Math.cos(LEAF_TILT)).addScaledVector(this.t, Math.sin(LEAF_TILT)).normalize();
         this.q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        const growth = Math.min(1, (len - d) / (this.b.LeafSpacing * 2)); // young leaves near the tip are smaller
+        const growth = Math.min(1, (len - d) / (spacing * 2)); // young leaves near the tip are smaller
         const sc = 0.45 + 0.55 * growth;
         this.p.addScaledVector(this.side, r);
         this.m.compose(this.p, this.q, this.s.set(sc, sc, sc));

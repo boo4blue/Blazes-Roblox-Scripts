@@ -91,6 +91,7 @@ export class GrowthScene {
       m.dispose();
       this.meshes.delete(id);
     }
+    this.decor.leafDensity = this.network.mods.leafDensity;
     this.decor.update(this.network.limbs, barriers);
     this.objects.update();
   }

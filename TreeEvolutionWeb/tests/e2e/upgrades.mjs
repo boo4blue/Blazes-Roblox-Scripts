@@ -47,6 +47,25 @@ const tapSel = async (sel) => {
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 };
 
+// Tree Status > Upgrades is a drawn tree: a part's upgrades show after tapping that part (Back returns).
+const PART = { deep_roots: 'roots', thorned_roots: 'roots', hungry_roots: 'roots', taproot: 'roots', heartwood: 'trunk', ironbark: 'trunk', regrowth: 'trunk', verdant_aura: 'trunk', seed_nurture: 'trunk', wild_boughs: 'branches', long_boughs: 'branches', forked_growth: 'subbranches', broad_leaves: 'leaves', lush_canopy: 'leaves' };
+const openPart = async (part) => {
+  const open = await page.evaluate(() => document.querySelector('#status .up-body')?.classList.contains('part-open'));
+  if (open) {
+    await tapSel('#status [data-back]');
+    await wait(250);
+  }
+  await tapSel(`#status .tp-part-btn[data-part="${part}"]`);
+  await wait(300);
+};
+const buyUp = async (id) => {
+  const vis = await page.locator(`[data-upgrade="${id}"]`).isVisible();
+  if (!vis) await openPart(PART[id]);
+  await page.locator(`[data-upgrade="${id}"]`).scrollIntoViewIfNeeded();
+  await tapSel(`[data-upgrade="${id}"]`);
+  await wait(300);
+};
+
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
@@ -58,20 +77,45 @@ try {
   await wait(600);
   await tapSel('#status [data-tab="upgrades"]');
   await wait(400);
-  const ids = ['wild_boughs', 'hungry_roots', 'taproot', 'regrowth', 'ironbark'];
-  for (const id of ids) if ((await page.locator(`[data-upgrade="${id}"]`).count()) === 0) problems.push(`no row for ${id}`);
-  await shot('u1-upgrades');
-  for (const id of ids) {
-    await page.locator(`[data-upgrade="${id}"]`).scrollIntoViewIfNeeded();
-    await tapSel(`[data-upgrade="${id}"]`);
-    await wait(300);
-  }
-  await tapSel('[data-upgrade="ironbark"]'); // level 2: unlimited, costs x1.6
+  // The whole tree: every part listed, no rows shown; every upgrade sits on a part.
+  const parts = await page.locator('#status .tp-part-btn').allInnerTexts();
+  if (parts.length !== 5 || !/Roots/.test(parts[0])) problems.push(`part list: ${parts}`);
+  if (await page.locator('[data-upgrade="ironbark"]').isVisible()) problems.push('rows visible on the whole tree');
+  const unplaced = await page.evaluate((map) => window.__tree.upgrades.defs.map((d) => d.Id).filter((id) => !map[id]), PART);
+  if (unplaced.length) problems.push(`upgrades on no part in the test map: ${unplaced}`);
+  await shot('u1-tree-picture');
+  // Tap the leaves on the drawing: lit, others dimmed, its two upgrades shown, Back returns.
+  await tapSel('#status .tree-picture [data-part="leaves"] circle');
+  await wait(400);
+  const lit = await page.evaluate(() => ({
+    on: [...document.querySelectorAll('#status .tp-part.on')].map((g) => g.dataset.part),
+    dim: document.querySelectorAll('#status .tp-part.dim').length,
+    title: document.querySelector('#status .tp-title').textContent,
+    rows: [...document.querySelectorAll('#status .tp-partview .st-row')].filter((r) => r.style.display !== 'none').map((r) => r.dataset.row),
+  }));
+  if (lit.on.join() !== 'leaves' || lit.dim !== 4 || lit.title !== 'Leaves' || lit.rows.join() !== 'broad_leaves,lush_canopy') problems.push(`leaves tap: ${JSON.stringify(lit)}`);
+  await shot('u1b-leaves');
+  await tapSel('#status [data-back]');
   await wait(300);
+  if (await page.locator('#status .tp-part.on').count()) problems.push('part still lit after Back');
+  const ids = ['wild_boughs', 'hungry_roots', 'taproot', 'regrowth', 'ironbark'];
+  for (const id of ids) await buyUp(id);
+  await buyUp('ironbark'); // level 2: unlimited, costs x1.6
   const lv = await page.evaluate((list) => list.map((id) => window.__tree.upgrades.level(id)), ids);
   if (lv.join() !== '1,1,1,1,2') problems.push(`levels after buying: ${lv}`);
-  await page.locator('[data-upgrade="taproot"]').scrollIntoViewIfNeeded();
   await shot('u2-upgrades-bought');
+  // The new branch / leaf upgrades change the growth rules.
+  for (const id of ['long_boughs', 'lush_canopy', 'forked_growth']) await buyUp(id);
+  await wait(500);
+  const grow = await page.evaluate(() => {
+    const t = window.__tree;
+    const n = t.limbs.network;
+    const b = n.ofKind('branch')[0];
+    return { split: n.mods.splitChildren, leaves: n.mods.leafDensity, max: n.maxLength(b, 0, t.upgrades.bonus('BranchReach')), base: b.t.MaxLength, splitCount: n.splitCount(b), tips: n.maxTips('branch') };
+  });
+  console.log(`growth after new upgrades: ${JSON.stringify(grow)}`);
+  if (grow.split !== 1 || Math.abs(grow.leaves - 0.25) > 1e-9 || Math.abs(grow.max - grow.base * 1.15) > 1e-6 || grow.splitCount !== 3) problems.push(`new upgrades: ${JSON.stringify(grow)}`);
+  await shot('u2b-subbranches');
   await tapSel('button[aria-label="Close status"]');
   await wait(500);
 
@@ -103,11 +147,7 @@ try {
   await wait(600);
   await tapSel('#status [data-tab="upgrades"]');
   await wait(400);
-  for (let i = 0; i < 2; i++) {
-    await page.locator('[data-upgrade="verdant_aura"]').scrollIntoViewIfNeeded();
-    await tapSel('[data-upgrade="verdant_aura"]');
-    await wait(300);
-  }
+  for (let i = 0; i < 2; i++) await buyUp('verdant_aura');
   await shot('u5-aura-row');
   await tapSel('button[aria-label="Close status"]');
   await wait(800);
@@ -137,9 +177,7 @@ try {
   await wait(600);
   await tapSel('#status [data-tab="upgrades"]');
   await wait(400);
-  await page.locator('[data-upgrade="seed_nurture"]').scrollIntoViewIfNeeded();
-  await tapSel('[data-upgrade="seed_nurture"]');
-  await wait(300);
+  await buyUp('seed_nurture');
   await shot('u7-seed-row');
   await tapSel('button[aria-label="Close status"]');
   await wait(500);
