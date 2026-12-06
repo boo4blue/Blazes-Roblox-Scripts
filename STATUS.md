@@ -1775,7 +1775,13 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    subtle: a bright halo around the sun with light bleeding past leaf edges rather than hard beams. Tests:
    tests/unit/godRays.test.ts; `HIGH=1 node tests/e2e/dayNightShots.mjs` adds sun views and fails if the rays never
    switch on (it holds quality so the slow headless browser keeps bloom).
-6. Ambient occlusion: soft contact shadows (High only).
+6. ~~Ambient occlusion~~ — done 2026-12-06 (High only). `render/ambientOcclusion.ts`: three's GTAOPass (a subclass
+   that runs its buffers at `resolutionScale` 0.5 of the screen), added in bloom.ts right after the RenderPass (before
+   god rays and bloom); `aimAmbientOcclusion` points it at each frame's scene / camera. Numbers: `AmbientOcclusion` in
+   webTuning.ts (radius 1.2 m, thickness 1.5 m, 12 samples, intensity 0.8). Visible as darker folds between pine
+   layers, under canopies and at trunk bases. Known: the pass draws the scene again with a normal material, so wind
+   sway is not in it (AO can lag swaying foliage slightly), and transparent things (water, silk) write into it. The auto
+   step-down drops it with bloom. Verified with `HIGH=1 node tests/e2e/dayNightShots.mjs` + visuals.mjs.
 7. Better water: rippling, reflective stream and pools with shoreline foam.
 8. Falling leaves and petals per area (spores, ash and so on, themed per area).
 9. Bigger, mossier, properly lit root arches in Elder Grove.

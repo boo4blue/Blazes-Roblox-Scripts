@@ -121,6 +121,20 @@ export const GodRays = {
   offScreenFade: 0.6, // fades out as the sun moves this far (clip units) beyond the screen edge
 };
 
+/** Soft contact shadows (render/ambientOcclusion.ts, High quality only, inside the bloom chain). */
+export const AmbientOcclusion = {
+  radius: 1.2, // metres around each pixel that can shade it
+  distanceExponent: 1.5,
+  thickness: 1.5, // metres; deeper gaps than this do not count as occluding
+  scale: 1,
+  distanceFallOff: 1,
+  samples: 12,
+  denoiseSamples: 8,
+  denoiseRadius: 8,
+  intensity: 0.8, // 0 off .. 1 full darkening
+  resolutionScale: 0.5, // the AO buffers' size relative to the screen (cost)
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,
