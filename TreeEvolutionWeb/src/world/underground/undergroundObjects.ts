@@ -9,7 +9,9 @@ import { SeededRandom } from '../random';
 import type { SoilCreature, SoilCreatures } from './soilCreatures';
 import { addOutline, outlineColour } from './buriedOutline';
 import { buriedModel } from './buriedModels';
+import { NodeSparkles } from './nodeSparkles';
 import { sourceModel } from './sourceModels';
+import { waterPocketMaterial, waterTime } from './waterPocketShader';
 import type { BuriedObject, UndergroundField } from './undergroundField';
 
 const CEILING_STEP = 1.25; // m between ceiling grid vertices
@@ -48,6 +50,7 @@ export class UndergroundObjects {
   private readonly creatures: CreatureVisual[] = [];
   private readonly water: THREE.Material;
   private readonly goldWater: THREE.Material;
+  private readonly sparkles: NodeSparkles;
   /** Aquifers under a pond holding Life Essence glow gold (set by limbControl). */
   golden: (o: BuriedObject) => boolean = () => false;
 
@@ -55,19 +58,21 @@ export class UndergroundObjects {
     const L = GrowthLook;
     const surface = createMaterial('surface').material;
     const emissive = createMaterial('emissive').material;
-    const water = new THREE.MeshPhongMaterial({ color: L.water, transparent: true, opacity: L.waterOpacity, shininess: 80, emissive: new THREE.Color(L.water).multiplyScalar(0.25), depthWrite: false });
-
-    this.goldWater = new THREE.MeshPhongMaterial({ color: L.aquiferGold, transparent: true, opacity: L.waterOpacity, shininess: 80, emissive: new THREE.Color(L.aquiferGold).multiplyScalar(0.45), depthWrite: false });
+    const water = waterPocketMaterial();
+    this.goldWater = waterPocketMaterial(true);
     this.water = water;
+    const rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const seedMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: L.seedGlow });
     for (const o of field.objects) {
-      const node = sourceModel(o, { surface, water }) ?? buriedModel(o, { surface, emissive, water, seed: seedMat }) ?? new THREE.Group();
+      const node = sourceModel(o, { surface, water }) ?? buriedModel(o, { surface, rock, emissive, water, seed: seedMat }) ?? new THREE.Group();
       const rim = outlineColour(o);
       if (rim !== null) addOutline(node, rim);
       node.position.copy(o.pos);
       this.group.add(node);
       this.visuals.push({ obj: o, node, version: -1 });
     }
+    this.sparkles = new NodeSparkles(field.objects);
+    this.group.add(this.sparkles.points);
 
     // Soil creatures
     const grubMat = new THREE.MeshLambertMaterial({ color: L.grub });
@@ -189,7 +194,10 @@ export class UndergroundObjects {
     }
   }
 
-  update(): void {
+  /** Real time drives the water ripples / caustics and the node sparkles. */
+  update(realTime: number): void {
+    waterTime.value = realTime;
+    this.sparkles.update(realTime);
     for (const v of this.visuals) {
       const o = v.obj;
       if (o.kind === 'aquifer') {

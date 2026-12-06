@@ -52,14 +52,20 @@ const HIGH = process.env.HIGH === '1';
 const tag = HIGH ? '-high' : '';
 
 /** Grows root `index` towards the nearest object of `kind` (in its layer), stopping `stand` m short. */
-const growTowards = (index, kind, stand) =>
+const growTowards = (index, kind, stand, deep = false) =>
   page.evaluate(
-    ([index, kind, stand]) => {
+    ([index, kind, stand, deep]) => {
       const t = window.__tree;
       const r = t.limbs.network.ofKind('root')[index];
       const tip0 = r.tip();
       const targets = t.limbs.field.objects.filter((o) => o.kind === kind && !o.gone && !o.link);
+      // Nearest, or (deep) the nearest of the deeper half.
       targets.sort((a, b) => a.pos.distanceTo(tip0) - b.pos.distanceTo(tip0));
+      if (deep) {
+        const ys = targets.map((o) => o.pos.y).sort((a, b) => a - b);
+        const mid = ys[Math.floor(ys.length / 2)];
+        targets.splice(0, targets.length, ...targets.filter((o) => o.pos.y <= mid));
+      }
       const o = targets[0];
       if (!o) return { error: `no ${kind}` };
       for (let i = 0; i < 1200; i++) {
@@ -77,7 +83,7 @@ const growTowards = (index, kind, stand) =>
       const g = t.forest.ground;
       return { kind, id: r.id, len: +r.length.toFixed(1), depth: +(g(r.tip().x, r.tip().z) - r.tip().y).toFixed(2), gap: +(r.tip().distanceTo(o.pos) - o.radius).toFixed(2) };
     },
-    [index, kind, stand],
+    [index, kind, stand, deep],
   );
 
 try {
@@ -90,10 +96,11 @@ try {
   const views = [
     ['ug1-water', 0, 'water', 1.6],
     ['ug2-vein', 1, 'mineral', 1.4],
-    ['ug3-deep-rock', 2, 'rock', 2.2],
+    ['ug3-deep-rock', 2, 'rock', 2.2, true],
+    ['ug4-crystal', 0, 'crystal', 1.4],
   ];
-  for (const [name, index, kind, stand] of views) {
-    const s = await growTowards(index, kind, stand);
+  for (const [name, index, kind, stand, deep] of views) {
+    const s = await growTowards(index, kind, stand, deep);
     console.log(`${name}: ${JSON.stringify(s)}`);
     if (s.error) problems.push(`${name}: ${s.error}`);
     await wait(2500);

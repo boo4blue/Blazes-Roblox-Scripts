@@ -1508,8 +1508,8 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   motes + tunnel trail**; root hairs on **every growing tip** (aura + crumbs on the controlled tip only); order
   **A → B → C**, each phase published and screenshot-checked.
   - A (done): fog, tip light, strata backdrop, soil motes.
-  - B (next): faceted rocks with cracks and dark soil rims, translucent aqua water pockets (Fresnel rim, ripples,
-    caustic pulse), pulsing mineral / mana nodes with sparkle motes.
+  - B (done, 20:09 session): faceted rocks with cracks and dark soil rims, translucent aqua water pockets (Fresnel
+    rim, ripples, caustic pulse), pulsing mineral / mana nodes with sparkle motes. Details below.
   - C: ridged / striped roots, glowing root hairs near growing tips, tip aura + dirt crumbs (fx), the tunnel trail
     (darker dirt rim along tunnelled roots).
 - **Root cause of the murk:** the `Atmosphere` fog colours were sRGB-looking numbers but three.js reads these arrays as
@@ -1527,6 +1527,23 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   `GrowthLook.dust*` moved to `SoilMotes`. Shaders now include tone mapping / colour space (the old dust did not).
 - Bedrock floor (`undergroundObjects.ts`): a tessellated bed with random dips (≤ `bedrockRoughness`, never up into
   root space), flat facets, colours between `bedrock` and `bedrockLight`.
+- Phase B files:
+  - `buriedModels.ts` rocks: `RockLook.detail` 1 boulder on a new **flat-shaded** Lambert (`BuriedMaterials.rock`,
+    vertex colours; the rims still use the smooth indexed normals so the outline hull has no gaps), dark crack veins
+    (random planes), colour × `baseShade` towards the foot, loose stones darker, and a dark soil skirt (radius 0.8 r,
+    0.5 r down: inside the collision radius).
+  - `waterPocketShader.ts` (new): one ShaderMaterial per colour (aqua / gold aquifer), shared clock `waterTime`
+    (`UndergroundObjects.update(realTime)` sets it; growthScene passes real time). Self-lit, fogged, Fresnel rim,
+    ripples, caustic threads. QUIRK: ripples / normals use `normalize(position)` (lumps around the model centre), not
+    the face normals: the icosahedron lenses have separate vertices per face and tore into dotted seams otherwise.
+  - `nodeSparkles.ts` (new): one additive Points draw, `sparklesPerNode` orbiting sparkles + one halo per mineral vein /
+    mana crystal, fading with amount (none when drained / gone) and with distance (`fadeStart`–`fadeEnd`). QUIRK: the
+    halo is pushed towards the camera by the node's radius, or its own stone hides half of it. Point sizes come from
+    the canvas / camera in `onBeforeRender`.
+  - Numbers: `RockLook`, `WaterPocketLook`, `NodeSparkleLook` (webTuning.ts). The old Phong water and
+    `GrowthLook.waterOpacity` (0.55) for pockets are no longer used underground.
+  - Tests: `tests/unit/nodeSparkles.test.ts`; undergroundShots.mjs gained `ug4-crystal` and picks a rock from the
+    deeper half for `ug3-deep-rock`. The blue sheet under the gold aquifer in ls1 was there before (not this change).
 - Tests: `tests/unit/soilMotes.test.ts`; `tests/e2e/undergroundShots.mjs` grows roots 1–3 to the nearest water pocket,
   mineral vein and rock, takes control and saves ug1–ug3 (HIGH=1 → `-high`). rootSurface, linkedSources, capture,
   world e2e pass.

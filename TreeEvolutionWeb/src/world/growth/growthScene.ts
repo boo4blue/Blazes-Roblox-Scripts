@@ -107,7 +107,7 @@ export class GrowthScene {
       this.crossings = findRootCrossings(net.limbs, this.ground, net.origin, net.trunkRadius + GrowthLook.moundTrunkKeepOut);
       this.mounds.update(this.crossings);
     }
-    this.objects.update();
+    this.objects.update(realTime);
   }
 
   /** The limb a tap means (nearest, sub-limbs before their parent - limbPick.ts), with the distance along the ray. */

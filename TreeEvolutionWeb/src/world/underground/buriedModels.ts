@@ -1,7 +1,7 @@
 // Models for the generated buried things (user 2026-12-06: "the models underground make sense and look good"), built
 // once per object, positions relative to o.pos:
-//  - rock: a layered boulder (horizontal strata) with a few smaller stones at its foot; cracked rocks show a pale
-//    jagged split;
+//  - rock: a faceted layered boulder (horizontal strata, dark crack veins, darker at the foot) with a few smaller
+//    stones and a skirt of dark soil at its foot; cracked rocks show a pale jagged split (RockLook);
 //  - water pocket: a lumpy lens of water resting in a bed of dark, damp soil;
 //  - mineral vein: a flat seam of grey stone studded with ochre ore nubs;
 //  - mana crystal: a fan of six-sided glowing crystals growing from a small dark stone;
@@ -10,13 +10,15 @@
 //  - dead root: a gnarled tapering root with knots and side rootlets.
 // The bounding size stays within o.radius (path radius for dead roots) so what you see matches what roots hit.
 import * as THREE from 'three';
-import { GrowthLook } from '../../config/webTuning';
+import { GrowthLook, RockLook } from '../../config/webTuning';
 import { SeededRandom } from '../random';
 import { taperedTube } from './sourceModels';
 import type { BuriedObject } from './undergroundField';
 
 export interface BuriedMaterials {
   surface: THREE.Material;
+  /** Flat-shaded (crisp facets) for rocks. */
+  rock: THREE.Material;
   emissive: THREE.Material;
   water: THREE.Material;
   seed: THREE.Material;
@@ -55,33 +57,49 @@ function lumpy(radius: number, detail: number, amount: number, rng: SeededRandom
 
 function rock(o: BuriedObject, m: BuriedMaterials): THREE.Object3D {
   const L = GrowthLook;
+  const R = RockLook;
   const rng = new SeededRandom(1000 + o.id);
   const grp = new THREE.Group();
   const r = o.radius;
   const base = new THREE.Color(L.rock);
   const strata = new THREE.Color(L.rockStrata);
   const crack = new THREE.Color(L.rockCrack);
+  const vein = new THREE.Color(R.veinColor);
   const tilt = rng.range(-0.6, 0.6);
   const bandPhase = rng.range(0, 6);
-  const main = lumpy(r * 0.92, 2, 0.12, rng);
+  // Dark crack veins: thin slices through the rock along random planes.
+  const veins = Array.from({ length: R.veins }, () => ({
+    n: new THREE.Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(),
+    d: rng.range(-0.4, 0.4) * r,
+  }));
+  const shade = (q: THREE.Vector3) => R.baseShade + (1 - R.baseShade) * THREE.MathUtils.smoothstep(q.y, -r * 0.7, 0);
+  const main = lumpy(r * 0.92, R.detail, 0.14, rng);
   main.scale(1, 0.78, 1.05);
   coloured(main, (q) => {
     // Pale jagged split around a cracked (breakable) rock.
     if (o.cracked && Math.abs(q.y - q.x * tilt + Math.sin(q.z * 9) * r * 0.08) < r * 0.1) return crack;
-    // Horizontal strata of the stone.
+    if (veins.some((v) => Math.abs(q.dot(v.n) - v.d) < R.veinWidth * r)) return vein.clone().multiplyScalar(shade(q));
+    // Horizontal strata of the stone, darker towards the foot (soil occlusion).
     const band = Math.sin((q.y / r) * 9 + bandPhase) > 0.35 ? strata : base;
-    return band.clone().multiplyScalar(0.85 + 0.2 * Math.sin(q.x * 7 + q.z * 5));
+    return band.clone().multiplyScalar((0.85 + 0.2 * Math.sin(q.x * 7 + q.z * 5)) * shade(q));
   });
-  grp.add(new THREE.Mesh(main, m.surface));
+  grp.add(new THREE.Mesh(main, m.rock));
   // A few loose stones at its foot.
   for (let k = 0; k < 3; k++) {
     const s = r * rng.range(0.14, 0.24);
     const a = rng.range(0, Math.PI * 2);
-    const g = coloured(lumpy(s, 0, 0.15, rng), () => base.clone().multiplyScalar(rng.range(0.7, 0.95)));
-    const mesh = new THREE.Mesh(g, m.surface);
+    const g = coloured(lumpy(s, 0, 0.15, rng), () => base.clone().multiplyScalar(rng.range(0.55, 0.8)));
+    const mesh = new THREE.Mesh(g, m.rock);
     mesh.position.set(Math.cos(a) * r * 0.78, -r * 0.55 + s * 0.5, Math.sin(a) * r * 0.78);
     grp.add(mesh);
   }
+  // The dark soil it sits in.
+  const dirt = new THREE.Color(R.skirtColor);
+  const skirt = coloured(lumpy(r * R.skirtRadius, 1, 0.12, rng), () => dirt.clone().multiplyScalar(rng.range(0.8, 1.3)));
+  skirt.scale(1, R.skirtHeight / R.skirtRadius, 1);
+  const skirtMesh = new THREE.Mesh(skirt, m.rock);
+  skirtMesh.position.y = -r * 0.5;
+  grp.add(skirtMesh);
   return grp;
 }
 

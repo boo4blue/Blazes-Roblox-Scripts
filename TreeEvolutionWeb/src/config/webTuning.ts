@@ -349,6 +349,56 @@ export const SoilStrata = {
   layerSharpness: 0.35, // m over which one layer's band turns into the next
 };
 
+/** Underground rocks (world/underground/buriedModels.ts, "dirty water" overhaul phase B): crisp low-poly facets, dark
+ *  crack veins, darker towards the base, and a skirt of dark soil they sit in. */
+export const RockLook = {
+  detail: 1, // icosahedron detail of the boulder (1 = 80 facets)
+  veinColor: 0x1e1915,
+  veins: 3, // dark crack veins across each rock
+  veinWidth: 0.05, // × radius
+  baseShade: 0.5, // colour × this at the bottom of the rock, × 1 above its middle
+  skirtColor: 0x120c08,
+  skirtRadius: 0.8, // × radius (with its depth, stays inside the collision radius)
+  skirtHeight: 0.22, // × radius
+};
+
+/** Water pockets and aquifers (world/underground/waterPocketShader.ts): see-through aqua with a bright rim where you
+ *  see the surface edge-on, slow ripples and soft caustic light pulsing through. Colours sRGB hex. */
+export const WaterPocketLook = {
+  color: 0x2fa8c8,
+  deepColor: 0x0b3a52,
+  rimColor: 0xa8f4ff,
+  goldColor: 0xe8c860, // an aquifer under a pond holding Life Essence
+  goldRim: 0xffc24a,
+  opacity: 0.6,
+  rimPower: 2.5,
+  rimStrength: 1.6,
+  glow: 0.35, // self-lit share (reads in the dark soil)
+  rippleM: 0.012, // surface displacement
+  rippleScale: 9, // waves per metre
+  rippleHz: 0.4,
+  causticScale: 6,
+  causticSpeed: 0.5,
+  causticStrength: 0.45,
+};
+
+/** Mineral veins and mana crystals underground (world/underground/nodeSparkles.ts): a soft pulsing halo and a few
+ *  sparkles orbiting each one, in one Points draw. Sizes in metres. */
+export const NodeSparkleLook = {
+  sparklesPerNode: 6,
+  orbit: 1.15, // × the node's radius
+  orbitSpeed: 0.5, // rad/s
+  sparkleSize: 0.05,
+  sparkleAlpha: 0.95,
+  haloSize: 2.6, // × the node's radius
+  haloAlpha: 0.5,
+  pulseHz: 0.45,
+  fadeStart: 7, // m: sparkles fade into the dark between these distances
+  fadeEnd: 14,
+  mineralColor: 0xffb84a,
+  crystalColor: 0xb08cff,
+};
+
 /** Floating soil around the camera underground (world/underground/soilMotes.ts): fine specks, small pebbles and
  *  mineral glints, tinted by soil layer. Total count: growthTuning.json Underground.DustParticles. */
 export const SoilMotes = {
