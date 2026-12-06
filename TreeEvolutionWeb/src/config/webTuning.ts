@@ -450,6 +450,20 @@ export const TunnelLook = {
   jitter: 0.18, // ± fraction of the radius: crumbly, uneven walls
 };
 
+/** Dug-out dirt walls inside nest / cave chambers (world/underground/dirtView.ts, underground system phase 2). Lit by
+ *  the underground ambient + tip light (Lambert), coloured per vertex: two dirt tones mixed by noise, darker with
+ *  depth inside the chamber box, light crumbly specks. */
+export const DirtLook = {
+  light: 0x4a3320, // dry packed dirt
+  dark: 0x1c120a, // damp dirt
+  mixScale: 1.6, // per m, tone patches
+  floorDark: 0.35, // 0..1 darker towards the bottom of the chamber
+  speckle: 0.55, // 0..1 strength of light / dark specks
+  speckleScale: 16, // per m
+  bump: 0.06, // m, crumbly lumps pushed along the normal (seeded by position, so chunks still meet)
+  bumpScale: 7, // per m
+};
+
 /** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
  *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
 export const RootHairLook = {

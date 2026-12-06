@@ -310,5 +310,14 @@
 		"MatchDistance": 0.06,
 		"MinDepth": 0.05,
 		"MaxNodes": 9000
+	},
+	"Dirt": {
+		"CellSize": 0.25,
+		"DigRadius": 0.55,
+		"DigStep": 0.12,
+		"NoiseAmp": 0.22,
+		"NoiseScale": 1.1,
+		"Range": 0.75,
+		"ChunkCells": 16
 	}
 }

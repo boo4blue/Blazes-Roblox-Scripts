@@ -1513,7 +1513,7 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
   nest halls and wide tunnels.
 - **Approved plan (phases, each built, tested, screenshot-checked and published):**
   1. tunnels left by roots (done, below);
-  2. diggable voxel dirt in nests / caves (`game/underground/dirtVolume.ts`, `world/underground/dirtMesher.ts`);
+  2. diggable voxel dirt in nests / caves (`game/underground/dirtVolume.ts`, `world/underground/dirtMesher.ts`) — done;
   3. bug nests (`game/underground/nests.ts`, `bugTravel.ts`, `world/underground/nestView.ts`, nest card): ant nest
      with anthill + exit shaft, beetle burrow, grub warren; the free-roaming grubs / beetles go (bugs only come from
      nests);
@@ -1543,6 +1543,29 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
   - Tests: `tests/unit/tunnelNetwork.test.ts` (8: carve, wider than the root, stays after pull-back / removal, reuse
     vs branch, tip drag, none near the surface, save / restore, cap, tube geometry). undergroundShots.mjs `ug5-tunnel`
     pulls root 2 back halfway, checks its old tip is still in an open tunnel and meshes exist, side view.
+- **Phase 2 — diggable voxel dirt (done; the engine only, no chambers in the world yet — phases 3 / 4 add them):**
+  - `game/underground/dirtVolume.ts` (new, pure, saved in `GrowthSaveData.dirt`): `ChamberSpec` (plain numbers: box
+    `min` / `size`, air `halls` [x,y,z,r], air `tubes` [a,b,r], `seed`) → `Chamber`: signed distance every `CellSize`
+    m (**air = d < 0 everywhere**, dirt d ≥ 0, clamped ±`Range`), walls lumpy by `NoiseAmp` of 3D value noise; the
+    **outer layer of points always stays dirt** (a chamber never opens onto its box edge). `dig(ball)` hollows,
+    counts `dug` (points that were dirt at the start and are air now; `dugFraction` = dug / solid0 — phase 3's "dug out
+    X%") and marks only the touched chunks stale. `DirtVolume`: `add(spec)` (no-op for a known id), `remove`,
+    `chamberAt`, `isAir(p)` (false outside chambers — tunnels answer there), `dig`, `update(limbs)`: each live root tip
+    inside a chamber digs a `DigRadius` ball every `DigStep` m it moves (not while still). Save: every chamber's spec;
+    samples only for dug ones, quantized to bytes **keeping the sign**, run-length coded, base64.
+  - `world/underground/dirtMesher.ts` (new, pure): naive surface nets per chunk (`ChunkCells`³ cubes); normals from
+    the field point into the air, triangles wound to face the air; a chunk owns the edges starting on its points and
+    reads its neighbours' first vertex layer, so chunks meet with no seams (unit-tested: every edge shared by 2 tris).
+  - `world/underground/dirtView.ts` (new; the plan named only dirtMesher.ts — split so mesher stays pure): a mesh per
+    chunk, remeshed only when dug, `MeshLambertMaterial` vertex colours (2 dirt tones by noise, darker to the floor,
+    specks) + crumbly bump along the normal (seeded by position → chunk seams stay closed). Underground only.
+  - Wiring: `LimbControl.dirt` (updated after tunnels each frame, saved / restored); `GrowthScene(…, tunnels, dirt)`
+    owns `dirtView`. Numbers: `Dirt` (growthTuning.json), `DirtLook` (webTuning.ts).
+  - Tests: `tests/unit/dirtVolume.test.ts` (9: halls / tubes / border, repeatable noise, dig counts once, roots dig
+    only when moving, save / restore, mesh faces the air, seamless chunks, stale chunks). undergroundShots.mjs
+    `ug6-dirt` adds a test chamber (hall + side passage) ahead of root 1, grows into it: dug > 0, tip in air, meshes.
+  - KNOWN: the phase C dark tunnel rim still wraps a root where it crosses open hall air (black sleeve in ug6); hide
+    it inside chamber air in phase 3.
 
 ### Underground "dirty water" overhaul (user 2026-12-06, pasted critique: murky brown fog + smooth floating blobs)
 - User picks: **dark fog, keep the ambient** (objects stay readable away from the tip); strata as **banded backdrop +

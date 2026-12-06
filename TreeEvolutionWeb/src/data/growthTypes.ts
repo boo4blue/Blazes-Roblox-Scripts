@@ -210,6 +210,7 @@ export interface GrowthTuning {
   LinkedSources: LinkedSourceTuning;
   Lunge: LungeTuning;
   Tunnels: TunnelTuning;
+  Dirt: DirtTuning;
 }
 
 /**
@@ -225,6 +226,23 @@ export interface TunnelTuning {
   MatchDistance: number;
   MinDepth: number;
   MaxNodes: number;
+}
+
+/**
+ * Diggable voxel dirt inside nests and caves (underground system phase 2, user 2026-12-06; game/underground/
+ * dirtVolume.ts). A chamber is a box of dirt sampled every CellSize m (signed distance, negative = air) with its halls
+ * hollowed out and walls made lumpy by NoiseAmp m of noise (features about NoiseScale m apart). A root tip inside a
+ * chamber digs a DigRadius m ball every time it has moved DigStep m. Distances are clamped to ±Range m (and saved
+ * quantized to that). The view meshes ChunkCells³ cells at a time (only the chunks a dig touched are remeshed).
+ */
+export interface DirtTuning {
+  CellSize: number;
+  DigRadius: number;
+  DigStep: number;
+  NoiseAmp: number;
+  NoiseScale: number;
+  Range: number;
+  ChunkCells: number;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
@@ -333,6 +351,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
+  check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;

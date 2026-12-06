@@ -133,6 +133,46 @@ try {
   if (tun.meshes === 0) problems.push('no tunnel meshes');
   await wait(2500);
   await shot(`ug5-tunnel${tag}`);
+  // Underground system phase 2: a test dirt chamber (a hall + a side passage) 3.4 m ahead of root 1; the root grows
+  // into it and must dig it out. Phases 3 / 4 add the real chambers (nests, caves).
+  const dirt = await page.evaluate(() => {
+    const t = window.__tree;
+    const r = t.limbs.network.ofKind('root')[1];
+    const tip = r.tip().clone();
+    const yaw = (r.yaw * Math.PI) / 180;
+    const c = tip.clone();
+    c.x += Math.cos(yaw) * 3.4;
+    c.z += Math.sin(yaw) * 3.4;
+    c.y = Math.min(c.y, t.forest.ground(c.x, c.z) - 2.4);
+    const ch = t.limbs.dirt.add({
+      id: 'e2e',
+      min: [c.x - 2.5, c.y - 1.75, c.z - 2.5],
+      size: [5, 3.5, 5],
+      halls: [[c.x, c.y, c.z, 1.3]],
+      tubes: [[c.x, c.y - 0.5, c.z, c.x - Math.sin(yaw) * 1.8, c.y - 0.7, c.z + Math.cos(yaw) * 1.8, 0.55]],
+      seed: 3,
+    });
+    const startDug = ch.dug;
+    for (let i = 0; i < 900; i++) {
+      const d = c.clone().sub(r.tip());
+      if (d.length() < 0.6) break;
+      r.yaw = (Math.atan2(d.z, d.x) * 180) / Math.PI;
+      r.pitch = (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
+      t.resources.add('NatureEnergy', 5);
+      t.limbs.network.step(r, { forward: 1, turn: 0, vertical: 0 }, 0.05, t.limbs.ctx);
+      t.limbs.dirt.update(t.limbs.network.limbs);
+    }
+    t.limbs.control(r);
+    t.limbs.controlCamera.setView(r.yaw - 35, -12);
+    return { startDug, dug: ch.dug, frac: +ch.dugFraction.toFixed(3), tipInAir: t.limbs.dirt.isAir(r.tip()), gap: +r.tip().distanceTo(c).toFixed(2) };
+  });
+  await wait(2500);
+  dirt.meshes = await page.evaluate(() => window.__tree.limbs.visuals.dirtView.count);
+  console.log(`dirt: ${JSON.stringify(dirt)}`);
+  if (!(dirt.dug > dirt.startDug)) problems.push('the root did not dig the dirt chamber');
+  if (!dirt.tipInAir) problems.push('root tip is not in open air inside the chamber');
+  if (dirt.meshes === 0) problems.push('no dirt chamber meshes');
+  await shot(`ug6-dirt${tag}`);
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot(`ug-fail${tag}`).catch(() => {});

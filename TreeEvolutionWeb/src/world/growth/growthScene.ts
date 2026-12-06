@@ -22,6 +22,8 @@ import { TipAura } from './tipAura';
 import { tunnelTrailMaterial, tunnelTrailMesh } from './tunnelTrail';
 import { TunnelView } from '../underground/tunnelView';
 import type { TunnelNetwork } from '../../game/underground/tunnelNetwork';
+import type { DirtVolume } from '../../game/underground/dirtVolume';
+import { DirtView } from '../underground/dirtView';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -49,6 +51,7 @@ export class GrowthScene {
   readonly tipAura = new TipAura();
   /** Open tunnels roots left (underground system phase 1). */
   readonly tunnelView: TunnelView;
+  readonly dirtView: DirtView;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
   /** Where roots cross the ground this frame (one dirt mound each). */
@@ -72,14 +75,16 @@ export class GrowthScene {
     ground: (x: number, z: number) => number,
     highlight: THREE.Color,
     tunnels: TunnelNetwork,
+    dirt: DirtVolume,
   ) {
     this.tunnelView = new TunnelView(tunnels);
+    this.dirtView = new DirtView(dirt);
     this.highlightColor = highlight.clone();
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     this.group.add(this.mounds.mesh);
-    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group);
+    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group);
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
@@ -137,6 +142,8 @@ export class GrowthScene {
     this.trailGroup.visible = under;
     this.tunnelView.group.visible = under;
     this.tunnelView.update();
+    this.dirtView.group.visible = under;
+    this.dirtView.update();
     this.hairs.lines.visible = under;
     this.hairs.update(this.network.limbs, realTime);
     const root = controlled && controlled.kind === 'root' && !controlled.withered ? controlled : null;
