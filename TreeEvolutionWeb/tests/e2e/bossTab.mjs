@@ -99,7 +99,7 @@ try {
   await wait(300);
   if ((await R()).focus !== 'hunt') problems.push('focus not set');
   const ruled = await text('#boss-tab');
-  if (!/Rules Old Jaw Mire/.test(ruled) || !/Crew \d+ \/ 50 · next in 10:00|Crew \d+ \/ 50 · next in 9:5/.test(ruled)) problems.push(`panel after assign: ${ruled.slice(0, 260)}`);
+  if (!/Rules Old Jaw Mire/.test(ruled) || !/Crew \d+ · next in 10:00|Crew \d+ · next in 9:5/.test(ruled)) problems.push(`panel after assign: ${ruled.slice(0, 260)}`);
   await shot('bt2-ruling');
   // Its crew, and moving one to the tree.
   await tapSel('#boss-tab [data-act="crew"]');

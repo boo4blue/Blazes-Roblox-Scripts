@@ -7,12 +7,12 @@
   "Points": {
     "PerLevel": 1,
     "Stats": [
-      { "Id": "health", "Label": "Health", "PerPoint": 0.06, "MaxPoints": 50 },
-      { "Id": "power", "Label": "Power", "PerPoint": 0.06, "MaxPoints": 50 },
-      { "Id": "defense", "Label": "Defense", "PerPoint": 0.01, "MaxPoints": 40 },
-      { "Id": "speed", "Label": "Speed", "PerPoint": 0.03, "MaxPoints": 40 },
-      { "Id": "fly", "Label": "Fly speed", "PerPoint": 0.04, "MaxPoints": 40 },
-      { "Id": "dash", "Label": "Dash", "PerPoint": 0.05, "MaxPoints": 40 }
+      { "Id": "health", "Label": "Health", "PerPoint": 0.06 },
+      { "Id": "power", "Label": "Power", "PerPoint": 0.06 },
+      { "Id": "defense", "Label": "Defense", "PerPoint": 0.01 },
+      { "Id": "speed", "Label": "Speed", "PerPoint": 0.03 },
+      { "Id": "fly", "Label": "Fly speed", "PerPoint": 0.04 },
+      { "Id": "dash", "Label": "Dash", "PerPoint": 0.05 }
     ],
     "MaxDefense": 0.75
   },
@@ -34,10 +34,10 @@
     ]
   },
   "Upgrades": [
-    { "Id": "storage", "Label": "Storage", "MaxLevel": 5, "BaseCost": 15, "CostGrowth": 1.6, "PerLevel": 0.25 },
-    { "Id": "regen", "Label": "Health regen", "MaxLevel": 5, "BaseCost": 10, "CostGrowth": 1.6, "PerLevel": 0.3 },
-    { "Id": "dashCooldown", "Label": "Dash cooldown", "MaxLevel": 5, "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 },
-    { "Id": "reform", "Label": "Re-form time", "MaxLevel": 5, "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 },
-    { "Id": "eyes", "Label": "Spirit Eyes", "MaxLevel": 5, "BaseCost": 20, "CostGrowth": 1.6, "PerLevel": 0 }
+    { "Id": "storage", "Label": "Storage", "BaseCost": 15, "CostGrowth": 1.6, "PerLevel": 0.25 },
+    { "Id": "regen", "Label": "Health regen", "BaseCost": 10, "CostGrowth": 1.6, "PerLevel": 0.3 },
+    { "Id": "dashCooldown", "Label": "Dash cooldown", "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 },
+    { "Id": "reform", "Label": "Re-form time", "BaseCost": 12, "CostGrowth": 1.6, "PerLevel": -0.12 },
+    { "Id": "eyes", "Label": "Spirit Eyes", "BaseCost": 20, "CostGrowth": 1.6, "PerLevel": 0 }
   ]
 }

@@ -39,7 +39,7 @@ export class SpiritSkillPoints {
   /** '' when a point can go into `id`; `defense` is the defense she has now (it stops at MaxDefense). */
   block(id: SpiritStatId, level: number, defense: number): string {
     if (this.free(level) <= 0) return 'No free points: they come with each level';
-    if (this.points(id) >= this.def(id).MaxPoints) return 'At its most';
+    if (this.points(id) >= (this.def(id).MaxPoints ?? Infinity)) return 'At its most';
     if (id === 'defense' && defense >= this.t.MaxDefense - 1e-9) return `Defense is at its most (${Math.round(this.t.MaxDefense * 100)}%)`;
     return '';
   }
@@ -86,7 +86,7 @@ export class SpiritSkillPoints {
     this.auto = !!s?.auto;
     for (const id of SPIRIT_STAT_IDS) {
       const v = s?.spent?.[id];
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) this.spent.set(id, Math.min(Math.floor(v), this.def(id).MaxPoints));
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) this.spent.set(id, Math.min(Math.floor(v), this.def(id).MaxPoints ?? Infinity));
     }
   }
 }

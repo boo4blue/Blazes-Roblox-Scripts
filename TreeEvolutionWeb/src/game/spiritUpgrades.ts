@@ -1,6 +1,7 @@
 // Spirit Servant upgrades, bought with Spirit Essence: Storage (her carry caps), Health regen, Dash
-// cooldown, Re-form time. Each has levels up to MaxLevel; the multiplier is 1 + PerLevel × level and the
-// next level costs BaseCost × CostGrowth^level. Numbers: spiritProgressTuning.json Upgrades.
+// cooldown, Re-form time, Spirit Eyes. No level cap unless a def sets MaxLevel (user 2026-12-06: no limits);
+// the multiplier is 1 + PerLevel × level ((1 + PerLevel)^level for a negative PerLevel, so it never reaches 0)
+// and the next level costs BaseCost × CostGrowth^level. Numbers: spiritProgressTuning.json Upgrades.
 import { SPIRIT_UPGRADE_IDS, type SpiritProgressTuning, type SpiritUpgradeDef, type SpiritUpgradeId } from '../data/spiritProgressTypes';
 
 export type UpgradesSave = Partial<Record<SpiritUpgradeId, number>>;
@@ -22,11 +23,17 @@ export class SpiritUpgrades {
   cost(id: SpiritUpgradeId): number | null {
     const u = this.def(id);
     const lv = this.level(id);
-    return lv >= u.MaxLevel ? null : Math.round(u.BaseCost * Math.pow(u.CostGrowth, lv));
+    return lv >= this.max(id) ? null : Math.round(u.BaseCost * Math.pow(u.CostGrowth, lv));
+  }
+
+  /** Highest level (Infinity = no cap). */
+  max(id: SpiritUpgradeId): number {
+    return this.def(id).MaxLevel ?? Infinity;
   }
 
   scale(id: SpiritUpgradeId, level = this.level(id)): number {
-    return 1 + this.def(id).PerLevel * level;
+    const p = this.def(id).PerLevel;
+    return p < 0 ? Math.pow(1 + p, level) : 1 + p * level;
   }
 
   /** '' when the next level can be bought with `essence`. */
@@ -39,7 +46,7 @@ export class SpiritUpgrades {
 
   /** Raises it one level (the caller pays). */
   raise(id: SpiritUpgradeId): void {
-    this.levels.set(id, Math.min(this.def(id).MaxLevel, this.level(id) + 1));
+    this.levels.set(id, Math.min(this.max(id), this.level(id) + 1));
   }
 
   toSave(): UpgradesSave {
@@ -52,7 +59,7 @@ export class SpiritUpgrades {
     this.levels.clear();
     for (const id of SPIRIT_UPGRADE_IDS) {
       const v = s?.[id];
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) this.levels.set(id, Math.min(Math.floor(v), this.def(id).MaxLevel));
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) this.levels.set(id, Math.min(Math.floor(v), this.max(id)));
     }
   }
 }

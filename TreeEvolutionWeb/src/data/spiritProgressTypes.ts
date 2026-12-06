@@ -18,7 +18,8 @@ export interface SpiritStatDef {
   Label: string;
   /** Per point: a fraction of the stat (+0.06 = +6%); defense: added to her defense fraction. */
   PerPoint: number;
-  MaxPoints: number;
+  /** Most points it takes; left out = no cap (user 2026-12-06: no limits). Defense still stops at MaxDefense. */
+  MaxPoints?: number;
 }
 
 export interface SpiritFormDef {
@@ -49,10 +50,12 @@ export interface SpiritQuestDef {
 export interface SpiritUpgradeDef {
   Id: SpiritUpgradeId;
   Label: string;
-  MaxLevel: number;
+  /** Highest level; left out = no cap (user 2026-12-06: no limits). */
+  MaxLevel?: number;
   BaseCost: number;
   CostGrowth: number;
-  /** Per level: added to the multiplier (1 + PerLevel × level); negative makes it shorter. */
+  /** Per level: the multiplier is 1 + PerLevel × level; a negative one shrinks it to (1 + PerLevel)^level so
+   *  it never reaches 0 however high the level. */
   PerLevel: number;
 }
 
@@ -78,7 +81,7 @@ export function validateSpiritProgress(p: SpiritProgressTuning): SpiritProgressT
   for (const id of SPIRIT_STAT_IDS) {
     const s = p.Points.Stats.find((x) => x.Id === id);
     if (!s) fail(`Points.Stats: missing ${id}`);
-    else if (!(s.PerPoint > 0 && s.MaxPoints > 0 && Number.isInteger(s.MaxPoints))) fail(`Points.Stats.${id}: PerPoint and MaxPoints must be > 0`);
+    else if (!(s.PerPoint > 0 && (s.MaxPoints === undefined || (s.MaxPoints > 0 && Number.isInteger(s.MaxPoints))))) fail(`Points.Stats.${id}: PerPoint and MaxPoints must be > 0`);
   }
   if (!p.Forms.length || p.Forms[0].Cost !== 0) fail('Forms: the first form is her starting form (Cost 0)');
   p.Forms.forEach((f, i) => {
@@ -96,7 +99,7 @@ export function validateSpiritProgress(p: SpiritProgressTuning): SpiritProgressT
   for (const id of SPIRIT_UPGRADE_IDS) {
     const u = p.Upgrades.find((x) => x.Id === id);
     if (!u) fail(`Upgrades: missing ${id}`);
-    else if (!(u.MaxLevel > 0 && u.BaseCost > 0 && u.CostGrowth >= 1 && 1 + u.PerLevel * u.MaxLevel > 0)) fail(`Upgrades.${id}: bad numbers`);
+    else if (!((u.MaxLevel === undefined || u.MaxLevel > 0) && u.BaseCost > 0 && u.CostGrowth >= 1 && u.PerLevel > -1)) fail(`Upgrades.${id}: bad numbers`);
   }
   return p;
 }

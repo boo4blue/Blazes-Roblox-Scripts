@@ -246,7 +246,7 @@ export class SpiritMenu {
       const r = this.stats.get(id)!;
       const d = P.points.def(id);
       const n = P.points.points(id);
-      setText(r.value, `${n} / ${d.MaxPoints}`);
+      setText(r.value, d.MaxPoints === undefined ? `${n}` : `${n} / ${d.MaxPoints}`);
       const bonus = id === 'defense' ? `+${Math.round(d.PerPoint * n * PERCENT)}%` : pct(P.points.scale(id));
       let now = '';
       if (id === 'health') now = `max health ${st.maxHealth.toFixed(1)}`;
@@ -295,8 +295,8 @@ export class SpiritMenu {
       const r = this.upgrades.get(id)!;
       const U = P.upgrades;
       const lv = U.level(id);
-      const max = U.def(id).MaxLevel;
-      setText(r.value, `Lv ${lv} / ${max}`);
+      const max = U.max(id);
+      setText(r.value, Number.isFinite(max) ? `Lv ${lv} / ${max}` : `Lv ${lv}`);
       const fmt = (level: number): string => {
         const k = U.scale(id, level);
         if (id === 'storage') return `storage ${pct(k)}`;

@@ -95,7 +95,7 @@ describe('area bosses: peace and growth', () => {
     expect(notes.at(-1)).toMatch(/turn on you/);
   });
 
-  it('a reigning boss gains a level every LevelUpMinutes of play, up to MaxGrowthLevels, kept in the save', () => {
+  it('a reigning boss gains a level every LevelUpMinutes of play, no cap by default (a tuned MaxGrowthLevels stops it), kept in the save', () => {
     const { b, boss } = world();
     const every = AREA_LIFE.Boss.LevelUpMinutes * 60;
     const lv = boss.getLevel();
@@ -108,9 +108,19 @@ describe('area bosses: peace and growth', () => {
     expect(boss.getLevel()).toBe(lv + 3);
     const save = b.toSave();
     expect(save.grown![boss.index]).toBe(3);
-    b.update(every * (AREA_LIFE.Boss.MaxGrowthLevels + 10));
-    expect(boss.getLevel()).toBe(lv + AREA_LIFE.Boss.MaxGrowthLevels);
-    expect(b.levelUpIn('mire')).toBe(Infinity);
+    expect(AREA_LIFE.Boss.MaxGrowthLevels).toBeUndefined();
+    b.update(every * 100);
+    expect(boss.getLevel()).toBe(lv + 103);
+    expect(b.levelUpIn('mire')).toBeLessThan(Infinity);
+    const B = AREA_LIFE.Boss as { MaxGrowthLevels?: number };
+    B.MaxGrowthLevels = 110;
+    try {
+      b.update(every * 50);
+      expect(boss.getLevel()).toBe(lv + 110);
+      expect(b.levelUpIn('mire')).toBe(Infinity);
+    } finally {
+      delete B.MaxGrowthLevels;
+    }
   });
 });
 

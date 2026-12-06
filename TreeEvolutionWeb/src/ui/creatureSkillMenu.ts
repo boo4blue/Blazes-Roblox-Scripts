@@ -249,8 +249,9 @@ export class CreatureSkillMenu {
         info = c > 0 ? `Locked · unlock now for ${c} points` : `Unlocks at Lv ${def.UnlockLevel}`;
       } else {
         const r = this.h.abilities.rank(it, def.Id);
-        value = `Rank ${r} / ${this.t.MaxRank}`;
-        done = r >= this.t.MaxRank;
+        const maxRank = this.t.MaxRank ?? Infinity;
+        value = Number.isFinite(maxRank) ? `Rank ${r} / ${maxRank}` : `Rank ${r}`;
+        done = r >= maxRank;
         info = this.abilityNumbers(it, def);
       }
     } else {

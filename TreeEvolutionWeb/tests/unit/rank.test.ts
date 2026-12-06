@@ -50,8 +50,15 @@ describe('tree rank', () => {
     expect(r.tier).toBe(2);
     expect(r.choices()).toEqual(['razor_leaves', 'drowse_spores']);
     r.choose('drowse_spores');
-    expect(r.isMax).toBe(true);
-    expect(r.breakthrough(e)).toBe('max');
+    // No highest tier (user 2026-12-06): past the listed tiers they keep coming, made by tierDef().
+    expect(r.isMax).toBe(false);
+    expect(r.nextCost).toBeCloseTo(RANK.Endless.FirstCost);
+    expect(r.breakthrough(e)).toBe('ok');
+    expect(r.tier).toBe(3);
+    expect(r.def.Name).toBe(`${RANK.Tiers[2].Name} +1`);
+    expect(r.nextCost).toBeCloseTo(RANK.Endless.FirstCost * RANK.Endless.CostGrowth);
+    expect(r.def.LifespanYears).toBeCloseTo(RANK.Tiers[2].LifespanYears * RANK.Endless.LifespanGrowth);
+    expect(r.choosing).toBe(false); // endless tiers offer no new skill
   });
 
   it('adds Tier bonuses to the upgrade bonuses through a source', () => {
@@ -70,13 +77,17 @@ describe('tree rank', () => {
 
   it('restores and sanitises a save', () => {
     const r = new TreeRank(RANK);
-    r.restore({ tier: 99, skills: ['razor_leaves', 'razor_leaves', 'bogus' as never], choosing: true });
-    expect(r.tier).toBe(RANK.Tiers.length - 1);
+    r.restore({ tier: 2, skills: ['razor_leaves', 'razor_leaves', 'bogus' as never], choosing: true });
+    expect(r.tier).toBe(2);
     expect(r.skills).toEqual(['razor_leaves']);
     expect(r.choosing).toBe(true); // two skills still unlearned
     const back = new TreeRank(RANK);
     back.restore(r.toSave());
     expect(back.toSave()).toEqual(r.toSave());
+    // No tier cap: a high tier is kept as it is.
+    back.restore({ tier: 99, skills: [], choosing: false });
+    expect(back.tier).toBe(99);
+    expect(back.def.Name).toBe(`${RANK.Tiers[2].Name} +97`);
   });
 
   it('gives monsters a tier from their level and halves damage against higher tiers', () => {

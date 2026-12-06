@@ -1,6 +1,5 @@
 {
   "CrewSpawnMinutes": 10,
-  "MaxCrew": 50,
   "SeatFraction": 0.35,
   "CrewSpreadFraction": 0.75,
   "Leash": 12,

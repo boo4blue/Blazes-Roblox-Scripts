@@ -56,6 +56,16 @@ export interface RankTuning {
   Talent: { Name: string; Description: string };
   Lifespan: { StartAgeYears: number; YearsPerDay: number; WarnYearsLeft: number; WitherEnergyRegenBonus: number };
   Tiers: TierDef[];
+  /** No tier cap: tiers past the last listed one are made by tierDef() from these steps. */
+  Endless: {
+    FirstCost: number;
+    CostGrowth: number;
+    LifespanGrowth: number;
+    EnergyRegenBonus: number;
+    AttackDamageBonus: number;
+    CapacityBonus: number;
+    RootReachBonus: number;
+  };
   /**
    * Rebirth: allowed by choice from MinTier, forced DeathGraceYears after the lifespan runs out.
    * One carry-over is picked: a Legacy level (permanent bonuses below, stacking), keeping
@@ -76,6 +86,33 @@ export interface RankTuning {
   Skills: SkillDef[];
 }
 
+/**
+ * Tier `tier`'s def: the listed one, or one made past the end (user 2026-12-06: no limits): named after the
+ * last listed tier with "+N", costs grow by Endless.CostGrowth, lifespan by Endless.LifespanGrowth, bonuses
+ * add the Endless per-tier steps. The last listed tier breaks through for Endless.FirstCost.
+ */
+export function tierDef(r: RankTuning, tier: number): TierDef {
+  const t = Math.max(0, Math.floor(tier));
+  const last = r.Tiers.length - 1;
+  if (t < last) return r.Tiers[t];
+  const L = r.Tiers[last];
+  const E = r.Endless;
+  const k = t - last;
+  return {
+    ...L,
+    Tier: t,
+    Name: k === 0 ? L.Name : `${L.Name} +${k}`,
+    Title: L.Title,
+    LifespanYears: L.LifespanYears * Math.pow(E.LifespanGrowth, k),
+    BreakthroughCost: E.FirstCost * Math.pow(E.CostGrowth, k),
+    EnergyRegenBonus: L.EnergyRegenBonus + E.EnergyRegenBonus * k,
+    AttackDamageBonus: L.AttackDamageBonus + E.AttackDamageBonus * k,
+    CapacityBonus: L.CapacityBonus + E.CapacityBonus * k,
+    RootReachBonus: L.RootReachBonus + E.RootReachBonus * k,
+    SkillChoices: k === 0 ? L.SkillChoices : 0,
+  };
+}
+
 const SKILL_IDS: SkillId[] = ['razor_leaves', 'morning_mist', 'drowse_spores'];
 const REVEAL_EVENTS: RevealEvent[] = ['hit'];
 
@@ -92,6 +129,9 @@ export function validateRankTuning(r: RankTuning): RankTuning {
     if (!last && !(t.BreakthroughCost > 0)) fail(`Tiers[${i}].BreakthroughCost must be > 0`);
     if (t.SkillChoices < 0) fail(`Tiers[${i}].SkillChoices must be >= 0`);
   });
+  const E = r.Endless;
+  if (!E || !(E.FirstCost > 0 && E.CostGrowth >= 1 && E.LifespanGrowth > 1)) fail('Endless: FirstCost > 0, CostGrowth >= 1, LifespanGrowth > 1');
+  if (!(E.EnergyRegenBonus >= 0 && E.AttackDamageBonus >= 0 && E.CapacityBonus >= 0 && E.RootReachBonus >= 0)) fail('Endless bonuses must be >= 0');
   const rb = r.Rebirth;
   if (!rb || !(rb.MinTier >= 0 && rb.MinTier < r.Tiers.length)) fail('Rebirth.MinTier out of range');
   if (!(rb.DeathGraceYears >= 0) || !(rb.KeepEvolutionFraction >= 0 && rb.KeepEvolutionFraction <= 1)) fail('Rebirth values out of range');

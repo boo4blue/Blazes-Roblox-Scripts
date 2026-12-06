@@ -97,19 +97,29 @@ describe('spirit quests and essence', () => {
 });
 
 describe('spirit upgrades', () => {
-  it('costs BaseCost × CostGrowth^level, up to MaxLevel', () => {
+  it('costs BaseCost × CostGrowth^level, with no level cap', () => {
     const { p } = make();
     const u = T.Upgrades.find((x) => x.Id === 'regen')!;
+    expect(u.MaxLevel).toBeUndefined();
     expect(p.buyUpgrade('regen')).toMatch(/Needs/);
-    p.essence.add(10000);
-    for (let i = 0; i < u.MaxLevel; i++) {
+    p.essence.add(1e9);
+    const n = 12;
+    for (let i = 0; i < n; i++) {
       const before = p.essence.amount;
       const cost = Math.round(u.BaseCost * Math.pow(u.CostGrowth, i));
       expect(p.buyUpgrade('regen')).toBe('');
       expect(before - p.essence.amount).toBeCloseTo(cost, 6);
     }
-    expect(p.buyUpgrade('regen')).toMatch(/Fully/);
-    expect(p.upgradeScale('regen')).toBeCloseTo(1 + u.PerLevel * u.MaxLevel, 6);
+    expect(p.upgradeScale('regen')).toBeCloseTo(1 + u.PerLevel * n, 6);
+  });
+
+  it('a shrinking upgrade (negative PerLevel) never reaches 0', () => {
+    const { p } = make();
+    const u = T.Upgrades.find((x) => x.Id === 'dashCooldown')!;
+    p.essence.add(1e12);
+    for (let i = 0; i < 30; i++) expect(p.buyUpgrade('dashCooldown')).toBe('');
+    expect(p.upgradeScale('dashCooldown')).toBeCloseTo(Math.pow(1 + u.PerLevel, 30), 9);
+    expect(p.upgradeScale('dashCooldown')).toBeGreaterThan(0);
   });
 });
 
@@ -127,9 +137,9 @@ describe('spirit progress save', () => {
     expect(q.p.toSave()).toEqual(p.toSave());
     q.p.restore({ essence: -5, points: { spent: { speed: 1e9, bogus: 3 } as never, auto: false }, form: 99, quests: { progress: { fly: NaN }, done: {} }, upgrades: { storage: 99 } });
     expect(q.p.essence.amount).toBe(0);
-    expect(q.p.points.points('speed')).toBe(T.Points.Stats.find((s) => s.Id === 'speed')!.MaxPoints);
+    expect(q.p.points.points('speed')).toBe(1e9); // no stat-point cap
     expect(q.p.forms.index).toBe(T.Forms.length - 1);
-    expect(q.p.upgrades.level('storage')).toBe(T.Upgrades.find((u) => u.Id === 'storage')!.MaxLevel);
+    expect(q.p.upgrades.level('storage')).toBe(99); // no upgrade level cap
     q.p.restore(undefined);
     expect(q.p.toSave()).toEqual({ essence: 0, points: { spent: {}, auto: false }, form: 0, quests: { progress: {}, done: {} }, upgrades: {} });
   });

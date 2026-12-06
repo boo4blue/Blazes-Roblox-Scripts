@@ -21,7 +21,6 @@
     "BeatenMargin": 0.5,
     "SpareHealFraction": 1,
     "LevelUpMinutes": 10,
-    "MaxGrowthLevels": 50,
     "FollowerSpawnMinutes": 10,
     "MaxFollowers": 50
   },

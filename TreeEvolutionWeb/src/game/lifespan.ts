@@ -2,7 +2,7 @@
 // so it needs no save of its own. The cap comes from the current Tier; reaching it makes the tree
 // wither (Nature Energy regeneration drops) until a breakthrough raises the cap; DeathGraceYears later
 // it dies and is reborn (rebirth.ts). Age counts from the current life's birth (rebirth resets it).
-import type { RankTuning } from '../data/rankTypes';
+import { tierDef, type RankTuning } from '../data/rankTypes';
 
 export interface LifeState {
   age: number;
@@ -23,7 +23,7 @@ export function ageYears(rank: RankTuning, worldSecondsSinceStart: number, daySe
 
 /** `bonusYears`: extra life from Life Essence healing and spirit fruit (Step 5). */
 export function lifeState(rank: RankTuning, tier: number, age: number, bonusYears = 0): LifeState {
-  const t = rank.Tiers[Math.min(Math.max(tier, 0), rank.Tiers.length - 1)];
+  const t = tierDef(rank, tier);
   const cap = t.LifespanYears + Math.max(0, bonusYears);
   const left = Math.max(0, cap - age);
   const end = cap + rank.Rebirth.DeathGraceYears;

@@ -2,7 +2,7 @@
 // into one of six stats (Health / Attack / Defense / Speed as a % of its level value, Stamina / Mana as a
 // flat amount) or into its species' abilities (creatureAbilities.ts):
 //  - unlock an ability before its level (EarlyUnlockPoints),
-//  - rank an unlocked ability up to MaxRank (stronger, longer, cheaper),
+//  - rank an unlocked ability (no cap unless MaxRank is set; stronger, longer, cheaper down to MinCostFraction),
 //  - buy a branch node once the ability has NeedRank ranks (a new effect).
 // The player spends a friend's points in its Skill Tree menu or sets it to Auto (spends by the species'
 // Auto list). Wild creatures spend theirs at random on stats, ranks and nodes they can take. Every spend
@@ -154,7 +154,7 @@ export class CreatureSkillTree {
       const def = ability(id);
       if (!def) return 'Not its ability';
       if (!this.unlocked(it, def)) return 'Unlock it first';
-      if (this.rank(it, def.Id) >= this.t.MaxRank) return 'Max rank';
+      if (this.rank(it, def.Id) >= (this.t.MaxRank ?? Infinity)) return 'Max rank';
       return need(1);
     }
     if (kind === 'node') {

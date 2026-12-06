@@ -48,6 +48,16 @@
 			"SkillChoices": 3
 		}
 	],
+	"Endless": {
+		"_comment": "No tier cap (user 2026-12-06: no limits). Past the last listed tier each new one costs the previous cost x CostGrowth (the last listed tier breaks through for FirstCost), lives LifespanGrowth x longer and adds the per-tier bonuses.",
+		"FirstCost": 40,
+		"CostGrowth": 2,
+		"LifespanGrowth": 2,
+		"EnergyRegenBonus": 0.4,
+		"AttackDamageBonus": 0.7,
+		"CapacityBonus": 40,
+		"RootReachBonus": 0.15
+	},
 	"Rebirth": {
 		"MinTier": 1,
 		"DeathGraceYears": 3,

@@ -75,7 +75,8 @@ export interface AreaLifeTuning {
     BeatenMargin: number; // beaten (the menu opens) at or below FloorFraction × (1 + this) of max health
     SpareHealFraction: number; // Spare: it gets back to this fraction of max health and keeps its reign
     LevelUpMinutes: number; // a reigning boss gains a level every this many minutes of play time…
-    MaxGrowthLevels: number; // …up to this many levels above the level it rose with
+    /** …up to this many levels above the level it rose with; left out = no cap (user 2026-12-06: no limits). */
+    MaxGrowthLevels?: number;
     FollowerSpawnMinutes: number; // a reigning boss (spared ones too) gains a new follower every this many minutes of play time…
     MaxFollowers: number; // …while it has fewer than this many living followers
   };
@@ -159,7 +160,7 @@ export function validateAreaLife(t: AreaLifeTuning): AreaLifeTuning {
   pos(t.War.EveryDays, 'War.EveryDays');
   if (!(b.BeatenMargin >= 0)) fail('Boss.BeatenMargin must be >= 0');
   pos(b.LevelUpMinutes, 'Boss.LevelUpMinutes');
-  if (!(Number.isInteger(b.MaxGrowthLevels) && b.MaxGrowthLevels >= 0)) fail('Boss.MaxGrowthLevels must be a whole number >= 0');
+  if (b.MaxGrowthLevels !== undefined && !(Number.isInteger(b.MaxGrowthLevels) && b.MaxGrowthLevels >= 0)) fail('Boss.MaxGrowthLevels must be a whole number >= 0 (or left out for no cap)');
   pos(b.FollowerSpawnMinutes, 'Boss.FollowerSpawnMinutes');
   if (!(Number.isInteger(b.MaxFollowers) && b.MaxFollowers >= b.Followers[1])) fail('Boss.MaxFollowers must be a whole number >= Boss.Followers max');
   if (!(t.FollowerSlots >= b.MaxFollowers)) fail('FollowerSlots must be >= Boss.MaxFollowers');

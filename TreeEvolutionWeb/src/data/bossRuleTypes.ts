@@ -16,7 +16,8 @@ export interface BossFocusDef {
 export interface BossRuleTuning {
   /** Play minutes between new crew members (while under MaxCrew). */
   CrewSpawnMinutes: number;
-  MaxCrew: number;
+  /** Most crew members; left out = no cap (user 2026-12-06: no limits; new ones still need a free animal slot). */
+  MaxCrew?: number;
   /** Where in the area the boss sits (fraction of the area's outline round its centre). */
   SeatFraction: number;
   /** Crew homes are spread over this fraction of the area. */
@@ -65,7 +66,7 @@ export function validateBossRule(t: BossRuleTuning): BossRuleTuning {
     if (!(Number.isFinite(n) && n > 0)) throw new Error(`bossRuleTuning: ${what} must be > 0`);
   };
   pos(t.CrewSpawnMinutes, 'CrewSpawnMinutes');
-  pos(t.MaxCrew, 'MaxCrew');
+  if (t.MaxCrew !== undefined) pos(t.MaxCrew, 'MaxCrew');
   pos(t.ThinkSeconds, 'ThinkSeconds');
   pos(t.Leash, 'Leash');
   pos(t.Courier.Reach, 'Courier.Reach');

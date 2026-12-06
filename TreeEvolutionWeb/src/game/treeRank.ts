@@ -1,7 +1,7 @@
 // The tree's Tier rank: breaking through to the next Tier costs Evolution points, raises the
 // lifespan cap and the Tier bonuses, and (from Tier 1) offers a choice of one new active skill
 // out of those not learned yet. Also the monster-tier rules (tier from level, rank suppression).
-import type { RankTuning, SkillId, TierDef } from '../data/rankTypes';
+import { tierDef, type RankTuning, type SkillId, type TierDef } from '../data/rankTypes';
 import type { UpgradeEffect } from '../data/types';
 import type { Evolution } from './evolution';
 
@@ -34,11 +34,12 @@ export class TreeRank {
   }
 
   get def(): TierDef {
-    return this.t.Tiers[this.tierValue];
+    return tierDef(this.t, this.tierValue);
   }
 
+  /** Never: there is no highest tier (rankTuning.json Endless). Kept for the 'max' result type. */
   get isMax(): boolean {
-    return this.tierValue >= this.t.Tiers.length - 1;
+    return false;
   }
 
   get skills(): readonly SkillId[] {
@@ -141,7 +142,7 @@ export class TreeRank {
 
   restore(s: RankSave | undefined): void {
     if (!s) return;
-    if (Number.isFinite(s.tier)) this.tierValue = Math.min(Math.max(Math.round(s.tier), 0), this.t.Tiers.length - 1);
+    if (Number.isFinite(s.tier)) this.tierValue = Math.max(Math.round(s.tier), 0);
     const known = new Set(this.t.Skills.map((k) => k.Id));
     this.learned = Array.isArray(s.skills) ? s.skills.filter((id, i, a) => known.has(id) && a.indexOf(id) === i) : [];
     this.choosing = !!s.choosing && this.choices().length + this.extraChoices() > 0;

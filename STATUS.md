@@ -1359,6 +1359,23 @@ All numbers: `src/data/bossRuleTuning.json` (types/validation `bossRuleTypes.ts`
 - `tests/e2e/spiritEyes.mjs`: se1 edge arrow + locked button, se2 bought in her menu, se3 labels, se4 marker over the trunk, se5 after Return. It checks every visible label's colour against its level and asserts ≥ 2 tones, because in guard mode she may kill the weak one meanwhile.
 - `spiritMenu` / `spiritDash` / `spirit` / `spiritHud` / `spiritTap` still pass.
 
+### No progression caps (web only, user 2026-12-06: "all spirits or monsters or anything at all have unlimited stats unlimited upgrades unlimited level") — phase 1 of 4
+The user chose "Progression caps": every max level / max rank / max upgrade is gone; resource storage stays capped (but grows).
+- **Tree Tier:** `rankTuning.json` `Endless` block + `rankTypes.ts` `tierDef(r, tier)`. Past the last listed tier the tree
+  keeps breaking through: name "<last> +k", cost FirstCost × CostGrowth^k, lifespan × LifespanGrowth^k, bonuses step up
+  by the Endless *Bonus values, no skill choice (SkillChoices 0). `TreeRank.isMax` is always false. Tree form and
+  StoragePerTier clamp to their last entry (the look stops changing past Tier 2 on purpose).
+- **Spirit:** `spiritProgressTuning.json` has no MaxPoints / MaxLevel. Upgrades with negative PerLevel (cooldowns,
+  costs) shrink as (1+p)^level so they never reach 0 or below. Her menu shows "Lv N" with no "/ max".
+- **Creatures / bosses:** skill tree MaxRank, boss MaxGrowthLevels and Boss crew MaxCrew are optional and unset
+  (types still accept a cap; tests set one in try/finally). Crew text is "Crew N · next in …" with no max.
+  `devTuning.json` Limits.MaxLevel is 1,000,000 (the dev set-level box).
+- **Kept on purpose (maths safety, not progression):** Defense MaxDefense 0.75 and MinCostFraction floors.
+- **Known risk:** an endless crew only grows while free animal slots exist; very long play can mean many followers
+  (performance). Mention to the user if it shows up.
+- Tests: rank / spiritProgress / spiritEyes / bossRule / areaBossesPeace / creatureSkillTree unit tests updated; e2e
+  bossTab, skilltree, spiritMenu, form, upgrades, bossChoice pass; Tier 3 status screen checked ("Tier 3 · Ascendant +1").
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

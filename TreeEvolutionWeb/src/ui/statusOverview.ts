@@ -4,7 +4,7 @@
 import type { TreeForm } from '../game/treeForm';
 import type { TreeMutations } from '../game/mutations';
 import type { DataStore } from '../data/dataStore';
-import { RANK } from '../data/rankTypes';
+import { RANK, tierDef } from '../data/rankTypes';
 import { rootReachM, type TreeContext } from '../game/actionEvaluator';
 import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
@@ -148,7 +148,7 @@ export class StatusOverview {
       setText(this.btNote, `Lifespan ${d.LifespanYears} years`);
       setText(this.btButton, 'Max');
     } else {
-      const next = RANK.Tiers[rank.tier + 1];
+      const next = tierDef(RANK, rank.tier + 1);
       setText(this.btTitle, `Break through to Tier ${next.Tier} · ${next.Name}`);
       const extra = `${next.SkillChoices > 0 ? ' · new skill' : ''}${next.Tier <= 2 ? ' · species pick' : ''}`;
       const block = rank.check(tree.evolution);

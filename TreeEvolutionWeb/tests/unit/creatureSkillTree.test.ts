@@ -124,12 +124,21 @@ describe('friend skill tree', () => {
     expect(w.abilities.detail(kick, hare)).toContain(`${Math.round(kick.Stamina * (1 - 3 * T.RankCostStep) * 10) / 10} Stamina`);
   });
 
-  it('costs never fall below MinCostFraction and ranks stop at MaxRank', () => {
+  it('costs never fall below MinCostFraction; ranks have no cap by default (a tuned MaxRank stops them)', () => {
     const w = world();
     const hare = w.add(1, 'animal_hare', 5, 0, 40, true);
-    for (let k = 0; k < T.MaxRank; k++) expect(w.tree.spend(hare, 'rank:kick')).toBe(true);
-    expect(w.tree.block(hare, 'rank:kick')).toBe('Max rank');
-    expect(w.abilities.cost(hare, def('kick')).stamina).toBeCloseTo(def('kick').Stamina * Math.max(T.MinCostFraction, 1 - T.MaxRank * T.RankCostStep), 6);
+    expect(T.MaxRank).toBeUndefined();
+    const n = 30;
+    for (let k = 0; k < n; k++) expect(w.tree.spend(hare, 'rank:kick')).toBe(true);
+    expect(w.tree.block(hare, 'rank:kick')).not.toBe('Max rank');
+    expect(w.abilities.cost(hare, def('kick')).stamina).toBeCloseTo(def('kick').Stamina * Math.max(T.MinCostFraction, 1 - n * T.RankCostStep), 6);
+    const t = T as { MaxRank?: number };
+    t.MaxRank = n;
+    try {
+      expect(w.tree.block(hare, 'rank:kick')).toBe('Max rank');
+    } finally {
+      delete t.MaxRank;
+    }
   });
 
   it('branch nodes need their rank, then Double Kick hits twice and Stunning Kick stuns', () => {

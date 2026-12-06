@@ -1830,7 +1830,7 @@ export class TreeGame {
               area: rule?.area ? r.areaName(rule.area) : '',
               focus: r.focus(x),
               crew: r.crewOf(x).length,
-              maxCrew: BOSS_RULE.MaxCrew,
+              maxCrew: this.bossRule.maxCrew,
               crewIn: r.crewIn(x),
               stock: stockText(stock),
               stockTotal: Object.values(stock).reduce((a, v) => a + (v ?? 0), 0),
@@ -2334,7 +2334,7 @@ export class TreeGame {
     const sp = this.species.current;
     const title = `Your tree transforms · Tier ${this.rank.tier}${sp ? ` · ${sp.Name}` : ''}`;
     const m = (cm: number) => (cm / 100).toFixed(1);
-    const storage = FORM.StoragePerTier[info.to.tier];
+    const storage = FORM.StoragePerTier[Math.min(info.to.tier, FORM.StoragePerTier.length - 1)];
     const detail = `Height ${m(info.from.heightCm)} → ${m(info.to.heightCm)} m · Trunk ${(info.from.trunkRadiusCm * 2).toFixed(0)} → ${(info.to.trunkRadiusCm * 2).toFixed(0)} cm wide · Storage +${storage}`;
     this.cinematicBar.show(title, detail);
   }

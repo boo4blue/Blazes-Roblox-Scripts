@@ -298,7 +298,7 @@ export class AreaBosses {
   /** Play seconds until the reigning boss of the area gains a level (Infinity when it cannot). */
   levelUpIn(areaId: string): number {
     const b = this.reigning(areaId);
-    if (!b?.it || this.grownLevels(b.it) >= this.t.Boss.MaxGrowthLevels) return Infinity;
+    if (!b?.it || this.grownLevels(b.it) >= (this.t.Boss.MaxGrowthLevels ?? Infinity)) return Infinity;
     return this.growIn.get(areaId) ?? this.t.Boss.LevelUpMinutes * 60;
   }
 
@@ -373,13 +373,13 @@ export class AreaBosses {
     }
   }
 
-  /** A reigning boss grows stronger with play time: one level every Boss.LevelUpMinutes, up to MaxGrowthLevels. */
+  /** A reigning boss grows stronger with play time: one level every Boss.LevelUpMinutes (no cap unless MaxGrowthLevels is set). */
   private grow(areaId: string, bossIndex: number, playDt: number): void {
     const it = this.pop.slot(bossIndex)?.it;
     if (!it || !this.isReigning(it)) return;
     const every = this.t.Boss.LevelUpMinutes * 60;
     let left = (this.growIn.get(areaId) ?? every) - playDt;
-    while (left <= 0 && this.grownLevels(it) < this.t.Boss.MaxGrowthLevels) {
+    while (left <= 0 && this.grownLevels(it) < (this.t.Boss.MaxGrowthLevels ?? Infinity)) {
       it.setLevel(it.getLevel() + 1); // keeps its health fraction
       this.grown.set(it.index, this.grownLevels(it) + 1);
       left += every;

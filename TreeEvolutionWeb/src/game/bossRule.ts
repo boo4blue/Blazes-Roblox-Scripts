@@ -3,7 +3,7 @@
 // autopilot they have their own tamed monsters of their kind ..."). A tamed boss is given an area whose wild
 // boss is gone (killed or tamed) and no other boss rules; while it rules there no wild boss rises
 // (game/areaBosses.ts asks ruled()). It keeps a crew: the tamed followers of its kind when it first rules,
-// plus one new member every CrewSpawnMinutes of play time up to MaxCrew. The player sets its focus:
+// plus one new member every CrewSpawnMinutes of play time (no cap unless MaxCrew is set). The player sets its focus:
 // resources (the crew forages), hunting (kills in the area, the hauls are kept) or defend. The stock goes to
 // the tree by courier: a crew member walks it to the trunk (game/bossCrewAi.ts moves them).
 // Members can be moved between bosses, the tree and the Spirit Servant (ui/bossTab.ts, ui/monsterScreen.ts).
@@ -90,6 +90,11 @@ export class BossRule {
     private host: BossRuleHost,
     readonly t: BossRuleTuning = BOSS_RULE,
   ) {}
+
+  /** Most crew members (Infinity = no cap). */
+  get maxCrew(): number {
+    return this.t.MaxCrew ?? Infinity;
+  }
 
   private nameOf(it: Interactable): string {
     return it.definition?.DisplayName ?? 'boss';
@@ -220,7 +225,7 @@ export class BossRule {
     if (!this.alive(it) || !this.host.isFriendly(it)) return 'It must be tamed and alive';
     if (this.host.spiritBody() === it) return 'The Spirit Servant is inside it';
     if (this.rules.get(boss.index)!.crew.has(it.index)) return 'It is already in that crew';
-    if (this.crewOf(boss).length >= this.t.MaxCrew) return `The crew is full (${this.t.MaxCrew})`;
+    if (this.crewOf(boss).length >= this.maxCrew) return `The crew is full (${this.maxCrew})`;
     return '';
   }
 
@@ -271,7 +276,7 @@ export class BossRule {
   /** Play seconds until the next crew member (Infinity: rules nowhere, the crew is full, or no room). */
   crewIn(boss: Interactable): number {
     const r = this.rules.get(boss.index);
-    if (!r?.area || this.crewOf(boss).length >= this.t.MaxCrew) return Infinity;
+    if (!r?.area || this.crewOf(boss).length >= this.maxCrew) return Infinity;
     if (!this.homeGroup(boss)?.followers.some((s) => s.it?.isConsumed())) return Infinity;
     return r.spawnIn;
   }
@@ -382,7 +387,7 @@ export class BossRule {
     const home = this.homeGroup(boss);
     const g = this.group(r.area!);
     const s = home?.followers.find((x) => x.it?.isConsumed());
-    if (!home || !g || !s?.it || this.crewOf(boss).length >= this.t.MaxCrew) return;
+    if (!home || !g || !s?.it || this.crewOf(boss).length >= this.maxCrew) return;
     const p = spotInArea(g.area, this.t.CrewSpreadFraction, this.host.rand, this.host.dry);
     const [lo, hi] = home.kind.Level;
     this.host.place(s, p.x, p.z, lo + Math.floor(this.host.rand() * (hi - lo + 1)));

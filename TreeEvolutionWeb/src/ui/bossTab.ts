@@ -17,6 +17,7 @@ export interface BossView {
   area: string;
   focus: BossFocus;
   crew: number;
+  /** Infinity = no cap. */
   maxCrew: number;
   /** Play seconds until a new crew member (Infinity: none coming). */
   crewIn: number;
@@ -129,7 +130,7 @@ export class BossTab {
     setText(p.name, `${v.name} · Lv ${v.level}`);
     setText(p.hp, `Health ${fmt(v.health)} / ${fmt(v.maxHealth)}`);
     setText(p.rule, v.area ? `Rules ${v.area}` : 'Rules no area');
-    setText(p.crew, `Crew ${v.crew} / ${v.maxCrew}${v.area ? (Number.isFinite(v.crewIn) ? ` · next in ${clock(v.crewIn)}` : v.crew >= v.maxCrew ? ' · full' : ' · no room for more') : ''}`);
+    setText(p.crew, `Crew ${v.crew}${Number.isFinite(v.maxCrew) ? ` / ${v.maxCrew}` : ''}${v.area ? (Number.isFinite(v.crewIn) ? ` · next in ${clock(v.crewIn)}` : v.crew >= v.maxCrew ? ' · full' : ' · no room for more') : ''}`);
     setText(p.stock, `Stock ${fmt(v.stockTotal)}${v.stock ? ` · ${v.stock}` : ''}`);
     setText(p.courier, v.courier || 'No courier out');
     const areas = this.picking === v.it.index ? this.h.areas(v.it) : [];

@@ -180,7 +180,8 @@ export interface SkillNodeDef {
 
 export interface SkillTreeTuning {
   PointsPerLevel: number;
-  MaxRank: number;
+  /** Highest ability rank; left out = no cap (user 2026-12-06: no limits). */
+  MaxRank?: number;
   RankSecondsStep: number; // each rank: Seconds × (1 + step × rank)
   RankCostStep: number; // each rank: Stamina / Mana cost × (1 − step × rank)
   MinCostFraction: number; // ...but never below this fraction
@@ -264,10 +265,10 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
     if (!(a.UnlockLevel >= 1 && a.CooldownSeconds >= 0 && a.Stamina >= 0 && a.Mana >= 0 && a.Range >= 0 && a.Seconds >= 0 && a.FxRadius > 0 && a.FxSeconds > 0)) fail(`Abilities.${a.Id}: bad numbers`);
   }
   const st = b.SkillTree;
-  if (!(st.PointsPerLevel > 0 && st.MaxRank >= 1 && st.RankCostStep >= 0 && st.MinCostFraction > 0 && st.AutoSeconds > 0 && st.ResetEssence >= 0)) fail('SkillTree: bad numbers');
+  if (!(st.PointsPerLevel > 0 && (st.MaxRank === undefined || st.MaxRank >= 1) && st.RankCostStep >= 0 && st.MinCostFraction > 0 && st.AutoSeconds > 0 && st.ResetEssence >= 0)) fail('SkillTree: bad numbers');
   for (const n of st.Nodes) {
     if (!abilityIds.has(n.Ability)) fail(`SkillTree node ${n.Id}: unknown ability ${n.Ability}`);
-    if (!(n.NeedRank >= 0 && n.NeedRank <= st.MaxRank && n.Cost > 0)) fail(`SkillTree node ${n.Id}: bad numbers`);
+    if (!(n.NeedRank >= 0 && n.NeedRank <= (st.MaxRank ?? Infinity) && n.Cost > 0)) fail(`SkillTree node ${n.Id}: bad numbers`);
   }
   const known = new Set<string>([...st.Stats.map((x) => x.Id), ...abilityIds, ...st.Nodes.map((n) => n.Id)]);
   for (const [sp, list] of Object.entries(st.Auto)) for (const k of list) if (!known.has(k)) fail(`SkillTree.Auto.${sp}: unknown ${k}`);

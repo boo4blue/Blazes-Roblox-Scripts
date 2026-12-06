@@ -59,7 +59,7 @@ describe('Spirit Eyes', () => {
   it('is an upgrade in her menu', () => {
     const u = SPIRIT_PROGRESS.Upgrades.find((x) => x.Id === 'eyes');
     expect(u?.Label).toBe('Spirit Eyes');
-    expect(u!.MaxLevel).toBeGreaterThanOrEqual(1);
+    expect(u!.MaxLevel).toBeUndefined(); // no level cap: range keeps growing
   });
 
   it('cannot be turned on while locked; toggles once bought; shows nothing while off', () => {

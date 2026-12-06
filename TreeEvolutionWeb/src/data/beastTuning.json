@@ -279,7 +279,6 @@
 	},
 	"SkillTree": {
 		"PointsPerLevel": 1,
-		"MaxRank": 10,
 		"RankSecondsStep": 0.06,
 		"RankCostStep": 0.04,
 		"MinCostFraction": 0.5,

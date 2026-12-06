@@ -165,7 +165,7 @@ describe('bosses ruling areas', () => {
     expect(w.rule.crewOf(glow).length).toBe(followers); // the crew waits with it
   });
 
-  it('gains one crew member every CrewSpawnMinutes up to MaxCrew', () => {
+  it('gains one crew member every CrewSpawnMinutes, with no cap by default (a tuned MaxCrew still stops it)', () => {
     const w = world();
     const b = w.tame('mire');
     w.rule.assign(b, 'mire');
@@ -175,9 +175,18 @@ describe('bosses ruling areas', () => {
     expect(w.rule.crewOf(b).length).toBe(start);
     w.rule.update(2);
     expect(w.rule.crewOf(b).length).toBe(start + 1);
-    for (let i = 0; i < 200; i++) w.rule.update(minutes(BOSS_RULE.CrewSpawnMinutes));
-    expect(w.rule.crewOf(b).length).toBe(BOSS_RULE.MaxCrew);
-    expect(w.rule.crewIn(b)).toBe(Infinity);
+    expect(BOSS_RULE.MaxCrew).toBeUndefined();
+    for (let i = 0; i < 5; i++) w.rule.update(minutes(BOSS_RULE.CrewSpawnMinutes));
+    expect(w.rule.crewOf(b).length).toBe(start + 6);
+    const cap = start + 8;
+    (BOSS_RULE as { MaxCrew?: number }).MaxCrew = cap;
+    try {
+      for (let i = 0; i < 20; i++) w.rule.update(minutes(BOSS_RULE.CrewSpawnMinutes));
+      expect(w.rule.crewOf(b).length).toBe(cap);
+      expect(w.rule.crewIn(b)).toBe(Infinity);
+    } finally {
+      delete (BOSS_RULE as { MaxCrew?: number }).MaxCrew;
+    }
   });
 
   it('forages on the resources focus and sends a courier who delivers at the trunk', () => {

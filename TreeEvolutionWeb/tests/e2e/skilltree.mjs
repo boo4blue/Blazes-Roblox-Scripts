@@ -124,7 +124,7 @@ try {
   for (let k = 0; k < 3; k++) await plus('rank:kick');
   await wait(200);
   const kick = await cellText('rank:kick');
-  if (!/Rank 3 \/ 10/.test(kick)) problems.push(`kick rank: ${kick}`);
+  if (!/Rank 3(?! \/)/.test(kick)) problems.push(`kick rank: ${kick}`);
   const stun = await page.evaluate(() => document.querySelector('#skilltree [data-key="node:stunning_kick"]').className);
   if (/locked/.test(stun)) problems.push(`stunning kick still locked: ${stun}`);
   console.log(`kick: "${kick}"`);
