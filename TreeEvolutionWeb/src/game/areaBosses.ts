@@ -33,6 +33,8 @@ export interface AreaBossHost {
   trust(it: Interactable): number;
   /** Its trust is gone (attacked while it trusted the tree). */
   forgetTrust(it: Interactable): void;
+  /** A tamed boss rules the area for the tree (game/bossRule.ts): no wild boss rises there meanwhile. */
+  ruled?(areaId: string): boolean;
 }
 
 export interface AreaBossSave {
@@ -365,6 +367,7 @@ export class AreaBosses {
         continue;
       }
       this.spawnIn.delete(g.area.t.Id);
+      if (this.host.ruled?.(g.area.t.Id)) continue; // its clock waits while a tamed boss rules there
       st.nextIn = Math.max(0, st.nextIn - playDt);
       if (st.nextIn <= 0) this.rise(g, st);
     }

@@ -1,0 +1,37 @@
+{
+  "CrewSpawnMinutes": 10,
+  "MaxCrew": 50,
+  "SeatFraction": 0.35,
+  "CrewSpreadFraction": 0.75,
+  "Leash": 12,
+  "ThinkSeconds": 1.5,
+  "Focuses": [
+    { "Id": "gather", "Label": "Resources", "Detail": "The crew forages the area; couriers carry it to the tree" },
+    { "Id": "hunt", "Label": "Hunting", "Detail": "The crew hunts wild creatures in the area up to its level" },
+    { "Id": "defend", "Label": "Defend", "Detail": "The crew holds posts and kills wild creatures that come near" }
+  ],
+  "Gather": {
+    "PerMemberPerMinute": 1.0,
+    "Resources": ["Nutrients", "Water", "NatureEnergy", "Mana"]
+  },
+  "Hunt": {
+    "Radius": 60,
+    "LevelMargin": 0,
+    "HaulPerKill": 1.5,
+    "HaulPerKillLevel": 0.3,
+    "Resources": ["Nutrients", "NatureEnergy"]
+  },
+  "Defend": {
+    "Radius": 18
+  },
+  "Guard": {
+    "Radius": 7
+  },
+  "Courier": {
+    "ShipAt": 10,
+    "ShipMinutes": 5,
+    "MaxMinutes": 6,
+    "Reach": 2.5,
+    "BackReach": 4
+  }
+}

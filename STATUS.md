@@ -1167,7 +1167,7 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 
 ### Tamed monster management screen (web only, user 2026-12-06) — phase 1 of 3
 User asked for a whole tamed-monster management screen, then a Bosses tab, then the spirit's own menu. Build order the
-user chose: **1. monsters (this), 2. spirit's own menu, 3. bosses**; publish each when done.
+user chose: **1. monsters (this), 2. spirit's own menu, 3. bosses** (all three done); publish each when done.
 - **HUD row** `#monsters-open` ("Monsters · N tamed") in the left column under the Spirit row, or in its place while she
   is not summoned (`app.ts placeMonsterRow`). Hidden with no tamed monster, while controlling limbs, and while possessing
   (`#hud.possessing` CSS rule). Opening it slows time like the other cards (`monsterSlow`).
@@ -1264,6 +1264,48 @@ while the player steers her (`#pos-status` gets `.hit.sm-open` + a "Tap for her 
   `tests/e2e/spiritMenu.mjs` (card → menu, point + Auto, evolve + aura, quest claim, upgrade, menu from her steering
   HUD, kept through a reload; shots sm0–sm7).
 
+### Bosses tab: tamed bosses rule areas (web only, user 2026-12-06) — phase 3 of 3
+User: "a bosses tab that lets me ... assign a boss to a area and the boss of that area needs to be dead or tamed before
+i can set them there when they are there no bosses spawn but they are on autopilot they have their own tamed monsters of
+their kind ... the boss sends tamed monsters to bring things to the tree ... set the focus like resources or hunting ...
+they will protect that area ... you can check what monsters are under the boss ... take them off the boss and onto the
+tree or spirit or onto the bosses". Crew answer chosen: its followers + 1 new every 10 min, up to 50.
+All numbers: `src/data/bossRuleTuning.json` (types/validation `bossRuleTypes.ts`); saved in `GameSave.bossRule`.
+- Files: `game/bossRule.ts` (who rules where, crews, focus, stock, couriers, spawning, save), `game/bossCrewAi.ts`
+  (the autopilot: the creature AI asks it before the monster orders — `app.ts buildBossRule` wraps
+  `creatureWorld.orders`), `ui/bossTab.ts` (the tab), plus small hooks: `AreaBossHost.ruled` (no wild boss rises in a
+  ruled area; its clock waits), `MonsterOrders.strike(..., quiet)` (crew kills pay Evolution + XP without a toast),
+  `MonsterOrders.reachOf` now public, roster owner `'boss'` (`RosterEntry.bossName / bossIndex`).
+- **Monster screen filters:** All / Tree's / Spirit's / **Crews** (crew members) / **Bosses** (the tab). A crew card
+  reads "Lv · <Boss>'s · m"; its order line "Crew of <Boss> · Hunting in <Area>" (or courier / waiting).
+- **Bosses tab:** one panel per tamed living boss: Lv, health, "Rules <Area>" / "Rules no area", `Crew n / 50 · next in
+  m:ss`, `Stock x · per resource`, the courier line; Focus buttons **Resources / Hunting / Defend** (+ what it does);
+  **Give it an area / Move to another area** (lists every area: refused with the reason while its wild boss reigns or
+  another boss rules it), **Leave the area**, **See crew (n)** (Crews filter for that boss only).
+- **Assigning:** only an area with no reigning wild boss and no ruler. The FIRST time a boss rules, the tree's tamed
+  followers of its own kind (no order, not the spirit's, not in a crew) become its crew. The boss's seat and each
+  member's post are spots in the area; their wander homes move there (area slots: saved by areaBosses; others re-applied
+  from `posts` on load). Leaving keeps the crew with the boss (it waits). A boss that dies loses its rule; its crew is
+  the tree's again.
+- **Crew growth:** 1 new member every 10 play-minutes while ruling and under 50, from its kind's free follower slots,
+  placed in the ruled area, befriended quietly (no befriend moment / quest count).
+- **Autopilot (`bossCrewAi`):** an order of its own beats it ("Free" hands it back). Everyone (boss too) attacks wild
+  creatures within 7 m of itself. Hunting: chase wild creatures inside the area within 60 m, up to its level; each kill
+  stocks 1.5 + 0.3 × prey level, split over Nutrients / NatureEnergy. Defend: attack wild creatures inside the area within
+  18 m of its post. Resources: each working member forages 1 unit / play-minute (split over the 4 resources). Otherwise
+  it walks back when > 12 m from its post / seat.
+- **Couriers:** at 10 in stock (or any stock after 5 min) one crew member without an order walks it to the trunk
+  (delivered into the tree's storage, toast "<Boss>'s <animal> brought x to the tree"), then back to its post. A courier
+  that dies loses the load; one that has not arrived after 6 min counts as delivered (a stuck walker: the areas are
+  380–700 m away over lakes and hills).
+- **Move to** (monster detail, under the order buttons): The tree / The Spirit Servant (adds/removes it from her servants
+  directly) / <Boss>'s crew (reason shown when not allowed). Bosses themselves have no Move row.
+- Also fixed (pre-existing): monster pictures were blank for the areas' animals — the portrait looked up
+  `forest.props[it.index]`, but an area animal's index is its save key (100000+), not its list position.
+- Not in this slice (later): bringing weakened / dead monsters to the tree to tame / absorb.
+- Tests: `tests/unit/bossRule.test.ts` (9); `tests/e2e/bossTab.mjs` (refused area, assign, focus, crew, move a member to
+  the tree, crew growth, no wild boss rises, courier, reload; shots bt0–bt6). `monsters.mjs` and `bossChoice.mjs` still pass.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
@@ -1302,6 +1344,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 02:17 · published 1796523425-476a from f3bc48b (spirit dash + tap her as the tree)
 - 2026-12-06 02:33 · a4a991c · 1796523425-476a (spirit menu built; its publish waits for approval: retry next session)
 - 2026-12-06 02:36 · published 1796524586-0761 from a4a991c (spirit menu)
+- 2026-12-06 02:56 · 8766a24 · 1796524586-0761 (Bosses tab built: tamed bosses rule areas)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the

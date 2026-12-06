@@ -199,7 +199,7 @@ export class MonsterOrders {
     return null;
   }
 
-  private reachOf(target: Interactable): number {
+  reachOf(target: Interactable): number {
     return target.footprintRadius + this.o.TargetReachExtra;
   }
 
@@ -379,8 +379,9 @@ export class MonsterOrders {
     return this.attackDamage(it.getLevel()) * rankDamageFactor(RANK, monsterTier(RANK, it.getLevel()), lv > 0 ? monsterTier(RANK, lv) : 0) * (this.host.attackScale?.(it) ?? 1);
   }
 
-  /** One strike (orders, and a possessed creature's Attack); true when the target died. */
-  strike(it: Interactable, tg: Interactable, o: { nextStrike: number }, scale = 1): boolean {
+  /** One strike (orders, and a possessed creature's Attack); true when the target died. quiet: no kill toast
+   *  (a ruling boss's crew far away, game/bossCrewAi.ts). */
+  strike(it: Interactable, tg: Interactable, o: { nextStrike: number }, scale = 1, quiet = false): boolean {
     const now = this.host.now();
     if (now < o.nextStrike) return false;
     o.nextStrike = now + this.o.AttackIntervalSeconds;
@@ -403,7 +404,7 @@ export class MonsterOrders {
       text += ` · Evolution +${formatPoints(pts)}`;
     }
     this.host.grantXp(it, this.o.KillXpPerLevel * Math.max(lv, 1));
-    this.host.notify(text);
+    if (!quiet) this.host.notify(text);
     return true;
   }
 

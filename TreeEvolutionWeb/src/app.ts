@@ -24,6 +24,10 @@ import { DayNightLighting } from './render/dayNightLighting';
 import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
+import { BossRule, stockText } from './game/bossRule';
+import type { BossTabHost } from './ui/bossTab';
+import { BossCrewAi } from './game/bossCrewAi';
+import { BOSS_RULE } from './data/bossRuleTypes';
 import { BossMenu } from './ui/bossMenu';
 import { GiftCard } from './ui/giftCard';
 import { treePowerLevel } from './game/bossChoice';
@@ -199,6 +203,8 @@ export class TreeGame {
   private areaWatch = new AreaBannerWatch(WORLD.Banner);
   /** Open world step C part 4: the areas' animals, bosses and followers. */
   private areaBosses!: AreaBosses;
+  private bossRule!: BossRule;
+  private crewAi!: BossCrewAi;
   private bossMenu!: BossMenu;
   private giftCard!: GiftCard;
   private bossRaids!: BossRaids;
@@ -960,7 +966,9 @@ export class TreeGame {
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
       trust: (x) => this.bonds.get(x).trust,
       forgetTrust: (x) => this.bonds.forget(x),
+      ruled: (id) => this.bossRule?.ruled(id) ?? false,
     });
+    this.buildBossRule();
     // Raids: every Raid.EveryDays an angry boss's followers attack the base (game/bossRaids.ts)
     this.bossRaids = new BossRaids(AREA_LIFE, this.forest.population, this.areaBosses, {
       rand: Math.random,
@@ -1581,11 +1589,12 @@ export class TreeGame {
       spiritBody: () => this.spirit.hostIt(),
       xp: (x) => this.drinking.xpOf(x),
       xpPerLevel: ESSENCE.Pond.XpPerLevel,
-      order: (x) => this.orders.describe(x),
+      order: (x) => this.orders.describe(x) || this.bossRule.describe(x),
       autoFight: (x) => this.orders.isAutoFight(x),
       skillPoints: (x) => this.skillTree.points(x),
       skillAuto: (x) => this.skillTree.isAuto(x),
       trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      crewBoss: (x) => this.bossRule.bossOf(x),
     };
     const give = (list: Interactable[], each: (x: Interactable) => void) => {
       for (const x of list) {
@@ -1596,14 +1605,19 @@ export class TreeGame {
     };
     const toast = (text: string) => this.toast.show(text, t.Interaction.ToastSeconds);
     const who = (list: Interactable[]) => (list.length === 1 ? `The ${list[0].definition?.DisplayName ?? 'creature'}` : `${list.length} monsters`);
+    const portrait = (it: Interactable) => {
+      // props and interactables share positions; an area animal's index is its save key, not its position.
+      const prop = this.forest.props[this.forest.interactables.indexOf(it)];
+      if (!prop) return '';
+      this.portraits ??= new CreaturePortraits(BEAST.MonsterScreen);
+      return this.portraits.portrait(it.id, prop.root);
+    };
     this.monsterScreen = new MonsterScreen(this.hud.element, {
       list: () => roster(this.rosterHost),
-      portrait: (it) => {
-        const prop = this.forest.props[it.index];
-        if (!prop) return '';
-        this.portraits ??= new CreaturePortraits(BEAST.MonsterScreen);
-        return this.portraits.portrait(it.id, prop.root);
-      },
+      portrait,
+      moves: (x) => this.monsterMoves(x),
+      move: (x, id) => this.moveMonster(x, id),
+      bossTab: this.bossTabHost(portrait),
       commandBlock: () => (this.beast.has('beast_command') ? '' : 'Needs the Beast Command power: Tree Status › Skills'),
       orderBlock: (kind) => ((kind === 'followSpirit' || kind === 'guardSpirit') && !this.spiritAt() ? 'The Spirit Servant is not here' : ''),
       give: (list, kind) => {
@@ -1641,6 +1655,139 @@ export class TreeGame {
         this.portraits?.dispose(); // the pictures stay cached
       },
     });
+  }
+
+  /** Tamed bosses that rule areas for the tree (game/bossRule.ts) and their crews' autopilot (game/bossCrewAi.ts). */
+  private buildBossRule(): void {
+    const t = this.data.tuning;
+    const pop = this.forest.population;
+    const all = this.forest.interactables;
+    const byIndex = new Map(all.map((x) => [x.index, x]));
+    const trunk = this.forest.sapling.trunk;
+    this.bossRule = new BossRule({
+      groups: pop.groups,
+      slot: (i) => pop.slot(i),
+      byIndex: (i) => byIndex.get(i),
+      place: (sl, x, z, lv) => pop.place(sl, x, z, lv),
+      setHome: (x, hx, hz) => this.setCreatureHome(x, hx, hz),
+      reigning: (id) => this.areaBosses.reigning(id),
+      isFriendly: (x) => this.bonds.isBonded(x),
+      befriend: (x) => void this.bonds.befriendNow(x), // a new crew member: no befriend moment or quest count
+      isServant: (x) => this.spirit.servants.has(x.index),
+      spiritBody: () => this.spirit.hostIt(),
+      hasOrder: (x) => this.orders.get(x) !== null,
+      clearOrder: (x) => this.orders.clear(x),
+      deliver: (id, v) => this.treeContext().resources.add(id, v),
+      rand: Math.random,
+      dry: (x, z) => !this.forest.water.near(x, z, 1),
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
+    });
+    this.bossRule.onChange = () => {
+      if (!this.restoring) this.saveNow();
+    };
+    this.crewAi = new BossCrewAi(this.bossRule, {
+      creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
+      canAttack: (x, c) => !this.orders.targetBlock('attack', x, c),
+      strike: (x, c, st) => this.orders.strike(x, c, st, 1, true),
+      reachOf: (c) => this.orders.reachOf(c),
+      arriveReach: BEAST.Orders.ArriveReach,
+      hasOrder: (x) => this.orders.get(x) !== null,
+      area: (id) => pop.groups.find((g) => g.area.t.Id === id)?.area,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      now: () => this.clock.worldTime,
+    });
+    // The autopilot first; an order of its own beats it (bossCrewAi returns null then).
+    const orders = this.orders;
+    this.forest.creatureWorld.orders = { task: (x, px, pz) => this.crewAi.task(x, px, pz) ?? orders.task(x, px, pz) };
+  }
+
+  /** Where a creature wanders round: an area slot keeps it in the area save; others only move it now. */
+  private setCreatureHome(it: Interactable, x: number, z: number): void {
+    const pop = this.forest.population;
+    const slot = pop.slot(it.index);
+    if (slot) return pop.setHome(slot, x, z);
+    const prop = this.forest.props[this.forest.interactables.indexOf(it)];
+    if (!(prop instanceof Creature)) return;
+    const g = this.forest.ground;
+    const h = prop.homeSpot();
+    prop.setHome(x, g(x, z) + (h.y - g(h.x, h.z)), z); // a flyer keeps its height above the ground
+  }
+
+  /** Where a monster's detail can move it: the tree, the Spirit Servant, a ruling boss's crew. Bosses stay put. */
+  private monsterMoves(it: Interactable): { id: string; label: string; why: string }[] {
+    if (this.forest.population.slot(it.index)?.role === 'boss') return [];
+    const crew = this.bossRule.bossOf(it);
+    const hers = this.spirit.servants.has(it.index);
+    const out = [
+      { id: 'tree', label: 'The tree', why: !crew && !hers ? 'It already serves the tree' : '' },
+      { id: 'spirit', label: 'The Spirit Servant', why: hers && !crew ? 'It already serves her' : this.spirit.hostIt() === it ? 'She is inside it' : '' },
+    ];
+    for (const b of this.bossRule.bosses()) out.push({ id: `boss:${b.index}`, label: `${b.definition?.DisplayName ?? 'Boss'}'s crew`, why: this.bossRule.joinBlock(b, it) });
+    return out;
+  }
+
+  /** Moves a monster ('' or why not). */
+  private moveMonster(it: Interactable, id: string): string {
+    const name = it.definition?.DisplayName ?? 'creature';
+    if (id === 'tree') {
+      this.bossRule.leave(it, true);
+      this.spirit.servants.delete(it.index);
+      this.toast.show(`The ${name} serves the tree now`, this.data.tuning.Interaction.ToastSeconds);
+    } else if (id === 'spirit') {
+      this.bossRule.leave(it, true);
+      this.spirit.servants.add(it.index);
+      this.toast.show(`The ${name} serves the Spirit Servant now`, this.data.tuning.Interaction.ToastSeconds);
+    } else {
+      const boss = this.bossRule.bosses().find((b) => `boss:${b.index}` === id);
+      if (!boss) return 'That boss is gone';
+      const why = this.bossRule.joinBlock(boss, it);
+      if (why) return why;
+      this.spirit.servants.delete(it.index);
+      this.bossRule.join(boss, it);
+      this.toast.show(`The ${name} joins ${boss.definition?.DisplayName ?? 'the boss'}'s crew`, this.data.tuning.Interaction.ToastSeconds);
+    }
+    this.saveNow();
+    return '';
+  }
+
+  /** The Bosses tab of the monster screen (ui/bossTab.ts). */
+  private bossTabHost(portrait: (it: Interactable) => string): BossTabHost {
+    const r = this.bossRule;
+    const fmt1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+    return {
+      focuses: BOSS_RULE.Focuses,
+      bosses: () =>
+        this.forest.interactables
+          .filter((x) => r.isTamedBoss(x))
+          .map((x) => {
+            const rule = r.rule(x);
+            const stock = r.stockOf(x);
+            const c = r.courier(x);
+            const carrier = c ? this.forest.interactables.find((y) => y.index === c.index) : undefined;
+            const load = c ? Object.values(c.load).reduce((a, v) => a + (v ?? 0), 0) : 0;
+            return {
+              it: x,
+              name: x.definition?.DisplayName ?? 'Boss',
+              level: x.getLevel(),
+              health: x.getHealth(),
+              maxHealth: x.maxHealth(),
+              area: rule?.area ? r.areaName(rule.area) : '',
+              focus: r.focus(x),
+              crew: r.crewOf(x).length,
+              maxCrew: BOSS_RULE.MaxCrew,
+              crewIn: r.crewIn(x),
+              stock: stockText(stock),
+              stockTotal: Object.values(stock).reduce((a, v) => a + (v ?? 0), 0),
+              courier: c ? `Courier ${carrier?.definition?.DisplayName ?? ''}: ${c.phase === 'go' ? `carrying ${fmt1(load)} to the tree` : 'heading back'}` : '',
+            };
+          }),
+      areas: (b) => r.areas().map((a) => ({ ...a, why: r.assignBlock(b, a.id) })),
+      assign: (b, id) => r.assign(b, id),
+      unassign: (b) => r.unassign(b),
+      setFocus: (b, f) => r.setFocus(b, f),
+      showCrew: () => {}, // the monster screen fills this in
+      portrait,
+    };
   }
 
   /** The control camera's eye view hides her own body. */
@@ -2519,6 +2666,7 @@ export class TreeGame {
       spirit: this.spirit.toSave(),
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
+      bossRule: this.bossRule.toSave(),
     };
   }
 
@@ -2564,6 +2712,7 @@ export class TreeGame {
     });
     this.areaBosses.restore(s.areaLife); // after the objects: which slots are alive comes from them
     this.bossRaids.restore(s.bossRaids);
+    this.bossRule.restore(s.bossRule); // after the area bosses: the homes of the areas' animals are theirs
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
@@ -2765,6 +2914,7 @@ export class TreeGame {
     this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
     this.areaBosses.update(c.realDt); // play time: bosses rise every Boss.SpawnMinutes the game is open
+    this.bossRule.update(c.realDt); // play time: crews grow, forage and ship to the tree
     // Close to buying the Spirit Servant: her model downloads in the background, so she appears at once.
     if (!this.spiritBody.loadStarted && this.evolution.points >= SPIRIT.Body.PreloadAtEvolution) this.spiritBody.load();
     this.bossRaids.update(c.worldDt); // world days: raids by bosses neither tamed nor trusting

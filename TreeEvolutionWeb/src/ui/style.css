@@ -478,6 +478,17 @@ html, body {
 .ms-bulk { border-top: 1.5px solid var(--panel-outline); margin-top: 14px; padding-top: 10px; }
 .ms-bulk-head { display: flex; align-items: center; gap: 12px; }
 .ms-bulk-count { flex: 1; font-size: 26px; font-weight: 700; }
+.ms-filters { flex-wrap: wrap; }
+.ms-move-title { font-size: 24px; font-weight: 700; margin-top: 16px; color: var(--text-dim); }
+.bt-list { display: flex; flex-direction: column; gap: 14px; }
+.bt-panel { padding: 12px; border-radius: 16px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); }
+.bt-top { display: flex; gap: 14px; align-items: flex-start; }
+.bt-rule { color: var(--accent); }
+.bt-controls { margin-top: 8px; }
+.bt-focus, .bt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.bt-label { font-size: 23px; color: var(--text-dim); margin-right: 4px; }
+.bt-focus .pill.on, .bt-row .pill.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
+.bt-detail { font-size: 20px; color: var(--text-dim); margin-top: 4px; }
 /* The tree's care buttons on the spirit card (game/spiritCare.ts) */
 .sp-care { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 8px; }
 .sp-care-btn { text-align: left; min-height: 84px; padding: 8px 12px; border-radius: 14px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }

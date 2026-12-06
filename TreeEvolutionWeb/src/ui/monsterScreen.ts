@@ -2,13 +2,15 @@
 // XP toward the next level, health, order, Auto Fight and unspent skill points. Tap a card for its actions;
 // Select picks several and gives them all the same order. Opened from the "Monsters" row on the HUD.
 // Orders: game/monsterOrders.ts (through the host); the list: game/monsterRoster.ts; pictures:
-// world/creaturePortraits.ts. Every number is shown.
+// world/creaturePortraits.ts. Every number is shown. The Bosses tab (ui/bossTab.ts) manages the bosses that
+// rule areas; a monster's detail can move it between the tree, the Spirit Servant and a boss's crew.
 import type { SimpleOrder, SpotOrder, TargetOrder } from '../game/monsterOrders';
 import type { Interactable } from '../game/interactable';
 import type { MonsterOwner, RosterEntry } from '../game/monsterRoster';
 import type { IconName } from '../data/types';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
+import { BossTab, type BossTabHost } from './bossTab';
 
 export interface MonsterScreenHost {
   list(): RosterEntry[];
@@ -25,11 +27,16 @@ export interface MonsterScreenHost {
   setAutoFight(list: Interactable[], on: boolean): void;
   setSkillAuto(it: Interactable, on: boolean): void;
   openSkills(it: Interactable): void;
+  /** Where it can be moved: the tree, the Spirit Servant, a ruling boss's crew ('' or why not). */
+  moves(it: Interactable): { id: string; label: string; why: string }[];
+  /** '' or why not. */
+  move(it: Interactable, id: string): string;
+  bossTab: BossTabHost;
   opened(): void;
   closed(): void;
 }
 
-type Filter = 'all' | MonsterOwner;
+type Filter = 'all' | MonsterOwner | 'bosses';
 type ActionId = SimpleOrder | SpotOrder | TargetOrder | 'free' | 'autoOn' | 'autoOff';
 
 interface ActionView {
@@ -60,6 +67,7 @@ const SIMPLE: readonly string[] = ['stay', 'hunt', 'adventure', 'followSpirit', 
 const SPOT_OR_TARGET: readonly string[] = ['move', 'guard', 'follow', 'gather', 'attack'];
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+const ownerShort = (e: RosterEntry) => (e.owner === 'tree' ? "Tree's" : e.owner === 'spirit' ? "Spirit's" : `${e.bossName}'s`);
 
 interface Card {
   root: HTMLElement;
@@ -95,6 +103,8 @@ export class MonsterScreen {
   private shown: Interactable | null = null; // detail view
   private message = '';
   private entries: RosterEntry[] = [];
+  private crewOf = -1; // 'boss' filter: only this boss's crew (-1 = every crew)
+  private bossTab: BossTab;
   isOpen = false;
 
   constructor(
@@ -131,11 +141,14 @@ export class MonsterScreen {
     onTap(close, () => this.close());
 
     const filters = el('div', 'ms-filters', panel);
-    for (const f of ['all', 'tree', 'spirit'] as Filter[]) {
+    for (const f of ['all', 'tree', 'spirit', 'boss', 'bosses'] as Filter[]) {
       const b = el('button', 'pill ms-filter', filters);
       b.dataset.filter = f;
       onTap(b, () => {
         this.filter = f;
+        this.crewOf = -1;
+        this.shown = null;
+        if (f === 'bosses' && this.selecting) this.toggleSelect();
         this.render();
       });
       this.filters.set(f, b);
@@ -157,6 +170,14 @@ export class MonsterScreen {
       this.render();
     });
     this.bulkActions = el('div', 'ms-actions', this.bulk);
+    this.bossTab = new BossTab(panel, {
+      ...h.bossTab,
+      showCrew: (boss) => {
+        this.filter = 'boss';
+        this.crewOf = boss.index;
+        this.render();
+      },
+    });
   }
 
   /** Under the other HUD rows (same width). */
@@ -175,6 +196,9 @@ export class MonsterScreen {
     this.message = '';
     this.detailFor = null;
     this.bulkSig = '';
+    this.crewOf = -1;
+    if (this.filter === 'bosses') this.filter = 'all';
+    this.bossTab.reset();
     this.element.classList.add('open');
     this.h.opened();
     this.refresh();
@@ -203,20 +227,32 @@ export class MonsterScreen {
   }
 
   private visible(): RosterEntry[] {
-    return this.filter === 'all' ? this.entries : this.entries.filter((e) => e.owner === this.filter);
+    if (this.filter === 'all') return this.entries;
+    if (this.filter === 'boss' && this.crewOf >= 0) return this.entries.filter((e) => e.bossIndex === this.crewOf);
+    return this.entries.filter((e) => e.owner === this.filter);
   }
 
   private render(): void {
     const n = this.entries.length;
-    const tree = this.entries.filter((e) => e.owner === 'tree').length;
-    setText(this.title, `Tamed Monsters · ${n}`);
+    const count = (o: MonsterOwner) => this.entries.filter((e) => e.owner === o).length;
+    const bossesTab = this.filter === 'bosses';
+    const bossViews = this.h.bossTab.bosses();
+    const crewName = this.crewOf >= 0 ? bossViews.find((b) => b.it.index === this.crewOf)?.name : undefined;
+    setText(this.title, bossesTab ? `Bosses · ${bossViews.length}` : crewName ? `${crewName}'s crew · ${this.visible().length}` : `Tamed Monsters · ${n}`);
     setText(this.selectBtn, this.selecting ? 'Done' : 'Select');
     this.selectBtn.classList.toggle('on', this.selecting);
-    const counts: Record<Filter, number> = { all: n, tree, spirit: n - tree };
-    const names: Record<Filter, string> = { all: 'All', tree: "Tree's", spirit: "Spirit's" };
+    this.selectBtn.style.display = bossesTab ? 'none' : '';
+    const counts: Record<Filter, number> = { all: n, tree: count('tree'), spirit: count('spirit'), boss: count('boss'), bosses: bossViews.length };
+    const names: Record<Filter, string> = { all: 'All', tree: "Tree's", spirit: "Spirit's", boss: 'Crews', bosses: 'Bosses' };
     for (const [f, b] of this.filters) {
       setText(b, `${names[f]} ${counts[f]}`);
       b.classList.toggle('on', f === this.filter);
+    }
+    this.bossTab.element.style.display = bossesTab ? '' : 'none';
+    if (bossesTab) {
+      for (const x of [this.empty, this.grid, this.detail, this.bulk]) x.style.display = 'none';
+      this.bossTab.render();
+      return;
     }
     const list = this.visible();
     setText(this.empty, n === 0 ? 'No tamed monsters yet: feed a creature Life Essence or fruit to befriend it' : list.length === 0 ? 'None here' : '');
@@ -282,7 +318,7 @@ export class MonsterScreen {
       }
     }
     setText(c.name, e.name);
-    setText(c.sub, `Lv ${e.level} · ${e.owner === 'tree' ? "Tree's" : "Spirit's"} · ${fmt(e.distance)} m`);
+    setText(c.sub, `Lv ${e.level} · ${ownerShort(e)} · ${fmt(e.distance)} m`);
     setText(c.xpVal, `XP ${fmt(e.xp)} / ${fmt(e.xpNext)} · ${fmt(Math.max(0, e.xpNext - e.xp))} to Lv ${e.level + 1}`);
     c.xpFill.style.width = `${Math.min(100, (100 * e.xp) / Math.max(1e-9, e.xpNext))}%`;
     setText(c.hpVal, `HP ${fmt(e.health)} / ${fmt(e.maxHealth)}`);
@@ -316,7 +352,8 @@ export class MonsterScreen {
   // The detail view and the bulk bar are updated in place: rebuilding them on every refresh would drop a tap
   // that lands between its pointerdown and pointerup (ui/dom.ts onTap).
   private detailFor: Interactable | null = null;
-  private dv: { name: HTMLElement; sub: HTMLElement; xp: HTMLElement; hp: HTMLElement; order: HTMLElement; state: HTMLElement; img: HTMLImageElement; skills: HTMLElement; auto: HTMLElement; msg: HTMLElement; actions: HTMLElement } | null = null;
+  private dv: { name: HTMLElement; sub: HTMLElement; xp: HTMLElement; hp: HTMLElement; order: HTMLElement; state: HTMLElement; img: HTMLImageElement; skills: HTMLElement; auto: HTMLElement; msg: HTMLElement; actions: HTMLElement; moves: HTMLElement } | null = null;
+  private moveSig = '';
   private detailSig = '';
   private bulkSig = '';
 
@@ -324,6 +361,7 @@ export class MonsterScreen {
     if (this.detailFor !== e.it || !this.dv) {
       this.detailFor = e.it;
       this.detailSig = '';
+      this.moveSig = '';
       const d = this.detail;
       d.replaceChildren();
       const top = el('div', 'ms-d-top', d);
@@ -356,12 +394,14 @@ export class MonsterScreen {
       });
       const msg = el('div', 'ms-msg warn-text', d);
       const actions = el('div', 'ms-actions', d);
-      this.dv = { name, sub, xp, hp, order, state, img, skills, auto, msg, actions };
+      el('div', 'ms-move-title', d, 'Move to');
+      const moves = el('div', 'ms-actions ms-moves', d);
+      this.dv = { name, sub, xp, hp, order, state, img, skills, auto, msg, actions, moves };
       img.src = this.h.portrait(e.it);
     }
     const v = this.dv;
     setText(v.name, `${e.name} · Lv ${e.level}`);
-    setText(v.sub, `${e.owner === 'tree' ? "The tree's monster" : "The Spirit Servant's monster"} · ${fmt(e.distance)} m from the trunk`);
+    setText(v.sub, `${e.owner === 'tree' ? "The tree's monster" : e.owner === 'spirit' ? "The Spirit Servant's monster" : `In ${e.bossName}'s crew`} · ${fmt(e.distance)} m from the trunk`);
     setText(v.xp, `XP ${fmt(e.xp)} / ${fmt(e.xpNext)} · ${fmt(Math.max(0, e.xpNext - e.xp))} to Lv ${e.level + 1}`);
     setText(v.hp, `Health ${fmt(e.health)} / ${fmt(e.maxHealth)}`);
     setText(v.order, e.order || (e.away ? 'Away' : 'No order · does as it likes'));
@@ -376,6 +416,24 @@ export class MonsterScreen {
       this.detailSig = sig;
       v.actions.replaceChildren();
       this.actionGrid(v.actions, [e.it], e);
+    }
+    const moves = this.h.moves(e.it);
+    const msig = `${e.it.index}#${moves.map((m) => m.id + m.why).join('|')}`;
+    if (msig !== this.moveSig) {
+      this.moveSig = msig;
+      v.moves.replaceChildren();
+      for (const m of moves) {
+        const b = el('button', `ms-act${m.why ? ' unavailable' : ''}`, v.moves);
+        b.dataset.move = m.id;
+        b.appendChild(createIcon(m.id === 'tree' ? 'Plant' : m.id === 'spirit' ? 'Mana' : 'Animal', 36));
+        const txt = el('div', 'ms-act-text', b);
+        el('div', 'ms-act-label', txt, m.label);
+        el('div', 'ms-act-detail', txt, m.why || 'Tap to move it');
+        onTap(b, () => {
+          this.message = m.why || this.h.move(e.it, m.id);
+          this.refresh();
+        });
+      }
     }
   }
 
