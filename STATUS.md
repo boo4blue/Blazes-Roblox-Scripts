@@ -1195,6 +1195,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-05 23:07 · 1a97aef · 1796503790-7d93 (the 21:09 and 22:09 sessions, run late together: boss monster spawning)
 - 2026-12-05 23:17 · published 1796512618-a729 from 24eaeca (spirit "arriving N%", boss follower spawning)
 - 2026-12-05 23:18 · 629b445 · 1796512618-a729 (the 23:09 session)
+- 2026-12-06 00:17 · published 1796516255-3813 from dd4b3ba (spirit model preload at 3.5 Evolution)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
