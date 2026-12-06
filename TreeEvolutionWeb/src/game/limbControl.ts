@@ -7,7 +7,7 @@
 // reach. Exit glides back to the tree view. All rules live in game/growth; this file only connects
 // them to the camera, input and HUD.
 import * as THREE from 'three';
-import { Ui, WrapCoilLook } from '../config/webTuning';
+import { LimbLook, Ui, WrapCoilLook } from '../config/webTuning';
 import { HudMetrics } from '../core/hudLayout';
 import type { DataStore } from '../data/dataStore';
 import { GROWTH, type GrowthTuning } from '../data/growthTypes';
@@ -691,7 +691,8 @@ export class LimbControl {
   look(dx: number, dy: number, h: number): boolean {
     if (this.mode !== 'control') return false;
     const rig = this.d.rig;
-    this.controlCamera.addLookDrag(dx, dy, h, this.d.data.tuning.Camera.DegreesPerScreenHeight, rig.sensitivity, rig.invertY);
+    const invertY = LimbLook.flipVerticalDrag ? !rig.invertY : rig.invertY; // drag up = look down here (LimbLook)
+    this.controlCamera.addLookDrag(dx, dy, h, this.d.data.tuning.Camera.DegreesPerScreenHeight, rig.sensitivity, invertY);
     return true;
   }
 

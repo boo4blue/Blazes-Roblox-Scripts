@@ -1503,6 +1503,14 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
   avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
 
+### Limb steering look flipped (user 2026-12-06: "fix the inverted cameras up and down for the tree branches and roots and vines")
+- While steering a root / branch / vine (`game/limbControl.ts` `look`), a vertical drag is flipped: **drag up looks
+  down, drag down looks up** (the view is dragged like the world). `LimbLook.flipVerticalDrag` (webTuning.ts, true).
+  The Settings "Invert vertical look" toggle still flips it on top. INTENTIONAL QUIRK: the tree view (cameraRig) and
+  the spirit / possessed-creature cameras keep "drag up = look up" (the request named the limbs); the R/F (E/Q)
+  desktop tilt keys keep up = up. Test: `tests/e2e/limbLook.mjs` (real touch drags: tree view up = up; branch and
+  root control up = down).
+
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels

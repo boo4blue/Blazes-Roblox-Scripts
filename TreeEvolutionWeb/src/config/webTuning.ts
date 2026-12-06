@@ -240,6 +240,13 @@ export const Ui = {
   maxAnchorEdgeOffset: 320,
 };
 
+/** Steering a root / branch / vine (game/limbControl.ts). User 2026-12-06: up / down drag felt inverted while
+ *  steering limbs, so there a drag up looks down (the view is dragged like the world); the tree view and the
+ *  spirit / creature cameras keep "drag up = look up". The Settings "Invert vertical look" toggle flips both. */
+export const LimbLook = {
+  flipVerticalDrag: true,
+};
+
 /** Tapping a root / branch / vine in the tree view (game/growth/limbPick.ts). */
 export const LimbPick = {
   pad: 0.06, // m added to a limb's radius (thin tips stay tappable)
