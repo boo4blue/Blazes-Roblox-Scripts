@@ -1462,6 +1462,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 04:54 · published 1796532837-d1bf from 7c48aa8 (tree waypoint + Spirit Eyes)
 - 2026-12-06 05:11 · published 1796533906-fc30 from 6a3ad95 (no progression caps, phase 1 of 4)
 - 2026-12-06 05:33 · published 1796535197-b269 from d1571b2 (Mana Sense, phase 2 of 4)
+- 2026-12-06 05:50 · published 1796536215-f2a9 from c3fd179 (tree picture Upgrades tab + 3 upgrades, phase 3 of 4)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
