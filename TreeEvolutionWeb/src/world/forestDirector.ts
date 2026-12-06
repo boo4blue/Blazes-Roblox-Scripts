@@ -22,6 +22,8 @@ import { AreaDecor, caveMouthSpot } from './terrain/areaDecor';
 import { GroundCover } from './terrain/groundCover';
 import { MireLandmarks } from './terrain/landmarks/mire';
 import { GlowdeepLandmarks } from './terrain/landmarks/glowdeep';
+import { HawkCliffsLandmarks } from './terrain/landmarks/hawkcliffs';
+import { MonkeyCrownLandmarks } from './terrain/landmarks/monkeycrown';
 import { MistveilLandmarks } from './terrain/landmarks/mistveil';
 import { planLake, planStream, WaterBodies } from './water/waterBodies';
 import { buildWaterView } from './water/waterView';
@@ -57,6 +59,8 @@ export class Forest {
   readonly mire: MireLandmarks;
   readonly mistveil: MistveilLandmarks;
   readonly glowdeep: GlowdeepLandmarks;
+  readonly monkeyCrown: MonkeyCrownLandmarks;
+  readonly hawkCliffs: HawkCliffsLandmarks;
   /** Web: the lake and the stream of the open world (step C). */
   readonly water: WaterBodies;
   /** The named areas of the open world. */
@@ -98,7 +102,9 @@ export class Forest {
     this.mire = new MireLandmarks(WORLD, land, lake);
     this.mistveil = new MistveilLandmarks(WORLD, land);
     this.glowdeep = new GlowdeepLandmarks(WORLD, land, stream, cave);
-    this.root.add(this.mire.group, this.mistveil.group, this.glowdeep.group);
+    this.monkeyCrown = new MonkeyCrownLandmarks(WORLD, land);
+    this.hawkCliffs = new HawkCliffsLandmarks(WORLD, land);
+    this.root.add(this.mire.group, this.mistveil.group, this.glowdeep.group, this.monkeyCrown.group, this.hawkCliffs.group);
     this.root.add(buildWaterView(WORLD.Water, lake, stream));
 
     // Terrain (receives shadows, casts none).

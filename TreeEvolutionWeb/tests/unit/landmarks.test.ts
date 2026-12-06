@@ -1,5 +1,5 @@
 // Map landmarks: Old Jaw Mire (terrain/landmarks/mire.ts), Mistveil Ridge (mistveil.ts, mistBanks.ts) and
-// Glowdeep (glowdeep.ts, water/spiritRiver.ts).
+// Glowdeep (glowdeep.ts, water/spiritRiver.ts), Monkey Crown (monkeycrown.ts) and Hawk Cliffs (hawkcliffs.ts).
 import { describe, expect, it } from 'vitest';
 import { CORE_HALF, WORLD, validateWorldTuning, type WorldTuning } from '../../src/data/worldTypes';
 import { createLand } from '../../src/world/terrain/worldHeight';
@@ -8,6 +8,8 @@ import { planLake, planStream, streamDistance } from '../../src/world/water/wate
 import { spiritRiverPath } from '../../src/world/water/spiritRiver';
 import { caveMouthSpot } from '../../src/world/terrain/areaDecor';
 import { GlowdeepLandmarks } from '../../src/world/terrain/landmarks/glowdeep';
+import { HawkCliffsLandmarks } from '../../src/world/terrain/landmarks/hawkcliffs';
+import { MonkeyCrownLandmarks } from '../../src/world/terrain/landmarks/monkeycrown';
 import { MireLandmarks } from '../../src/world/terrain/landmarks/mire';
 import { MistveilLandmarks } from '../../src/world/terrain/landmarks/mistveil';
 import { valleyMist } from '../../src/world/terrain/mistBanks';
@@ -105,5 +107,58 @@ describe('Glowdeep landmarks', () => {
     const bad = structuredClone(WORLD) as WorldTuning;
     bad.Landmarks.Glowdeep.River.Step = 0;
     expect(() => validateWorldTuning(bad, CORE_HALF)).toThrow(/Glowdeep.River/);
+  });
+});
+
+describe('Monkey Crown landmarks', () => {
+  const m = new MonkeyCrownLandmarks(WORLD, land);
+  const t = WORLD.Landmarks.MonkeyCrown;
+  const a = area('monkeycrown');
+  it('flattens the summit for the throne (Shape.Top)', () => {
+    const top = a.t.Shape.Top!;
+    const h0 = land.height(a.cx, a.cz);
+    // Across most of the flat top the ground stays within the left-over noise of the centre.
+    for (const ang of [0, 1.6, 3.2, 4.8]) {
+      const d = top * 0.8 * a.rx;
+      expect(Math.abs(land.height(a.cx + Math.cos(ang) * d, a.cz + Math.sin(ang) * d) - h0)).toBeLessThan(a.t.Shape.Noise * 0.5);
+    }
+    expect(land.height(a.cx + a.rx * 0.6, a.cz)).toBeLessThan(h0 - 40);
+  });
+  it('puts the throne at the summit facing the clearing, crown trees round it, platforms and vines', () => {
+    expect(m.throneAt).toEqual([a.cx, a.cz]);
+    expect(m.throneFacing[0] * -a.cx + m.throneFacing[1] * -a.cz).toBeGreaterThan(0);
+    expect(m.counts.trees).toBeGreaterThan(t.CrownTrees.Count / 2);
+    expect(m.counts.platforms).toBe(m.counts.trees);
+    expect(m.counts.vines).toBeGreaterThan(m.counts.trees * 2);
+    for (const [x, z] of m.treeAt) {
+      expect(areaDistance(a, x, z)).toBeLessThan(t.CrownTrees.Ring[1] * 1.3);
+      const fx = a.cx + m.throneFacing[0] * t.CrownTrees.ThroneGap;
+      const fz = a.cz + m.throneFacing[1] * t.CrownTrees.ThroneGap;
+      expect(Math.hypot(x - fx, z - fz)).toBeGreaterThanOrEqual(t.CrownTrees.ThroneGap);
+    }
+  });
+  it('rejects Top on a shape that is not a peak', () => {
+    const bad = structuredClone(WORLD) as WorldTuning;
+    bad.Areas.find((it) => it.Id === 'hawkcliffs')!.Shape.Top = 0.2;
+    expect(() => validateWorldTuning(bad, CORE_HALF)).toThrow(/Shape.Top/);
+  });
+});
+
+describe('Hawk Cliffs landmarks', () => {
+  const h = new HawkCliffsLandmarks(WORLD, land);
+  const t = WORLD.Landmarks.HawkCliffs;
+  it('puts the nests on the rim, near the top height', () => {
+    expect(h.counts.nests).toBeGreaterThan(t.Nests.Count / 2);
+    for (const [x, y, z] of h.nestAt) {
+      expect(y).toBeGreaterThan(h.topHeight - t.Nests.RimDrop);
+      expect(areaDistance(area('hawkcliffs'), x, z)).toBeGreaterThan(0.6);
+    }
+  });
+  it('has bent trees on the top and spires below it', () => {
+    expect(h.counts.trees).toBeGreaterThan(5);
+    expect(h.counts.spires).toBeGreaterThan(2);
+  });
+  it('is the same every time', () => {
+    expect(new HawkCliffsLandmarks(WORLD, land).nestAt).toEqual(h.nestAt);
   });
 });

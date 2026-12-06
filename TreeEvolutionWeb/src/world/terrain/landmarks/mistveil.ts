@@ -12,13 +12,12 @@ import { hash2 } from '../noise2';
 import { createMist } from '../softMist';
 import { paint, treeGeometry } from '../treeModels';
 import type { Land } from '../worldHeight';
-import { rngFor, scatterInArea } from './place';
+import { flatEnough, rngFor, scatterInArea, windBend } from './place';
 
 const CRAG_JITTER = 0.22; // of the radius, per corner
 const CRAG_TINT: [number, number] = [0.8, 1.2];
 const PINE_TINT: [number, number] = [0.8, 1.1];
 const PINE_SINK = 0.4; // m
-const SLOPE_STEP = 1.5; // m
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class MistveilLandmarks {
@@ -60,18 +59,9 @@ export class MistveilLandmarks {
     // Wind-bent pines: sheared toward the wind on flat-enough ground.
     const pr = rngFor(seed, 22);
     const bp = m.BentPines;
-    const flat = (x: number, z: number) => {
-      const gx = (land.height(x + SLOPE_STEP, z) - land.height(x - SLOPE_STEP, z)) / (2 * SLOPE_STEP);
-      const gz = (land.height(x, z + SLOPE_STEP) - land.height(x, z - SLOPE_STEP)) / (2 * SLOPE_STEP);
-      return 1 / Math.hypot(gx, 1, gz) >= bp.MinNy;
-    };
-    const pineSpots = scatterInArea(a, bp.Count, pr, bp.From, flat);
+    const pineSpots = scatterInArea(a, bp.Count, pr, bp.From, (x, z) => flatEnough(land.height, x, z, bp.MinNy));
     const pines = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), sceneryTreeMaterial(), Math.max(1, pineSpots.length));
-    const wind = (bp.WindDeg * Math.PI) / 180;
-    const toWind = new THREE.Matrix4().makeRotationY(-wind);
-    const fromWind = new THREE.Matrix4().makeRotationY(wind);
-    const shear = new THREE.Matrix4().makeShear(0, 0, bp.Lean, 0, 0, 0); // x += Lean · y
-    const bend = new THREE.Matrix4().multiplyMatrices(toWind, shear).multiply(fromWind);
+    const bend = windBend(bp.WindDeg, bp.Lean);
     const local = new THREE.Matrix4();
     pineSpots.forEach(([x, z], i) => {
       const h = pr.range(bp.Height[0], bp.Height[1]);
@@ -110,7 +100,7 @@ export class MistveilLandmarks {
 
 /** A blocky crag 1 m tall and 1 m across (instances scale it): three faceted rock columns of different
  *  heights, flat-shaded; white (instance colour tints). */
-function cragGeometry(): THREE.BufferGeometry {
+export function cragGeometry(): THREE.BufferGeometry {
   const column = (r: number, h: number, dx: number, dz: number, tilt: number, salt: number) => {
     const g = new THREE.CylinderGeometry(r * 0.55, r, h, 6, 3);
     const p = g.getAttribute('position') as THREE.BufferAttribute;

@@ -15,6 +15,8 @@ const MEANDER_WAVELENGTH = 0.6; // × the ravine's half-length: one bend every ~
 const MEANDER_WAVE = 0.75; // share of the winding that is a regular S-bend; the rest is noise
 const WIDTH_WAVELENGTH = 0.25; // × the half-length, for the ravine's changing width
 const WIDTH_RAGGED = 0.5; // the width changes by up to Ragged × this
+const PEAK_LIP = 0.3; // a peak's flat top (Shape.Top) eases into the slope over this share of the rest of the radius
+const PEAK_TOP_NOISE = 0.25; // share of the ridged noise left on the flat top
 
 export interface Area {
   readonly t: AreaTuning;
@@ -153,8 +155,13 @@ export function bendHeight(a: Area, x: number, z: number, h: number): number {
       return h + p * (s.Height + ridged(nx, nz, NOISE_OCTAVES, seed) * s.Noise);
     }
     case 'peak': {
-      const p = Math.pow(1 - d, s.Sharpness) * smoothstep(1, 0.85, d); // soft foot, no crease at the edge
-      return h + p * (s.Height + ridged(nx, nz, NOISE_OCTAVES, seed) * s.Noise);
+      // Optional flat summit out to Top, easing into the cone (no crease at its edge either).
+      const top = s.Top ?? 0;
+      const e = top > 0 ? (d <= top ? 0 : (d - top) / (1 - top)) : d;
+      const lip = top > 0 ? smoothstep(top, top + PEAK_LIP * (1 - top), d) : 1;
+      const p = (1 - (1 - Math.pow(1 - e, s.Sharpness)) * lip) * smoothstep(1, 0.85, d); // soft foot, no crease at the edge
+      const rough = top > 0 ? PEAK_TOP_NOISE + (1 - PEAK_TOP_NOISE) * lip : 1;
+      return h + p * (s.Height + ridged(nx, nz, NOISE_OCTAVES, seed) * s.Noise * rough);
     }
     case 'mesa': {
       const p = smoothstep(1, 1 - s.Sharpness, d);

@@ -1,5 +1,7 @@
 // Placing landmark pieces in an area: area-local fractions of its radii to world x / z, and seeded
-// scatter inside a ring of the area (elliptical distance From[0]..From[1]) that passes a test.
+// scatter inside a ring of the area (elliptical distance From[0]..From[1]) that passes a test, and the
+// wind bend that leans trees all one way.
+import * as THREE from 'three';
 import type { Area } from '../areas';
 import { SeededRandom } from '../../random';
 
@@ -27,4 +29,20 @@ export function scatterInArea(a: Area, count: number, rng: SeededRandom, from: [
 
 export function rngFor(seed: number, salt: number): SeededRandom {
   return new SeededRandom(((seed * 7919) ^ salt) >>> 0);
+}
+
+/** A shear that leans what stands on the ground toward windDeg (degrees, as atan2(z, x)) by `lean` m per m of height. */
+export function windBend(windDeg: number, lean: number): THREE.Matrix4 {
+  const wind = (windDeg * Math.PI) / 180;
+  const toWind = new THREE.Matrix4().makeRotationY(-wind);
+  const fromWind = new THREE.Matrix4().makeRotationY(wind);
+  const shear = new THREE.Matrix4().makeShear(0, 0, lean, 0, 0, 0); // x += lean · y
+  return toWind.multiply(shear).multiply(fromWind);
+}
+
+/** Is the ground at (x, z) at least minNy flat (normal's y), from slopes over ±step m? */
+export function flatEnough(height: (x: number, z: number) => number, x: number, z: number, minNy: number, step = 1.5): boolean {
+  const gx = (height(x + step, z) - height(x - step, z)) / (2 * step);
+  const gz = (height(x, z + step) - height(x, z - step)) / (2 * step);
+  return 1 / Math.hypot(gx, 1, gz) >= minNy;
 }

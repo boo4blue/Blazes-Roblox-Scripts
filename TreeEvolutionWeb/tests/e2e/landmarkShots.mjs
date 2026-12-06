@@ -80,6 +80,13 @@ try {
     const crag = f.mistveil.cragAt[0];
     const mist = f.mistveil.mistAt[0];
     const seam = f.glowdeep.seamAt[0];
+    const th = f.monkeyCrown.throneAt;
+    const tf = f.monkeyCrown.throneFacing;
+    const ct = f.monkeyCrown.treeAt[0];
+    const hc = area('hawkcliffs');
+    const ne = f.hawkCliffs.nestAt[0];
+    const nl = Math.hypot(ne[0] - hc.cx, ne[2] - hc.cz) || 1;
+    const nd = [(ne[0] - hc.cx) / nl, (ne[2] - hc.cz) / nl]; // outward from the mesa's centre
     // The river: a view across it a little way down from the cave, and one back up at the cave mouth.
     const path = f.glowdeep.river.path;
     const cv = path[0];
@@ -100,6 +107,11 @@ try {
       { name: 'glowdeep-seam', at: [seam[0] - 13, seam[1] - 10, 9], look: [seam[0], seam[1], 2] },
       { name: 'glowdeep-river', at: [rv[0] - side[0] * 9 - dir[0] * 6, rv[2] - side[1] * 9 - dir[1] * 6, 6], look: [rv[0] + dir[0] * 10, rv[2] + dir[1] * 10, 0] },
       { name: 'glowdeep-cave', at: [cv[0] + dir[0] * 34, cv[2] + dir[1] * 34, 9], look: [cv[0], cv[2], 3] },
+      { name: 'monkeycrown-throne', at: [th[0] + tf[0] * 26 + tf[1] * 8, th[1] + tf[1] * 26 - tf[0] * 8, 8], look: [th[0], th[1], 4] },
+      { name: 'monkeycrown-trees', at: [ct[0] + (th[0] - ct[0]) * 0.55, ct[1] + (th[1] - ct[1]) * 0.55, 4], look: [ct[0], ct[1], ct[2] * 0.4] },
+      { name: 'monkeycrown-peak', at: [th[0] + tf[0] * 200, th[1] + tf[1] * 200, 40], look: [th[0], th[1], 0] },
+      { name: 'hawkcliffs-nest', at: [ne[0] - nd[0] * 14 + nd[1] * 5, ne[2] - nd[1] * 14 - nd[0] * 5, 5], look: [ne[0], ne[2], 1] }, // on the top, behind the nest, looking out over the rim
+      { name: 'hawkcliffs-cliffs', at: [hc.cx + (hc.cx - 0) * 0.55, hc.cz + (hc.cz - 0) * 0.0 - 160, 30], look: [hc.cx, hc.cz, 0] },
     ];
   });
   let i = 1;

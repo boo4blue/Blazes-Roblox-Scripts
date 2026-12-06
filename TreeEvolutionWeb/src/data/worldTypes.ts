@@ -112,7 +112,8 @@ export interface WorldTreeTuning {
  *  the centre, walls over the outer `Sharpness`; ravine: a trench Height deep and `Sharpness` m half-wide
  *  along the ellipse's long (local x) axis. Noise: m of ridged (dome, peak) or rolling (mesa, basin,
  *  ravine floor) noise on top, NoiseWavelength m across. Ragged (fraction): how far the outline wanders from
- *  a clean ellipse (a ravine: how much it winds, as a fraction of its half-width Radius[1]). */
+ *  a clean ellipse (a ravine: how much it winds, as a fraction of its half-width Radius[1]). Top (peak only, optional):
+ *  the summit is a flat plateau out to this fraction of the radius, easing into the slope. */
 export type AreaShapeKind = 'dome' | 'peak' | 'mesa' | 'basin' | 'ravine';
 export const AREA_SHAPES: AreaShapeKind[] = ['dome', 'peak', 'mesa', 'basin', 'ravine'];
 
@@ -142,7 +143,7 @@ export interface AreaTuning {
   Angle: number;
   /** Outer fraction of the ellipse over which the area fades into its surroundings (colour, fog, trees). */
   Blend: number;
-  Shape: { Kind: AreaShapeKind; Height: number; Sharpness: number; Noise: number; NoiseWavelength: number; Ragged: number };
+  Shape: { Kind: AreaShapeKind; Height: number; Sharpness: number; Noise: number; NoiseWavelength: number; Ragged: number; Top?: number };
   /** Ground colour mixed in by up to GroundMix; rock (steep ground) colour mixed in by up to RockMix. */
   Ground: Rgb;
   GroundMix: number;
@@ -220,6 +221,27 @@ export interface LandmarksTuning {
     River: { Width: number; Lift: number; Back: number; Step: number; Color: Rgb; Glow: number; Flow: number; BandLength: number; FadeEnd: number };
     /** Spirit wisps drifting over the river. */
     Wisps: GlowMoteTuning;
+  };
+  MonkeyCrown: {
+    Area: string;
+    /** The ape king's stone throne on a stepped dais at the summit, Size m across, facing the clearing. */
+    Throne: { Size: number; Sink: number; Color: Rgb };
+    /** Giant broadleaf trees round the summit plateau (Ring: area fractions), Spread × wider than tall-scaled,
+     *  none within ThroneGap m in front of the throne. */
+    CrownTrees: { Count: number; Ring: [number, number]; Height: [number, number]; Spread: number; ThroneGap: number };
+    /** A plank platform round each crown tree's trunk At × its height, Radius × its height across, with Posts posts. */
+    Platforms: { At: number; Radius: number; Thickness: number; Posts: number; PostHeight: number; Color: Rgb };
+    /** Vines hanging from each platform's edge. */
+    Vines: { PerTree: number; Length: [number, number]; Radius: number; Sway: number; Color: Rgb };
+  };
+  HawkCliffs: {
+    Area: string;
+    /** Giant stick nests with eggs on the mesa's rim: Inset m back from where the top has dropped RimDrop m. */
+    Nests: { Count: number; Size: [number, number]; RimDrop: number; Inset: number; TwigColor: Rgb; EggColor: Rgb };
+    /** Trees on the top, bent by the wind (as Mistveil's BentPines). */
+    BentTrees: { Count: number; Height: [number, number]; Lean: number; WindDeg: number; From: [number, number]; MinNy: number };
+    /** Sandstone spires round the cliff foot (From beyond 1 = outside the area's edge). */
+    Spires: { Count: number; Height: [number, number]; Width: [number, number]; From: [number, number]; Sink: number; Color: Rgb };
   };
 }
 
@@ -476,6 +498,38 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   if (!(rv.Width > 0 && rv.Lift >= 0 && rv.Back >= 0 && rv.Step > 0 && rv.Glow > 0 && rv.Flow >= 0 && rv.BandLength > 0 && rv.FadeEnd >= 0)) fail('Landmarks.Glowdeep.River');
   colour(rv.Color, 'Landmarks.Glowdeep.River');
   checkGlow(gd.Wisps, 'Glowdeep.Wisps');
+  const mc = lm.MonkeyCrown;
+  if (!areaIds.has(mc.Area)) fail('Landmarks.MonkeyCrown.Area');
+  if (!(mc.Throne.Size > 0 && mc.Throne.Sink >= 0)) fail('Landmarks.MonkeyCrown.Throne');
+  colour(mc.Throne.Color, 'Landmarks.MonkeyCrown.Throne');
+  const ct = mc.CrownTrees;
+  if (!(ct.Count >= 0 && ct.Spread > 0 && ct.ThroneGap >= 0)) fail('Landmarks.MonkeyCrown.CrownTrees');
+  range(ct.Ring, 'MonkeyCrown.CrownTrees.Ring');
+  range(ct.Height, 'MonkeyCrown.CrownTrees.Height', 1);
+  const pf = mc.Platforms;
+  if (!(pf.At > 0 && pf.At < 1 && pf.Radius > 0 && pf.Thickness > 0 && pf.Posts >= 0 && pf.PostHeight >= 0)) fail('Landmarks.MonkeyCrown.Platforms');
+  colour(pf.Color, 'Landmarks.MonkeyCrown.Platforms');
+  const vn = mc.Vines;
+  if (!(vn.PerTree >= 0 && vn.Radius > 0 && vn.Sway >= 0)) fail('Landmarks.MonkeyCrown.Vines');
+  range(vn.Length, 'MonkeyCrown.Vines.Length', 0.1);
+  colour(vn.Color, 'Landmarks.MonkeyCrown.Vines');
+  const hc = lm.HawkCliffs;
+  if (!areaIds.has(hc.Area)) fail('Landmarks.HawkCliffs.Area');
+  const ns = hc.Nests;
+  if (!(ns.Count >= 0 && ns.RimDrop > 0 && ns.Inset >= 0)) fail('Landmarks.HawkCliffs.Nests');
+  range(ns.Size, 'HawkCliffs.Nests.Size', 0.1);
+  colour(ns.TwigColor, 'Landmarks.HawkCliffs.Nests');
+  colour(ns.EggColor, 'Landmarks.HawkCliffs.Nests');
+  const bt = hc.BentTrees;
+  if (!(bt.Count >= 0 && bt.Lean >= 0 && bt.MinNy >= 0 && bt.MinNy < 1)) fail('Landmarks.HawkCliffs.BentTrees');
+  range(bt.Height, 'HawkCliffs.BentTrees.Height', 0.1);
+  range(bt.From, 'HawkCliffs.BentTrees.From');
+  const sp = hc.Spires;
+  if (!(sp.Count >= 0 && sp.Sink >= 0)) fail('Landmarks.HawkCliffs.Spires');
+  range(sp.Height, 'HawkCliffs.Spires.Height', 0.1);
+  range(sp.Width, 'HawkCliffs.Spires.Width', 0.1);
+  range(sp.From, 'HawkCliffs.Spires.From');
+  colour(sp.Color, 'Landmarks.HawkCliffs.Spires');
   const ids = new Set<string>();
   for (const a of t.Areas) {
     const what = `Areas.${a.Id}`;
@@ -486,6 +540,7 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     if (!AREA_SHAPES.includes(sh.Kind)) fail(`${what}: Shape.Kind`);
     if (!(sh.Sharpness > 0 && sh.Noise >= 0 && sh.NoiseWavelength > 0 && sh.Ragged >= 0 && sh.Ragged < 0.5)) fail(`${what}: Shape numbers`);
     if ((sh.Kind === 'mesa' || sh.Kind === 'basin') && !(sh.Sharpness < 1)) fail(`${what}: Shape.Sharpness is a fraction of the radius`);
+    if (sh.Top !== undefined && !(sh.Kind === 'peak' && sh.Top >= 0 && sh.Top < 0.6)) fail(`${what}: Shape.Top (peak only, 0 to 0.6)`);
     // Areas stay off the hollow (ragged outline included), so the clearing and its rim are never bent.
     if (!(Math.hypot(a.Centre[0], a.Centre[1]) - outerReach(a) >= s.HollowEnd)) fail(`${what}: must stay outside the hollow (HollowEnd)`);
     if (sh.Kind === 'ravine' && !(sh.Sharpness < Math.min(a.Radius[0], a.Radius[1]) && a.Radius[0] >= a.Radius[1])) fail(`${what}: ravine half-width / long axis`);
