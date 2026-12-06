@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { AutoQuality, QUALITY_PRESETS, Render, type QualityLevel } from '../config/webTuning';
 import { FX } from '../data/fxTypes';
 import { Bloom } from './bloom';
+import type { SunSource } from './godRays';
 
 export class GameRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -13,6 +14,7 @@ export class GameRenderer {
   private sampleTime = 0;
   private elapsed = 0;
   private bloom: Bloom | null = null;
+  private sunSource: () => SunSource | null = () => null;
   onShadowsChanged: (enabled: boolean, mapSize: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, readonly quality: QualityLevel) {
@@ -25,7 +27,17 @@ export class GameRenderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
-    if (quality === 'high') this.bloom = new Bloom(this.renderer, FX.Bloom);
+    if (quality === 'high') this.bloom = new Bloom(this.renderer, FX.Bloom, () => this.sunSource());
+  }
+
+  /** Where the god rays point (High only): the sky dome's sun, or null when it is hidden. */
+  setSunSource(source: () => SunSource | null): void {
+    this.sunSource = source;
+  }
+
+  /** God ray strength last frame (0 = off or no bloom), for tests. */
+  get godRayStrength(): number {
+    return this.bloom?.godRays.lastStrength ?? 0;
   }
 
   get bloomOn(): boolean {

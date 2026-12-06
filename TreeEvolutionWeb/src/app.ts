@@ -363,6 +363,7 @@ export class TreeGame {
     this.areaFog = new AreaFog(this.scene, atmosphere, this.forest.areas, t.Atmosphere.FogColor);
     this.areaSky = new AreaSky(atmosphere, this.forest.areas);
     this.areaGrade = new AreaGrade(this.gfx.renderer, atmosphere, this.forest.areas, Render.toneMappingExposure);
+    this.gfx.setSunSource(() => (atmosphere.skyDome.visible ? { dir: atmosphere.sky.sunDir.value, color: atmosphere.sky.sunColor.value } : null));
 
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);

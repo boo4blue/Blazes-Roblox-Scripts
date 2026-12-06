@@ -1764,7 +1764,16 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    and so stand out. Numbers: `Twilight` in webTuning.ts. Tests: tests/unit/twilight.test.ts; e2e shots:
    tests/e2e/dayNightShots.mjs (dn*.png: west sky + clearing at midday, dusk, nightfall, night, dawn).
    Quirk: TwilightLook owns the sky's haze / cloud colours / stars every frame (SkyLook holds the day values).
-5. God rays through the canopy, plus bloom on the glowing things (High only).
+5. ~~God rays + more bloom~~ — done 2026-12-06 (High only). `render/godRays.ts` (GodRaysPass, in bloom.ts's chain
+   after the RenderPass, before UnrealBloomPass): radial blur of pixels brighter than `threshold` towards the sun's
+   screen position, added in HDR before tone mapping, faded by distance from the sun (`reach`), by facing, off-screen
+   distance and the sky's sunColor (so dawn / dusk dim it, night and underground switch it off). Sun source:
+   `GameRenderer.setSunSource` (app.ts passes the sky dome's sunDir / sunColor, null when the dome is hidden). Numbers:
+   `GodRays` in webTuning.ts (24 taps). Bloom (fxTuning.json): Strength 0.6 -> 0.7, Radius 0.35 -> 0.4, Threshold
+   0.95 -> 0.85 so more glowing things bloom. The auto step-down still drops bloom (and so the rays) first. Result is
+   subtle: a bright halo around the sun with light bleeding past leaf edges rather than hard beams. Tests:
+   tests/unit/godRays.test.ts; `HIGH=1 node tests/e2e/dayNightShots.mjs` adds sun views and fails if the rays never
+   switch on (it holds quality so the slow headless browser keeps bloom).
 6. Ambient occlusion: soft contact shadows (High only).
 7. Better water: rippling, reflective stream and pools with shoreline foam.
 8. Falling leaves and petals per area (spores, ash and so on, themed per area).

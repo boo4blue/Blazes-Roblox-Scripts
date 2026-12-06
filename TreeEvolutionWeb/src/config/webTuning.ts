@@ -107,6 +107,20 @@ export const Twilight = {
   starTwinkle: 2.2,
 };
 
+/** Light shafts from the sun (render/godRays.ts, High quality only, inside the bloom chain). */
+export const GodRays = {
+  samples: 24, // taps along each ray (cost)
+  density: 0.85, // how far towards the sun the taps reach (share of the way)
+  decay: 0.95, // each tap counts this much less than the one before
+  weight: 1.6,
+  threshold: 0.45, // only pixels brighter than this (open sky near the sun) cast shafts
+  strength: 0.7,
+  reach: 0.55, // shafts fade out this far (screen heights) from the sun
+  aspectGuess: 2.0, // screen width / height used for that distance (phones in landscape)
+  facingFull: 0.5, // full strength once the view is within ~60° of the sun
+  offScreenFade: 0.6, // fades out as the sun moves this far (clip units) beyond the screen edge
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,

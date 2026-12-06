@@ -1,6 +1,7 @@
 // Day / night look: the same two views (over the clearing towards the setting sun, and a forest view) at
 // midday, dusk, early night, deep night and dawn. npm run build first. Writes tests/e2e/shots/dn*.png;
-// exits 1 on console errors.
+// exits 1 on console errors. HIGH=1 runs on High quality (bloom + god rays) and adds a view towards the sun
+// through the trees (dn*-sun.png); it fails if the god rays never switch on.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -69,7 +70,12 @@ const freeView = (at, look) => page.evaluate(({ at, look }) => {
 
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  if (process.env.HIGH) {
+    await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ quality: 'high' })), 'tree-evolution.save.v1.settings');
+    await page.reload();
+  }
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await page.evaluate(() => { window.__tree.gfx.holdQuality = true; }); // the headless browser is slow: keep bloom
   await page.touchscreen.tap(400, 300);
   await wait(6000);
   const times = [['midday', 300], ['dusk', 592], ['nightfall', 640], ['night', 900], ['dawn', 1212]];
@@ -78,6 +84,7 @@ try {
     { name: 'clearing', at: [6, -20, 3], look: [0, 30, 2] },
   ];
   let i = 1;
+  let raysSeen = false;
   for (const [label, sec] of times) {
     await page.evaluate((sec) => {
       const g = window.__tree;
@@ -92,7 +99,25 @@ try {
       await wait(1500);
       await shot(`dn${i++}-${label}-${v.name}`);
     }
+    if (process.env.HIGH && label !== 'night' && label !== 'nightfall') {
+      // From the forest floor towards the sun, low through the trunks.
+      const at = [120, 60, 2];
+      await putSpirit(at[0], at[1]);
+      await wait(1500);
+      const look = await page.evaluate(() => {
+        const d = window.__tree.atmosphere?.sky?.sunDir?.value ?? window.__sunDir;
+        return d ? [d.x, d.y, d.z] : null;
+      });
+      if (!look) throw new Error('no sun direction exposed');
+      await freeView(at, [at[0] + look[0] * 60, at[1] + look[2] * 60, 2 + look[1] * 60]);
+      await wait(1500);
+      const rays = await page.evaluate(() => window.__tree.gfx.godRayStrength);
+      console.log(`${label}: god rays ${rays.toFixed(2)}`);
+      if (rays > 0) raysSeen = true;
+      await shot(`dn${i++}-${label}-sun`);
+    }
   }
+  if (process.env.HIGH && !raysSeen) problems.push('god rays never switched on');
 } catch (e) {
   problems.push(`exception: ${e.stack ?? e}`);
 }
