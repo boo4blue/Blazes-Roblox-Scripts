@@ -1676,6 +1676,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 17:52 · published 1796579529-e0ba from 978857d (visual 1: navy shadows fixed)
 - 2026-12-06 18:03 · 587bcce · 1796579529-e0ba (visual 2 per-area grade committed; its publish was refused with "requires approval", not yet live)
 - 2026-12-06 18:06 · published 1796580359-9846 from 587bcce (visual 2: per-area colour grade)
+- 2026-12-06 18:09 · published 1796580542-b4ca from 31aa59a (visual 3: sky haze, sun disc, clouds)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
