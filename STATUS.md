@@ -1713,6 +1713,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 19:19 · published 1796584789-84ac from f28a033 (tree roots + angled branches; before it: 1796584110-5f0a)
 - 2026-12-06 19:22 · c45ce8a · 1796584789-84ac (the 19:09 session, run after the live tree work: tree overhaul phase B)
 - 2026-12-06 19:37 · 5e5c59a · 1796585835-b4c8 (tree overhaul phase B published; restore point before it: c45ce8a / 1796584789-84ac)
+- 2026-12-06 20:10 · bf27584 · 1796587797-1f96 (underground overhaul phase A published; restore point before it: 559e2d3 / 1796585835-b4c8)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
