@@ -1679,6 +1679,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 18:09 · published 1796580542-b4ca from 31aa59a (visual 3: sky haze, sun disc, clouds)
 - 2026-12-06 18:14 · published 1796580840-99ae from 25bb08d (visual 4: dawn / dusk colours, stars, moonlight)
 - 2026-12-06 18:15 · fb50e0b · 1796580840-99ae (the 18:09 session; building visual 5: god rays + bloom)
+- 2026-12-06 18:30 · published 1796581778-b4a6 from fd6a731 (visual 5: god rays + more bloom, High only)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
