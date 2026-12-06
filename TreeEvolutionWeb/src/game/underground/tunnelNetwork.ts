@@ -193,13 +193,14 @@ export class TunnelNetwork {
 
   /**
    * The open tunnel nearest to p within the grid cell around it: how far p is inside it (depth > 0: inside, the
-   * tunnel's radius minus the distance from its centre line), the centre-line point and the path. null: none near.
+   * tunnel's radius minus the distance from its centre line), the centre-line point, the path and `index`: the
+   * segment's far node (the segment runs from node index-1 to index). null: none near.
    */
-  nearest(p: THREE.Vector3): { depth: number; point: THREE.Vector3; path: TunnelPath } | null {
+  nearest(p: THREE.Vector3): { depth: number; point: THREE.Vector3; path: TunnelPath; index: number } | null {
     this.buildGrid();
     const list = this.grid.get(`${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)},${Math.floor(p.z / CELL)}`);
     if (!list) return null;
-    let best: { depth: number; point: THREE.Vector3; path: TunnelPath } | null = null;
+    let best: { depth: number; point: THREE.Vector3; path: TunnelPath; index: number } | null = null;
     const ab = new THREE.Vector3();
     const ap = new THREE.Vector3();
     for (const [path, i] of list) {
@@ -211,7 +212,7 @@ export class TunnelNetwork {
       const c = a.clone().addScaledVector(ab, u);
       const r = path.radii[i - 1] + (path.radii[i] - path.radii[i - 1]) * u;
       const depth = r - c.distanceTo(p);
-      if (!best || depth > best.depth) best = { depth, point: c, path };
+      if (!best || depth > best.depth) best = { depth, point: c, path, index: i };
     }
     return best;
   }

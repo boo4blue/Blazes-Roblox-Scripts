@@ -1514,7 +1514,7 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
 - **Approved plan (phases, each built, tested, screenshot-checked and published):**
   1. tunnels left by roots (done, below);
   2. diggable voxel dirt in nests / caves (`game/underground/dirtVolume.ts`, `world/underground/dirtMesher.ts`) — done;
-  3. bug nests (`game/underground/nests.ts`, `bugTravel.ts`, `world/underground/nestView.ts`, nest card): ant nest
+  3. (done) bug nests (`game/underground/nests.ts`, `bugTravel.ts`, `world/underground/nestView.ts`, nest card): ant nest
      with anthill + exit shaft, beetle burrow, grub warren; the free-roaming grubs / beetles go (bugs only come from
      nests);
   4. 2 natural caves in root range with surface mouths (`game/underground/caves.ts`, terrain hole at each mouth);
@@ -1564,8 +1564,51 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
   - Tests: `tests/unit/dirtVolume.test.ts` (9: halls / tubes / border, repeatable noise, dig counts once, roots dig
     only when moving, save / restore, mesh faces the air, seamless chunks, stale chunks). undergroundShots.mjs
     `ug6-dirt` adds a test chamber (hall + side passage) ahead of root 1, grows into it: dug > 0, tip in air, meshes.
-  - KNOWN: the phase C dark tunnel rim still wraps a root where it crosses open hall air (black sleeve in ug6); hide
-    it inside chamber air in phase 3.
+  - KNOWN: the phase C dark tunnel rim still wraps a root where it crosses open hall air (black sleeve in ug6); not
+    fixed in phase 3 either (needs a per-vertex "in air" flag on the trail) — still open.
+- **Phase 3 — bug nests (done):**
+  - `game/underground/nests.ts` (new, `NestSystem`, saved in `GrowthSaveData.nests`): one **ant nest** (main hall,
+    queen hall, 2 side rooms, an **exit shaft up to the surface**; its chamber is `openToSky`), one **beetle burrow**
+    (big hall, matriarch hall, dead-end run) and one **grub warren** (centre + mother's cell + 4 small cells).
+    `layoutNest` builds the ChamberSpec (hall 0 = main, hall 1 = queen). Placed `DistanceMin..Max` m (8–15) from the
+    trunk at the kind's depth, clear of rocks / dead roots / the trunk / the area edge, `Spacing` m between chamber
+    boxes. DEVIATION from the plan's "~14 m deep": roots stop at bedrock (`Underground.MaxDepth` 7.5 below the trunk
+    base, a flat floor), so the main hall is kept ≥ `FLOOR_CLEARANCE` 2.4 m above it — every hall is reachable.
+  - **Bugs only come from nests** (`SoilCreatures.Grubs / Beetles` = 0; the free-roaming code path stays, the growth
+    unit test uses it). Each nest: a queen (Ant Queen / Beetle Matriarch / Grub Mother: `QueenHealth` × health,
+    `QueenSpeed` × speed, `QueenEvolution` × reward, drawn `NestLook.queenScale` bigger) + up to `<Kind>Members`
+    bugs, one more every `SpawnSeconds` while the queen lives (toast when she dies: "stops breeding"). New kind
+    **ant** (`AntHealth`, `AntSpeed`, `AntEvolution`, bites `AntBite` × BiteDamage).
+  - `NestSystem` is the `SoilBrain` for nest bugs (`soilCreatures.ts`: `nest`, `queen`, `wanderTo`, `spawnAt` reuses a
+    dead slot of the same nest / kind so ids stay list indices; nest bugs never self-respawn): idle → wander to spots
+    on the floors of their halls; hunt → a root within `SenseRootRadius` of the bug, else the nest's prey (nearest
+    root point within `HuntRadius` of the main hall, refreshed every 0.5 s); the queen only bites roots that reach her.
+  - `game/underground/bugTravel.ts` (new, pure `bugStep`): **in a root tunnel → follow its nodes** greedily towards
+    the target (tunnels first: they are thin, straight steps drifted out through the wall — found by the unit test);
+    else a straight step if it lands in open space (chamber air / tunnel); else **dig through the dirt at `DigSpeed`
+    × speed** (bugs leave no tunnel). `TunnelNetwork.nearest` now also returns the segment `index`.
+  - **Destroyed** when `ClearDigM3` m³ (5) of its chamber is dug out AND the queen and every bug are dead → toast
+    "<Nest> destroyed - no more <bugs> come from it", never breeds again (saved), its chamber stays as an empty cave;
+    `RegrowDays` in-game days later a new nest of that kind starts elsewhere (no room → retries every SpawnSeconds).
+  - **Nest line** (the planned "nest card", done as an extra line in the control HUD status, `ControlHud.setNest`,
+    `.ctl-nest`): while the controlled root's tip is in a nest's chamber or within 4 m of its main hall, e.g.
+    "Beetle Burrow · Dug 2.3/5 m³ · Beetles 3/3 · Beetle Matriarch alive" / "… · Destroyed · a new one starts in 2.0
+    days".
+  - `world/underground/nestView.ts` (new): the **anthill** (smooth lathe mound with noise lumps and a dark hole,
+    `NestLook`, seen from the surface and below) and a clutch of pale eggs round the queen in each breeding nest
+    (underground only, gone when she dies). `undergroundObjects.ts` now adds creature visuals as the list grows
+    (`syncCreatures`), has an **ant model** (3 body parts + 6 legs) and draws queens bigger.
+  - `DirtVolume(t, ground)` / `ChamberSpec.openToSky`: points above the ground inside the box are air (border too).
+  - Rewards: `rewardKill` handles ants and the queen multiplier. Day length for regrow = tuning.json DayNight
+    (Day + Night seconds), read in limbControl.
+  - NOT DONE / deviations: no one-time underground save reset (old saves have no chambers, so nothing conflicts —
+    nests are just added); bugs are not saved (live nests refill on load; QUIRK: survivors of a queen-dead nest are
+    lost on reload); ants do not walk out onto the surface yet (the shaft + anthill are there).
+  - Tests: `tests/unit/nests.test.ts` (7: placement / only nest bugs, anthill shaft open to the sky, breeding stops
+    with the queen, destroy needs dig + kill all then regrow elsewhere, hunting / queen, save / restore, bug travel
+    digs vs follows an L-shaped tunnel); `tests/e2e/nestShots.mjs` (new: 3 nests with bugs, no free bugs, root 2 into
+    the beetle burrow → HUD line regex + beetles hunting + eggs, `nest1-burrow`; anthill from the surface
+    `nest2-anthill`; grub warren dug out + killed → destroyed, stays dead, toast).
 
 ### Underground "dirty water" overhaul (user 2026-12-06, pasted critique: murky brown fog + smooth floating blobs)
 - User picks: **dark fog, keep the ambient** (objects stay readable away from the tip); strata as **banded backdrop +

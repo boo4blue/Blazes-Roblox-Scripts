@@ -221,7 +221,8 @@ function addResource(world: LimbWorld, id: ResourceId, amount: number, from: THR
 
 function rewardKill(world: LimbWorld, c: SoilCreature): string {
   const sc = world.growth.SoilCreatures;
-  const ev = c.kind === 'grub' ? sc.GrubEvolution : sc.BeetleEvolution;
+  const nt = world.growth.Nests;
+  const ev = (c.kind === 'grub' ? sc.GrubEvolution : c.kind === 'beetle' ? sc.BeetleEvolution : nt.AntEvolution) * (c.queen ? nt.QueenEvolution : 1);
   world.tree().evolution.add(ev, 'kill');
   questBus.emit({ type: 'kill', target: `soil_${c.kind}`, by: 'tree' });
   const n = addResource(world, 'Nutrients', c.maxHealth * sc.NutrientsPerHealth * 0.5, c.pos, `soil_${c.kind}`);

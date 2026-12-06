@@ -24,6 +24,8 @@ import { TunnelView } from '../underground/tunnelView';
 import type { TunnelNetwork } from '../../game/underground/tunnelNetwork';
 import type { DirtVolume } from '../../game/underground/dirtVolume';
 import { DirtView } from '../underground/dirtView';
+import type { NestSystem } from '../../game/underground/nests';
+import { NestView } from '../underground/nestView';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -52,6 +54,7 @@ export class GrowthScene {
   /** Open tunnels roots left (underground system phase 1). */
   readonly tunnelView: TunnelView;
   readonly dirtView: DirtView;
+  readonly nestView: NestView;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
   /** Where roots cross the ground this frame (one dirt mound each). */
@@ -76,7 +79,9 @@ export class GrowthScene {
     highlight: THREE.Color,
     tunnels: TunnelNetwork,
     dirt: DirtVolume,
+    nests: NestSystem,
   ) {
+    this.nestView = new NestView(nests);
     this.tunnelView = new TunnelView(tunnels);
     this.dirtView = new DirtView(dirt);
     this.highlightColor = highlight.clone();
@@ -84,7 +89,7 @@ export class GrowthScene {
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     this.group.add(this.mounds.mesh);
-    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group);
+    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group, this.nestView.group);
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
@@ -144,6 +149,8 @@ export class GrowthScene {
     this.tunnelView.update();
     this.dirtView.group.visible = under;
     this.dirtView.update();
+    this.nestView.under.visible = under;
+    this.nestView.update();
     this.hairs.lines.visible = under;
     this.hairs.update(this.network.limbs, realTime);
     const root = controlled && controlled.kind === 'root' && !controlled.withered ? controlled : null;

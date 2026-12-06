@@ -172,8 +172,8 @@
 		"DustParticles": 360
 	},
 	"SoilCreatures": {
-		"Grubs": 6,
-		"Beetles": 3,
+		"Grubs": 0,
+		"Beetles": 0,
 		"GrubHealth": 1.5,
 		"BeetleHealth": 3,
 		"GrubSpeed": 0.22,
@@ -319,5 +319,32 @@
 		"NoiseScale": 1.1,
 		"Range": 0.75,
 		"ChunkCells": 16
+	},
+	"Nests": {
+		"Seed": 4242,
+		"DistanceMin": 8,
+		"DistanceMax": 15,
+		"Spacing": 4,
+		"Margin": 1,
+		"AntMembers": 7,
+		"BeetleMembers": 3,
+		"GrubMembers": 5,
+		"AntDepth": 3.6,
+		"BeetleDepth": 4.8,
+		"GrubDepth": 5.8,
+		"SpawnSeconds": 30,
+		"HuntRadius": 9,
+		"ClearDigM3": 5,
+		"RegrowDays": 2,
+		"QueenHealth": 4,
+		"QueenSpeed": 0.35,
+		"QueenEvolution": 4,
+		"DigSpeed": 0.3,
+		"AntHealth": 1,
+		"AntSpeed": 0.45,
+		"AntEvolution": 0.03,
+		"AntBite": 0.5,
+		"WanderMin": 2,
+		"WanderMax": 5
 	}
 }

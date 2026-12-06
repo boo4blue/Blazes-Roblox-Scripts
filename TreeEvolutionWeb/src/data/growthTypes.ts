@@ -211,6 +211,47 @@ export interface GrowthTuning {
   Lunge: LungeTuning;
   Tunnels: TunnelTuning;
   Dirt: DirtTuning;
+  Nests: NestTuning;
+}
+
+/**
+ * Bug nests (underground system phase 3, user 2026-12-06; game/underground/nests.ts). An ant nest (anthill + exit
+ * shaft to the surface), a beetle burrow and a grub warren, each a dirt chamber (Dirt) placed DistanceMin..Max m from
+ * the trunk at its kind's Depth (hall floors stay above the roots' bedrock so roots can dig all of them), Spacing m between
+ * chamber boxes. Each has a
+ * queen (QueenHealth × health, QueenSpeed × speed, QueenEvolution × reward) and up to <Kind>Members bugs, one more
+ * every SpawnSeconds while the queen lives. Bugs hunt roots within HuntRadius m of their nest, running through open
+ * space (tunnels, halls) and digging through dirt at DigSpeed × speed. A nest is destroyed when ClearDigM3 m³ of its
+ * dirt is dug out and every bug (queen too) is dead; it never comes back, and RegrowDays in-game days later a new
+ * nest of that kind starts somewhere else (if there is no room, it tries again every SpawnSeconds).
+ * Ants: AntHealth, AntSpeed, AntEvolution, bites at AntBite × BiteDamage.
+ */
+export interface NestTuning {
+  Seed: number;
+  DistanceMin: number;
+  DistanceMax: number;
+  Spacing: number;
+  Margin: number;
+  AntMembers: number;
+  BeetleMembers: number;
+  GrubMembers: number;
+  AntDepth: number;
+  BeetleDepth: number;
+  GrubDepth: number;
+  SpawnSeconds: number;
+  HuntRadius: number;
+  ClearDigM3: number;
+  RegrowDays: number;
+  QueenHealth: number;
+  QueenSpeed: number;
+  QueenEvolution: number;
+  DigSpeed: number;
+  AntHealth: number;
+  AntSpeed: number;
+  AntEvolution: number;
+  AntBite: number;
+  WanderMin: number;
+  WanderMax: number;
 }
 
 /**
@@ -352,6 +393,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
   check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells']);
+  check('Nests', g.Nests, ['DistanceMax', 'SpawnSeconds', 'ClearDigM3', 'QueenHealth', 'AntHealth', 'AntSpeed', 'WanderMax']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;

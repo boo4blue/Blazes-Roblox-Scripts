@@ -35,7 +35,8 @@ function setup() {
   const tree: TreeContext = { resources, progress: new TreeProgress(), evolution, upgrades, trunk: [0, 0, 0] };
   const origin = new THREE.Vector3(0, 0, 0);
   const field = new UndergroundField(G.Underground, origin, flat);
-  const soil = new SoilCreatures(G.SoilCreatures, field, 99, flat);
+  // Free-roaming bugs are off in the game since the nests (underground system phase 3); the code path is kept.
+  const soil = new SoilCreatures({ ...G.SoilCreatures, Grubs: 6, Beetles: 3 }, field, 99, flat);
   const network = new LimbNetwork(G, origin, 0.042, flat);
   const rootSpace = field.rootSpace();
   const branchSpace = createSurfaceSpace(flat, G.Branches.MinGroundClearance, G.Branches.MaxHeight, () => []);

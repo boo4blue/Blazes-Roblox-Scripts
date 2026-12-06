@@ -47,6 +47,8 @@ export class ControlHud {
   readonly element: HTMLElement;
   readonly fadeOverlay: HTMLElement;
   private status: HTMLElement;
+  /** Bug nest line (underground system phase 3): shown while the tip is in or next to a nest. */
+  private nest: HTMLElement;
   private title: HTMLElement;
   private line: HTMLElement;
   private warn: HTMLElement;
@@ -73,6 +75,8 @@ export class ControlHud {
     this.title = el('div', 'ctl-title', this.status);
     this.line = el('div', 'ctl-line', this.status);
     this.warn = el('div', 'ctl-warn', this.status);
+    this.nest = el('div', 'ctl-nest', this.status);
+    this.nest.style.display = 'none';
 
     // Top right: previous / next limb, network, exit.
     this.topRight = el('div', 'ctl-top', this.element);
@@ -229,6 +233,12 @@ export class ControlHud {
     setText(this.warn, warning);
     this.splitButton.classList.toggle('disabled', !canSplit);
     this.splitButton.title = splitHint;
+  }
+
+  /** The nest line under the status (null hides it). */
+  setNest(text: string | null): void {
+    this.nest.style.display = text ? '' : 'none';
+    if (text) setText(this.nest, text);
   }
 
   setActions(list: ControlAction[]): void {

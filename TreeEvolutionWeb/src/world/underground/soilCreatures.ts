@@ -1,6 +1,9 @@
-// Grubs and beetles living in the soil (game state; drawn by undergroundObjects.ts). They wander,
-// smell roots within SenseRootRadius, crawl to them and bite (damaging the root). Roots can impale
-// them or wrap and drain them. Dead ones come back after RespawnSeconds somewhere else. World time.
+// Grubs, beetles and ants living in the soil (game state; drawn by undergroundObjects.ts). They smell roots, crawl
+// to them and bite (damaging the root). Roots can impale them or wrap and drain them. World time.
+// Free-roaming bugs (SoilCreatures.Grubs / Beetles, 0 since underground system phase 3) wander, sense roots within
+// SenseRootRadius and come back after RespawnSeconds somewhere else. Nest bugs (`nest` set, spawned by
+// game/underground/nests.ts through spawnAt) are driven by the nest's SoilBrain: what to hunt, where to idle in the
+// nest, how to move (tunnels + slow digging); they never respawn by themselves (the nest breeds new ones).
 import * as THREE from 'three';
 import type { SoilCreatureTuning } from '../../data/growthTypes';
 import type { Limb } from '../../game/growth/limb';
@@ -8,7 +11,7 @@ import type { LimbNetwork } from '../../game/growth/limbNetwork';
 import { SeededRandom } from '../random';
 import type { UndergroundField } from './undergroundField';
 
-export type SoilCreatureKind = 'grub' | 'beetle';
+export type SoilCreatureKind = 'grub' | 'beetle' | 'ant';
 
 export interface SoilCreature {
   id: number;
@@ -30,6 +33,25 @@ export interface SoilCreature {
   checkTimer: number;
   /** Crawl animation phase. */
   phase: number;
+  /** Nest it belongs to (null: a free-roaming bug). */
+  nest: number | null;
+  /** The nest's queen (bigger, stays home, the nest stops breeding when she dies). */
+  queen: boolean;
+  /** Nest bugs: where it is walking to while idle. */
+  wanderTo: THREE.Vector3 | null;
+}
+
+/** Drives nest bugs (game/underground/nests.ts). */
+export interface SoilBrain {
+  /** The root point to go for, or null (idle at home). */
+  pickTarget(c: SoilCreature, network: LimbNetwork): { point: THREE.Vector3; limb: Limb } | null;
+  /** A point in its nest to walk to while idle, and for how many seconds. */
+  wander(c: SoilCreature): { point: THREE.Vector3; seconds: number };
+  /** Moves c.pos towards `to` (in place). */
+  step(c: SoilCreature, to: THREE.Vector3, dt: number): void;
+  /** Bite damage multiplier. */
+  biteScale(c: SoilCreature): number;
+  speed(c: SoilCreature): number;
 }
 
 const SPAWN_ATTEMPTS = 30;
@@ -42,6 +64,8 @@ const STOP_FRACTION = 0.75; // stops this fraction of BiteRange from the root
 
 export class SoilCreatures {
   readonly list: SoilCreature[] = [];
+  /** Set by the nests (game/underground/nests.ts). */
+  brain: SoilBrain | null = null;
   private readonly rng: SeededRandom;
   private readonly space;
 
@@ -78,8 +102,57 @@ export class SoilCreatures {
       targetLimb: null,
       checkTimer: this.rng.range(0, this.t.CheckInterval),
       phase: this.rng.range(0, 10),
+      nest: null,
+      queen: false,
+      wanderTo: null,
     };
     this.spawn(c);
+    return c;
+  }
+
+  /**
+   * A nest bug at `pos` (reuses a dead slot of the same nest and kind, else a new id). Ids stay list indices.
+   */
+  spawnAt(kind: SoilCreatureKind, pos: THREE.Vector3, nest: number, queen: boolean, maxHealth: number, label: string): SoilCreature {
+    let c = this.list.find((x) => !x.alive && x.nest === nest && x.kind === kind && x.queen === queen);
+    if (!c) {
+      c = {
+        id: this.list.length,
+        kind,
+        label,
+        pos: new THREE.Vector3(),
+        heading: 0,
+        health: maxHealth,
+        maxHealth,
+        alive: true,
+        respawnIn: 0,
+        wrappedBy: null,
+        biteTimer: 0,
+        wanderTimer: 0,
+        wanderDir: new THREE.Vector3(1, 0, 0),
+        target: null,
+        targetLimb: null,
+        checkTimer: 0,
+        phase: 0,
+        nest,
+        queen,
+        wanderTo: null,
+      };
+      this.list.push(c);
+    }
+    c.pos.copy(pos);
+    c.heading = this.rng.range(-Math.PI, Math.PI);
+    c.health = c.maxHealth = maxHealth;
+    c.label = label;
+    c.alive = true;
+    c.wrappedBy = null;
+    c.target = null;
+    c.targetLimb = null;
+    c.wanderTo = null;
+    c.wanderTimer = 0;
+    c.biteTimer = 0;
+    c.checkTimer = this.rng.range(0, this.t.CheckInterval);
+    c.phase = this.rng.range(0, 10);
     return c;
   }
 
@@ -105,6 +178,7 @@ export class SoilCreatures {
   }
 
   speedOf(c: SoilCreature): number {
+    if (c.nest !== null && this.brain) return this.brain.speed(c);
     return c.kind === 'grub' ? this.t.GrubSpeed : this.t.BeetleSpeed;
   }
 
@@ -140,12 +214,17 @@ export class SoilCreatures {
     const t = this.t;
     for (const c of this.list) {
       if (!c.alive) {
+        if (c.nest !== null) continue; // its nest breeds new ones
         c.respawnIn -= dt;
         if (c.respawnIn <= 0) this.spawn(c);
         continue;
       }
       if (c.wrappedBy !== null) {
         c.phase += dt * 9; // struggles
+        continue;
+      }
+      if (c.nest !== null && this.brain) {
+        this.updateNestBug(c, this.brain, dt, network, onBite);
         continue;
       }
       c.checkTimer -= dt;
@@ -191,6 +270,46 @@ export class SoilCreatures {
         c.heading = Math.atan2(move.z, move.x);
         c.phase += dt * 6;
       }
+    }
+  }
+
+  private updateNestBug(c: SoilCreature, b: SoilBrain, dt: number, network: LimbNetwork, onBite: (c: SoilCreature, limb: Limb) => void): void {
+    const t = this.t;
+    c.checkTimer -= dt;
+    if (c.checkTimer <= 0) {
+      c.checkTimer = t.CheckInterval;
+      const tg = b.pickTarget(c, network);
+      c.target = tg ? tg.point.clone() : null;
+      c.targetLimb = tg ? tg.limb : null;
+    }
+    let goal: THREE.Vector3 | null = null;
+    if (c.target && c.targetLimb && network.limbs.includes(c.targetLimb)) {
+      const d = c.target.distanceTo(c.pos);
+      if (d > t.BiteRange * STOP_FRACTION) goal = c.target;
+      if (d <= t.BiteRange && !c.targetLimb.withered) {
+        c.biteTimer += dt;
+        if (c.biteTimer >= t.BiteInterval) {
+          c.biteTimer = 0;
+          c.targetLimb.damage(t.BiteDamage * b.biteScale(c));
+          onBite(c, c.targetLimb);
+        }
+      } else c.biteTimer = Math.min(c.biteTimer, t.BiteInterval * 0.5);
+    } else {
+      c.wanderTimer -= dt;
+      if (c.wanderTimer <= 0 || !c.wanderTo) {
+        const w = b.wander(c);
+        c.wanderTo = w.point;
+        c.wanderTimer = w.seconds;
+      }
+      if (c.wanderTo.distanceTo(c.pos) > 0.08) goal = c.wanderTo;
+    }
+    if (!goal) return;
+    const before = c.pos.clone();
+    b.step(c, goal, dt);
+    const moved = c.pos.clone().sub(before);
+    if (moved.lengthSq() > 1e-12) {
+      c.heading = Math.atan2(moved.z, moved.x);
+      c.phase += dt * 6;
     }
   }
 }

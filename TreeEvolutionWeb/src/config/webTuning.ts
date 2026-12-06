@@ -450,6 +450,40 @@ export const TunnelLook = {
   jitter: 0.18, // ± fraction of the radius: crumbly, uneven walls
 };
 
+/** Bug nest details (world/underground/nestView.ts, underground system phase 3). The anthill profile is
+ *  [radius, height] as fractions of anthillRadius / anthillHeight, from the hole down inside to the outer foot. */
+export const NestLook = {
+  anthill: 0x5e4630,
+  hole: 0x080503,
+  anthillRadius: 1.1, // m
+  anthillHeight: 0.55, // m
+  anthillSegments: 28,
+  anthillLumps: 0.09, // ± fraction, smooth noise of the position
+  lumpScale: 3.2, // per m
+  anthillProfile: [
+    [0.08, -0.5],
+    [0.12, 0.8],
+    [0.2, 0.97],
+    [0.32, 1],
+    [0.45, 0.92],
+    [0.6, 0.74],
+    [0.75, 0.5],
+    [0.88, 0.26],
+    [0.97, 0.08],
+    [1.04, -0.1],
+  ] as [number, number][],
+  holeFraction: 0.15, // hole radius / anthillRadius
+  holeDrop: 0.05, // m below the crater rim
+  sink: 0.06, // m the mound sits into the ground
+  egg: 0xf3ead2,
+  eggGlow: 0x2a2418,
+  eggSize: 0.035, // m
+  eggs: 14, // per breeding nest
+  // Bugs (undergroundObjects.ts)
+  ant: 0x3a1a10,
+  queenScale: 2.2, // a queen is drawn this many times bigger
+};
+
 /** Dug-out dirt walls inside nest / cave chambers (world/underground/dirtView.ts, underground system phase 2). Lit by
  *  the underground ambient + tip light (Lambert), coloured per vertex: two dirt tones mixed by noise, darker with
  *  depth inside the chamber box, light crumbly specks. */

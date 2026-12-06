@@ -28,6 +28,8 @@ import { SoilCreatures } from '../world/underground/soilCreatures';
 import { UndergroundField, type UndergroundSave } from '../world/underground/undergroundField';
 import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
 import { DirtVolume, type DirtSave } from './underground/dirtVolume';
+import { NestSystem, type NestSave } from './underground/nests';
+import worldTuning from '../data/tuning.json';
 import type { TreeContext } from './actionEvaluator';
 import type { CameraRig } from './cameraRig';
 import type { GameClock } from './clock';
@@ -91,6 +93,7 @@ export interface GrowthSaveData {
   /** Tunnels roots left in the soil (underground system phase 1). Absent in older saves: rebuilt from the roots. */
   tunnels?: TunnelSave;
   dirt?: DirtSave;
+  nests?: NestSave;
 }
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -124,6 +127,8 @@ export class LimbControl {
   readonly tunnels: TunnelNetwork;
   /** Diggable dirt inside nest / cave chambers (underground system phase 2). */
   readonly dirt: DirtVolume;
+  /** Bug nests (underground system phase 3). */
+  readonly nests: NestSystem;
   readonly branchTypes: BranchTypeSystem;
   readonly visuals: GrowthScene;
   private readonly world: BranchWorld;
@@ -162,7 +167,9 @@ export class LimbControl {
     const trunkRadius = d.data.tuning.World.SaplingTrunkRadius * UE_TO_M;
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
     this.tunnels = new TunnelNetwork(g.Tunnels, ground);
-    this.dirt = new DirtVolume(g.Dirt);
+    this.dirt = new DirtVolume(g.Dirt, ground);
+    const daySeconds = () => worldTuning.DayNight.DaySeconds + worldTuning.DayNight.NightSeconds;
+    this.nests = new NestSystem(g.Nests, g.SoilCreatures, this.field, this.soil, this.dirt, this.tunnels, ground, daySeconds, (text) => d.toast(text));
     const rootSpace = this.field.rootSpace(g.Roots.SurfaceMaxHeight);
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
     const vineSpace = createSurfaceSpace(ground, g.Vines.MinGroundClearance, g.Vines.MaxHeight, () => []);
@@ -209,7 +216,7 @@ export class LimbControl {
     placeLinkedSources(this.field, g.LinkedSources, ground, ponds, surfaceItems, trees);
 
     const hl = d.data.tuning.Interaction.HighlightColor;
-    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt);
+    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt, this.nests);
     this.controlCamera = new ControlCamera(d.camera, g.Camera, ground);
     this.input = new LimbInput(g.Input.JoystickDeadzone);
 
@@ -620,6 +627,8 @@ export class LimbControl {
     const tips = `${this.network.tipCount(l.kind)}/${this.network.maxTips(l.kind)} tips`;
     const auto = this.tapAct.status();
     this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
+    const nest = l.kind === 'root' ? this.nests.nestAt(l.tip()) : null;
+    this.controlHud.setNest(nest ? this.nests.describe(nest) : null);
     this.tapAct.refresh();
     const views =
       l.kind === 'root'
@@ -726,6 +735,7 @@ export class LimbControl {
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
     tickLinkedSources(this.world, dt);
+    this.nests.update(dt, this.network);
     this.soil.update(dt, this.network, (c, limb) => {
       const now = this.d.clock.realTime;
       if (now - (this.biteNoticeAt.get(limb.id) ?? -Infinity) < BITE_NOTICE_SECONDS) return;
@@ -896,7 +906,7 @@ export class LimbControl {
 
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave() };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave() };
   }
 
   restore(s: GrowthSaveData | undefined): void {
@@ -906,6 +916,7 @@ export class LimbControl {
     this.network.taprootId = typeof s.taproot === 'number' ? s.taproot : null;
     this.tunnels.restore(s.tunnels);
     this.dirt.restore(s.dirt);
+    this.nests.restore(s.nests);
     // Held / connected things that no longer exist are let go.
     for (const l of this.network.limbs) {
       if (l.connection !== null && !this.field.byId(l.connection)) l.connection = null;

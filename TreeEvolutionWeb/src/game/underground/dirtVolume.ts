@@ -4,7 +4,8 @@
 // as a signed distance (negative = air, positive = dirt, clamped to ±Range). Its halls / tubes start hollow, walls
 // made lumpy by seeded noise. A root tip inside a chamber digs a DigRadius ball each time it has moved DigStep m.
 // `dug` counts sample points that were dirt at the start and are air now (phase 3 uses it for "dug out X%").
-// The outermost layer of points always stays dirt, so a chamber never opens onto its box edge. Pure game state,
+// The outermost layer of points always stays dirt, so a chamber never opens onto its box edge (except above the
+// ground in an `openToSky` chamber: a nest's exit shaft). Pure game state,
 // saved (spec + quantized samples, run-length coded, only for chambers that were dug); world/underground/dirtView.ts
 // draws it. Phases 3 / 4 add the chambers (nests, caves). Numbers: growthTuning.json Dirt.
 import * as THREE from 'three';
@@ -22,6 +23,8 @@ export interface ChamberSpec {
   /** Air tubes [ax, ay, az, bx, by, bz, r]. */
   tubes?: [number, number, number, number, number, number, number][];
   seed: number;
+  /** Everything above the ground inside the box is air (a nest's exit shaft reaches the surface). */
+  openToSky?: boolean;
 }
 
 export interface DirtSave {
@@ -95,6 +98,7 @@ export class Chamber {
   constructor(
     readonly spec: ChamberSpec,
     readonly t: DirtTuning,
+    ground?: (x: number, z: number) => number,
   ) {
     const c = t.CellSize;
     this.origin = new THREE.Vector3(...spec.min);
@@ -111,16 +115,17 @@ export class Chamber {
         for (let x = 0; x < this.nx; x++) {
           const i = x + this.nx * (y + this.ny * z);
           let v = R;
+          const px = this.origin.x + x * c;
+          const py = this.origin.y + y * c;
+          const pz = this.origin.z + z * c;
           if (!this.isBorder(x, y, z)) {
-            const px = this.origin.x + x * c;
-            const py = this.origin.y + y * c;
-            const pz = this.origin.z + z * c;
             for (const h of spec.halls) v = Math.min(v, Math.hypot(px - h[0], py - h[1], pz - h[2]) - h[3]);
             for (const tb of spec.tubes ?? []) v = Math.min(v, segDist(px, py, pz, tb) - tb[6]);
             const s = 1 / t.NoiseScale;
             v += t.NoiseAmp * valueNoise3(px * s, py * s, pz * s, spec.seed);
-            v = Math.max(-R, Math.min(R, v));
           }
+          if (spec.openToSky && ground) v = Math.min(v, ground(px, pz) - py); // air above the ground, border too
+          v = Math.max(-R, Math.min(R, v));
           this.d[i] = v;
           if (v >= 0) {
             this.solidAtStart[i] = 1;
@@ -280,13 +285,16 @@ export class DirtVolume {
   version = 0;
   private readonly lastDig = new Map<number, THREE.Vector3>(); // limb id -> tip when it last dug
 
-  constructor(private readonly t: DirtTuning) {}
+  constructor(
+    private readonly t: DirtTuning,
+    private readonly ground?: (x: number, z: number) => number,
+  ) {}
 
   /** Adds a chamber (no-op if the id exists). */
   add(spec: ChamberSpec): Chamber {
     const had = this.chambers.get(spec.id);
     if (had) return had;
-    const ch = new Chamber(spec, this.t);
+    const ch = new Chamber(spec, this.t, this.ground);
     this.chambers.set(spec.id, ch);
     this.version++;
     return ch;

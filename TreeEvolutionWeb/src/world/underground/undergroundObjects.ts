@@ -3,7 +3,7 @@
 // scattered pebbles for depth, the underside of the surface as a ceiling, bedrock and the edge of
 // the dig area. Low-poly, built once; per frame only moved / changed things are touched.
 import * as THREE from 'three';
-import { GrowthLook } from '../../config/webTuning';
+import { GrowthLook, NestLook } from '../../config/webTuning';
 import { createMaterial } from '../../render/materials';
 import { SeededRandom } from '../random';
 import type { SoilCreature, SoilCreatures } from './soilCreatures';
@@ -51,6 +51,15 @@ export class UndergroundObjects {
   private readonly water: THREE.Material;
   private readonly goldWater: THREE.Material;
   private readonly sparkles: NodeSparkles;
+  private readonly soil: SoilCreatures;
+  private readonly grubMat = new THREE.MeshLambertMaterial({ color: GrowthLook.grub });
+  private readonly beetleMat = new THREE.MeshPhongMaterial({ color: GrowthLook.beetle, shininess: 90, specular: 0x8899aa });
+  private readonly antMat = new THREE.MeshPhongMaterial({ color: NestLook.ant, shininess: 60, specular: 0x664433 });
+  private readonly seg = new THREE.SphereGeometry(0.05, 10, 8);
+  private readonly shell = new THREE.SphereGeometry(0.07, 12, 8).scale(1.4, 0.7, 1);
+  private readonly leg = new THREE.CylinderGeometry(0.006, 0.006, 0.09, 4);
+  private readonly antPart = new THREE.SphereGeometry(0.022, 8, 6);
+  private readonly antLeg = new THREE.CylinderGeometry(0.003, 0.003, 0.05, 4);
   /** Aquifers under a pond holding Life Essence glow gold (set by limbControl). */
   golden: (o: BuriedObject) => boolean = () => false;
 
@@ -74,27 +83,48 @@ export class UndergroundObjects {
     this.sparkles = new NodeSparkles(field.objects);
     this.group.add(this.sparkles.points);
 
-    // Soil creatures
-    const grubMat = new THREE.MeshLambertMaterial({ color: L.grub });
-    const beetleMat = new THREE.MeshPhongMaterial({ color: L.beetle, shininess: 90, specular: 0x8899aa });
-    const seg = new THREE.SphereGeometry(0.05, 10, 8);
-    const shell = new THREE.SphereGeometry(0.07, 12, 8).scale(1.4, 0.7, 1);
-    const leg = new THREE.CylinderGeometry(0.006, 0.006, 0.09, 4);
-    for (const c of soil.list) {
+    // Soil creatures (nests breed more later: visuals are added as the list grows, see syncCreatures).
+    this.soil = soil;
+    this.syncCreatures();
+
+    this.buildPebbles(ground);
+    this.buildBounds(ground);
+  }
+
+  /** Adds visuals for creatures the list gained (nests breed new bugs; slots are reused, so this only grows). */
+  private syncCreatures(): void {
+    for (let i = this.creatures.length; i < this.soil.list.length; i++) {
+      const c = this.soil.list[i];
       const node = new THREE.Group();
       const parts: THREE.Object3D[] = [];
       if (c.kind === 'grub') {
         for (let k = 0; k < 4; k++) {
-          const m = new THREE.Mesh(seg, grubMat);
+          const m = new THREE.Mesh(this.seg, this.grubMat);
           m.position.x = -k * 0.065;
           m.scale.setScalar(1 - k * 0.12);
           node.add(m);
           parts.push(m);
         }
-      } else {
-        node.add(new THREE.Mesh(shell, beetleMat));
+      } else if (c.kind === 'ant') {
+        // Head, thorax, a big abdomen, six thin legs.
+        for (const [x, s] of [[0.035, 0.8], [0, 0.75], [-0.045, 1.25]] as const) {
+          const m = new THREE.Mesh(this.antPart, this.antMat);
+          m.position.x = x;
+          m.scale.set(s * 1.2, s * 0.9, s);
+          node.add(m);
+        }
         for (let k = 0; k < 6; k++) {
-          const m = new THREE.Mesh(leg, beetleMat);
+          const m = new THREE.Mesh(this.antLeg, this.antMat);
+          const side = k < 3 ? 1 : -1;
+          m.position.set(((k % 3) - 1) * 0.018, -0.01, side * 0.025);
+          m.rotation.x = side * 1.2;
+          node.add(m);
+          parts.push(m);
+        }
+      } else {
+        node.add(new THREE.Mesh(this.shell, this.beetleMat));
+        for (let k = 0; k < 6; k++) {
+          const m = new THREE.Mesh(this.leg, this.beetleMat);
           const side = k < 3 ? 1 : -1;
           m.position.set(((k % 3) - 1) * 0.05, -0.02, side * 0.07);
           m.rotation.x = side * 1.1;
@@ -102,12 +132,10 @@ export class UndergroundObjects {
           parts.push(m);
         }
       }
+      if (c.queen) node.scale.setScalar(NestLook.queenScale);
       this.group.add(node);
       this.creatures.push({ c, node, parts });
     }
-
-    this.buildPebbles(ground);
-    this.buildBounds(ground);
   }
 
   private buildPebbles(ground: (x: number, z: number) => number): void {
@@ -214,6 +242,7 @@ export class UndergroundObjects {
         v.node.visible = !o.gone && o.amount > 0.01;
       }
     }
+    this.syncCreatures();
     for (const cv of this.creatures) {
       const c = cv.c;
       cv.node.visible = c.alive;
