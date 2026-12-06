@@ -12,6 +12,7 @@ export const UPGRADE_EFFECTS: UpgradeEffect[] = [
   'Ironbark', 'SpiritField', 'SeedNurture',
   'ManaRegen',
   'BranchReach', 'LeafDensity', 'SplitChildren',
+  'VineCount', 'VineReach',
 ];
 
 export function validateUpgrades(list: UpgradeDef[]): UpgradeDef[] {

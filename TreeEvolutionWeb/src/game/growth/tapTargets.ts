@@ -139,7 +139,7 @@ export function tapPlans(limb: Limb, target: TapTarget, world: BranchWorld): Tap
     const busy = limb.wrapping !== null ? 'Already holding a creature' : '';
     const lackW = energy < sc.WrapEnergy ? `Needs ${sc.WrapEnergy} Nature Energy` : '';
     plans.push({ id: 'wrap', label: 'Wrap', detail: dead || held || busy || lackW || `Hold and drain it · ${sc.WrapEnergy} Energy`, icon: 'Influence', enabled: !dead && !held && !busy && !lackW, reach, distance: dist });
-  } else if (limb.kind === 'branch' && target.kind === 'surface') {
+  } else if (limb.kind !== 'root' && target.kind === 'surface') {
     const it = target.it;
     if (!target.creature && GRABBABLE_SURFACE.has(it.id)) {
       const why = limb.held ? 'Already holding something' : isHeldByAny(world, 'surface', it.index) ? 'Another branch holds it' : '';

@@ -68,6 +68,7 @@ export type UpgradeEffect =
   | 'Ironbark' | 'SpiritField' | 'SeedNurture'
   // Tree picture upgrades (user 2026-12-06): branch length, leaves per metre, sub-branches per split.
   | 'BranchReach' | 'LeafDensity' | 'SplitChildren'
+  | 'VineCount' | 'VineReach'
   // Advanced Tree Evolution (speciesTuning.json): Mana regen scale, like EnergyRegen.
   | 'ManaRegen';
 export interface UpgradeEffectValue { Effect: UpgradeEffect; PerLevel: number }

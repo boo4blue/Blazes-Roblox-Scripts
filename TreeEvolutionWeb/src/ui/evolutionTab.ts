@@ -46,6 +46,8 @@ export function speciesEffectText(e: SpeciesEffect): string {
     BranchReach: `Branch length ${pct(v)}`,
     LeafDensity: `Leaves per metre ${pct(v)}`,
     SplitChildren: `Sub-branches per split ${signed(v)}`,
+    VineCount: `Vines ${signed(v)}`,
+    VineReach: `Vine length ${pct(v)}`,
   };
   return map[e.Effect];
 }

@@ -47,7 +47,11 @@ const LEAVES: [number, number, number][] = [
   [128, 34, 15], [76, 92, 15], [112, 60, 12], [274, 34, 15], [326, 92, 15], [290, 60, 12],
   [166, 30, 14], [236, 30, 14], [200, 36, 13], [96, 106, 14], [306, 106, 14], [104, 134, 12], [298, 134, 12],
 ];
-const VINES = ['M190 226 C 214 214, 214 198, 190 186 C 168 174, 214 166, 210 150 C 206 136, 186 136, 192 120'];
+// Vines creep along the ground from the trunk base (as they do in the world).
+const VINES = [
+  'M184 226 C 166 218, 150 230, 132 222 C 116 216, 100 228, 82 220 C 70 216, 60 222, 48 218',
+  'M216 226 C 234 218, 250 230, 268 222 C 284 216, 300 228, 318 220 C 330 216, 340 222, 352 218',
+];
 
 export interface TreePictureOptions {
   /** Draw the vines part (phase 4 adds it). */

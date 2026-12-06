@@ -1,10 +1,10 @@
-// One living root or branch: a path of points from its base on the trunk (or on its parent) to
+// One living root, branch or vine: a path of points from its base on the trunk (or on its parent) to
 // the growing tip, with thickness, health and what it is doing. Pure game state: the mesh is
 // built from it by world/growth/limbMesh.ts.
 import * as THREE from 'three';
 import type { LimbKindTuning } from '../../data/growthTypes';
 
-export type LimbKind = 'root' | 'branch';
+export type LimbKind = 'root' | 'branch' | 'vine';
 export type BranchType = 'none' | 'thorn' | 'fruit' | 'mana' | 'sensory' | 'spirit';
 
 /** Ripeness at which a fruit (plain or spirit) counts as ripe. */

@@ -40,6 +40,7 @@ export class GrowthScene {
   private readonly objects: UndergroundObjects;
   private readonly rootLook = look(GrowthLook.rootBase, GrowthLook.rootTip);
   private readonly branchLook = look(GrowthLook.branchBase, GrowthLook.branchTip);
+  private readonly vineLook = look(GrowthLook.vineBase, GrowthLook.vineTip);
   private readonly highlightColor: THREE.Color;
   private readonly segA = new THREE.Vector3();
   private readonly segB = new THREE.Vector3();
@@ -58,7 +59,7 @@ export class GrowthScene {
     highlight: THREE.Color,
   ) {
     this.highlightColor = highlight.clone();
-    this.decor = new LimbDecor(g.Branches, g.BranchTypes);
+    this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     scene.add(this.group);
@@ -73,7 +74,7 @@ export class GrowthScene {
       alive.add(l.id);
       let m = this.meshes.get(l.id);
       if (!m) {
-        m = new LimbMesh(l, l.kind === 'root' ? this.rootLook : this.branchLook);
+        m = new LimbMesh(l, l.kind === 'root' ? this.rootLook : l.kind === 'vine' ? this.vineLook : this.branchLook);
         m.mesh.userData.limbId = l.id;
         this.meshes.set(l.id, m);
         this.group.add(m.mesh);

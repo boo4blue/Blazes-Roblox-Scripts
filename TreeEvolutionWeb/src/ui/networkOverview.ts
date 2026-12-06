@@ -1,4 +1,4 @@
-// "Roots & Branches" overview: a top-down map of every root (brown) and branch (green) around the
+// "Roots & Branches" overview: a top-down map of every root (brown), branch (green) and vine (teal) around the
 // trunk, with buried objects as dots, plus a list of every limb with its numbers. Tapping a row
 // selects that limb (its card opens); "Control" jumps straight into steering it.
 import type { Limb } from '../game/growth/limb';
@@ -23,6 +23,7 @@ const MAP_SIZE = 560; // UI units (canvas drawn at 2x for sharpness)
 const MAP_PIXELS = MAP_SIZE * 2;
 const ROOT_COLOR = '#c79a66';
 const BRANCH_COLOR = '#8fd26a';
+const VINE_COLOR = '#3fd0a0';
 const SELECTED_COLOR = '#9effad';
 const TRUNK_COLOR = '#f2f7e6';
 const OBJECT_COLORS: Record<string, string> = {
@@ -148,7 +149,7 @@ export class NetworkOverview {
       for (const l of limbs) {
         const isSel = l === selected;
         if ((pass === 1) !== isSel) continue;
-        g.strokeStyle = isSel ? SELECTED_COLOR : l.withered ? '#5a544c' : l.kind === 'root' ? ROOT_COLOR : BRANCH_COLOR;
+        g.strokeStyle = isSel ? SELECTED_COLOR : l.withered ? '#5a544c' : l.kind === 'root' ? ROOT_COLOR : l.kind === 'vine' ? VINE_COLOR : BRANCH_COLOR;
         g.lineWidth = Math.max(l.baseRadius * s * 2, isSel ? 7 : 4);
         g.beginPath();
         l.points.forEach((p, i) => (i === 0 ? g.moveTo(px(p.x), pz(p.z)) : g.lineTo(px(p.x), pz(p.z))));

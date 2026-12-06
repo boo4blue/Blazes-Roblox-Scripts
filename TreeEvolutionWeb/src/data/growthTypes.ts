@@ -57,6 +57,15 @@ export interface BranchTuning extends LimbKindTuning {
   ThornLength: number;
 }
 
+/** Vines (user 2026-12-06): thin creeping limbs from the trunk base; how many is the Creeping Vines upgrade. */
+export interface VineTuning extends LimbKindTuning {
+  StartPitchDeg: number; // a new vine heads this far down, so it creeps along the ground
+  BaseHeight: number; // above the ground at the trunk
+  MinGroundClearance: number;
+  MaxHeight: number; // above the ground
+  LeafSpacing: number; // drawn leaves only (vine leaves give no Nature Energy)
+}
+
 export interface UndergroundTuning {
   Seed: number;
   AreaHalfExtent: number;
@@ -162,6 +171,7 @@ export interface UndergroundAtmosphereTuning {
 export interface GrowthTuning {
   Roots: RootTuning;
   Branches: BranchTuning;
+  Vines: VineTuning;
   Underground: UndergroundTuning;
   SoilCreatures: SoilCreatureTuning;
   BranchTypes: BranchTypeTuning;
@@ -206,7 +216,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
   check('Roots', g.Roots, limbPositive);
   check('Branches', g.Branches, limbPositive);
-  for (const kind of [g.Roots, g.Branches]) {
+  check('Vines', g.Vines, [...limbPositive, 'MaxHeight', 'LeafSpacing']);
+  for (const kind of [g.Roots, g.Branches, g.Vines]) {
     if (kind.MinLength > kind.StartLength) throw new Error('growthTuning MinLength must be <= StartLength');
     if (kind.MaxLength / kind.SegmentLength + 4 > kind.MaxPoints) throw new Error('growthTuning MaxPoints too small for MaxLength');
   }

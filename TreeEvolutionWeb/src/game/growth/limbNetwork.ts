@@ -13,6 +13,7 @@ export interface GrowthContext {
   resources: TreeResources;
   rootReachBonus: number; // Deep Roots fraction
   branchReachBonus?: number; // Long Boughs fraction
+  vineReachBonus?: number; // Long Vines fraction
   boostFactor: number; // Mana-branch transfer speed factor
   space(kind: LimbKind): GrowthSpace;
 }
@@ -47,7 +48,7 @@ export class LimbNetwork {
   ) {}
 
   tuning(kind: LimbKind): LimbKindTuning {
-    return kind === 'root' ? this.g.Roots : this.g.Branches;
+    return kind === 'root' ? this.g.Roots : kind === 'vine' ? this.g.Vines : this.g.Branches;
   }
 
   byId(id: number): Limb | undefined {
@@ -80,9 +81,9 @@ export class LimbNetwork {
     const flat = new THREE.Vector3(base.x - this.origin.x, 0, base.z - this.origin.z);
     if (flat.lengthSq() < 1e-10) flat.copy(headingDirection(limb.yaw, 0)).setY(0);
     flat.normalize();
-    if (limb.kind === 'root') {
+    if (limb.kind === 'root' || limb.kind === 'vine') {
       const p = this.origin.clone().addScaledVector(flat, this.trunkRadius * ROOT_BASE_OUT);
-      p.y = this.ground(p.x, p.z) + this.g.Roots.FlareHeight;
+      p.y = this.ground(p.x, p.z) + (limb.kind === 'root' ? this.g.Roots.FlareHeight : this.g.Vines.BaseHeight);
       return p;
     }
     const heights = this.g.Branches.AttachHeights;
@@ -102,7 +103,7 @@ export class LimbNetwork {
     this.heightScale = heightScale;
     const onTrunk = this.limbs.filter((l) => !l.parent).sort((a, b) => a.id - b.id);
     let moved = 0;
-    for (const kind of ['root', 'branch'] as LimbKind[]) {
+    for (const kind of ['root', 'branch', 'vine'] as LimbKind[]) {
       onTrunk
         .filter((l) => l.kind === kind)
         .forEach((l, i) => {
@@ -152,6 +153,29 @@ export class LimbNetwork {
     }
   }
 
+  /** Vines that start on the trunk (split tips not counted). */
+  vineCount(): number {
+    return this.limbs.filter((l) => l.kind === 'vine' && !l.parent).length;
+  }
+
+  /**
+   * A new vine (Creeping Vines): starts at the trunk base between the roots, heads a little down so it creeps
+   * along the ground, and spreads around the trunk by the golden angle so vines do not overlap.
+   */
+  addVine(space: GrowthSpace): Limb {
+    const v = this.g.Vines;
+    const n = this.vineCount();
+    const yaw = 10 + n * 137.5;
+    const flat = headingDirection(yaw, 0);
+    const base = this.origin.clone().addScaledVector(flat, this.trunkRadius * ROOT_BASE_OUT);
+    base.y = this.ground(base.x, base.z) + v.BaseHeight;
+    const limb = new Limb(this.nextId++, 'vine', `Vine ${n + 1}`, v, v.StartRadius, [base, base.clone()], yaw, v.StartPitchDeg);
+    this.growFree(limb, v.StartLength, space);
+    this.limbs.push(limb);
+    this.updateActivity(limb);
+    return limb;
+  }
+
   /** Grows without cost (starting shape / split stubs) along the limb's heading. */
   private growFree(limb: Limb, length: number, space: GrowthSpace): void {
     const step = length / START_STEPS;
@@ -163,8 +187,8 @@ export class LimbNetwork {
     }
   }
 
-  maxLength(limb: Limb, rootReachBonus: number, branchReachBonus = 0): number {
-    return maxLength(limb, rootReachBonus, branchReachBonus);
+  maxLength(limb: Limb, rootReachBonus: number, branchReachBonus = 0, vineReachBonus = 0): number {
+    return maxLength(limb, rootReachBonus, branchReachBonus, vineReachBonus);
   }
 
   /** Why the limb cannot be pulled back right now ('' if it can). */
@@ -198,7 +222,7 @@ export class LimbNetwork {
     }
 
     if (forward > DEADZONE) {
-      const max = maxLength(limb, ctx.rootReachBonus, ctx.branchReachBonus ?? 0);
+      const max = maxLength(limb, ctx.rootReachBonus, ctx.branchReachBonus ?? 0, ctx.vineReachBonus ?? 0);
       if (limb.sealed) limb.blockReason = `Split into ${this.children(limb).map((k) => k.name).join(' and ')}`;
       else if (limb.withered) limb.blockReason = 'Withered - pull it back to heal';
       else if (limb.connection !== null) limb.blockReason = 'Connected - disconnect to grow';
@@ -271,8 +295,9 @@ export class LimbNetwork {
                   : 'idle';
   }
 
-  /** Tip limit including Wild Boughs / Hungry Roots. */
+  /** Tip limit including Wild Boughs / Hungry Roots; vines: MaxTips per vine on the trunk. */
   maxTips(kind: LimbKind): number {
+    if (kind === 'vine') return this.g.Vines.MaxTips * Math.max(1, this.vineCount());
     const t = kind === 'root' ? this.g.Roots : this.g.Branches;
     return t.MaxTips + (kind === 'root' ? this.mods.rootTips : this.mods.branchTips);
   }
@@ -406,7 +431,7 @@ export class LimbNetwork {
     const sorted = [...saves].sort((a, b) => a.id - b.id);
     const built: Limb[] = [];
     for (const s of sorted) {
-      if ((s.kind !== 'root' && s.kind !== 'branch') || !Array.isArray(s.points) || s.points.length < 6 || s.points.length % 3 !== 0) return false;
+      if ((s.kind !== 'root' && s.kind !== 'branch' && s.kind !== 'vine') || !Array.isArray(s.points) || s.points.length < 6 || s.points.length % 3 !== 0) return false;
       if (!s.points.every(Number.isFinite) || ![s.id, s.radius, s.yaw, s.pitch, s.health].every(Number.isFinite)) return false;
       const t = this.tuning(s.kind);
       const pts: THREE.Vector3[] = [];

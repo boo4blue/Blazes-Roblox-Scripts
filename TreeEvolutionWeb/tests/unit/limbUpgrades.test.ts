@@ -24,7 +24,7 @@ function setup() {
   const network = new LimbNetwork(G, origin, 0.042, flat);
   const rootSpace = field.rootSpace();
   const branchSpace = createSurfaceSpace(flat, G.Branches.MinGroundClearance, G.Branches.MaxHeight, () => []);
-  const space = (k: 'root' | 'branch') => (k === 'root' ? rootSpace : branchSpace);
+  const space = (k: 'root' | 'branch' | 'vine') => (k === 'root' ? rootSpace : branchSpace);
   network.createStarting(space);
   const ctx: GrowthContext = { resources, rootReachBonus: 0, boostFactor: 1, space };
   return { network, ctx, resources };

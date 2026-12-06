@@ -224,6 +224,34 @@
           "PerLevel": 1
         }
       ]
+    },
+    {
+      "Id": "creeping_vines",
+      "DisplayName": "Creeping Vines",
+      "Description": "A new vine sprouts from the trunk base each level. Vines creep along the ground and grab things like branches do.",
+      "Icon": "Plant",
+      "BaseCost": 0.5,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "VineCount",
+          "PerLevel": 1
+        }
+      ]
+    },
+    {
+      "Id": "long_vines",
+      "DisplayName": "Long Vines",
+      "Description": "Your vines reach farther.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "VineReach",
+          "PerLevel": 0.2
+        }
+      ]
     }
   ],
   "SpiritField": {

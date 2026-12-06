@@ -48,7 +48,7 @@ const tapSel = async (sel) => {
 };
 
 // Tree Status > Upgrades is a drawn tree: a part's upgrades show after tapping that part (Back returns).
-const PART = { deep_roots: 'roots', thorned_roots: 'roots', hungry_roots: 'roots', taproot: 'roots', heartwood: 'trunk', ironbark: 'trunk', regrowth: 'trunk', verdant_aura: 'trunk', seed_nurture: 'trunk', wild_boughs: 'branches', long_boughs: 'branches', forked_growth: 'subbranches', broad_leaves: 'leaves', lush_canopy: 'leaves' };
+const PART = { deep_roots: 'roots', thorned_roots: 'roots', hungry_roots: 'roots', taproot: 'roots', heartwood: 'trunk', ironbark: 'trunk', regrowth: 'trunk', verdant_aura: 'trunk', seed_nurture: 'trunk', wild_boughs: 'branches', long_boughs: 'branches', forked_growth: 'subbranches', broad_leaves: 'leaves', lush_canopy: 'leaves', creeping_vines: 'vines', long_vines: 'vines' };
 const openPart = async (part) => {
   const open = await page.evaluate(() => document.querySelector('#status .up-body')?.classList.contains('part-open'));
   if (open) {
@@ -79,7 +79,7 @@ try {
   await wait(400);
   // The whole tree: every part listed, no rows shown; every upgrade sits on a part.
   const parts = await page.locator('#status .tp-part-btn').allInnerTexts();
-  if (parts.length !== 5 || !/Roots/.test(parts[0])) problems.push(`part list: ${parts}`);
+  if (parts.length !== 6 || !/Roots/.test(parts[0])) problems.push(`part list: ${parts}`);
   if (await page.locator('[data-upgrade="ironbark"]').isVisible()) problems.push('rows visible on the whole tree');
   const unplaced = await page.evaluate((map) => window.__tree.upgrades.defs.map((d) => d.Id).filter((id) => !map[id]), PART);
   if (unplaced.length) problems.push(`upgrades on no part in the test map: ${unplaced}`);
@@ -93,7 +93,7 @@ try {
     title: document.querySelector('#status .tp-title').textContent,
     rows: [...document.querySelectorAll('#status .tp-partview .st-row')].filter((r) => r.style.display !== 'none').map((r) => r.dataset.row),
   }));
-  if (lit.on.join() !== 'leaves' || lit.dim !== 4 || lit.title !== 'Leaves' || lit.rows.join() !== 'broad_leaves,lush_canopy') problems.push(`leaves tap: ${JSON.stringify(lit)}`);
+  if (lit.on.join() !== 'leaves' || lit.dim !== 5 || lit.title !== 'Leaves' || lit.rows.join() !== 'broad_leaves,lush_canopy') problems.push(`leaves tap: ${JSON.stringify(lit)}`);
   await shot('u1b-leaves');
   await tapSel('#status [data-back]');
   await wait(300);
@@ -116,8 +116,55 @@ try {
   console.log(`growth after new upgrades: ${JSON.stringify(grow)}`);
   if (grow.split !== 1 || Math.abs(grow.leaves - 0.25) > 1e-9 || Math.abs(grow.max - grow.base * 1.15) > 1e-6 || grow.splitCount !== 3) problems.push(`new upgrades: ${JSON.stringify(grow)}`);
   await shot('u2b-subbranches');
+  // Vines (phase 4): tap the vines on the drawing, buy two vines and Long Vines; they sprout at the trunk base.
+  await tapSel('#status [data-back]');
+  await wait(300);
+  await tapSel('#status .tree-picture [data-part="vines"] .tp-hit');
+  await wait(400);
+  const vinePart = await page.evaluate(() => ({
+    on: [...document.querySelectorAll('#status .tp-part.on')].map((g) => g.dataset.part).join(),
+    title: document.querySelector('#status .tp-title').textContent,
+    rows: [...document.querySelectorAll('#status .tp-partview .st-row')].filter((r) => r.style.display !== 'none').map((r) => r.dataset.row).join(),
+  }));
+  if (vinePart.on !== 'vines' || vinePart.title !== 'Vines' || vinePart.rows !== 'creeping_vines,long_vines') problems.push(`vines tap: ${JSON.stringify(vinePart)}`);
+  for (const id of ['creeping_vines', 'creeping_vines', 'long_vines']) await buyUp(id);
+  await shot('u2c-vines-part');
   await tapSel('button[aria-label="Close status"]');
   await wait(500);
+  const vines = await page.evaluate(() => {
+    const t = window.__tree;
+    const n = t.limbs.network;
+    const vs = n.ofKind('vine');
+    t.resources.add('NatureEnergy', 100);
+    // Grow both vines out so they show in the picture.
+    for (const v of vs) for (let i = 0; i < 160; i++) n.step(v, { forward: 1, turn: 0, vertical: 0 }, 0.05, t.limbs.ctx);
+    return {
+      count: n.vineCount(),
+      lens: vs.map((v) => +v.length.toFixed(2)),
+      maxY: Math.max(...vs.flatMap((v) => v.points.map((p) => p.y - t.forest.ground(p.x, p.z)))),
+      max: n.maxLength(vs[0], 0, 0, t.upgrades.bonus('VineReach')),
+      base: vs[0].t.MaxLength,
+    };
+  });
+  console.log(`vines: ${JSON.stringify(vines)}`);
+  if (vines.count !== 2 || Math.abs(vines.max - vines.base * 1.2) > 1e-6 || vines.lens.some((l) => l < 2) || vines.maxY > 0.6) problems.push(`vines: ${JSON.stringify(vines)}`);
+  await wait(800);
+  await shot('u2d-vines-world');
+  // The Roots & Branches map draws the vines (teal) and lists them.
+  await tapSel('#net-open');
+  await wait(800);
+  const vineRows = await page.evaluate(() => [...document.querySelectorAll('#network .net-row')].map((r) => r.textContent).filter((t) => /Vine/.test(t)).length);
+  if (vineRows !== 2) problems.push(`vine rows in the map list: ${vineRows}`);
+  await shot('u2e-vines-map');
+  // Control Vine 1: the camera goes to it (shows the vine and its leaves in 3D).
+  const vineId = await page.evaluate(() => window.__tree.limbs.network.ofKind('vine')[0].id);
+  await tapSel(`#network .net-row[data-limb="${vineId}"] button`);
+  await wait(2500);
+  const ctl = await page.evaluate(() => ({ mode: window.__tree.limbs.mode, kind: window.__tree.limbs.controlled?.kind }));
+  if (ctl.kind !== 'vine') problems.push(`control a vine: ${JSON.stringify(ctl)}`);
+  await shot('u2f-vine-control');
+  await page.evaluate(() => window.__tree.limbs.exitControl?.());
+  await wait(1500);
 
   const g = await page.evaluate(() => window.__tree.debugGrowth());
   const root = g.limbs.find((l) => l.kind === 'root');

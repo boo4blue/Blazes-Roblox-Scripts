@@ -78,6 +78,9 @@ export const GrowthLook = {
   rootTip: 0xe6d8b8,
   branchBase: 0x5b4331,
   branchTip: 0x86b85a,
+  vineBase: 0x3f6b2a, // Creeping Vines: green all along
+  vineTip: 0x9ad66a,
+  vineLeafScale: 0.6, // vine leaves are this size of a branch leaf
   withered: 0x3f3a34,
   youngLength: 0.45, // m of pale new growth behind a tip
   tipPointLength: 2.6, // pointed cap, multiple of the tip radius

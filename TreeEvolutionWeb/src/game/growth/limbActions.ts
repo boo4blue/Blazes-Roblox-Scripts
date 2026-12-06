@@ -243,7 +243,7 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
       world.network.updateActivity(limb);
       return { ok: true, message: `${limb.name} lets go` };
     case 'grab': {
-      if (limb.kind === 'branch') {
+      if (limb.kind !== 'root') {
         const g = grabSurfaceTarget(limb, world)!;
         limb.held = { source: 'surface', id: g.interactable.index };
         world.network.updateActivity(limb);

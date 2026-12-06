@@ -68,7 +68,11 @@ export class LimbDecor {
   private readonly s = new THREE.Vector3();
   private readonly side = new THREE.Vector3();
 
-  constructor(private b: BranchTuning, private types: BranchTypeTuning) {
+  constructor(
+    private b: BranchTuning,
+    private types: BranchTypeTuning,
+    private vineLeafSpacing = b.LeafSpacing,
+  ) {
     const L = GrowthLook;
     this.leaves = new THREE.InstancedMesh(leafGeometry(b.LeafSize), createMaterial('foliage').material, L.maxLeaves);
     this.thorns = new THREE.InstancedMesh(coloured(new THREE.ConeGeometry(0.012, b.ThornLength, 5), L.thornColor), createMaterial('surface').material, L.maxThorns);
@@ -91,7 +95,7 @@ export class LimbDecor {
   leafDensity = 0;
 
   update(limbs: Limb[], barriers: Barrier[]): void {
-    const key = this.leafDensity + '#' + limbs.filter((l) => l.kind === 'branch').map((l) => `${l.id}:${l.version}:${l.type}:${l.withered ? 1 : 0}`).join('|');
+    const key = this.leafDensity + '#' + limbs.filter((l) => l.kind !== 'root').map((l) => `${l.id}:${l.version}:${l.type}:${l.withered ? 1 : 0}`).join('|');
     if (key !== this.key) {
       this.key = key;
       this.placeLeavesAndThorns(limbs);
@@ -109,10 +113,12 @@ export class LimbDecor {
     let leaves = 0;
     let thorns = 0;
     for (const l of limbs) {
-      if (l.kind !== 'branch' || l.withered) continue;
+      if (l.kind === 'root' || l.withered) continue;
       const len = l.length;
-      // Leaves
-      const spacing = this.b.LeafSpacing / (1 + this.leafDensity);
+      // Leaves (vines: their own spacing, smaller leaves, no Lush Canopy)
+      const vine = l.kind === 'vine';
+      const spacing = vine ? this.vineLeafSpacing : this.b.LeafSpacing / (1 + this.leafDensity);
+      const size = vine ? L.vineLeafScale : 1;
       for (let k = 0; (k + 0.5) * spacing < len && leaves < L.maxLeaves; k++) {
         const d = (k + 0.5) * spacing;
         if (!sampleAt(l.points, d, this.p, this.t)) break;
@@ -126,7 +132,7 @@ export class LimbDecor {
         const dir = this.side.clone().multiplyScalar(Math.cos(LEAF_TILT)).addScaledVector(this.t, Math.sin(LEAF_TILT)).normalize();
         this.q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         const growth = Math.min(1, (len - d) / (spacing * 2)); // young leaves near the tip are smaller
-        const sc = 0.45 + 0.55 * growth;
+        const sc = (0.45 + 0.55 * growth) * size;
         this.p.addScaledVector(this.side, r);
         this.m.compose(this.p, this.q, this.s.set(sc, sc, sc));
         this.leaves.setMatrixAt(leaves++, this.m);

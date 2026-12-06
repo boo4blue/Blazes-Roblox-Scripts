@@ -49,6 +49,12 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
       const per = (b: number) => `${((1 + b) / GROWTH.Branches.LeafSpacing).toFixed(1)}`;
       return show('Leaves per metre', per(now), per(next));
     }
+    case 'VineCount':
+      return show('Vines', String(Math.floor(now)), String(Math.floor(next)));
+    case 'VineReach': {
+      const m = (b: number) => `${(GROWTH.Vines.MaxLength * (1 + b)).toFixed(1)} m`;
+      return show('Vine length', m(now), m(next));
+    }
     case 'SplitChildren': {
       const n = (b: number) => String(Math.max(1, Math.round(GROWTH.Branches.SplitCount)) + Math.floor(b));
       return show('Sub-branches per split', n(now), n(next));

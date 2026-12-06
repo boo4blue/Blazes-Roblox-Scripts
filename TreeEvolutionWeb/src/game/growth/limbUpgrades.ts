@@ -18,6 +18,7 @@ export interface LimbMods {
   paralyse: number; // seconds
   splitChildren: number; // extra sub-branches per branch split (Forked Growth)
   leafDensity: number; // extra leaves per metre, fraction (Lush Canopy)
+  vineCount: number; // vines growing from the trunk base (Creeping Vines)
 }
 
 export const NO_MODS: LimbMods = {
@@ -34,6 +35,7 @@ export const NO_MODS: LimbMods = {
   paralyse: 0,
   splitChildren: 0,
   leafDensity: 0,
+  vineCount: 0,
 };
 
 export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
@@ -51,5 +53,6 @@ export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
     paralyse: bonus('ParalyseSeconds'),
     splitChildren: Math.floor(bonus('SplitChildren')),
     leafDensity: Math.max(0, bonus('LeafDensity')),
+    vineCount: Math.max(0, Math.floor(bonus('VineCount'))),
   };
 }

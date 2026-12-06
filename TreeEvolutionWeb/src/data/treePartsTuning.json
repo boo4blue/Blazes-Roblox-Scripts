@@ -5,6 +5,7 @@
 		{ "Id": "trunk", "Name": "Trunk", "Description": "Storage, toughness, healing, the aura and helper trees.", "Upgrades": ["heartwood", "ironbark", "regrowth", "verdant_aura", "seed_nurture"] },
 		{ "Id": "branches", "Name": "Branches", "Description": "How many branches, how fast and how far they grow.", "Upgrades": ["wild_boughs", "long_boughs"] },
 		{ "Id": "subbranches", "Name": "Sub-branches", "Description": "How many tips a branch splits into.", "Upgrades": ["forked_growth"] },
-		{ "Id": "leaves", "Name": "Leaves", "Description": "Sunlight into Nature Energy.", "Upgrades": ["broad_leaves", "lush_canopy"] }
+		{ "Id": "leaves", "Name": "Leaves", "Description": "Sunlight into Nature Energy.", "Upgrades": ["broad_leaves", "lush_canopy"] },
+		{ "Id": "vines", "Name": "Vines", "Description": "Creeping vines from the trunk base: how many, and how far they reach.", "Upgrades": ["creeping_vines", "long_vines"] }
 	]
 }

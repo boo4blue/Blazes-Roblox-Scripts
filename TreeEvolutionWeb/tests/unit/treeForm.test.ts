@@ -187,7 +187,7 @@ describe('limb re-fit', () => {
     const field = new UndergroundField(GROWTH.Underground, origin, flat);
     const network = new LimbNetwork(GROWTH, origin, W.SaplingTrunkRadius / 100, flat);
     const branchSpace = createSurfaceSpace(flat, GROWTH.Branches.MinGroundClearance, GROWTH.Branches.MaxHeight, () => []);
-    const space = (k: 'root' | 'branch') => (k === 'root' ? field.rootSpace() : branchSpace);
+    const space = (k: 'root' | 'branch' | 'vine') => (k === 'root' ? field.rootSpace() : branchSpace);
     network.createStarting(space);
     return { network, space };
   }

@@ -1416,6 +1416,24 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - Tests: `tests/unit/treeParts.test.ts` (3: every upgrade on one part); `tests/e2e/upgrades.mjs` (picture, leaves
   highlight + Back, buying the three new upgrades and their growth numbers); `capture.mjs` opens Roots before Deep Roots.
 
+### Vines — a third limb kind (web only, user 2026-12-06) — phase 4 of 4
+- `LimbKind` is now `'root' | 'branch' | 'vine'`. Vine tuning: `growthTuning.json` `Vines` (`VineTuning` in
+  `growthTypes.ts`: thin 0.012 m, 6 m long, 1.2 Energy/m, 5 HP, MaxTips 3 **per vine on the trunk**, StartPitchDeg −10,
+  BaseHeight 0.05, MinGroundClearance 0.03, MaxHeight 3, LeafSpacing 0.3). Vines grow in their own surface space
+  (low clearance) and head slightly down, so they creep along the ground.
+- **How you get them:** Tree Status > Upgrades > Vines (the drawn tree shows ground vines). Creeping Vines (VineCount
+  +1 per level) — each level sprouts one vine at the trunk base at once (`LimbNetwork.addVine`, golden-angle spread;
+  `limbControl.updateWorld` adds vines until `vineCount()` = the level). Long Vines (VineReach +20 % vine length).
+  Vines are never removed (selling levels does not exist); a vine on the trunk cannot be pulled back below MinLength.
+- **What they do:** controllable like any limb (control list order roots → branches → vines, label "Vine"); grab surface
+  items like branches (`branchGrabActions`, tap-to-act surface plans). No branch types, fruit, pond drip, seeds or Nature
+  Energy leaves (their leaves are drawn only: smaller, `GrowthLook.vineLeafScale`). Green tube look
+  (`GrowthLook.vineBase/vineTip`), teal on the Roots & Branches map, plus a "Vines N/M tips · X m" summary line.
+- Not counted (intentional for now): growth quests / play record count root and branch metres only.
+- Tests: `tests/unit/vines.test.ts` (4); `tests/e2e/upgrades.mjs` taps the vines on the drawing, buys 2× Creeping
+  Vines + Long Vines, grows them (they stay < 0.6 m over the ground), checks the map rows and controls Vine 1
+  (shots u2c–u2f). capture.mjs passes with no console errors.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

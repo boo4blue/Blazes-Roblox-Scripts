@@ -141,7 +141,8 @@ export class LimbControl {
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
     const rootSpace = this.field.rootSpace();
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
-    const space = (k: LimbKind): GrowthSpace => (k === 'root' ? rootSpace : branchSpace);
+    const vineSpace = createSurfaceSpace(ground, g.Vines.MinGroundClearance, g.Vines.MaxHeight, () => []);
+    const space = (k: LimbKind): GrowthSpace => (k === 'root' ? rootSpace : k === 'vine' ? vineSpace : branchSpace);
     this.network.createStarting(space);
     this.ctx = { resources: d.tree().resources, rootReachBonus: 0, boostFactor: g.BranchTypes.Mana.TransferSpeedFactor, space };
 
@@ -208,7 +209,7 @@ export class LimbControl {
         camera: d.camera,
         world: this.world,
         controlled: () => (this.mode === 'control' ? this.controlled : null),
-        lengthLeft: (l) => this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0) - l.length,
+        lengthLeft: (l) => this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0, this.ctx.vineReachBonus ?? 0) - l.length,
         runAction: (id) => this.runAction(id),
         skillPlans: (l, t) => d.skillPlans(l, t),
         runSkill: (id, t, o) => d.runSkill(id, t, o),
@@ -240,7 +241,7 @@ export class LimbControl {
   }
 
   private focusPoint(l: Limb): THREE.Vector3 {
-    if (l.kind === 'branch') return l.tip().clone();
+    if (l.kind !== 'root') return l.tip().clone();
     const b = l.base();
     return new THREE.Vector3(b.x, this.d.forest.ground(b.x, b.z) + 0.05, b.z); // the visible flare
   }
@@ -317,7 +318,7 @@ export class LimbControl {
 
   private controllable(): Limb[] {
     const live = this.network.limbs.filter((l) => !l.sealed);
-    return [...live.filter((l) => l.kind === 'root'), ...live.filter((l) => l.kind === 'branch')];
+    return [...live.filter((l) => l.kind === 'root'), ...live.filter((l) => l.kind === 'branch'), ...live.filter((l) => l.kind === 'vine')];
   }
 
   cycle(step: number): void {
@@ -444,6 +445,7 @@ export class LimbControl {
   // ---------------------------------------------------------------- text
   private kindLabel(l: Limb): string {
     if (l.kind === 'root') return 'Root';
+    if (l.kind === 'vine') return 'Vine';
     return l.type === 'none' ? 'Branch' : `${BRANCH_TYPE_LABEL[l.type]} Branch`;
   }
 
@@ -462,7 +464,7 @@ export class LimbControl {
   }
 
   private lengthText(l: Limb): string {
-    return `${fmt1(l.length)} / ${fmt1(this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0))} m`;
+    return `${fmt1(l.length)} / ${fmt1(this.network.maxLength(l, this.ctx.rootReachBonus, this.ctx.branchReachBonus ?? 0, this.ctx.vineReachBonus ?? 0))} m`;
   }
 
   private refreshCard(): void {
@@ -533,7 +535,12 @@ export class LimbControl {
     const auto = this.tapAct.status();
     this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
     this.tapAct.refresh();
-    const views = l.kind === 'root' ? rootActions(l, this.world) : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
+    const views =
+      l.kind === 'root'
+        ? rootActions(l, this.world)
+        : l.kind === 'vine'
+          ? branchGrabActions(l, this.world) // vines grab like branches; no branch types / pond drip
+          : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
     if (this.fruit) views.push(...this.fruit.actions(l));
     views.push(...this.seedActions(l));
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
@@ -553,7 +560,8 @@ export class LimbControl {
     const objects = this.field.objects.filter((o) => !o.gone && (o.sensedUntil > now || tips.some((p) => p.distanceTo(o.pos) <= o.radius + reach)));
     const summary =
       `Roots ${this.network.tipCount('root')}/${this.network.maxTips('root')} tips · ${fmt1(this.network.totalLength('root'))} m\n` +
-      `Branches ${this.network.tipCount('branch')}/${this.network.maxTips('branch')} tips · ${this.branchTypes.totalLeaves()} leaves`;
+      `Branches ${this.network.tipCount('branch')}/${this.network.maxTips('branch')} tips · ${this.branchTypes.totalLeaves()} leaves` +
+      (this.network.vineCount() > 0 ? `\nVines ${this.network.tipCount('vine')}/${this.network.maxTips('vine')} tips · ${fmt1(this.network.totalLength('vine'))} m` : '');
     const origin = this.network.limbs[0]?.base() ?? new THREE.Vector3();
     let extent = 0;
     for (const l of this.network.limbs) for (const p of l.points) extent = Math.max(extent, Math.hypot(p.x - origin.x, p.z - origin.z));
@@ -600,7 +608,10 @@ export class LimbControl {
     const ug = this.d.tree().upgrades;
     this.ctx.rootReachBonus = ug.bonus('RootReach');
     this.ctx.branchReachBonus = ug.bonus('BranchReach');
+    this.ctx.vineReachBonus = ug.bonus('VineReach');
     this.network.mods = limbMods((e) => ug.bonus(e));
+    // Creeping Vines: one vine on the trunk per level (bought levels sprout at once; vines are never removed).
+    while (this.network.vineCount() < this.network.mods.vineCount) this.network.addVine(this.ctx.space('vine'));
     this.network.applyMods();
     let steer = NO_STEER;
     if (this.mode === 'control' && this.controlled) {
