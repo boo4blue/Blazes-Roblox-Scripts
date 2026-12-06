@@ -53,6 +53,11 @@ export const Render = {
   moteGlowScale: 3, // a mote point is drawn this many times its Unreal sphere size (soft glow halo)
   fogHaze: 0.45, // open world (render/fogCurve.ts): fog close by rises to this ...
   fogHazeFraction: 0.12, // ... by this fraction of the way to the far end, then to solid at the far end
+  occludeRadiusM: 3.2, // scenery trees within this distance of the camera -> followed-body line turn see-through (render/occluder.ts)
+  occludeEdgeM: 1.0, // the see-through fades out over this last stretch of the radius
+  occludeFocusGapM: 0.8, // ...but not this close to the followed body (its own surroundings stay solid)
+  occludeNearM: 6, // ...and every scenery tree part closer than this to the camera (a crown overhead)
+  occludeMaxHidden: 0.9, // at most this share of the pixels is dropped (dither), so the tree still reads as there
 };
 
 export const Save = {

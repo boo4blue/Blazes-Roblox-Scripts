@@ -22,6 +22,7 @@ import { installFogCurve } from './render/fogCurve';
 import { WORLD } from './data/worldTypes';
 import { DayNightLighting } from './render/dayNightLighting';
 import { AreaFog } from './world/areaFog';
+import { AreaSky } from './world/areaSky';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
 import { BossRule, stockText } from './game/bossRule';
@@ -321,6 +322,7 @@ export class TreeGame {
   private settings: SettingsSave;
   private atmosphere!: Atmosphere;
   private areaFog!: AreaFog;
+  private areaSky!: AreaSky;
   private settingsSlow = -1;
   private panelAlpha = 0;
   private panelRefresh = 0;
@@ -354,6 +356,7 @@ export class TreeGame {
     this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
     this.scene.add(this.forest.root);
     this.areaFog = new AreaFog(this.scene, atmosphere, this.forest.areas, t.Atmosphere.FogColor);
+    this.areaSky = new AreaSky(atmosphere, this.forest.areas);
 
     this.resources.configure(t.Resources);
     this.upgrades = new TreeUpgrades(UPGRADES);
@@ -3184,6 +3187,7 @@ export class TreeGame {
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
     this.areaFog.apply(this.camera, this.limbs.visuals.atmosphere.blend); // after lighting + underground fog
+    this.areaSky.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.followShadows();
     this.gfx.render(this.scene, this.camera);
   }

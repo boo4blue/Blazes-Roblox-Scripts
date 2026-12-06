@@ -3,6 +3,7 @@
 // Every material supports the shared parameters HighlightAmount / HighlightColor / Depletion.
 import * as THREE from 'three';
 import { Render } from '../config/webTuning';
+import { occluderUniforms } from './occluder';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
 
@@ -30,7 +31,7 @@ uniform vec3 uHighlightColor;
 uniform float uDepletion;
 `;
 
-function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams): void {
+function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false): void {
   const [tr, tg, tb] = Render.depletedTint;
   const [ax, ay, az] = Render.windAmplitudeM;
   material.onBeforeCompile = (shader) => {
@@ -39,6 +40,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     shader.uniforms.uDepletion = params.depletion;
     shader.uniforms.uTime = sharedUniforms.uTime;
     shader.fragmentShader = HEADER + shader.fragmentShader;
+    if (occlude) addOccluder(shader);
     if (kind === 'foliage') {
       shader.vertexShader = `attribute float wind;\nuniform float uTime;\n` + shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -70,10 +72,47 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     }
   };
   // All instances of a kind share one compiled program.
-  material.customProgramCacheKey = () => `tree-${kind}`;
+  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}`;
 }
 
-export function createMaterial(kind: MaterialKind): TreeMaterial {
+/** World position to the fragment shader; drop dithered pixels near the camera -> focus line. */
+function addOccluder(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  shader.uniforms.uOccOn = occluderUniforms.uOccOn;
+  shader.uniforms.uOccCam = occluderUniforms.uOccCam;
+  shader.uniforms.uOccFocus = occluderUniforms.uOccFocus;
+  shader.vertexShader = 'varying vec3 vTeWorld;\n' + shader.vertexShader.replace(
+    '#include <project_vertex>',
+    `#include <project_vertex>
+    {
+      vec4 te_o = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+      te_o = instanceMatrix * te_o;
+      #endif
+      vTeWorld = (modelMatrix * te_o).xyz;
+    }`,
+  );
+  const f = (n: number) => n.toFixed(3);
+  shader.fragmentShader = 'varying vec3 vTeWorld;\nuniform float uOccOn;\nuniform vec3 uOccCam;\nuniform vec3 uOccFocus;\n' + shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',
+    `#include <clipping_planes_fragment>
+    if (uOccOn > 0.5) {
+      vec3 te_seg = uOccFocus - uOccCam;
+      float te_len = length(te_seg);
+      vec3 te_d = te_seg / max(te_len, 0.0001);
+      vec3 te_rel = vTeWorld - uOccCam;
+      float te_t = dot(te_rel, te_d);
+      float te_k = 1.0 - smoothstep(${f(Render.occludeNearM - Render.occludeEdgeM)}, ${f(Render.occludeNearM)}, length(te_rel));
+      if (te_t > 0.0 && te_t < te_len - ${f(Render.occludeFocusGapM)}) {
+        float te_r = length(te_rel - te_d * te_t);
+        te_k = max(te_k, 1.0 - smoothstep(${f(Render.occludeRadiusM - Render.occludeEdgeM)}, ${f(Render.occludeRadiusM)}, te_r));
+      }
+      float te_n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      if (te_n < te_k * ${f(Render.occludeMaxHidden)}) discard;
+    }`,
+  );
+}
+
+export function createMaterial(kind: MaterialKind, occlude = false): TreeMaterial {
   const params = makeParams();
   let material: THREE.Material;
   switch (kind) {
@@ -97,7 +136,7 @@ export function createMaterial(kind: MaterialKind): TreeMaterial {
       });
       break;
   }
-  patch(material, kind, params);
+  patch(material, kind, params, occlude);
   return { material, params };
 }
 
@@ -110,4 +149,11 @@ export function sharedMaterial(kind: MaterialKind): THREE.Material {
     sharedCache.set(kind, m);
   }
   return m.material;
+}
+
+/** Shared foliage for scenery trees: see-through where it blocks the follow camera (render/occluder.ts). */
+let occluding: TreeMaterial | null = null;
+export function sceneryTreeMaterial(): THREE.Material {
+  occluding ??= createMaterial('foliage', true);
+  return occluding.material;
 }

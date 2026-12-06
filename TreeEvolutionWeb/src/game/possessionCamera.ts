@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { PossessionTuning } from '../data/beastTypes';
 import { dragToLookDegrees, smoothingAlpha } from '../core/lookMath';
 import { headingDirection } from './growth/growthSteering';
+import { clearOccluder, setOccluder } from '../render/occluder';
 
 export type ViewMode = 'behind' | 'eye';
 
@@ -27,6 +28,7 @@ export class PossessionCamera {
   private readonly pos = new THREE.Vector3();
   private readonly quat = new THREE.Quaternion();
   private hasPose = false;
+  private readonly focus = new THREE.Vector3();
   private scale = 1; // smoothed body-size scale of the follow distances
   private readonly m = new THREE.Matrix4();
   private readonly dir = new THREE.Vector3();
@@ -147,6 +149,8 @@ export class PossessionCamera {
       c.fov = toFov;
     }
     c.updateProjectionMatrix();
+    if (target && view === 'behind') setOccluder(c.position, this.focus.set(target.x, target.y + t.LookHeight * this.scale, target.z));
+    else clearOccluder();
     return this.glide !== null;
   }
 }

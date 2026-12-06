@@ -154,6 +154,43 @@ export interface AreaTuning {
   FogFar: number;
   Trees: AreaTreeTuning;
   Decor: AreaDecorTuning;
+  Cover: AreaCoverTuning;
+  /** Light with the camera inside: sun / sky-light colour multiplied by these (1 = unchanged), by area weight. */
+  Light: { Sun: Rgb; Sky: Rgb };
+}
+
+/** Ground cover of an area (terrain/groundCover.ts): chance per cell of each kind and its colours. */
+export interface AreaCoverTuning {
+  Grass: number;
+  Flowers: number;
+  Plants: number;
+  /** Grass tufts get a colour between these two. */
+  GrassColors: [Rgb, Rgb];
+  /** Flower heads pick one of these. */
+  FlowerColors: Rgb[];
+  PlantColor: Rgb;
+}
+
+export interface CoverKindTuning {
+  Spacing: number;
+  Size: [number, number];
+  Cull: Record<QualityLevel, number>;
+  MinNy: number;
+}
+
+/** Grass, flowers and small plants drawn near the camera only (terrain/groundCover.ts). */
+export interface GroundCoverTuning {
+  Seed: number;
+  /** m from the tree: none closer (the clearing has its own grass). */
+  Inner: number;
+  /** m the camera moves before the cover near it is gathered again. */
+  RebuildStep: number;
+  /** Flower chance × this in glades (meadows). */
+  GladeFlowers: number;
+  Grass: CoverKindTuning;
+  Flowers: CoverKindTuning;
+  Plants: CoverKindTuning;
+  StemColor: Rgb;
 }
 
 export interface DecorKindTuning {
@@ -232,7 +269,8 @@ export interface WorldTuning {
   Shadows: { FollowBeyond: number; Snap: number };
   Trees: WorldTreeTuning;
   /** The plain forest between the areas (its trees: Trees.Chance × Density). */
-  Greenwood: { Trees: AreaTreeTuning; Decor: AreaDecorTuning };
+  Greenwood: { Trees: AreaTreeTuning; Decor: AreaDecorTuning; Cover: AreaCoverTuning };
+  GroundCover: GroundCoverTuning;
   Areas: AreaTuning[];
   Decor: WorldDecorTuning;
 }
@@ -302,6 +340,19 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   };
   checkTrees(t.Greenwood.Trees, 'Greenwood');
   checkDecor(t.Greenwood.Decor, 'Greenwood');
+  const checkCover = (c: AreaCoverTuning, what: string) => {
+    if (![c.Grass, c.Flowers, c.Plants].every(share)) fail(`${what}: Cover chances are 0..1`);
+    if (c.FlowerColors.length === 0) fail(`${what}: Cover.FlowerColors`);
+    for (const col of [...c.GrassColors, ...c.FlowerColors, c.PlantColor]) colour(col, `${what}.Cover`);
+  };
+  checkCover(t.Greenwood.Cover, 'Greenwood');
+  const gc = t.GroundCover;
+  if (!(gc.Inner >= 0 && gc.RebuildStep > 0 && gc.GladeFlowers >= 0)) fail('GroundCover: Inner / RebuildStep / GladeFlowers');
+  for (const [k, kind] of [['Grass', gc.Grass], ['Flowers', gc.Flowers], ['Plants', gc.Plants]] as const) {
+    if (!(kind.Spacing > 0 && kind.Size[0] > 0 && kind.Size[1] >= kind.Size[0] && kind.MinNy >= 0 && kind.MinNy < 1)) fail(`GroundCover.${k}`);
+    for (const q of QUALITIES) if (!(kind.Cull[q] > 0)) fail(`GroundCover.${k}: Cull`);
+  }
+  colour(gc.StemColor, 'GroundCover.StemColor');
   const ids = new Set<string>();
   for (const a of t.Areas) {
     const what = `Areas.${a.Id}`;
@@ -319,6 +370,8 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     if (!(share(a.GroundMix) && share(a.RockMix) && share(a.FogMix) && a.FogFar > 0 && a.FogFar <= 1)) fail(`${what}: mixes / FogFar`);
     checkTrees(a.Trees, what);
     checkDecor(a.Decor, what);
+    checkCover(a.Cover, what);
+    if (![...a.Light.Sun, ...a.Light.Sky].every((v) => v >= 0 && v <= 2) || a.Light.Sun.length !== 3 || a.Light.Sky.length !== 3) fail(`${what}: Light is 0..2 per channel`);
   }
   const wt = t.Water;
   if (!ids.has(wt.Lake.Area) || !wt.Lake.Name || !(wt.Lake.LevelAboveFloor > 0 && wt.Lake.SearchStep > 0)) fail('Water.Lake');

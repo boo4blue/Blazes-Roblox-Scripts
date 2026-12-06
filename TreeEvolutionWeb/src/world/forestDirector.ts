@@ -19,6 +19,7 @@ import { InteractableProp } from './interactableProp';
 import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
 import { AreaDecor, caveMouthSpot } from './terrain/areaDecor';
+import { GroundCover } from './terrain/groundCover';
 import { planLake, planStream, WaterBodies } from './water/waterBodies';
 import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
@@ -49,6 +50,7 @@ export class Forest {
   readonly terrain: TerrainChunks;
   readonly trees: WorldTrees;
   readonly decor: AreaDecor;
+  readonly cover: GroundCover;
   /** Web: the lake and the stream of the open world (step C). */
   readonly water: WaterBodies;
   /** The named areas of the open world. */
@@ -85,6 +87,8 @@ export class Forest {
     const lake = planLake(WORLD.Water, land.areas, ground);
     const stream = cave ? planStream(WORLD.Water, cave, ground, WORLD.Shape.HollowEnd) : null;
     this.water = new WaterBodies(lake, stream, ground);
+    this.cover = new GroundCover(WORLD, land, (x, z) => this.water.near(x, z, 0) !== null, level);
+    this.root.add(this.cover.group);
     this.root.add(buildWaterView(WORLD.Water, lake, stream));
 
     // Terrain (receives shadows, casts none).
@@ -236,6 +240,7 @@ export class Forest {
     this.terrain.update(cam.x, cam.z);
     this.trees.update(cam.x, cam.z);
     this.decor.update(cam.x, cam.z);
+    this.cover.update(cam.x, cam.z);
     for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
     for (let i = 0; i < this.props.length; i++) {
       const prop = this.props[i];

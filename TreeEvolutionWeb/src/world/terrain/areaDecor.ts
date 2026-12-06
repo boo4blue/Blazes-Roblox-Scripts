@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { QualityLevel } from '../../config/webTuning';
 import type { AreaDecorTuning, DecorKindTuning, Rgb, WorldGrid, WorldTuning } from '../../data/worldTypes';
-import { sharedMaterial } from '../../render/materials';
+import { sceneryTreeMaterial, sharedMaterial } from '../../render/materials';
 import { areaDistance, areaWeights, pickArea, ravineCentre, ravineHalfWidth, rockColor, type Area } from './areas';
 import { boulderGeometry, caveMouthGeometry, crystalGeometry, giantGeometry, reedGeometry, strandGeometry, webGeometry } from './areaDecorModels';
 import { hash2 } from './noise2';
@@ -194,7 +194,7 @@ export class AreaDecor {
       Boulders: sharedMaterial('surface'),
       Reeds: sharedMaterial('foliage'),
       Crystals: sharedMaterial('emissive'),
-      Giants: sharedMaterial('foliage'),
+      Giants: sceneryTreeMaterial(),
     };
     // Capacity: the busiest area's density over the whole cull circle.
     const maxRule = (k: DecorKind) => Math.max(t.Greenwood.Decor[k], ...t.Areas.map((a) => a.Decor[k]));

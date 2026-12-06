@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { QualityLevel } from '../../config/webTuning';
 import type { AreaTreeTuning, WorldGrid, WorldTreeTuning } from '../../data/worldTypes';
-import { sharedMaterial } from '../../render/materials';
+import { sceneryTreeMaterial } from '../../render/materials';
 import { areaWeights, pickArea, treeRules } from './areas';
 import { hash2 } from './noise2';
 import { rectDistance } from './terrainPatches';
@@ -93,7 +93,7 @@ export class WorldTrees {
     this.cull = t.CullDistance[quality];
     this.density = t.Density[quality];
     const perArea = (t.Chance * this.density) / (t.Spacing * t.Spacing);
-    const material = sharedMaterial('foliage');
+    const material = sceneryTreeMaterial();
     this.meshes = KINDS.map((kind) =>
       DETAILS.map((detail) => {
         const radius = detail === 'near' ? this.near : this.cull;

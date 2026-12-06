@@ -10,6 +10,7 @@ import type { Interactable } from './interactable';
 import { LimbInput } from './limbInput';
 import { Possession, creatureName, type EndReason, type LinkKind, type PossessActionId, type PossessionHost } from './possession';
 import { PossessionCamera, type ViewMode } from './possessionCamera';
+import { clearOccluder } from '../render/occluder';
 import type { SpiritLink } from './spiritControl';
 
 /** Spirit Servant: what the camera follows while the player steers her. */
@@ -222,6 +223,7 @@ export class PossessionMode {
 
   /** Real time, after the tree-view rig and the limb camera wrote their poses. */
   updateCamera(realDt: number): void {
+    clearOccluder(); // cam.update sets it again while it follows a body
     if (this.spiritOn) {
       const f = this.spiritFocus();
       if (f) {
