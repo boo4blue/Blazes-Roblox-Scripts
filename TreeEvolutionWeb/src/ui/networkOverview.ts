@@ -1,6 +1,7 @@
 // "Roots & Branches" overview: a top-down map of every root (brown), branch (green) and vine (teal) around the
 // trunk, with buried objects as dots, plus a list of every limb with its numbers. Tapping a row
-// selects that limb (its card opens); "Control" jumps straight into steering it.
+// selects that limb (its card opens); "Control" jumps straight into steering it. Sub-limbs (from a split) are
+// listed right under their parent, indented.
 import type { Limb } from '../game/growth/limb';
 import type { BuriedObject } from '../world/underground/undergroundField';
 import { el, onTap, setText } from './dom';
@@ -8,6 +9,8 @@ import { createIcon } from './icons';
 
 export interface NetworkRow {
   limb: Limb;
+  /** 0 on the trunk, 1 for a sub-limb, … (indent). */
+  depth: number;
   title: string;
   detail: string;
   warn: boolean;
@@ -21,6 +24,9 @@ export interface NetworkOverviewHandlers {
 
 const MAP_SIZE = 560; // UI units (canvas drawn at 2x for sharpness)
 const MAP_PIXELS = MAP_SIZE * 2;
+const INDENT = 44; // UI units per sub-limb level in the list
+const MAX_INDENT_LEVELS = 4;
+const ROW_PAD = 10; // UI units, the row's own left padding (style.css .net-row)
 const ROOT_COLOR = '#c79a66';
 const BRANCH_COLOR = '#8fd26a';
 const VINE_COLOR = '#3fd0a0';
@@ -111,7 +117,8 @@ export class NetworkOverview {
       if (!d) return;
       r.limb = d.limb;
       r.root.dataset.limb = String(d.limb.id);
-      setText(r.title, d.title);
+      r.root.style.paddingLeft = `${ROW_PAD + Math.min(d.depth, MAX_INDENT_LEVELS) * INDENT}px`;
+      setText(r.title, d.depth > 0 ? `↳ ${d.title}` : d.title);
       setText(r.detail, d.detail);
       r.detail.classList.toggle('warn', d.warn);
       r.root.classList.toggle('on', d.limb === selected);

@@ -71,6 +71,14 @@ export const Ui = {
   maxAnchorEdgeOffset: 320,
 };
 
+/** Tapping a root / branch / vine in the tree view (game/growth/limbPick.ts). */
+export const LimbPick = {
+  pad: 0.06, // m added to a limb's radius (thin tips stay tappable)
+  padPerMetre: 0.012, // more pad the farther the limb is (about 0.7° of the view), so far sub-branches stay tappable
+  maxDistance: 30, // m along the tap ray
+  childWithin: 0.5, // m: a live sub-limb hit this much behind the nearest hit still wins over its parent / a split limb
+};
+
 /** Step 2 look (colours are sRGB hex). Gameplay numbers for growth live in data/growthTuning.json. */
 /** Rims around usable underground things (world/underground/buriedOutline.ts). */
 export const BuriedOutlineLook = {

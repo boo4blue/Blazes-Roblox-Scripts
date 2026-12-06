@@ -240,7 +240,7 @@ try {
   const slowed = await page.evaluate(() => window.__tree.clock.timeScale.getCurrent());
   if (slowed > 0.5) problems.push(`world not slowed with a limb card open (${slowed})`);
   await shot('7-branch-card');
-  await tapSel('#limbcard button[aria-label="Close"]');
+  await tapSel('#status button[aria-label="Close status"]');
   await wait(400);
   await tapSel('#net-open');
   await wait(800);
@@ -552,7 +552,7 @@ try {
   await wait(400);
   if (limb(await G(), branch.id).type !== 'fruit') problems.push('branch type not set to Fruit');
   await shot('9d-branch-card');
-  await tapSel('#limbcard button[aria-label="Close"]');
+  await tapSel('#status button[aria-label="Close status"]');
   await wait(400);
   growthBefore = (await G()).limbs.map((l) => `${l.id}:${l.length.toFixed(2)}`).join(',');
 
@@ -1081,7 +1081,7 @@ try {
   await esWait(300);
   if ((await es.locator('#limbcard [data-action="type:spirit"].unavailable').count()) > 0) problems.push('Spirit type still locked at Tier 1');
   await esShot('14e-spirit-unlocked');
-  await esTap('#limbcard button[aria-label="Close"]');
+  await esTap('#status button[aria-label="Close status"]');
   await esWait(400);
 
   // ---------------- Fruit: the fruit card (Eat / Take / Drop), the stock, ground fruit, Spirit Bloom, Give Fruit
@@ -1288,7 +1288,7 @@ try {
   }
   let pd = await PD();
   if (Math.abs(pd.ponds[0].essence - 3) > 1e-6) problems.push(`drip did not fill the pond: ${JSON.stringify(pd.ponds[0])}`);
-  await esTap('#limbcard button[aria-label="Close"]');
+  await esTap('#status button[aria-label="Close status"]');
   await esWait(400);
   // The pond card: one essence number, and the glow on the water.
   await es.evaluate(() => {

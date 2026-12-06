@@ -2,7 +2,8 @@
 // changes), leaves / thorns / fruit / barriers, the buried objects and soil creatures, and the
 // underground atmosphere. Also ray-picks limbs for taps and pulses the selected one.
 import * as THREE from 'three';
-import { GrowthLook } from '../../config/webTuning';
+import { GrowthLook, LimbPick } from '../../config/webTuning';
+import { pickLimb } from '../../game/growth/limbPick';
 import type { GrowthTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
 import type { Limb } from '../../game/growth/limb';
@@ -16,9 +17,6 @@ import { LimbDecor } from './limbDecor';
 import { DirtMounds } from './dirtMounds';
 import { findRootCrossings, type RootCrossing } from '../../game/growth/rootCrossings';
 import { LimbMesh, type LimbLook } from './limbMesh';
-
-const PICK_PAD = 0.06; // m added to a limb's radius when picking (thin tips stay tappable)
-const PICK_MAX_DISTANCE = 30; // m
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -49,10 +47,6 @@ export class GrowthScene {
   private readonly vineLook = look(GrowthLook.vineBase, GrowthLook.vineTip);
   private readonly highlightColor: THREE.Color;
   private readonly ground: (x: number, z: number) => number;
-  private readonly segA = new THREE.Vector3();
-  private readonly segB = new THREE.Vector3();
-  private readonly closest = new THREE.Vector3();
-  private readonly onRay = new THREE.Vector3();
 
   constructor(
     scene: THREE.Scene,
@@ -116,23 +110,9 @@ export class GrowthScene {
     this.objects.update();
   }
 
-  /** Closest limb whose tube the screen ray passes near, with the distance along the ray. */
+  /** The limb a tap means (nearest, sub-limbs before their parent - limbPick.ts), with the distance along the ray. */
   pick(ray: THREE.Ray): { limb: Limb; distance: number } | null {
-    let best: { limb: Limb; distance: number } | null = null;
-    for (const l of this.network.limbs) {
-      const n = l.points.length;
-      for (let i = 1; i < n; i++) {
-        this.segA.copy(l.points[i - 1]);
-        this.segB.copy(l.points[i]);
-        const d2 = ray.distanceSqToSegment(this.segA, this.segB, this.onRay, this.closest);
-        const r = l.radiusAt(i / (n - 1)) + PICK_PAD;
-        if (d2 > r * r) continue;
-        const along = this.onRay.distanceTo(ray.origin);
-        if (along > PICK_MAX_DISTANCE) continue;
-        if (!best || along < best.distance) best = { limb: l, distance: along };
-      }
-    }
-    return best;
+    return pickLimb(this.network.limbs, ray, LimbPick);
   }
 }
 

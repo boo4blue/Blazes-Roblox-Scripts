@@ -187,7 +187,7 @@ try {
   console.log(`saved taproot id: ${saved} (root ${root.id})`);
 
   // Verdant Aura: buy 2 levels, the ring shows around the trunk, Mana regen rises, wild creatures slow inside.
-  await tapSel('#limbcard button[aria-label="Close"]');
+  await tapSel('#status button[aria-label="Close status"]');
   await wait(500);
   const manaBefore = await page.evaluate(() => window.__tree.resources.regenPerSecond('Mana'));
   await tapSel('#clock');

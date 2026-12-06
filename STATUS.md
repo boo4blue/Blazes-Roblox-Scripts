@@ -1536,6 +1536,28 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - Tests: `tests/unit/undergroundPlacement.test.ts` (5). linkedSources, rootSurface and capture e2e pass. The capture
   "too far" tap-to-act check now finds no water pocket beyond reach, so that step is skipped.
 
+### Tree menus on every limb, tappable sub-limbs, tab fit (user 2026-12-06: "use all tree menus from the branches and roots and vines", "click the sub branches and roots", "fix ... the Quest tab ... going off of the menu")
+- **One menu.** Tapping a root, branch, vine or sub-limb (or its row in Roots & Branches) opens the **Tree Status sheet**
+  with that limb's card as the **first tab**, named after the limb ("Branch 1a"), then Status / Upgrades / Skills /
+  Evolution / Quests as from the day clock. The limb card (`ui/limbCard.ts`) no longer floats beside the limb: app.ts
+  moves its element into the sheet (`StatusPanel.attachLimbPage`, `setLimbTab`). Its own close button is hidden there;
+  the sheet's close (or backdrop) lets the limb go. LimbControl calls `d.openMenu(label)` / `d.closeMenu()`; the
+  sheet's `closed` calls `limbs.menuClosed()`. The card refreshes from `card.limb` (not `selected`).
+- **Control mode:** a menu button (`#ctl-menu`, leaf icon, between Roots & Branches and Exit) opens the same sheet on
+  the steered limb. The control HUD is hidden while a sheet / the evolution screen / settings is over it
+  (`LimbControl.coverHud`). Control on the card closes the sheet; Split on the steered limb moves control to the first
+  new tip, like the HUD's Split. The evolution screen can now open while steering (its guard was removed).
+- **Sub-limb taps** (`game/growth/limbPick.ts`, numbers in webTuning `LimbPick`): the pick pad grows with distance
+  (0.06 m, or 1.2 cm per metre away), and a live sub-limb hit within 0.5 m behind the nearest hit wins over a split
+  limb or its own parent.
+- **Roots & Branches list:** sub-limbs sit right under their parent, indented 44 units per level with "↳"
+  (`game/growth/limbTree.ts`, `treeOrder` / `limbDepth`).
+- **Tab fit:** a settings-panel rule (`.st-tabs { width: max-content }`) pushed the Tree Status tabs off the sheet.
+  `#status .st-tabs` is now a grid: five columns, or three columns × two rows with the limb tab. Long names end in "…".
+  A tall limb card scrolls (max 680 units).
+- Tests: `tests/unit/limbPick.test.ts` (6), `tests/e2e/limbMenu.mjs` (new). The capture / upgrades e2e close the card
+  with the sheet's close button.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

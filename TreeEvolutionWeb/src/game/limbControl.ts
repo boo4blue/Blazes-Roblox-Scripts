@@ -1,6 +1,8 @@
 // Step 2 controller: owns the root / branch network and the world under the clearing, and runs the
 // two ways of using them. Tree view: tap a root flare or a branch (or pick one in the Roots &
-// Branches overview) to open its card, which slows the world. Control: the camera glides to the tip
+// Branches overview) to open its card, which slows the world. The card is the first tab of the Tree Status
+// sheet (app.ts opens it through openMenu); the control HUD's menu button opens the same sheet for the tip
+// being steered. Control: the camera glides to the tip
 // and the joystick / buttons steer it while it grows, with contextual actions for whatever is in
 // reach. Exit glides back to the tree view. All rules live in game/growth; this file only connects
 // them to the camera, input and HUD.
@@ -16,6 +18,7 @@ import { el, onTap } from '../ui/dom';
 import type { HudRoot } from '../ui/hud';
 import { createIcon } from '../ui/icons';
 import { LimbCard, TYPE_CHOICES, type LimbCardAction } from '../ui/limbCard';
+import { limbDepth, treeOrder } from './growth/limbTree';
 import { NetworkOverview, type NetworkRow } from '../ui/networkOverview';
 import { SenseMarkers, type SenseMarker } from '../ui/senseMarkers';
 import { Creature } from '../world/creature';
@@ -73,6 +76,9 @@ export interface LimbControlDeps {
   runSkill(id: string, target: TapTarget, origin: [number, number]): void;
   /** Visual effect of a tip action that succeeded (world/fx/treeFx.ts), at the tip. */
   actionFx?(id: LimbActionId, at: THREE.Vector3): void;
+  /** Open the Tree Status sheet on the limb card's tab (named `label`) / take that tab away. */
+  openMenu(label: string): void;
+  closeMenu(): void;
 }
 
 export interface GrowthSaveData {
@@ -97,7 +103,6 @@ const FRUIT_ACTIONS = new Set<LimbActionId>(['drop_fruit', 'drop_spirit', 'absor
 const SOIL_SEED_SALT = 0x51a7;
 const BITE_NOTICE_SECONDS = 4; // real seconds between bite toasts for one limb
 const OVERVIEW_REFRESH_SECONDS = 0.25;
-const CARD_FOCUS_RADIUS = 0.35; // m, how far the card floats from the selected point
 const HUD_REFRESH_SECONDS = 0.1;
 const MARKER_FAR = 99; // m, label cap
 const MAP_MARGIN = 1.35; // overview map shows the network's extent plus this margin
@@ -130,7 +135,6 @@ export class LimbControl {
   private returning = false;
   private selectSlow = -1;
   private overviewSlow = -1;
-  private cardAlpha = 0;
   private cardRefresh = 0;
   private hudRefresh = 0;
   private overviewRefresh = 0;
@@ -209,6 +213,7 @@ export class LimbControl {
       stop: () => this.stopControlled(),
       exit: () => this.exitControl(),
       network: () => this.openOverview(),
+      menu: () => this.openControlMenu(),
       cycle: (step) => this.cycle(step),
       action: (id) => this.runAction(id as LimbActionId),
     });
@@ -257,6 +262,20 @@ export class LimbControl {
     return this.overview.isOpen;
   }
 
+  /** The limb card's element (app.ts moves it into the Tree Status sheet). */
+  get cardElement(): HTMLElement {
+    return this.card.element;
+  }
+
+  /** Hides the control HUD while a full-screen menu is over it (it is drawn above them). */
+  coverHud(covered: boolean): void {
+    const v = covered ? 'hidden' : '';
+    if (this.controlHud.element.style.visibility !== v) {
+      this.controlHud.element.style.visibility = v;
+      if (covered) this.releaseInput();
+    }
+  }
+
   private alive(l: Limb | null): l is Limb {
     return !!l && this.network.limbs.includes(l);
   }
@@ -272,23 +291,42 @@ export class LimbControl {
     this.d.deselectObject();
     const t = this.d.data.tuning.Time;
     if (this.selectSlow < 0) this.selectSlow = this.d.clock.timeScale.push(t.SelectionTimeScale, t.SlowEaseSeconds);
-    if (this.selected !== limb) this.cardAlpha = 0;
     this.selected = limb;
     this.card.open(limb);
     const f = this.focusPoint(limb);
     this.d.rig.focusOn([f.x, f.y, f.z]);
     this.cardRefresh = 0;
     this.refreshCard();
+    this.d.openMenu(limb.name);
   }
 
   /** Closes the limb card (another object was selected, or the card was closed). */
   deselect(): void {
     if (!this.selected && !this.card.isOpen) return;
+    const wasSelected = this.selected !== null;
     this.selected = null;
     this.card.close();
     if (this.selectSlow >= 0) this.d.clock.timeScale.release(this.selectSlow);
     this.selectSlow = -1;
-    this.d.rig.clearFocus();
+    if (wasSelected) this.d.rig.clearFocus();
+    this.d.closeMenu();
+  }
+
+  /** Control HUD menu button: the Tree Status sheet with the steered limb's card first. */
+  private openControlMenu(): void {
+    const l = this.controlled;
+    if (this.mode !== 'control' || !l) return;
+    this.releaseInput();
+    this.card.open(l);
+    this.cardRefresh = 0;
+    this.refreshCard();
+    this.d.openMenu(l.name);
+  }
+
+  /** The sheet was closed (app.ts): let the limb go in the tree view; keep steering in control. */
+  menuClosed(): void {
+    if (this.mode === 'tree') this.deselect();
+    else this.card.close();
   }
 
   control(limb: Limb): void {
@@ -416,7 +454,7 @@ export class LimbControl {
   }
 
   private cardAction(id: string): void {
-    const l = this.selected;
+    const l = this.card.limb;
     if (!l) return;
     if (id.startsWith('type:')) {
       const type = id.slice(5) as (typeof TYPE_CHOICES)[number];
@@ -431,6 +469,10 @@ export class LimbControl {
         this.control(l);
         return;
       case 'split': {
+        if (l === this.controlled) {
+          this.splitControlled(); // steering moves on to the first new tip (and the sheet closes)
+          return;
+        }
         const r = this.network.split(l, this.ctx);
         this.d.toast(r.ok ? `${l.name} splits into ${r.children.map((c) => c.name).join(' and ')} · -${l.t.SplitEnergy} Energy` : r.reason);
         break;
@@ -500,7 +542,7 @@ export class LimbControl {
   }
 
   private refreshCard(): void {
-    const l = this.selected;
+    const l = this.card.limb;
     if (!l || !this.card.isOpen) return;
     const res = this.d.tree().resources;
     const t = l.t;
@@ -582,8 +624,10 @@ export class LimbControl {
 
   private refreshOverview(): void {
     const now = this.d.clock.worldTime;
-    const rows: NetworkRow[] = this.network.limbs.map((l) => ({
+    // Sub-limbs right under the limb they split from, indented (user 2026-12-06).
+    const rows: NetworkRow[] = treeOrder(this.network.limbs).map((l) => ({
       limb: l,
+      depth: limbDepth(l),
       title: this.fullName(l),
       detail: `${this.lengthText(l)} · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}${l.inTaproot ? ' · Taproot' : ''}`,
       warn: l.withered || l.health < l.maxHealth * 0.5,
@@ -721,17 +765,17 @@ export class LimbControl {
     this.visuals.atmosphere.apply(cam, depth, tip, realTime);
 
     if (this.selected && !this.alive(this.selected)) this.deselect();
-    if (this.selected && this.mode === 'tree') {
+    if (this.card.limb && !this.alive(this.card.limb)) this.deselect();
+    if (this.card.isOpen) {
       this.cardRefresh += realDt;
       if (this.cardRefresh >= Ui.panelRefreshSeconds) {
         this.cardRefresh = 0;
         this.refreshCard();
       }
-      this.cardAlpha = Math.min(1, this.cardAlpha + realDt / Ui.fadeSeconds);
-      cam.updateMatrixWorld();
+    }
+    if (this.selected && this.mode === 'tree') {
       const f = this.focusPoint(this.selected);
       this.d.rig.updateFocusPoint([f.x, f.y, f.z]);
-      this.d.hud.placePanel(this.card.element, this.card.visibleActions, cam, f, CARD_FOCUS_RADIUS, this.cardAlpha);
     }
     if (this.mode === 'control') {
       this.hudRefresh += realDt;

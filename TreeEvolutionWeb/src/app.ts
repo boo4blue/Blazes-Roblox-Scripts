@@ -626,7 +626,10 @@ export class TreeGame {
       skillPlans: (limb, target) => controlSkillPlans(this.rank, this.skills, this.treeContext(), limb, target),
       runSkill: (id, target, origin) => this.fireSkill(id as SkillId, target.kind === 'surface' ? target.it : null, origin),
       actionFx: (id, at) => this.treeFx?.action(id, at),
+      openMenu: (label) => this.openLimbMenu(label),
+      closeMenu: () => this.closeLimbMenu(),
     });
+    this.statusPanel.attachLimbPage(this.limbs.cardElement);
 
     const trunk = this.forest.sapling.trunk;
     this.forest.creatureWorld.calm = () => this.skills.calm();
@@ -2696,8 +2699,27 @@ export class TreeGame {
     this.openEvolution();
   }
 
+  /** The Tree Status sheet opened from a root / branch / vine: its card is the first tab (also while steering it). */
+  private openLimbMenu(label: string): void {
+    this.statusPanel.setLimbTab(label);
+    if (this.statusPanel.isOpen) {
+      this.statusPanel.show('limb');
+      return;
+    }
+    this.touch.reset();
+    const t = this.data.tuning.Time;
+    this.statusSlow = this.clock.timeScale.push(t.SettingsTimeScale, t.SlowEaseSeconds);
+    this.statusPanel.open('limb');
+  }
+
+  /** The limb was let go (closed, removed, controlled): its tab goes; the sheet closes if it was showing it. */
+  private closeLimbMenu(): void {
+    if (this.statusPanel.isOpen && this.statusPanel.tab === 'limb') this.statusPanel.close();
+    else this.statusPanel.setLimbTab(null);
+  }
+
   private openEvolution(): void {
-    if (this.evoScreen.isOpen || this.settingsPanel.isOpen || this.limbs.controlling) return;
+    if (this.evoScreen.isOpen || this.settingsPanel.isOpen) return;
     this.touch.reset();
     this.interaction.deselect();
     const t = this.data.tuning.Time;
@@ -2713,6 +2735,8 @@ export class TreeGame {
   private closeStatus(): void {
     if (this.statusSlow >= 0) this.clock.timeScale.release(this.statusSlow);
     this.statusSlow = -1;
+    this.statusPanel.setLimbTab(null);
+    this.limbs?.menuClosed();
   }
 
   private closeSettings(): void {
@@ -3095,6 +3119,7 @@ export class TreeGame {
     this.pondGlow.update(this.ponds.ponds.map((p) => this.ponds.glow(p)), c.realTime);
     this.auraRing.update(this.aura.radius(), c.realTime);
     this.forest.setViewport(this.gfx.renderer.domElement.height, this.camera.fov);
+    this.limbs.coverHud(this.statusPanel.isOpen || this.evoScreen.isOpen || this.settingsPanel.isOpen);
     this.limbs.updateVisual(c.realDt, c.realTime, this.gfx.renderer.domElement.height);
     this.wisps.update(c.realDt);
     sharedUniforms.uTime.value = c.realTime;

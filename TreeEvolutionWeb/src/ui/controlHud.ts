@@ -1,7 +1,7 @@
 // HUD while controlling a root or branch. Only what matters here is shown: a status line (name,
 // length / max, energy per metre, activity and why growth stopped), the left joystick (up grows
 // toward where you look, left / right turn the view), Split and Stop, previous / next limb, the network overview,
-// Exit, and a row of action buttons for whatever is in reach of the tip. Also the dark "dive"
+// the menu (Tree Status with this limb's card first), Exit, and a row of action buttons for whatever is in reach of the tip. Also the dark "dive"
 // overlay used by camera glides through the surface.
 import { HudMetrics } from '../core/hudLayout';
 import type { IconName } from '../data/types';
@@ -22,6 +22,8 @@ export interface ControlHudHandlers {
   stop(): void;
   exit(): void;
   network(): void;
+  /** The Tree Status sheet with this limb's card as its first tab. */
+  menu(): void;
   cycle(step: number): void;
   action(id: string): void;
 }
@@ -89,6 +91,12 @@ export class ControlHud {
     net.setAttribute('aria-label', 'Roots and branches');
     net.appendChild(createIcon('ConnectRoot', 56));
     onTap(net, () => this.h.network());
+    const menu = el('button', 'round ctl-btn', this.topRight);
+    menu.id = 'ctl-menu';
+    menu.style.width = menu.style.height = `${HudMetrics.topButtonSize}px`;
+    menu.setAttribute('aria-label', 'Tree menu');
+    menu.appendChild(createIcon('Plant', 56));
+    onTap(menu, () => this.h.menu());
     const exit = el('button', 'round ctl-btn', this.topRight);
     exit.id = 'ctl-exit';
     exit.style.width = exit.style.height = `${HudMetrics.topButtonSize}px`;
@@ -192,7 +200,7 @@ export class ControlHud {
     const top = safe.y + m;
     const right = safe.x + safe.w - m;
     const bottom = safe.y + safe.h - m;
-    const topW = HudMetrics.topButtonSize * 4 + HudMetrics.gap * 3;
+    const topW = HudMetrics.topButtonSize * 5 + HudMetrics.gap * 4; // ‹ › network menu exit
     this.topRight.style.left = `${right - topW}px`;
     this.topRight.style.top = `${top}px`;
     const statusLeft = resourceRight + HudMetrics.gap;
