@@ -77,6 +77,7 @@ import { PondGlow } from './world/pondGlow';
 import { BEAST, type PowerId } from './data/beastTypes';
 import { BeastPowers } from './game/beastPowers';
 import { MonsterOrders } from './game/monsterOrders';
+import { PlayerFocus } from './game/playerFocus';
 import { CreatureCombat } from './game/creatureCombat';
 import { FallenFriends } from './game/fallenFriends';
 import { CreatureEnergy } from './game/creatureEnergy';
@@ -123,6 +124,9 @@ import { SpiritBrain } from './game/spiritBrain';
 import { DROP_OFF_VERB, SpiritLink, formatWorld } from './game/spiritControl';
 import { SpiritBody } from './world/spiritBody';
 import { SpiritCard } from './ui/spiritCard';
+import { MonsterScreen } from './ui/monsterScreen';
+import { roster, type RosterHost } from './game/monsterRoster';
+import { CreaturePortraits } from './world/creaturePortraits';
 import { SpiritAutoMove, type AutoJob } from './game/spiritAutoMove';
 import { collectInto, collectOptions, type SpiritCarry } from './game/spiritCarry';
 import { spiritTapOptions, targetName, type SpiritTapHost, type TapOption } from './game/spiritTapActs';
@@ -212,6 +216,11 @@ export class TreeGame {
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
   private spiritSlow = -1;
+  private monsterScreen!: MonsterScreen;
+  private monsterSlow = -1;
+  private monsterRefresh = 0;
+  private portraits: CreaturePortraits | null = null;
+  private rosterHost!: RosterHost;
   /** Tap-to-act while steering her: the trip, what she carries, the card and what it is for. */
   private spiritAuto!: SpiritAutoMove;
   private spiritCarry!: SpiritCarry;
@@ -234,6 +243,7 @@ export class TreeGame {
   /** Step 6: beast powers and orders for friendly creatures. */
   readonly beast = new BeastPowers(BEAST);
   orders!: MonsterOrders;
+  playerFocus!: PlayerFocus;
   /** Mortal friends: fights between creatures, fallen friends and reviving them. */
   combat!: CreatureCombat;
   fallen!: FallenFriends;
@@ -650,8 +660,17 @@ export class TreeGame {
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds * 1.5),
       attackScale: (x) => this.fallen.attackScale(x) * this.skillTree.scale(x, 'attack') * (this.spirit?.hostScale(x)?.attack ?? 1),
       provoked: (victim, attacker) => this.combat.provoked(victim, attacker),
+      spirit: () => this.spiritAt(),
+      leader: () => this.leaderAt(),
+      playerFoe: () => this.playerFocus.foe(),
     });
     cw.orders = this.orders;
+    this.playerFocus = new PlayerFocus(BEAST.Orders.AssistMemorySeconds, () => this.clock.worldTime, (x) => this.bonds.isFriendly(x));
+    questBus.on((e) => {
+      if (e.type !== 'hit' || e.target === undefined) return;
+      const hit = all.find((x) => x.index === e.target);
+      if (hit) this.playerFocus.mark(hit);
+    });
     this.combat = new CreatureCombat(BEAST, {
       creatures: () => all.filter((x) => x.isCreatureForm() && x.isAvailable()),
       byIndex: (i) => all.find((x) => x.index === i),
@@ -785,6 +804,7 @@ export class TreeGame {
         preyNear: (x, px, pz, reach) =>
           nearest(bodies.keys(), px, pz, reach, (o) => (o !== x && o.isCreatureForm() && o.isAvailable() && !o.away && !o.untouchable?.() && !this.bonds.isFriendly(o) ? bodyOf(o)!.root.position : null)),
         strike: (x, prey, cd) => {
+          this.playerFocus.mark(prey); // the player drives this body
           const killed = this.orders.strike(x, prey, cd);
           if (killed) this.saveNow();
           return killed;
@@ -1105,7 +1125,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -1280,6 +1300,7 @@ export class TreeGame {
     const day = () => t.DayNight.DaySeconds + t.DayNight.NightSeconds;
     const tree = this.skillTree;
     this.spirit = new SpiritServant(SPIRIT, {
+      struck: (x) => this.playerFocus.mark(x),
       now: () => this.clock.worldTime,
       daySeconds: day,
       trunk: () => ({ x: trunk[0], z: trunk[2] }),
@@ -1490,13 +1511,110 @@ export class TreeGame {
         this.spiritSlow = -1;
       },
     });
+    this.buildMonsterScreen();
     this.beast.onChange(() => {
       if (this.spiritReady && this.beast.has('spirit_servant') && !this.spirit.summoned) this.summonSpirit();
     });
   }
 
+  /** The tamed monster management screen (ui/monsterScreen.ts) and its HUD row. */
+  private buildMonsterScreen(): void {
+    const t = this.data.tuning;
+    const trunk = this.forest.sapling.trunk;
+    this.rosterHost = {
+      all: () => this.forest.interactables,
+      isFriendly: (x) => this.bonds.isFriendly(x),
+      isServant: (x) => this.spirit.servants.has(x.index),
+      spiritBody: () => this.spirit.hostIt(),
+      xp: (x) => this.drinking.xpOf(x),
+      xpPerLevel: ESSENCE.Pond.XpPerLevel,
+      order: (x) => this.orders.describe(x),
+      autoFight: (x) => this.orders.isAutoFight(x),
+      skillPoints: (x) => this.skillTree.points(x),
+      skillAuto: (x) => this.skillTree.isAuto(x),
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+    };
+    const give = (list: Interactable[], each: (x: Interactable) => void) => {
+      for (const x of list) {
+        this.drinking.setCommand(x, false); // an order replaces drinking
+        each(x);
+      }
+      this.saveNow();
+    };
+    const toast = (text: string) => this.toast.show(text, t.Interaction.ToastSeconds);
+    const who = (list: Interactable[]) => (list.length === 1 ? `The ${list[0].definition?.DisplayName ?? 'creature'}` : `${list.length} monsters`);
+    this.monsterScreen = new MonsterScreen(this.hud.element, {
+      list: () => roster(this.rosterHost),
+      portrait: (it) => {
+        const prop = this.forest.props[it.index];
+        if (!prop) return '';
+        this.portraits ??= new CreaturePortraits(BEAST.MonsterScreen);
+        return this.portraits.portrait(it.id, prop.root);
+      },
+      commandBlock: () => (this.beast.has('beast_command') ? '' : 'Needs the Beast Command power: Tree Status › Skills'),
+      orderBlock: (kind) => ((kind === 'followSpirit' || kind === 'guardSpirit') && !this.spiritAt() ? 'The Spirit Servant is not here' : ''),
+      give: (list, kind) => {
+        give(list, (x) => this.orders.give(x, kind));
+        const r = roster(this.rosterHost).find((e) => e.it === list[0]);
+        if (r?.order) toast(list.length === 1 ? `${who(list)}: ${r.order.replace(/^Order: /, '')}` : `${who(list)}: ${r.order.replace(/^Order: /, '')}`);
+      },
+      free: (list) => {
+        give(list, (x) => this.orders.clear(x));
+        toast(`${who(list)} ${list.length === 1 ? 'does' : 'do'} as ${list.length === 1 ? 'it likes' : 'they like'}`);
+      },
+      target: (list, kind) => this.commands.targetFor(list, kind),
+      setAutoFight: (list, on) => {
+        for (const x of list) this.orders.setAutoFight(x, on);
+        this.saveNow();
+        toast(`${who(list)}: Auto Fight ${on ? 'on' : 'off'}`);
+      },
+      setSkillAuto: (it, on) => {
+        this.skillTree.setAuto(it, on);
+        this.saveNow();
+      },
+      openSkills: (it) => {
+        this.monsterScreen.close();
+        this.skillMenu.open(it);
+      },
+      opened: () => {
+        this.touch.reset();
+        this.interaction.deselect();
+        this.monsterRefresh = 0;
+        if (this.monsterSlow < 0) this.monsterSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+      },
+      closed: () => {
+        if (this.monsterSlow >= 0) this.clock.timeScale.release(this.monsterSlow);
+        this.monsterSlow = -1;
+        this.portraits?.dispose(); // the pictures stay cached
+      },
+    });
+  }
+
   /** The control camera's eye view hides her own body. */
   private spiritEye = false;
+
+  /** Where the Spirit Servant is now (the body she is in, if any); null when not summoned or re-forming. */
+  private spiritAt(): { x: number; z: number } | null {
+    if (!this.spirit?.summoned || this.spirit.faded) return null;
+    const p = this.spirit.position();
+    return p ? { x: p.x, z: p.z } : null;
+  }
+
+  /** Where whatever the player controls now is: a body the tree possesses, the spirit (or her body) while
+   *  controlled, else the trunk. */
+  private leaderAt(): { x: number; z: number } {
+    const body = this.possession?.link.active?.it;
+    if (body) {
+      const [x, , z] = body.origin();
+      return { x, z };
+    }
+    if (this.spirit?.controlled) {
+      const p = this.spiritAt();
+      if (p) return p;
+    }
+    const tr = this.forest.sapling.trunk;
+    return { x: tr[0], z: tr[2] };
+  }
 
   /** Shows her panel (instead of the tree's resources) while the player steers her, and fills it. */
   private updateSpiritHud(): void {
@@ -1583,6 +1701,7 @@ export class TreeGame {
     if (id !== 'attack') return this.useAbility(it, id as AbilityId);
     const prey = this.spiritPrey(it);
     if (!prey) return 'No wild creature in reach';
+    this.playerFocus.mark(prey);
     if (this.orders.strike(it, prey, SPIRIT_STRIKE)) this.saveNow();
     return '';
   }
@@ -1674,6 +1793,7 @@ export class TreeGame {
       strikeDamage: (body, prey) => this.orders.damageAgainst(body, prey),
       strikeWait: () => Math.max(0, SPIRIT_STRIKE.nextStrike - this.clock.worldTime),
       strike: (body, prey) => {
+        this.playerFocus.mark(prey);
         if (this.orders.strike(body, prey, SPIRIT_STRIKE)) this.saveNow();
       },
       abilities: (body) =>
@@ -1942,7 +2062,7 @@ export class TreeGame {
 
   /** The cinematic may start: nothing open, not steering a limb or a creature. */
   private canPlayCinematic(): boolean {
-    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen;
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     return !open && this.limbs.mode === 'tree' && !this.possession.active;
   }
 
@@ -2083,7 +2203,7 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen;
+    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -2232,6 +2352,15 @@ export class TreeGame {
     if (target) this.panel.refresh(target, this.treeContext(), this.interaction.showDetails);
   }
 
+  private monsterRowX = 0;
+  private monsterRowW = 0;
+  private monsterRowTop = 0; // where the spirit row sits
+  /** The Monsters row: under the spirit row, or in its place while she is not summoned. */
+  private placeMonsterRow(): void {
+    const spiritShown = this.spiritCard.button.style.display !== 'none';
+    this.monsterScreen.place(this.monsterRowX, this.monsterRowTop + (spiritShown ? NET_BUTTON_H + HudMetrics.gap : 0), this.monsterRowW);
+  }
+
   private resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -2249,6 +2378,10 @@ export class TreeGame {
     const essenceTop = clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap;
     this.essencePanel.place(r.x, essenceTop, r.w); // under Roots & Branches
     this.spiritCard.place(r.x, essenceTop + NET_BUTTON_H + HudMetrics.gap, r.w); // under Life Essence (same row height)
+    this.monsterRowX = r.x;
+    this.monsterRowW = r.w;
+    this.monsterRowTop = essenceTop + NET_BUTTON_H + HudMetrics.gap;
+    this.placeMonsterRow();
     const L = this.hud.layout;
     this.skillBarX = r.x;
     this.skillBarBottom = L.safe.y + L.safe.h - HudMetrics.margin;
@@ -2291,6 +2424,7 @@ export class TreeGame {
       beast: this.beast.toSave(),
       reveal: this.reveal.toSave(),
       orders: this.orders.toSave(),
+      autoFight: this.orders.autoFightSave(),
       fruit: this.fruit.toSave(),
       seeds: this.seeds.toSave(),
       fallen: this.fallen.toSave(),
@@ -2353,6 +2487,7 @@ export class TreeGame {
     if (typeof s.daySeconds === 'number') this.dayClock.restore(s.daySeconds);
     this.limbs.restore(s.growth);
     this.orders.restore(s.orders); // after the objects: an adventurer is hidden again
+    this.orders.restoreAutoFight(s.autoFight);
     this.fruit.restore(s.fruit);
     this.seeds.restore(s.seeds);
     this.skillTree.restore(s.skills); // before energy: Stamina / Mana points raise the pools
@@ -2603,7 +2738,14 @@ export class TreeGame {
     this.essencePanel.update();
     this.spiritCard.show(!this.limbs.controlling);
     this.spiritCard.update();
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.limbs.modalOpen);
+    this.placeMonsterRow();
+    this.monsterRefresh -= c.realDt;
+    if (this.monsterRefresh <= 0) {
+      this.monsterRefresh = BEAST.MonsterScreen.RefreshSeconds;
+      this.monsterScreen.refreshRow(this.limbs.controlling ? 0 : roster(this.rosterHost).length);
+      this.monsterScreen.refresh();
+    }
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.monsterScreen.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {

@@ -61,6 +61,7 @@ export interface GameSave {
   drinking?: DrinkSave; // Step 5b: creature XP and drink orders (layout index)
   beast?: BeastSave; // Step 6: beast powers learned / unlocked
   orders?: OrderSave;
+  autoFight?: number[]; // friends with Auto Fight on (monster screen)
   reveal?: RevealSave; // which skills have shown up and the counts toward hidden ones // Step 6: orders of friendly creatures (layout index)
   fruit?: FruitSave; // fruit stock, fruit on the ground, Spirit Blooms
   seeds?: SeedSave; // Seed Nurture: seed stock and helper trees

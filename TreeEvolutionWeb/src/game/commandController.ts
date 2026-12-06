@@ -31,6 +31,7 @@ const TARGET: Record<TargetOrder, string> = {
 
 export class CommandController {
   private subject: Interactable | null = null;
+  private group: Interactable[] = []; // the monster screen: several get the same spot / target order
   private pending: SpotOrder | TargetOrder | null = null;
 
   constructor(
@@ -98,43 +99,61 @@ export class CommandController {
     this.menu.showBanner(id === 'move' || id === 'guard' ? SPOT[id] : TARGET[id]);
   }
 
+  /** The monster screen: `list` waits for one tap on the world for a spot / target order. */
+  targetFor(list: Interactable[], kind: SpotOrder | TargetOrder): void {
+    this.cancel();
+    if (list.length === 0) return;
+    this.subject = list[0];
+    this.group = list.slice(1);
+    this.pending = kind;
+    this.menu.showBanner(kind === 'move' || kind === 'guard' ? SPOT[kind] : TARGET[kind]);
+  }
+
   /**
    * A tap on the world while targeting. `pick` gives the object under the tap, `ground` the ground
    * point; returns true when the tap was used (or refused with a message) and should not select anything.
    */
   tap(pick: () => Interactable | null, ground: () => { x: number; z: number } | null): boolean {
-    const it = this.subject;
     const kind = this.pending;
-    if (!it || !kind) return false;
-    const name = it.definition?.DisplayName ?? 'creature';
-    if (!it.isAvailable() || !it.isCreatureForm()) {
+    const all = [this.subject, ...this.group].filter((x): x is Interactable => !!x && x.isAvailable() && x.isCreatureForm());
+    if (!kind || !this.subject) return false;
+    if (all.length === 0) {
       this.cancel();
       return true;
     }
+    const it = all[0];
+    const name = all.length > 1 ? `${all.length} monsters` : (it.definition?.DisplayName ?? 'creature');
     if (kind === 'move' || kind === 'guard') {
       const g = ground();
       if (!g) {
         this.h.toast('Tap the ground');
         return true;
       }
-      this.h.stopDrinking(it);
-      this.h.orders.giveSpot(it, kind, g.x, g.z);
-      this.h.toast(kind === 'move' ? `Your ${name} heads there` : `Your ${name} guards the spot`);
+      for (const x of all) {
+        this.h.stopDrinking(x);
+        this.h.orders.giveSpot(x, kind, g.x, g.z);
+      }
+      const plural = all.length > 1;
+      this.h.toast(kind === 'move' ? `Your ${name} head${plural ? '' : 's'} there` : `Your ${name} guard${plural ? '' : 's'} the spot`);
     } else {
       const target = pick();
       if (!target) {
         this.h.toast(TARGET[kind]);
         return true;
       }
-      const why = this.h.orders.targetBlock(kind, it, target);
-      if (why) {
-        this.h.toast(why);
+      const ok = all.filter((x) => !this.h.orders.targetBlock(kind, x, target));
+      if (ok.length === 0) {
+        this.h.toast(this.h.orders.targetBlock(kind, it, target));
         return true;
       }
-      this.h.stopDrinking(it);
-      this.h.orders.giveTarget(it, kind, target);
+      for (const x of ok) {
+        this.h.stopDrinking(x);
+        this.h.orders.giveTarget(x, kind, target);
+      }
       const tn = nameOf(target);
-      this.h.toast(kind === 'follow' ? `Your ${name} goes to the ${tn}` : kind === 'gather' ? `Your ${name} gathers from the ${tn}` : `Your ${name} attacks the ${tn}!`);
+      const who = ok.length > 1 ? `${ok.length} monsters` : (ok[0].definition?.DisplayName ?? 'creature');
+      const s = ok.length > 1 ? '' : 's';
+      this.h.toast(kind === 'follow' ? `Your ${who} go${ok.length > 1 ? '' : 'es'} to the ${tn}` : kind === 'gather' ? `Your ${who} gather${s} from the ${tn}` : `Your ${who} attack${s} the ${tn}!`);
     }
     this.finish();
     this.h.save();
@@ -148,6 +167,7 @@ export class CommandController {
   private finish(): void {
     this.pending = null;
     this.subject = null;
+    this.group = [];
     this.menu.hideBanner();
   }
 }

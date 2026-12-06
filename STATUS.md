@@ -1165,6 +1165,49 @@ per row; categories = resources & points, unlocks, Tier / time / creatures, Spir
 - Spawn: picks the kind + level, closes Settings and shows "Tap the ground to place"; the next tap places it.
 - Tests: `tests/unit/dev.test.ts`, `tests/e2e/dev.mjs` (dev*.png).
 
+### Tamed monster management screen (web only, user 2026-12-06) — phase 1 of 3
+User asked for a whole tamed-monster management screen, then a Bosses tab, then the spirit's own menu. Build order the
+user chose: **1. monsters (this), 2. spirit's own menu, 3. bosses**; publish each when done.
+- **HUD row** `#monsters-open` ("Monsters · N tamed") in the left column under the Spirit row, or in its place while she
+  is not summoned (`app.ts placeMonsterRow`). Hidden with no tamed monster, while controlling limbs, and while possessing
+  (`#hud.possessing` CSS rule). Opening it slows time like the other cards (`monsterSlow`).
+- **Screen** `src/ui/monsterScreen.ts` (`#monsters` modal): filters All / Tree's / Spirit's with counts; one card per
+  living friend (`src/game/monsterRoster.ts`: friends that are available or away, health > 0; the tree's first, then the
+  spirit's — her servants and the body she is in; level high→low, then name). A card shows a 3D picture, name,
+  `Lv · owner · m from the trunk`, `XP x / y · z to Lv n+1` with a bar, `HP x / y` with a bar, its order, and badges
+  (Auto Fight, unspent skill points, Skills: Auto). Refreshed every `MonsterScreen.RefreshSeconds` (0.5 s).
+- **Tap a card** → detail: every number again, `Skill points (n)` (opens the friend skill tree), `Skills: Auto / by
+  hand` toggle, and the order buttons: Follow spirit, Guard spirit, Follow me, Attack what I attack, Guard tree, Hunt,
+  Gather, Adventure, Attack, Go here, Guard a spot, Stay, Free, Auto Fight on/off. Spot / target orders close the screen
+  and use the command banner ("tap the ground / a creature"); one tap gives the order to the whole group
+  (`CommandController.targetFor`, plural toasts).
+- **Select** → tick cards (Select all / Clear) → the same buttons for the whole group.
+- **Gate:** every order except Auto Fight needs the Beast Command power (message "Needs the Beast Command power: Tree
+  Status › Skills"). Follow / Guard spirit show "The Spirit Servant is not here" while she is not summoned or re-forms.
+- **New orders** (`src/game/monsterOrders.ts`, numbers in `beastTuning.json Orders`): `followSpirit` / `followMe` keep
+  within `FollowDistance` 2.5 m of her / of "me"; `guardSpirit` / `guardTree` hold there and fight wild ones within
+  `GuardRadius`; `assist` (Attack what I attack) follows "me" and strikes whatever the player hit in the last
+  `AssistMemorySeconds` 8 s (`src/game/playerFocus.ts`, fed by the tree's hits through the quest bus `hit` event — now
+  carrying `target` — her hits while controlled, and strikes by a body the player drives). "Me" = what the player
+  controls now: a possessed body, else the spirit while controlled, else the trunk (`app.ts leaderAt`). With no anchor
+  (she is not here), follow/guard-spirit wait where they are.
+- **Auto Fight** (per monster, saved as `autoFight` in the save): with NO order, it fights the nearest wild creature
+  within `AutoFightRadius` 6 m. Any order comes first. `forget` clears it.
+- **Pictures** `src/world/creaturePortraits.ts`: a copy of the creature's own body rendered from a 3/4 view (yaw 35°,
+  pitch 30°, `MonsterScreen` tuning) into a 160 px image, cached by kind + size; one small WebGL renderer lives only
+  while the screen is open. The glowmoth's picture is mostly its white wings — that is its real look.
+- **Quirk:** the detail view and bulk bar are updated in place, never rebuilt on refresh, because `onTap` needs the same
+  element for pointerdown and pointerup (rebuilding every 0.5 s dropped taps). Do not "simplify" back to a rebuild.
+- Tests: `tests/unit/monsterManagement.test.ts` (9: follow/guard orders, assist, PlayerFocus, Auto Fight, roster);
+  `tests/e2e/monsters.mjs` (shots mm1–mm8: HUD row, grid, locked detail, orders, select, targeting, moved, freed).
+- Seen, not fixed (outside this task): a friend's HP can read slightly above its max (e.g. `HP 2.6 / 2.5`) after its
+  level or skill-point refund changes its max without rescaling current health.
+- **Next:** phase 2 — the spirit's own menu (tap her stats: skill points per level, evolve forms at set levels paid
+  with Spirit Essence she earns, her own quests and upgrades; tree Evolution stays separate). Phase 3 — Bosses tab
+  (assign a dead/tamed area boss to rule an area: no wild bosses spawn there; it runs a crew of its kind — its tamed or
+  killed followers plus one new every 10 min up to 50 — gathers / hunts by the focus you set, sends deliveries to the
+  tree, defends the area and brings weakened monsters to the tree; move monsters between tree, spirit and bosses).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

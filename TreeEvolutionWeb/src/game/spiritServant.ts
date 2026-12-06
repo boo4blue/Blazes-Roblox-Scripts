@@ -53,6 +53,8 @@ export interface SpiritApi {
   /** Player drive input for a body: speed and movement style of that kind of creature. */
   driveFor(it: Interactable, x: number, z: number): DriveInput;
   notify(text: string): void;
+  /** She hit `it` while the player controls her (monster orders: "attack what I attack"). */
+  struck?(it: Interactable): void;
   /** Open world bosses (game/bossChoice.ts): an extra rule for taking its body ('' = allowed). */
   takeBlock?(it: Interactable, spiritLevel: number): string;
   /** World days in this body before it is her servant, when not her usual Possess.ServantDays (a boss). */
@@ -518,6 +520,7 @@ export class SpiritServant {
       const a = this.angry.get(tg.index);
       this.angry.set(tg.index, { until: this.api.now() + this.t.Brain.RetaliateSeconds, nextStrike: a?.nextStrike ?? 0 });
     }
+    if (this.controlled) this.api.struck?.(tg);
     const r = tg.applyDamage(dmg, true);
     if (!r.killed) return;
     this.angry.delete(tg.index);

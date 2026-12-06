@@ -18,7 +18,7 @@ export type QuestEvent =
   | { type: 'brew' }
   | { type: 'befriend' }
   /** The tree hurt a creature (a strike, an impale, Razor Leaves); counts toward skill reveals. */
-  | { type: 'hit' };
+  | { type: 'hit'; target?: number }; // target: the creature's index (monster orders: "attack what I attack")
 
 type Listener = (e: QuestEvent) => void;
 

@@ -6,7 +6,13 @@
 //  - guard: hold a spot and attack wild creatures that come within GuardRadius;
 //  - hunt: attack the nearest wild creature anywhere in the clearing at or below its own level, again
 //    and again; waits where it is while there is none;
-//  - adventure: walk to the clearing edge, leave for AdventureSeconds, come back with loot and XP.
+//  - adventure: walk to the clearing edge, leave for AdventureSeconds, come back with loot and XP;
+//  - followSpirit / followMe: keep within FollowDistance of the Spirit Servant / of whatever the player
+//    controls now (the tree, her, or the body she is in);
+//  - guardSpirit / guardTree: guard (GuardRadius) round her / round the trunk, moving with her;
+//  - assist: follow the player and attack what the player attacks (playerFocus.ts).
+// Auto Fight (a per-creature switch, not an order): with no order, it attacks wild creatures within
+// AutoFightRadius of itself.
 // Orders beat drinking (pondDrinking.ts). The creature AI (world/creature.ts) asks task() where to go
 // and calls act() while it is there. World time throughout. Fights are real: wild creatures fight back
 // and can kill a friend (creatureCombat.ts); a badly hurt fighter goes to rest at the trunk first.
@@ -19,9 +25,12 @@ import type { Interactable } from './interactable';
 import { questBus } from './questEvents';
 import { monsterTier, rankDamageFactor } from './treeRank';
 
-export type OrderKind = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'hunt' | 'adventure';
+export type OrderKind = 'stay' | 'move' | 'follow' | 'gather' | 'attack' | 'guard' | 'hunt' | 'adventure' | 'followSpirit' | 'followMe' | 'guardSpirit' | 'guardTree' | 'assist';
+/** Orders that need no target or spot (the monster screen gives these to many at once). */
+export type SimpleOrder = 'stay' | 'hunt' | 'adventure' | 'followSpirit' | 'followMe' | 'guardSpirit' | 'guardTree' | 'assist';
+export const SIMPLE_ORDERS: readonly SimpleOrder[] = ['stay', 'hunt', 'adventure', 'followSpirit', 'followMe', 'guardSpirit', 'guardTree', 'assist'];
 /** Orders that put a creature in fights (it retreats to the trunk when badly hurt). */
-export const FIGHT_ORDERS: readonly OrderKind[] = ['attack', 'guard', 'hunt'];
+export const FIGHT_ORDERS: readonly OrderKind[] = ['attack', 'guard', 'hunt', 'guardSpirit', 'guardTree', 'assist'];
 /** Orders that need a tapped spot or object first. */
 export type SpotOrder = 'move' | 'guard';
 export type TargetOrder = 'follow' | 'gather' | 'attack';
@@ -66,11 +75,17 @@ export interface OrderHost {
   attackScale?(it: Interactable): number;
   /** `victim` is about to be hit by `attacker` (it may fight back: creatureCombat.ts). */
   provoked?(victim: Interactable, attacker: Interactable): void;
+  /** Where the Spirit Servant is (null: not summoned, faded, or inside a body: then where that body is). */
+  spirit?(): { x: number; z: number } | null;
+  /** Where whatever the player controls now is (the trunk when it is the tree). */
+  leader?(): { x: number; z: number } | null;
+  /** The creature the player is attacking now (playerFocus.ts), or null. */
+  playerFoe?(): Interactable | null;
 }
 
 export type OrderSave = Record<string, { k: OrderKind; x: number; z: number; t: number; p: Phase; c: Partial<Record<ResourceId, number>>; u: number }>;
 
-const KINDS: OrderKind[] = ['stay', 'move', 'follow', 'gather', 'attack', 'guard', 'hunt', 'adventure'];
+const KINDS: OrderKind[] = ['stay', 'move', 'follow', 'gather', 'attack', 'guard', 'hunt', 'adventure', 'followSpirit', 'followMe', 'guardSpirit', 'guardTree', 'assist'];
 
 export function nameOf(it: Interactable): string {
   const name = it.definition?.DisplayName ?? 'thing';
@@ -84,6 +99,8 @@ function holdsSomething(it: Interactable): boolean {
 
 export class MonsterOrders {
   private orders = new Map<number, Order>();
+  private autoFight = new Set<number>(); // creatures with Auto Fight on
+  private auto = new Map<number, { nextStrike: number; foe: number }>();
 
   constructor(
     private t: BeastTuning,
@@ -115,8 +132,8 @@ export class MonsterOrders {
     return '';
   }
 
-  /** Gives an order that needs no target ('stay' / 'hunt' / 'adventure'). */
-  give(it: Interactable, kind: 'stay' | 'hunt' | 'adventure'): void {
+  /** Gives an order that needs no target. */
+  give(it: Interactable, kind: SimpleOrder): void {
     const [x, , z] = it.origin();
     this.set(it, kind, x, z, -1);
   }
@@ -189,7 +206,7 @@ export class MonsterOrders {
   /** What a creature at (x, z) should do now, or null (it does what it normally does). */
   task(it: Interactable, x: number, z: number): OrderTask | null {
     const o = this.orders.get(it.index);
-    if (!o) return null;
+    if (!o) return this.autoFight.has(it.index) ? this.autoTask(it, x, z) : null;
     if (!it.isCreatureForm() || !this.host.isFriendly(it)) return this.end(it);
     const t = this.plan(it, o, x, z);
     // A new order (or none) ends whatever the creature was doing for the old one.
@@ -224,7 +241,119 @@ export class MonsterOrders {
         return this.huntTask(it, o, x, z);
       case 'adventure':
         return this.adventureTask(it, o, x, z);
+      case 'followSpirit':
+      case 'followMe': {
+        const a = this.anchor(o.kind);
+        if (!a) return hold();
+        o.x = a.x;
+        o.z = a.z;
+        return { x: a.x, z: a.z, reach: this.o.FollowDistance, act: () => this.anchorStill(o.kind, a) };
+      }
+      case 'guardSpirit':
+      case 'guardTree': {
+        const a = this.anchor(o.kind);
+        if (!a) return hold();
+        o.x = a.x;
+        o.z = a.z;
+        const g = this.guardTask(it, o, this.o.FollowDistance);
+        if (o.foe >= 0) return g;
+        return { ...g, act: (dt, cx, cz) => g.act(dt, cx, cz) && this.anchorStill(o.kind, a) };
+      }
+      case 'assist':
+        return this.assistTask(it, o, hold);
     }
+  }
+
+  /** Where a following / guarding order is centred now (null: nobody there, e.g. the spirit is not summoned). */
+  private anchor(kind: OrderKind): { x: number; z: number } | null {
+    if (kind === 'guardTree') return this.host.trunk();
+    if (kind === 'followSpirit' || kind === 'guardSpirit') return this.host.spirit?.() ?? null;
+    return this.host.leader?.() ?? null;
+  }
+
+  /** The anchor has not moved far from `a` (half of FollowDistance): no need to re-plan yet. */
+  private anchorStill(kind: OrderKind, a: { x: number; z: number }): boolean {
+    const b = this.anchor(kind);
+    return !!b && Math.hypot(b.x - a.x, b.z - a.z) < this.o.FollowDistance * 0.5;
+  }
+
+  /** "Attack what I attack": strike the player's foe; else keep close to the player. */
+  private assistTask(it: Interactable, o: Order, hold: () => OrderTask): OrderTask {
+    const foe = this.host.playerFoe?.() ?? null;
+    if (foe && !this.targetBlock('attack', it, foe)) {
+      o.foe = foe.index;
+      return this.near(o, foe, () => {
+        if (this.strike(it, foe, o)) {
+          o.foe = -1;
+          return false;
+        }
+        return this.host.playerFoe?.() === foe;
+      });
+    }
+    o.foe = -1;
+    const a = this.anchor('assist');
+    if (!a) return hold();
+    o.x = a.x;
+    o.z = a.z;
+    return { x: a.x, z: a.z, reach: this.o.FollowDistance, act: () => this.anchorStill('assist', a) && !this.host.playerFoe?.() };
+  }
+
+  /** Auto Fight with no order: the nearest wild creature within AutoFightRadius, or null (it does as it likes). */
+  private autoTask(it: Interactable, x: number, z: number): OrderTask | null {
+    if (!it.isCreatureForm() || !this.host.isFriendly(it) || it.away) return null;
+    let st = this.auto.get(it.index);
+    if (!st) this.auto.set(it.index, (st = { nextStrike: 0, foe: -1 }));
+    const R = this.o.AutoFightRadius;
+    let foe = st.foe >= 0 ? this.host.byIndex(st.foe) : undefined;
+    if (foe && (this.targetBlock('attack', it, foe) || foe.horizontalDistanceFrom(x, z) > R * this.o.GuardLeaveFactor)) foe = undefined;
+    if (!foe) {
+      let best = R;
+      for (const c of this.host.creatures()) {
+        if (c === it || this.targetBlock('attack', it, c)) continue;
+        const d = c.horizontalDistanceFrom(x, z);
+        if (d <= best) {
+          best = d;
+          foe = c;
+        }
+      }
+    }
+    const s = st;
+    s.foe = foe ? foe.index : -1;
+    if (!foe) return null;
+    const f = foe;
+    const [fx, , fz] = f.origin();
+    const reach = this.reachOf(f);
+    return {
+      x: fx,
+      z: fz,
+      reach,
+      act: (_dt, cx, cz) => {
+        if (f.horizontalDistanceFrom(cx, cz) > reach + this.o.ArriveReach) return false;
+        if (this.strike(it, f, s)) s.foe = -1;
+        return s.foe === f.index;
+      },
+    };
+  }
+
+  isAutoFight(it: Interactable): boolean {
+    return this.autoFight.has(it.index);
+  }
+
+  setAutoFight(it: Interactable, on: boolean): void {
+    if (on) this.autoFight.add(it.index);
+    else {
+      this.autoFight.delete(it.index);
+      this.auto.delete(it.index);
+    }
+  }
+
+  autoFightSave(): number[] {
+    return [...this.autoFight];
+  }
+
+  restoreAutoFight(s: number[] | undefined): void {
+    this.autoFight = new Set((s ?? []).filter((i) => Number.isInteger(i) && !!this.host.byIndex(i)));
+    this.auto.clear();
   }
 
   /** Go to an object and stay close; `act` runs while close. */
@@ -331,7 +460,7 @@ export class MonsterOrders {
     o.carry = {};
   }
 
-  private guardTask(it: Interactable, o: Order): OrderTask {
+  private guardTask(it: Interactable, o: Order, holdReach = this.o.ArriveReach): OrderTask {
     const R = this.o.GuardRadius;
     let foe = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
     if (foe && (this.targetBlock('attack', it, foe) || foe.horizontalDistanceFrom(o.x, o.z) > R * this.o.GuardLeaveFactor)) foe = undefined;
@@ -347,7 +476,7 @@ export class MonsterOrders {
       }
     }
     o.foe = foe ? foe.index : -1;
-    if (!foe) return { x: o.x, z: o.z, reach: this.o.ArriveReach, act: () => !this.intruder(it, o) };
+    if (!foe) return { x: o.x, z: o.z, reach: holdReach, act: () => !this.intruder(it, o) };
     const f = foe;
     const [fx, , fz] = f.origin();
     const reach = this.reachOf(f);
@@ -496,6 +625,20 @@ export class MonsterOrders {
         const f = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
         return f ? `Order: auto hunt · fighting the ${nameOf(f)}` : `Order: auto hunt · looking for prey up to Lv ${it.getLevel()}`;
       }
+      case 'followSpirit':
+        return this.host.spirit?.() ? 'Order: follow the spirit' : 'Order: follow the spirit · waiting, she is not here';
+      case 'followMe':
+        return 'Order: follow you';
+      case 'guardSpirit':
+      case 'guardTree': {
+        const f = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
+        const who = o.kind === 'guardTree' ? 'the tree' : 'the spirit';
+        return f ? `Order: guard ${who} · fighting the ${nameOf(f)}` : `Order: guard ${who} (${this.o.GuardRadius} m)`;
+      }
+      case 'assist': {
+        const f = o.foe >= 0 ? this.host.byIndex(o.foe) : undefined;
+        return f ? `Order: attack what you attack · fighting the ${nameOf(f)}` : 'Order: attack what you attack · following you';
+      }
       case 'adventure': {
         if (o.phase !== 'away') return 'Order: adventure · heading out';
         const s = Math.ceil(this.awayLeft(it));
@@ -507,6 +650,7 @@ export class MonsterOrders {
   /** A creature that died and came back is a new one. */
   forget(it: Interactable): void {
     this.orders.delete(it.index);
+    this.setAutoFight(it, false);
     it.away = false;
   }
 

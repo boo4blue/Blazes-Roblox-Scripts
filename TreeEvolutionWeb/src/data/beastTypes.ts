@@ -30,6 +30,9 @@ export interface OrderTuning {
   KillXpPerLevel: number; // XP for the attacker per level of what it kills
   GuardRadius: number; // m
   GuardLeaveFactor: number; // a guard stops chasing past GuardRadius * this
+  FollowDistance: number; // m: follow / guard-the-spirit orders keep this close to her (or the tree)
+  AutoFightRadius: number; // m: with Auto Fight on, a friend with no order attacks wild ones this close
+  AssistMemorySeconds: number; // "attack what I attack": the player's last hit target counts this long (world s)
   AdventureSeconds: number; // world s away
   AdventureEdgeFraction: number; // of the clearing radius: where it leaves and comes back
   AdventureLoot: {
@@ -200,6 +203,16 @@ export interface BeastTuning {
   Energy: EnergyTuning;
   Abilities: AbilityTuning;
   SkillTree: SkillTreeTuning;
+  MonsterScreen: MonsterScreenTuning;
+}
+
+/** The monster management screen (ui/monsterScreen.ts). */
+export interface MonsterScreenTuning {
+  PortraitPx: number; // each monster's picture is rendered this many pixels square
+  PortraitYawDeg: number; // turned this far from straight on…
+  PortraitPitchDeg: number; // …and seen this far from above
+  PortraitFovDeg: number;
+  RefreshSeconds: number; // real s between updates of the numbers while open
 }
 
 export function validateBeastTuning(b: BeastTuning): BeastTuning {

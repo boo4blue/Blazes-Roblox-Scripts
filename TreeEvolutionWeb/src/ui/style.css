@@ -428,3 +428,53 @@ html, body {
 .st-row.evo-try { cursor: pointer; border-radius: 12px; }
 .st-row.evo-try.pressed { background: var(--cell-pressed); }
 .st-row.evo-try.previewing { background: var(--cell-pressed); box-shadow: inset 6px 0 0 var(--accent); }
+/* Tamed monster management screen (ui/monsterScreen.ts) */
+#monsters-open { display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 20px; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+#monsters-open:active, #monsters-open.pressed { background: var(--cell-pressed); border-color: var(--accent); }
+#monsters-open .res-mid { flex: 1; min-width: 0; }
+#hud.possessing #monsters-open { display: none !important; }
+#monsters { position: absolute; inset: 0; display: none; }
+#monsters.open { display: block; }
+#monsters .backdrop { position: absolute; inset: 0; background: var(--dim); }
+#monsters .panel { width: min(1500px, 96%); max-height: 1040px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 20px 26px 24px; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; }
+#monsters .s-header { gap: 14px; }
+#monsters .s-header > .icon { margin-right: 0; }
+#monsters .s-title { font-size: 36px; }
+.ms-select.on, .ms-filter.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
+.ms-filters { display: flex; gap: 12px; margin: 4px 0 12px; }
+.ms-empty { font-size: 26px; color: var(--text-dim); padding: 30px 6px; }
+.ms-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ms-card { position: relative; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px; border-radius: 16px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.ms-card.picked { border-color: var(--accent); background: var(--cell-pressed); }
+.ms-pic { width: 120px; height: 120px; flex: none; border-radius: 12px; background: rgba(255, 255, 255, 0.05); object-fit: contain; }
+.ms-body { flex: 1; min-width: 0; }
+.ms-name { font-size: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-sub { font-size: 20px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ms-bar-row { margin-top: 4px; }
+.ms-bar-val { font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-bar { height: 8px; border-radius: 4px; background: var(--bar-track); overflow: hidden; }
+.ms-bar-fill { height: 100%; width: 0; background: var(--accent); }
+.ms-hp .ms-bar-fill { background: #ff8f7a; }
+.ms-order { font-size: 19px; color: var(--accent); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-badges { font-size: 18px; color: var(--warning); min-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-check { display: none; position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--panel-outline); font-size: 28px; line-height: 38px; text-align: center; color: transparent; }
+.ms-card.selecting .ms-check { display: block; }
+.ms-card.picked .ms-check { border-color: var(--accent); color: var(--accent); }
+.ms-d-top { display: flex; gap: 18px; align-items: flex-start; }
+.ms-d-pic { width: 180px; height: 180px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); object-fit: contain; flex: none; }
+.ms-d-info { flex: 1; min-width: 0; }
+.ms-d-name { font-size: 32px; }
+.ms-line { font-size: 23px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ms-d-extra { display: flex; gap: 12px; margin: 12px 0 6px; }
+.ms-d-extra .pill.on { color: var(--accent); border-color: var(--accent); }
+.ms-msg { font-size: 23px; margin: 6px 0; grid-column: 1 / -1; }
+.ms-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.ms-act { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 84px; padding: 8px 12px; border-radius: 14px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.ms-act > .icon { color: var(--accent); flex: none; }
+.ms-act.unavailable { opacity: 0.55; }
+.ms-act-text { min-width: 0; }
+.ms-act-label { font-size: 24px; font-weight: 700; }
+.ms-act-detail { font-size: 18px; color: var(--text-dim); }
+.ms-bulk { border-top: 1.5px solid var(--panel-outline); margin-top: 14px; padding-top: 10px; }
+.ms-bulk-head { display: flex; align-items: center; gap: 12px; }
+.ms-bulk-count { flex: 1; font-size: 26px; font-weight: 700; }

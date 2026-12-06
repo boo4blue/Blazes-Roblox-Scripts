@@ -43,6 +43,9 @@
 		"KillXpPerLevel": 15,
 		"GuardRadius": 8,
 		"GuardLeaveFactor": 1.5,
+		"FollowDistance": 2.5,
+		"AutoFightRadius": 6,
+		"AssistMemorySeconds": 8,
 		"AdventureSeconds": 180,
 		"AdventureEdgeFraction": 0.9,
 		"AdventureLoot": {
@@ -521,5 +524,12 @@
 			"soar": "Height {v} m",
 			"lure_light": ""
 		}
+	},
+	"MonsterScreen": {
+		"PortraitPx": 160,
+		"PortraitYawDeg": 35,
+		"PortraitPitchDeg": 30,
+		"PortraitFovDeg": 30,
+		"RefreshSeconds": 0.5
 	}
 }
