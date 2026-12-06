@@ -9,6 +9,7 @@ import { rootReachM, type TreeContext } from '../game/actionEvaluator';
 import { formatPoints } from '../game/creatureStats';
 import type { DayNightClock } from '../game/dayNight';
 import { formatLife, type LifeState } from '../game/lifespan';
+import type { ManaSense } from '../game/manaSense';
 import type { TreeRank } from '../game/treeRank';
 import type { Rebirths } from '../game/rebirth';
 import type { QuestLog } from '../game/quests';
@@ -35,6 +36,8 @@ export interface StatusSource {
   record: PlayRecord;
   /** Part 5: the tree's current form (Evolution summary). */
   form(): TreeForm;
+  /** Mana Sense (Skills tab card, Quests tab unlock quest). */
+  manaSense?: ManaSense;
 }
 
 export class StatusOverview {

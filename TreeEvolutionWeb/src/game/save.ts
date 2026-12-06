@@ -31,6 +31,7 @@ import type { SpiritSave } from './spiritServant';
 import type { AreaBossSave } from './areaBosses';
 import type { BossRuleSave } from './bossRule';
 import type { SpiritEyesSave } from './spiritEyes';
+import type { ManaSenseSave } from './manaSense';
 import type { RaidSave } from './bossRaids';
 
 export const SAVE_VERSION = 1;
@@ -78,6 +79,7 @@ export interface GameSave {
   bossRaids?: RaidSave; // open world: raid clocks and raids under way
   bossRule?: BossRuleSave; // tamed bosses ruling areas: crews, focus, stock, couriers
   spiritEyes?: SpiritEyesSave; // her Spirit Eyes toggle
+  manaSense?: ManaSenseSave; // the tree's Mana Sense: quest progress, learned, range level, on
   spirit?: SpiritSave; // Spirit Servant: level, XP, body she is in, servants (kept through rebirth)
 }
 

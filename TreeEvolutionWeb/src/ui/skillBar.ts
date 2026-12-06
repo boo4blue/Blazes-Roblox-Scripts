@@ -15,6 +15,9 @@ export interface BarSkill {
   cooldown: number;
   active: number;
   blocked: string;
+  /** A toggle (Mana Sense): this text replaces the cost / cooldown line, and `on` lights the button. */
+  stateText?: string;
+  on?: boolean;
 }
 
 interface Btn {
@@ -65,10 +68,10 @@ export class SkillBar {
         top.prepend(createIcon(v.def.Icon, 40));
         setText(b.name, v.def.Name);
       }
-      const state = v.active > 0 ? `Active ${Math.ceil(v.active)} s` : v.cooldown > 0 ? `Ready in ${Math.ceil(v.cooldown)} s` : v.blocked || `${v.def.Cost} ${v.def.CostResource === 'NatureEnergy' ? 'Energy' : v.def.CostResource}`;
+      const state = v.stateText !== undefined && !v.blocked ? v.stateText : v.active > 0 ? `Active ${Math.ceil(v.active)} s` : v.cooldown > 0 ? `Ready in ${Math.ceil(v.cooldown)} s` : v.blocked || `${v.def.Cost} ${v.def.CostResource === 'NatureEnergy' ? 'Energy' : v.def.CostResource}`;
       setText(b.state, state);
       b.root.classList.toggle('disabled', !!v.blocked);
-      b.root.classList.toggle('active', v.active > 0);
+      b.root.classList.toggle('active', v.active > 0 || !!v.on);
     });
   }
 }

@@ -6,6 +6,7 @@ import { RANK, type SkillDef, type SkillId } from '../data/rankTypes';
 import type { PowerDef, PowerId } from '../data/beastTypes';
 import type { BeastPowers } from '../game/beastPowers';
 import { formatPoints } from '../game/creatureStats';
+import type { ManaSense } from '../game/manaSense';
 import type { TreeRank } from '../game/treeRank';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
@@ -26,6 +27,9 @@ export interface SkillsTabHandlers {
   learnSkill(id: SkillId): void;
   learnPower(id: PowerId): void;
   pickPower(id: PowerId): void;
+  /** Mana Sense: learn it / buy the next range level. */
+  learnSense?(): void;
+  upgradeSense?(): void;
 }
 
 export class SkillsTab {
@@ -39,6 +43,8 @@ export class SkillsTab {
   private empty: HTMLElement;
   private beastHead: HTMLElement;
   private beastList: HTMLElement;
+  private senseHead: HTMLElement;
+  private senseList: HTMLElement;
   private shown = '';
 
   constructor(
@@ -47,6 +53,7 @@ export class SkillsTab {
     private beast: BeastPowers,
     private h: SkillsTabHandlers,
     private points: () => number,
+    private sense?: ManaSense,
   ) {
     this.element = el('div', 'st-body', parent);
     this.choiceHead = el('div', 'st-section', this.element, 'Breakthrough — choose one new skill');
@@ -56,6 +63,8 @@ export class SkillsTab {
     this.learnedHead = el('div', 'st-section', this.element, 'Learned skills');
     this.learnedList = el('div', '', this.element);
     this.empty = el('div', 's-note', this.element, 'No skills yet. New ones reveal themselves as the tree grows and fights. Skills are used from the buttons at the bottom left.');
+    this.senseHead = el('div', 'st-section', this.element, 'Senses');
+    this.senseList = el('div', '', this.element);
     this.beastHead = el('div', 'st-section', this.element, 'Beast powers');
     this.beastList = el('div', '', this.element);
   }
@@ -98,7 +107,34 @@ export class SkillsTab {
     onTap(b, () => (mode === 'pick' ? this.h.pickPower(d.Id) : this.h.learnPower(d.Id)));
   }
 
+  /** Mana Sense card: hidden until its quest is done; then Learn, then range upgrades (no highest level). */
+  private senseRow(s: ManaSense): void {
+    const row = el('div', 'st-row st-skill', this.senseList);
+    row.dataset.sense = 'mana_sense';
+    const icon = createIcon('Mana', 52);
+    icon.style.color = 'var(--accent)';
+    row.appendChild(icon);
+    const mid = el('div', 'st-mid', row);
+    el('div', 'st-title', mid, s.learned ? `Mana Sense · Lv ${s.level}` : 'Mana Sense');
+    el('div', 'st-effect st-wrap', mid, 'Read the monsters you look at, and any near your roots and branches: level, power, Health, Mana and Stamina. Toggle it from its button at the bottom left.');
+    const t = s.t;
+    if (s.learned) {
+      el('div', 'st-effect st-wrap', mid, `Sees ${s.range().toFixed(0)} m from the trunk · feels ${t.LimbRadius} m around roots and branches · ${s.active ? 'On' : 'Off'}`);
+      el('div', 'st-effect st-wrap', mid, `Next: Lv ${s.level + 1} sees ${(s.range() + t.RangePerLevel).toFixed(0)} m · costs ${formatPoints(s.upgradeCost())} Evolution (you have ${formatPoints(this.points())})`);
+      const b = el('button', 'pill st-buy', row, `Range ${formatPoints(s.upgradeCost())}`);
+      b.dataset.senseUpgrade = '1';
+      if (this.points() + 1e-9 < s.upgradeCost()) b.classList.add('disabled');
+      onTap(b, () => this.h.upgradeSense?.());
+      return;
+    }
+    el('div', 'st-effect st-wrap', mid, `Sees ${t.BaseRange} m from the trunk · feels ${t.LimbRadius} m around roots and branches · costs ${formatPoints(t.EvolutionCost)} Evolution (you have ${formatPoints(this.points())})`);
+    const b = el('button', 'pill st-buy', row, `Learn ${formatPoints(t.EvolutionCost)}`);
+    if (this.points() + 1e-9 < t.EvolutionCost) b.classList.add('disabled');
+    onTap(b, () => this.h.learnSense?.());
+  }
+
   refresh(): void {
+    const s = this.sense;
     const offer = this.rank.choosing ? (this.beast.unlearned()[0] ?? null) : null;
     const key = [
       this.rank.choosing,
@@ -109,6 +145,7 @@ export class SkillsTab {
       this.beast.unlocked,
       this.beast.powers.join(','),
       formatPoints(this.points()),
+      s ? [s.questDone, s.learned, s.level, s.active].join(',') : '',
     ].join('|');
     if (key === this.shown) return;
     this.shown = key;
@@ -116,6 +153,10 @@ export class SkillsTab {
     this.readyList.replaceChildren();
     this.learnedList.replaceChildren();
     this.beastList.replaceChildren();
+    this.senseList.replaceChildren();
+    const senseShown = !!s && s.questDone;
+    this.senseHead.style.display = senseShown ? '' : 'none';
+    if (s && senseShown) this.senseRow(s);
     const defs = (ids: readonly SkillId[]) => ids.map((id) => RANK.Skills.find((s) => s.Id === id)!);
     this.choiceHead.style.display = this.rank.choosing ? '' : 'none';
     if (this.rank.choosing) {
@@ -129,7 +170,7 @@ export class SkillsTab {
     const learned = defs(this.rank.skills);
     this.learnedHead.style.display = learned.length ? '' : 'none';
     for (const d of learned) this.row(this.learnedList, d, 'known');
-    this.empty.style.display = learned.length || ready.length || this.rank.choosing ? 'none' : '';
+    this.empty.style.display = learned.length || ready.length || this.rank.choosing || senseShown ? 'none' : '';
     setText(this.choiceHead, `Tier ${this.rank.tier} breakthrough — choose one`);
 
     const known = this.beast.powers;

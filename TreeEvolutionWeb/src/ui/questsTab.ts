@@ -4,6 +4,7 @@ import { BEAST } from '../data/beastTypes';
 import type { DataStore } from '../data/dataStore';
 import type { QuestDef } from '../data/questTypes';
 import { formatPoints } from '../game/creatureStats';
+import type { ManaSense } from '../game/manaSense';
 import { formatProgress, type QuestLog, type QuestView } from '../game/quests';
 import { el, onTap, setText } from './dom';
 
@@ -34,12 +35,17 @@ export class QuestsTab {
   private dailies: Card[] = [];
   private dailyList: HTMLElement;
   private dailyNote: HTMLElement;
+  private senseHead: HTMLElement;
+  private senseCard: Card;
 
-  constructor(parent: HTMLElement, private data: DataStore, private log: QuestLog, private onAccept: (id: string) => void) {
+  constructor(parent: HTMLElement, private data: DataStore, private log: QuestLog, private onAccept: (id: string) => void, private sense?: ManaSense) {
     this.element = el('div', 'st-body', parent);
     this.mainHead = el('div', 'st-section', this.element, 'Main quest');
     this.main = this.card(this.element, false);
     this.finished = el('div', 's-note', this.element, 'Every main quest is complete.');
+    // Mana Sense's unlock quest (game/manaSense.ts): always counting, gone once done.
+    this.senseHead = el('div', 'st-section', this.element, 'Skill quest');
+    this.senseCard = this.card(this.element, false);
     el('div', 'st-section', this.element, 'Daily quests');
     this.dailyList = el('div', '', this.element);
     this.dailyNote = el('div', 's-note', this.element, 'New daily quests arrive at every sunrise. Accept one to start counting.');
@@ -92,5 +98,20 @@ export class QuestsTab {
       if (ds[i]) this.fillCard(c, ds[i]);
     });
     this.dailyNote.style.display = '';
+    const s = this.sense;
+    const open = !!s && !s.questDone;
+    this.senseHead.style.display = open ? '' : 'none';
+    this.senseCard.root.style.display = open ? '' : 'none';
+    if (s && open) {
+      const q = s.t.Quest;
+      const c = this.senseCard;
+      c.id = q.Id;
+      c.root.dataset.quest = q.Id;
+      setText(c.title, q.Title);
+      setText(c.desc, `${q.Description} (${q.Count} Mana)`);
+      c.fill.style.width = `${Math.min(s.progress / q.Count, 1) * 100}%`;
+      setText(c.count, `${Math.min(Math.floor(s.progress + 1e-6), q.Count)} / ${q.Count}`);
+      setText(c.reward, 'Reward: reveals the Mana Sense skill (Skills tab)');
+    }
   }
 }

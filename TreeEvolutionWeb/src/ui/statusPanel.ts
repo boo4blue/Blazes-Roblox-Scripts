@@ -42,6 +42,8 @@ export interface StatusHandlers {
   /** Step 6: buy a beast power with Evolution / take one as the breakthrough pick. */
   learnPower(id: PowerId): void;
   pickPower(id: PowerId): void;
+  learnSense(): void;
+  upgradeSense(): void;
   rebirth(): void;
   accept(questId: string): void;
   /** Advanced Tree Evolution part 5: close this sheet and open the evolution screen. */
@@ -101,9 +103,11 @@ export class StatusPanel {
       learnSkill: (id) => this.h.learnSkill(id),
       learnPower: (id) => this.h.learnPower(id),
       pickPower: (id) => this.h.pickPower(id),
-    }, () => src.tree().evolution.points);
+      learnSense: () => this.h.learnSense(),
+      upgradeSense: () => this.h.upgradeSense(),
+    }, () => src.tree().evolution.points, src.manaSense);
     this.bodies.set('skills', this.skills.element);
-    this.quests = new QuestsTab(panel, data, src.quests, (id) => this.h.accept(id));
+    this.quests = new QuestsTab(panel, data, src.quests, (id) => this.h.accept(id), src.manaSense);
     this.bodies.set('quests', this.quests.element);
     this.evolution = new EvolutionSummary(
       panel,
@@ -142,7 +146,7 @@ export class StatusPanel {
 
   refresh(): void {
     const tree = this.src.tree();
-    this.skillsDot.style.display = this.src.rank.choosing ? '' : 'none';
+    this.skillsDot.style.display = this.src.rank.choosing || (this.src.manaSense?.questDone && !this.src.manaSense.learned) ? '' : 'none';
     this.evolutionDot.style.display = this.src.species.pending(this.src.rank.tier) ? '' : 'none';
     if (this.tab === 'status') this.overview.refresh();
     if (this.tab === 'skills') this.skills.refresh();

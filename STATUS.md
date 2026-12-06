@@ -1376,6 +1376,28 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - Tests: rank / spiritProgress / spiritEyes / bossRule / areaBossesPeace / creatureSkillTree unit tests updated; e2e
   bossTab, skilltree, spiritMenu, form, upgrades, bossChoice pass; Tier 3 status screen checked ("Tier 3 · Ascendant +1").
 
+### Mana Sense — the tree's skill (web only, user 2026-12-06) — phase 2 of 4
+- **Unlock:** the skill quest "Sense the Flow" (Quests tab, "Skill quest" section, always counting) — absorb 30 Mana from
+  any source (questBus `absorb` Mana events). Until it is done the skill is hidden everywhere. Done → toast, a dot on
+  the Skills tab, and a "Senses" card in the Skills tab: Learn for 1 Evolution. Then the card offers range levels
+  (Range button, cost UpgradeBaseCost × UpgradeCostGrowth^(lv−1), no highest level).
+- **Use:** a "Mana Sense" toggle on the skill bar (bottom left; the bar now also shows when Mana Sense is the only
+  skill). `BarSkill.stateText` / `on` were added to `ui/skillBar.ts` for toggles. Toggling does not count as a skill use.
+- **What it reads** (only in the tree's own view: off while steering her, possessing, or with a full-screen sheet open):
+  every living monster that is (a) on screen and within range m of the trunk (40 m + 15 m per level), or (b) within
+  LimbRadius 6 m (flat) of ANY point of any non-withered root or branch — those are shown even off screen, pinned
+  to the screen edge with ◂ / ▸ (behind the camera: bottom edge). Nearest 16 to the trunk.
+- **Label:** line 1 "Name Lv N · Power P · D m" in the strength colour (Spirit Eyes' colours / thresholds, compared
+  with the tree's power level `treePowerLevel(AREA_LIFE.Tame, tier)`), line 2 "HP a / b · MP a / b · ST a / b".
+  Power = Health × maxHP / (1 − defense) + Mana × maxMP + Stamina × maxST + Level × level (weights in tuning).
+  Labels are clamped fully on screen; one that would cover a nearer one is skipped.
+- Files: `src/data/manaSenseTuning.json` + `manaSenseTypes.ts`, `src/game/manaSense.ts`, `src/ui/manaSenseLabels.ts`
+  (+ `#mana-sense` / `.ms-*` CSS), Skills tab card (`skillsTab.ts` Senses), Quests tab card (`questsTab.ts`), wiring
+  `app.ts` `updateManaSense()` / `senseBarView()` / learnSense / upgradeSense, save `manaSense`.
+- Rebirth does not reset Mana Sense (it is a sense, not a Tier skill) — intentional for now.
+- Tests: `tests/unit/manaSense.test.ts` (7); `tests/e2e/manaSense.mjs` ms1 quest, ms2 card, ms3 learned, ms4 labels,
+  ms5 pinned (a root point pushed next to an off-screen hare), ms6 reload. treefx / mortal / spiritEyes / upgrades pass.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

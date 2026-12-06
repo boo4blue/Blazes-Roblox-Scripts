@@ -28,6 +28,9 @@ import { BossRule, stockText } from './game/bossRule';
 import { SpiritEyes, type EyesMark } from './game/spiritEyes';
 import { SPIRIT_EYES } from './data/spiritEyesTypes';
 import { SpiritEyesLabels } from './ui/spiritEyesLabels';
+import { ManaSense, type SenseMark } from './game/manaSense';
+import { MANA_SENSE } from './data/manaSenseTypes';
+import { ManaSenseLabels } from './ui/manaSenseLabels';
 import { TreeWaypoint } from './ui/treeWaypoint';
 import type { BossTabHost } from './ui/bossTab';
 import { BossCrewAi } from './game/bossCrewAi';
@@ -60,7 +63,7 @@ import { TreeRank } from './game/treeRank';
 import { ActiveSkills } from './game/activeSkills';
 import { SkillReveal } from './game/skillReveal';
 import { ageYears, formatLife, lifeState, type LifeState } from './game/lifespan';
-import { SkillBar } from './ui/skillBar';
+import { SkillBar, type BarSkill } from './ui/skillBar';
 import { QUESTS } from './data/questTypes';
 import { QuestLog } from './game/quests';
 import { questBus } from './game/questEvents';
@@ -230,6 +233,11 @@ export class TreeGame {
   private treeWaypoint!: TreeWaypoint;
   private eyesMarks: EyesMark[] = [];
   private eyesScanIn = 0;
+  /** Mana Sense (game/manaSense.ts): the tree's reading of monsters it looks at or feels through its limbs. */
+  private manaSense = new ManaSense(MANA_SENSE);
+  private manaSenseLabels!: ManaSenseLabels;
+  private senseMarks: SenseMark[] = [];
+  private senseScanIn = 0;
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
   private spiritMenu!: SpiritMenu;
@@ -416,6 +424,10 @@ export class TreeGame {
     this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
     this.areaBanner = new AreaBanner(this.hud.element, WORLD.Banner);
     questBus.on((e) => {
+      if (e.type === 'absorb' && e.resource === 'Mana' && this.manaSense.noteMana(e.amount) && !this.restoring) {
+        this.toast.show(`Quest complete: ${MANA_SENSE.Quest.Title} — Mana Sense revealed (Skills tab)`, t.Interaction.ToastSeconds * 1.5);
+        this.saveNow();
+      }
       if (e.type === 'hit') this.announceReveals(this.reveal.note('hit'));
       this.record.note(e);
       const gains = this.materials.note(e);
@@ -479,6 +491,7 @@ export class TreeGame {
       record: this.record,
       mutations: this.mutations,
       form: () => this.currentForm(),
+      manaSense: this.manaSense,
     };
     this.statusPanel = new StatusPanel(this.hud.element, data, this.dayClock, statusSource, {
       buy: (id) => {
@@ -492,6 +505,23 @@ export class TreeGame {
           this.saveNow();
         } else if (this.upgrades.isMaxed(id)) this.toast.show(`${def.DisplayName} is at max level`, t.Interaction.ToastSeconds);
         else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
+        this.statusPanel.refresh();
+      },
+      learnSense: () => {
+        const r = this.manaSense.learn(this.evolution.points, (n) => this.evolution.spend(n));
+        if (r === 'ok') {
+          this.toast.show(`Learned Mana Sense · Evolution -${formatPoints(MANA_SENSE.EvolutionCost)} · toggle it from its button`, t.Interaction.ToastSeconds);
+          sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
+          this.saveNow();
+        } else if (r === 'points') this.toast.show(`Needs ${formatPoints(MANA_SENSE.EvolutionCost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
+        this.statusPanel.refresh();
+      },
+      upgradeSense: () => {
+        const cost = this.manaSense.upgradeCost();
+        if (this.manaSense.upgrade((n) => this.evolution.spend(n))) {
+          this.toast.show(`Mana Sense Lv ${this.manaSense.level} · sees ${this.manaSense.range().toFixed(0)} m · Evolution -${formatPoints(cost)}`, t.Interaction.ToastSeconds);
+          this.saveNow();
+        } else this.toast.show(`Needs ${formatPoints(cost)} Evolution (you have ${formatPoints(this.evolution.points)})`, t.Interaction.ToastSeconds);
         this.statusPanel.refresh();
       },
       breakthrough: () => {
@@ -1419,6 +1449,7 @@ export class TreeGame {
       SPIRIT_EYES,
     );
     this.spiritEyesLabels = new SpiritEyesLabels(this.hud.element, SPIRIT_EYES);
+    this.manaSenseLabels = new ManaSenseLabels(this.hud.element, MANA_SENSE);
     this.treeWaypoint = new TreeWaypoint(this.hud.element, SPIRIT_EYES.Waypoint);
     this.spiritLink = new SpiritLink(
       this.spirit,
@@ -1711,6 +1742,51 @@ export class TreeGame {
     }
     if (this.eyesMarks.length) this.spiritEyesLabels.update(this.eyesMarks, this.camera, W, H, this.treeWaypoint.rect ? [this.treeWaypoint.rect] : []);
     else this.spiritEyesLabels.clear();
+  }
+
+  /** Mana Sense labels while it is on and the player sees through the tree (not steering her or a body). */
+  private updateManaSense(realDt: number): void {
+    const open = this.statusPanel.isOpen || this.evoScreen.isOpen || this.settingsPanel.isOpen || this.monsterScreen.isOpen;
+    if (!this.manaSense.active || this.spiritLink.active || this.possession.active || open) {
+      this.manaSenseLabels.clear();
+      this.senseMarks = [];
+      this.senseScanIn = 0;
+      return;
+    }
+    const W = this.hud.widthUnits;
+    const H = this.hud.heightUnits;
+    this.senseScanIn -= realDt;
+    if (this.senseScanIn <= 0) {
+      this.senseScanIn = MANA_SENSE.RefreshSeconds;
+      const tr = this.forest.sapling.trunk;
+      const cam = this.camera;
+      cam.updateMatrixWorld();
+      const v = new THREE.Vector3();
+      const host = this.spirit.hostIt();
+      this.senseMarks = this.manaSense.scan({
+        all: this.forest.interactables,
+        trunk: { x: tr[0], z: tr[2] },
+        viewerLevel: treePowerLevel(AREA_LIFE.Tame, this.rank.tier),
+        onScreen: (it) => {
+          const [x, y, z] = it.focusPoint();
+          const p = v.set(x, y, z).project(cam);
+          return p.z <= 1 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
+        },
+        limbs: this.limbs.network.limbs.filter((l) => !l.withered).map((l) => l.points),
+        vitals: (it) => ({
+          hp: it.getHealth(),
+          maxHp: it.maxHealth(),
+          defense: it.stats()?.defense ?? 0,
+          mp: this.energy.mana(it),
+          maxMp: this.energy.maxMana(it),
+          st: this.energy.stamina(it),
+          maxSt: this.energy.maxStamina(it),
+        }),
+        skip: (it) => it === host,
+      });
+    }
+    if (this.senseMarks.length) this.manaSenseLabels.update(this.senseMarks, this.camera, W, H);
+    else this.manaSenseLabels.clear();
   }
 
   /** Tamed bosses that rule areas for the tree (game/bossRule.ts) and their crews' autopilot (game/bossCrewAi.ts). */
@@ -2394,7 +2470,19 @@ export class TreeGame {
     this.statusPanel.refresh();
   }
 
+  /** Mana Sense's toggle button on the skill bar (only once learned). */
+  private senseBarView(): BarSkill[] {
+    if (!this.manaSense.learned) return [];
+    const on = this.manaSense.active;
+    return [{ def: { Id: 'mana_sense', Name: 'Mana Sense', Icon: 'Mana', Cost: 0, CostResource: 'Mana' }, cooldown: 0, active: 0, blocked: '', stateText: on ? `On · ${this.manaSense.range().toFixed(0)} m` : 'Off · tap to read', on }];
+  }
+
   private useSkill(id: string): void {
+    if (id === 'mana_sense') {
+      this.toast.show(this.manaSense.toggle(), this.data.tuning.Interaction.ToastSeconds);
+      this.saveNow();
+      return;
+    }
     const limb = this.limbs.controlled;
     if (this.speciesSkills.isSkill(id)) {
       const origin = this.limbs.controlling && limb ? tipOrigin(limb) : undefined;
@@ -2467,16 +2555,16 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = this.rank.skills.length + this.speciesSkills.granted.length > 0 && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
+    const show = (this.rank.skills.length + this.speciesSkills.granted.length > 0 || this.manaSense.learned) && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
       this.skillBar.place(this.skillBarX, this.limbs.joystickTop - HudMetrics.gap);
       const target = this.limbs.tapAct.creatureTarget();
-      this.skillBar.update([...this.skills.views(this.treeContext(), target && target.kind === 'surface' ? target.it : null, tipOrigin(limb), true), ...this.speciesSkills.views(tipOrigin(limb))]);
+      this.skillBar.update([...this.skills.views(this.treeContext(), target && target.kind === 'surface' ? target.it : null, tipOrigin(limb), true), ...this.speciesSkills.views(tipOrigin(limb)), ...this.senseBarView()]);
     } else if (show) {
       this.skillBar.place(this.skillBarX, this.skillBarBottom);
-      this.skillBar.update([...this.skills.views(this.treeContext(), this.interaction.selection), ...this.speciesSkills.views()]);
+      this.skillBar.update([...this.skills.views(this.treeContext(), this.interaction.selection), ...this.speciesSkills.views(), ...this.senseBarView()]);
     }
     if (life.dead && !this.dead) {
       this.dead = true;
@@ -2724,6 +2812,7 @@ export class TreeGame {
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
       spiritEyes: this.spiritEyes.toSave(),
+      manaSense: this.manaSense.toSave(),
     };
   }
 
@@ -2770,6 +2859,7 @@ export class TreeGame {
     this.areaBosses.restore(s.areaLife); // after the objects: which slots are alive comes from them
     this.bossRaids.restore(s.bossRaids);
     this.spiritEyes.restore(s.spiritEyes);
+    this.manaSense.restore(s.manaSense);
     this.bossRule.restore(s.bossRule); // after the area bosses: the homes of the areas' animals are theirs
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
@@ -2995,6 +3085,7 @@ export class TreeGame {
     this.particles.update(fxDt, this.camera, this.gfx.renderer);
     this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
     this.updateSpiritSight(c.realDt);
+    this.updateManaSense(c.realDt);
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen) this.fruit.close();
