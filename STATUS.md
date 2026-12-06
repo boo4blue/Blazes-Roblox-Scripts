@@ -1301,6 +1301,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 02:09 · 5bef70c · 1796518414-36e5 (the 02:09 session; the dash publish waits for approval again)
 - 2026-12-06 02:17 · published 1796523425-476a from f3bc48b (spirit dash + tap her as the tree)
 - 2026-12-06 02:33 · a4a991c · 1796523425-476a (spirit menu built; its publish waits for approval: retry next session)
+- 2026-12-06 02:36 · published 1796524586-0761 from a4a991c (spirit menu)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
