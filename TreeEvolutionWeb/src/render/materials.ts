@@ -32,7 +32,7 @@ uniform vec3 uHighlightColor;
 uniform float uDepletion;
 `;
 
-function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false, stylised = false): void {
+function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false, stylised = false, windScale = 1): void {
   const [tr, tg, tb] = Render.depletedTint;
   const [ax, ay, az] = Render.windAmplitudeM;
   material.onBeforeCompile = (shader) => {
@@ -43,7 +43,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     shader.fragmentShader = HEADER + shader.fragmentShader;
     if (occlude) addOccluder(shader);
     if (stylised) {
-      applyFoliageLook(shader);
+      applyFoliageLook(shader, windScale);
     } else if (kind === 'foliage') {
       shader.vertexShader = `attribute float wind;\nuniform float uTime;\n` + shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -75,7 +75,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     }
   };
   // All instances of a kind share one compiled program.
-  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}${stylised ? '-sty' : ''}${(material as THREE.MeshLambertMaterial).map ? '-map' : ''}`;
+  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}${stylised ? `-sty${windScale}` : ''}${(material as THREE.MeshLambertMaterial).map ? '-map' : ''}`;
 }
 
 /** World position to the fragment shader; drop dithered pixels near the camera -> focus line. */
@@ -115,7 +115,8 @@ function addOccluder(shader: THREE.WebGLProgramParametersWithUniforms): void {
   );
 }
 
-export function createMaterial(kind: MaterialKind, occlude = false, stylised = false): TreeMaterial {
+/** `stylised`: the foliage look (render/foliageShader.ts) with its wind × `windScale`. */
+export function createMaterial(kind: MaterialKind, occlude = false, stylised = false, windScale = 1): TreeMaterial {
   const params = makeParams();
   let material: THREE.Material;
   switch (kind) {
@@ -139,7 +140,7 @@ export function createMaterial(kind: MaterialKind, occlude = false, stylised = f
       });
       break;
   }
-  patch(material, kind, params, occlude, stylised);
+  patch(material, kind, params, occlude, stylised, windScale);
   return { material, params };
 }
 

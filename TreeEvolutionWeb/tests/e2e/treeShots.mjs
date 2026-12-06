@@ -84,6 +84,7 @@ try {
     { name: 'floor', at: [150, 70, 1.6], look: [175, 95, 6] },
     { name: 'edge', at: [90, 40, 8], look: [150, 90, 8] },
     { name: 'canopy', at: [130, 30, 26], look: [170, 80, 10] },
+    { name: 'sapling', at: [2.6, 2.2, 1.3], look: [0, 0, 0.8], spirit: [-6, 6] }, // the player's own tree
   ];
   let i = 1;
   for (const [label, sec] of times) {
@@ -95,7 +96,7 @@ try {
     }, sec);
     for (const v of views) {
       if (only && !only.includes(v.name)) continue;
-      await putSpirit(v.at[0], v.at[1]);
+      await putSpirit(...(v.spirit ?? [v.at[0], v.at[1]]));
       await wait(1500);
       await freeView(v.at, v.look);
       await wait(1500);

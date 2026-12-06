@@ -29,9 +29,10 @@ export function staticMesh(m: MeshArrays, kind: MaterialKind): THREE.Mesh {
   return new THREE.Mesh(toGeometry(m, kind === 'foliage'), sharedMaterial(kind));
 }
 
-/** Interactive objects: own material instances so highlight / depletion are per object. */
-export function dynamicMesh(m: MeshArrays, kind: MaterialKind, out: TreeMaterial[]): THREE.Mesh {
-  const mat = createMaterial(kind);
+/** Interactive objects: own material instances so highlight / depletion are per object. `stylisedWind`: use
+ *  the stylised foliage look (render/foliageShader.ts) with its wind × this. */
+export function dynamicMesh(m: MeshArrays, kind: MaterialKind, out: TreeMaterial[], stylisedWind?: number): THREE.Mesh {
+  const mat = stylisedWind === undefined ? createMaterial(kind) : createMaterial(kind, false, true, stylisedWind);
   out.push(mat);
   return new THREE.Mesh(toGeometry(m, kind === 'foliage'), mat.material);
 }

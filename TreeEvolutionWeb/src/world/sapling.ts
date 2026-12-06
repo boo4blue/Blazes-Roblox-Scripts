@@ -1,4 +1,5 @@
-// The player's sapling (port of ATreePawn's visuals): bark + leaves from the C++ generator, and a
+// The player's sapling (port of ATreePawn's visuals): bark + leaves from the C++ generator (given the
+// stylised foliage look by saplingFoliage.ts), and a
 // crown glow pulse in the resource's colour whenever the tree gains something.
 // Advanced Tree Evolution part 4: rebuild(form) regenerates the tree at a new size / build, tints the
 // bark and leaves, and adds the form's add-on meshes (treeAddons.ts). setGrowScale squashes the body
@@ -10,6 +11,8 @@ import type { TreeForm } from '../game/treeForm';
 import type { TreeMaterial } from '../render/materials';
 import { dynamicMesh } from '../render/meshAdapter';
 import type { MeshArrays, TreeCoreWasm } from '../wasm/coreBridge';
+import { FoliageWind } from '../config/webTuning';
+import { stylizeBark, stylizeLeaves } from './saplingFoliage';
 import { TreeAddons } from './treeAddons';
 
 const SAPLING_SEED_SALT = 0x5a9; // same as ATreePawn
@@ -65,13 +68,15 @@ export class Sapling {
     const bark = built.bark && form ? tinted(built.bark, form.barkTint) : built.bark;
     const leaves = built.leaves && form ? tinted(built.leaves, form.leafTint) : built.leaves;
     if (bark) {
-      const mesh = dynamicMesh(bark, 'surface', this.materials);
+      const mesh = dynamicMesh(bark, 'surface', this.materials, FoliageWind.saplingScale);
+      stylizeBark(mesh.geometry);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.body.add(mesh);
     }
     if (leaves) {
-      const mesh = dynamicMesh(leaves, 'foliage', this.materials);
+      const mesh = dynamicMesh(leaves, 'foliage', this.materials, FoliageWind.saplingScale);
+      stylizeLeaves(mesh.geometry);
       mesh.castShadow = true;
       this.body.add(mesh);
     }

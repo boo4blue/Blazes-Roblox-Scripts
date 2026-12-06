@@ -62,7 +62,7 @@ export class LimbMesh {
       }
     }
     this.geometry.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.material = createMaterial('surface');
+    this.material = createMaterial('surface', false, true, 0); // stylised bark shading (no wind)
     this.mesh = new THREE.Mesh(this.geometry, this.material.material);
     this.mesh.castShadow = limb.kind === 'branch';
     this.mesh.receiveShadow = true;

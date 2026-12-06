@@ -1791,8 +1791,8 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
 9. Bigger, mossier, properly lit root arches in Elder Grove.
 10. Tree bark and leaf detail — **covered by the tree / foliage overhaul (Phase A, 2026-12-06)**, built on the user's
    own spec (cohesive, organic, stylised, low poly). User picks: stylised cel foliage (not PBR), leaf cards on High only,
-   every tree-like thing (Phase A = scenery trees, **Phase B still to do**: the player's own tree (tree_core.wasm limbs,
-   world/growth/limbMesh.ts), helper trees, the sapling), variants/budget left to me (4 per kind, near ≤ 250 tris, far ≤ 48).
+   every tree-like thing (Phase A = scenery trees; Phase B, done 2026-12-06 = the player's own tree (tree_core.wasm
+   sapling, world/growth/limbMesh.ts limbs, branch leaves), helper trees), variants/budget left to me (4 per kind, near ≤ 280 tris, far ≤ 48).
    - `world/terrain/treeShapes.ts` (new): seeded variants (conifer 4, broadleaf 4, dead 2). Trunks taper, wander, flare
      into fluted roots; broadleaf = 6 lumpy squashed rotated icosahedron clumps on 3 visible branches with gaps;
      conifer = 5 star-edged drooping tiers; dead = bent bare limbs. Near models carry 2 rocks + 6 grass blades at the
@@ -1820,6 +1820,20 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    - Quirks: trees using the scenery material without `leaf` / `clump` (Elder Grove giants) shade as bark (ramp only).
      The old `Render.windSpeed` sine still drives the other 'foliage' kind materials (reeds, webs). Known, not
      touched: High quality looks hazier than Medium from the canopy view (was the same before this change).
+   - Phase B (player's tree + helpers, 2026-12-06): `tree_core.wasm` stays untouched; its meshes are augmented in JS.
+     `world/saplingFoliage.ts` (new): `stylizeLeaves` groups the core's leaf pieces (union-find over the index) into
+     grid-cell clumps (`SaplingFoliage.clumpCell` × canopy height), writes `leaf` / `clump`, grades colours cool / dark
+     low → warm / light high and darker on the side facing into the canopy; `stylizeBark` darkens bark near the ground.
+     Both **clone** the colour attribute first (the core's arrays are shared with the add-ons). `sapling.ts` passes
+     `FoliageWind.saplingScale` to `dynamicMesh(..., stylisedWind)` (meshAdapter.ts) so bark + leaves use the stylised
+     material with a per-material wind scale (`createMaterial(kind, occlude, stylised, windScale)`, cached per scale;
+     `applyFoliageLook(shader, windScale)`). Limbs (`limbMesh.ts`): stylised bark shading, wind 0. Branch leaves
+     (`limbDecor.ts`): `leaf` = 1 and a clump point behind each leaf (`branchLeafClumpOffset`), wind × `branchLeafScale`.
+     Helper trees (`helperTrees.ts`): now `buildTree('conifer', 'near', variant)` (2 variants, rotated per helper id,
+     scaled to `HelperTreeLook.height`), wind × `helperScale`; the old trunk/crown numbers are gone.
+     Tests: `tests/unit/saplingFoliage.test.ts`; treeShots.mjs has a `sapling` view (spirit moved out of frame).
+   - Phase B quirks: sapling bark has no `wind` attribute, so only its leaves sway (small: × 0.25); limbs never sway.
+     The flaky `bloom is off on High` in visuals.mjs is an adaptive-quality race (passes on rerun), not this change.
 11. Evolution glow: energy rising through the tree when it grows or evolves.
 12. Depth of field: soft blur in the distance (High only).
 13. Canopy camera collision while flying a creature.

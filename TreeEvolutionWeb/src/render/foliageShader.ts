@@ -71,7 +71,7 @@ vec3 teHue(vec3 c, float a) {
 }
 `;
 
-function vertexWind(): string {
+function vertexWind(scale: number): string {
   const a = (FoliageWind.directionDeg * Math.PI) / 180;
   const w = FoliageWind;
   return /* glsl */ `
@@ -87,7 +87,7 @@ function vertexWind(): string {
     vec3 te_wp = (te_m * vec4(transformed, 1.0)).xyz;
     te_w += vec3(0.6, 1.0, 0.6) * ${f(w.flutterM)} * sin(uTime * ${f(w.flutterHz * Math.PI * 2)} + dot(te_wp, vec3(1.7, 2.3, 1.1))) * leaf * wind;
     // World metres -> model space (uniform scale s: M^T d / s^2).
-    transformed += transpose(mat3(te_m)) * te_w / te_s2;
+    transformed += transpose(mat3(te_m)) * te_w * ${f(scale)} / te_s2;
   }`;
 }
 
@@ -145,11 +145,12 @@ function replaceOnce(src: string, find: string, by: string): string {
   return src.replace(find, by);
 }
 
-/** Patches a MeshLambertMaterial's shader (call inside onBeforeCompile). `uTime` must be bound by the caller. */
-export function applyFoliageLook(shader: THREE.WebGLProgramParametersWithUniforms): void {
+/** Patches a MeshLambertMaterial's shader (call inside onBeforeCompile). `uTime` must be bound by the caller.
+ *  `windScale` shrinks the wind for small trees (FoliageWind.*Scale). */
+export function applyFoliageLook(shader: THREE.WebGLProgramParametersWithUniforms, windScale = 1): void {
   let v = VERTEX_HEAD + shader.vertexShader;
   v = replaceOnce(v, '#include <color_vertex>', `#include <color_vertex>\n${VERTEX_COLOUR}`);
-  v = replaceOnce(v, '#include <begin_vertex>', `#include <begin_vertex>\n${vertexWind()}`);
+  v = replaceOnce(v, '#include <begin_vertex>', `#include <begin_vertex>\n${vertexWind(windScale)}`);
   shader.vertexShader = v;
   shader.uniforms.uTeSunDir = foliageUniforms.uTeSunDir;
   shader.uniforms.uTeSunColor = foliageUniforms.uTeSunColor;

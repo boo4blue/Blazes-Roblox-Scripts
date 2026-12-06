@@ -206,6 +206,22 @@ export const FoliageWind = {
   swayM: 0.06, // m of back-and-forth sway on top of the lean
   flutterM: 0.035, // m leaf flutter
   flutterHz: 2.2,
+  // Smaller trees bend less (× the bend / gust / sway / flutter above):
+  saplingScale: 0.25, // the player's tree
+  branchLeafScale: 0.08, // single leaves along the player's grown branches
+  helperScale: 0.15, // Seed Nurture helper trees
+};
+
+/** The stylised look on the player's own tree (world/saplingFoliage.ts): the wasm core's leaf pieces are
+ *  grouped into clumps (one centre each, for the spherical normals) and graded cool low -> warm high. */
+export const SaplingFoliage = {
+  clumpCell: 0.3, // × the canopy height: leaf pieces whose centres share a cell of this size form one clump
+  gradientLow: [0.72, 0.82, 0.9] as const, // leaf colour × this at the canopy bottom (cooler, darker)
+  gradientHigh: [1.12, 1.08, 0.82] as const, // × this at the top (warmer, lighter)
+  innerShade: 0.75, // × on the canopy's inner side
+  barkBaseShade: 0.6, // bark colour × this at the ground (dirt / occlusion), fading out by barkBaseHeight
+  barkBaseHeight: 0.12, // m
+  branchLeafClumpOffset: 0.6, // × leaf size: the sphere centre sits this far behind a branch leaf
 };
 
 export const Save = {
@@ -325,13 +341,11 @@ export const GrowthLook = {
 /** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
 /** Seed Nurture helper trees and falling seeds (world/helperTrees.ts). */
 export const HelperTreeLook = {
-  trunkHeight: 0.6, // m, grown (about the sapling's size)
-  trunkRadius: 0.04,
+  height: 1.0, // m, grown: a small stylised pine (world/terrain/treeShapes.ts)
+  variants: 2,
   trunkColor: 0x6b4a2f,
   crownColor: 0x4f9a3c,
   grownCrownColor: 0x6cc24a, // brighter once it gives regen
-  crownRadius: 0.26,
-  crownHeight: 0.55,
   sproutScale: 0.2, // size just after landing (grows to 1)
   seedRadius: 0.06,
   seedColor: 0x8a6a3a,

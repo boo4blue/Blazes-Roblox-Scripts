@@ -1,21 +1,28 @@
 // Seed Nurture visuals: a falling seed (small brown ball) and helper trees that grow from a sprout to
-// full size over their grow time (a trunk and two stacked cones; the crown brightens once grown, as
-// it starts giving regen). Rebuilt when SeedNurture.version changes; scale and sway every frame.
+// full size over their grow time (small stylised pines from treeShapes.ts with the foliage look; the crown
+// brightens once grown, as it starts giving regen). Rebuilt when SeedNurture.version changes; scale and
+// sway every frame.
 import * as THREE from 'three';
-import { HelperTreeLook as L } from '../config/webTuning';
+import { FoliageWind, HelperTreeLook as L } from '../config/webTuning';
 import type { SeedNurture } from '../game/seedNurture';
+import { createMaterial } from '../render/materials';
+import { buildTree, type TreePalette } from './terrain/treeShapes';
+
+function palette(crown: number): TreePalette {
+  const c = new THREE.Color(crown);
+  const t = new THREE.Color(L.trunkColor);
+  return { trunk: [t.r, t.g, t.b], low: [c.r * 0.55, c.g * 0.6, c.b * 0.7], high: [c.r * 1.2, c.g * 1.15, c.b * 0.9] };
+}
 
 export class HelperTreesView {
   readonly group = new THREE.Group();
   private trees = new THREE.Group();
   private seeds = new THREE.Group();
   private built = -1;
-  private trunkGeo = new THREE.CylinderGeometry(L.trunkRadius * 0.7, L.trunkRadius, L.trunkHeight, 7);
-  private crownGeo = new THREE.ConeGeometry(L.crownRadius, L.crownHeight, 10);
+  /** [growing, grown][variant] */
+  private treeGeo = [L.crownColor, L.grownCrownColor].map((c) => Array.from({ length: L.variants }, (_, v) => buildTree('conifer', 'near', v, palette(c))));
+  private treeMat = createMaterial('foliage', false, true, FoliageWind.helperScale).material;
   private seedGeo = new THREE.SphereGeometry(L.seedRadius, 8, 6);
-  private trunkMat = new THREE.MeshLambertMaterial({ color: L.trunkColor });
-  private crownMat = new THREE.MeshLambertMaterial({ color: L.crownColor });
-  private grownMat = new THREE.MeshLambertMaterial({ color: L.grownCrownColor });
   private seedMat = new THREE.MeshLambertMaterial({ color: L.seedColor });
 
   constructor(
@@ -50,15 +57,13 @@ export class HelperTreesView {
     for (const h of this.s.trees) {
       const t = new THREE.Group();
       t.position.set(h.x, this.ground(h.x, h.z), h.z);
-      const trunk = new THREE.Mesh(this.trunkGeo, this.trunkMat);
-      trunk.position.y = L.trunkHeight / 2;
-      const crownMat = this.s.isGrown(h) ? this.grownMat : this.crownMat;
-      const low = new THREE.Mesh(this.crownGeo, crownMat);
-      low.position.y = L.trunkHeight * 0.75;
-      const top = new THREE.Mesh(this.crownGeo, crownMat);
-      top.position.y = L.trunkHeight * 0.75 + L.crownHeight * 0.45;
-      top.scale.setScalar(0.75);
-      t.add(trunk, low, top);
+      const geo = this.treeGeo[this.s.isGrown(h) ? 1 : 0][h.id % L.variants];
+      const tree = new THREE.Mesh(geo, this.treeMat);
+      tree.scale.setScalar(L.height);
+      tree.rotation.y = h.id * 2.4;
+      tree.castShadow = true;
+      tree.receiveShadow = true;
+      t.add(tree);
       this.trees.add(t);
     }
   }

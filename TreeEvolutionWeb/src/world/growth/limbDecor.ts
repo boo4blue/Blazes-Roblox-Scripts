@@ -2,7 +2,7 @@
 // barriers on the ground, each drawn as one InstancedMesh. Leaf / thorn placement is recomputed
 // only when a branch's shape or type changes.
 import * as THREE from 'three';
-import { GrowthLook } from '../../config/webTuning';
+import { FoliageWind, GrowthLook, SaplingFoliage } from '../../config/webTuning';
 import type { BranchTuning, BranchTypeTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
 import type { Limb } from '../../game/growth/limb';
@@ -24,6 +24,10 @@ function leafGeometry(size: number): THREE.BufferGeometry {
   const c = new THREE.Color(GrowthLook.leafColor);
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array([c.r * 0.7, c.g * 0.7, c.b * 0.7, c.r, c.g, c.b, c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r, c.g, c.b]), 3));
   g.setAttribute('wind', new THREE.BufferAttribute(new Float32Array([0, 0.6, 1, 0.6]), 1));
+  // Stylised foliage (render/foliageShader.ts): shade each leaf as part of a rounded volume behind it.
+  g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array([1, 1, 1, 1]), 1));
+  const back = -size * SaplingFoliage.branchLeafClumpOffset;
+  g.setAttribute('clump', new THREE.BufferAttribute(new Float32Array([0, size * 0.4, back, 0, size * 0.4, back, 0, size * 0.4, back, 0, size * 0.4, back]), 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
 }
@@ -74,7 +78,7 @@ export class LimbDecor {
     private vineLeafSpacing = b.LeafSpacing,
   ) {
     const L = GrowthLook;
-    this.leaves = new THREE.InstancedMesh(leafGeometry(b.LeafSize), createMaterial('foliage').material, L.maxLeaves);
+    this.leaves = new THREE.InstancedMesh(leafGeometry(b.LeafSize), createMaterial('foliage', false, true, FoliageWind.branchLeafScale).material, L.maxLeaves);
     this.thorns = new THREE.InstancedMesh(coloured(new THREE.ConeGeometry(0.012, b.ThornLength, 5), L.thornColor), createMaterial('surface').material, L.maxThorns);
     this.fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), L.maxFruit);
     this.barrier = new THREE.InstancedMesh(
