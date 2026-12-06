@@ -1347,6 +1347,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 02:56 · 8766a24 · 1796524586-0761 (Bosses tab built: tamed bosses rule areas)
 - 2026-12-06 02:58 · published 1796525876-5fcc from 85b8f1c (Bosses tab)
 - 2026-12-06 03:02 · 0de6ae9 · 1796525876-5fcc (user request: tree waypoint + Spirit Eyes)
+- 2026-12-06 04:10 · 022378a · 1796525876-5fcc (hourly run; user request: camera zoom for big bodies + waypoint + Spirit Eyes)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
