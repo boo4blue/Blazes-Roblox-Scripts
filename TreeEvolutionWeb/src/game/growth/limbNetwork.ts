@@ -30,6 +30,7 @@ const ROOT_DIVE_STEP = 0.22; // the first root segment dives under the soil over
 const START_STEPS = 24;
 const ROOT_BASE_OUT = 1.1; // starting roots leave the trunk this many trunk radii from its centre
 const BRANCH_BASE_OUT = 0.6; // starting branches sit this many trunk radii out (inside the bark)
+const MIN_GROW_FACTOR = 0.1; // a speed malus never stops a root / vine
 const BRANCH_TYPES: BranchType[] = ['none', 'thorn', 'fruit', 'mana', 'sensory', 'spirit'];
 
 export class LimbNetwork {
@@ -325,7 +326,8 @@ export class LimbNetwork {
       l.healthFactor = tap ? 1 + m.taprootHealth : 1;
       if (l.maxHealth !== was && was > 0) l.health = Math.min(l.maxHealth, l.health * (l.maxHealth / was));
       l.damageFactor = m.damageTaken;
-      l.growFactor = l.kind === 'branch' ? 1 + m.branchGrowSpeed : 1;
+      // Wild Boughs / Fast Boughs, Fast Roots, Fast Vines (new ones never below MIN_GROW_FACTOR).
+      l.growFactor = l.kind === 'branch' ? 1 + m.branchGrowSpeed : Math.max(MIN_GROW_FACTOR, 1 + (l.kind === 'root' ? m.rootGrowSpeed : m.vineGrowSpeed));
       l.absorbFactor = tap ? 1 + m.taprootDepth * this.tipDepth(l) : 1;
     }
   }

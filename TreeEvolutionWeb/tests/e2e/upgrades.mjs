@@ -48,7 +48,7 @@ const tapSel = async (sel) => {
 };
 
 // Tree Status > Upgrades is a drawn tree: a part's upgrades show after tapping that part (Back returns).
-const PART = { deep_roots: 'roots', thorned_roots: 'roots', hungry_roots: 'roots', taproot: 'roots', heartwood: 'trunk', ironbark: 'trunk', regrowth: 'trunk', verdant_aura: 'trunk', seed_nurture: 'trunk', wild_boughs: 'branches', long_boughs: 'branches', forked_growth: 'subbranches', broad_leaves: 'leaves', lush_canopy: 'leaves', creeping_vines: 'vines', long_vines: 'vines' };
+const PART = { deep_roots: 'roots', thorned_roots: 'roots', hungry_roots: 'roots', taproot: 'roots', heartwood: 'trunk', ironbark: 'trunk', regrowth: 'trunk', verdant_aura: 'trunk', seed_nurture: 'trunk', wild_boughs: 'branches', long_boughs: 'branches', forked_growth: 'subbranches', broad_leaves: 'leaves', lush_canopy: 'leaves', creeping_vines: 'vines', long_vines: 'vines', fast_roots: 'roots', fast_boughs: 'branches', fast_vines: 'vines' };
 const openPart = async (part) => {
   const open = await page.evaluate(() => document.querySelector('#status .up-body')?.classList.contains('part-open'));
   if (open) {
@@ -126,7 +126,7 @@ try {
     title: document.querySelector('#status .tp-title').textContent,
     rows: [...document.querySelectorAll('#status .tp-partview .st-row')].filter((r) => r.style.display !== 'none').map((r) => r.dataset.row).join(),
   }));
-  if (vinePart.on !== 'vines' || vinePart.title !== 'Vines' || vinePart.rows !== 'creeping_vines,long_vines') problems.push(`vines tap: ${JSON.stringify(vinePart)}`);
+  if (vinePart.on !== 'vines' || vinePart.title !== 'Vines' || vinePart.rows !== 'creeping_vines,long_vines,fast_vines') problems.push(`vines tap: ${JSON.stringify(vinePart)}`);
   for (const id of ['creeping_vines', 'creeping_vines', 'long_vines']) await buyUp(id);
   await shot('u2c-vines-part');
   await tapSel('button[aria-label="Close status"]');

@@ -81,3 +81,17 @@ describe('vines', () => {
     expect(other.ofKind('vine')[0].t).toBe(G.Vines);
   });
 });
+
+describe('growth speed upgrades', () => {
+  it('Fast Roots / Fast Boughs / Fast Vines speed up only their own kind', () => {
+    const { network, ctx } = setup();
+    network.addVine(ctx.space('vine'));
+    const u = new TreeUpgrades(UPGRADES);
+    u.restore({ fast_roots: 2, fast_boughs: 1, fast_vines: 3 });
+    network.mods = limbMods((e) => u.bonus(e));
+    network.applyMods();
+    expect(network.ofKind('root')[0].growFactor).toBeCloseTo(1.3);
+    expect(network.ofKind('branch')[0].growFactor).toBeCloseTo(1.15);
+    expect(network.ofKind('vine')[0].growFactor).toBeCloseTo(1.45);
+  });
+});

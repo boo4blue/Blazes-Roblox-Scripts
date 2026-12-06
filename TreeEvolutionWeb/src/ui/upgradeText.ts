@@ -61,6 +61,10 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
     }
     case 'RootTips':
       return show('Root tips', String(GROWTH.Roots.MaxTips + Math.floor(now)), String(GROWTH.Roots.MaxTips + Math.floor(next)));
+    case 'RootGrowSpeed':
+      return show('Root growth', `+${pct(now)}`, `+${pct(next)}`);
+    case 'VineGrowSpeed':
+      return show('Vine growth', `+${pct(now)}`, `+${pct(next)}`);
     case 'BranchGrowSpeed':
       return show('Branch growth', `+${pct(now)}`, `+${pct(next)}`);
     case 'ParalyseSeconds':

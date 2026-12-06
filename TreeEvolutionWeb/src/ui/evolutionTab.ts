@@ -48,6 +48,8 @@ export function speciesEffectText(e: SpeciesEffect): string {
     SplitChildren: `Sub-branches per split ${signed(v)}`,
     VineCount: `Vines ${signed(v)}`,
     VineReach: `Vine length ${pct(v)}`,
+    RootGrowSpeed: `Root growth ${pct(v)}`,
+    VineGrowSpeed: `Vine growth ${pct(v)}`,
   };
   return map[e.Effect];
 }

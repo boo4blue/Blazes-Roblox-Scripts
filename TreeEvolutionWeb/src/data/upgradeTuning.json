@@ -252,6 +252,48 @@
           "PerLevel": 0.2
         }
       ]
+    },
+    {
+      "Id": "fast_roots",
+      "DisplayName": "Fast Roots",
+      "Description": "Your roots grow faster.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "RootGrowSpeed",
+          "PerLevel": 0.15
+        }
+      ]
+    },
+    {
+      "Id": "fast_boughs",
+      "DisplayName": "Fast Boughs",
+      "Description": "Your branches grow faster.",
+      "Icon": "Plant",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "BranchGrowSpeed",
+          "PerLevel": 0.15
+        }
+      ]
+    },
+    {
+      "Id": "fast_vines",
+      "DisplayName": "Fast Vines",
+      "Description": "Your vines grow faster.",
+      "Icon": "Plant",
+      "BaseCost": 0.3,
+      "CostGrowth": 1.6,
+      "Effects": [
+        {
+          "Effect": "VineGrowSpeed",
+          "PerLevel": 0.15
+        }
+      ]
     }
   ],
   "SpiritField": {

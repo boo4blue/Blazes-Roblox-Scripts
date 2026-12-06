@@ -570,6 +570,8 @@ html, body {
 .tp-part-name { font-size: 27px; font-weight: 700; }
 .tp-part-sub { font-size: 21px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .tp-head { display: flex; align-items: center; gap: 18px; margin-bottom: 4px; }
+/* Back stays in view while a long part list scrolls. */
+.tp-partview .tp-head { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--sticky-fill, #14231a); }
 .tp-back { min-width: 150px; }
 .tp-title { font-size: 32px; font-weight: 800; color: #ffd34d; }
 .tp-partview .st-row { height: auto; min-height: 100px; padding: 10px 4px; }
