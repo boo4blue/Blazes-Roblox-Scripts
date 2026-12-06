@@ -27,6 +27,7 @@ export class PossessionCamera {
   private readonly pos = new THREE.Vector3();
   private readonly quat = new THREE.Quaternion();
   private hasPose = false;
+  private scale = 1; // smoothed body-size scale of the follow distances
   private readonly m = new THREE.Matrix4();
   private readonly dir = new THREE.Vector3();
 
@@ -82,14 +83,15 @@ export class PossessionCamera {
     const t = this.t;
     const dir = headingDirection(this.yaw, this.pitch, this.dir);
     let look: THREE.Vector3;
+    const k = this.scale;
     if (view === 'eye') {
-      outPos.set(target.x + Math.cos((this.yaw * Math.PI) / 180) * t.EyeForward, target.y + t.EyeHeight, target.z + Math.sin((this.yaw * Math.PI) / 180) * t.EyeForward);
+      outPos.set(target.x + Math.cos((this.yaw * Math.PI) / 180) * t.EyeForward * k, target.y + t.EyeHeight * k, target.z + Math.sin((this.yaw * Math.PI) / 180) * t.EyeForward * k);
       look = outPos.clone().add(dir);
     } else {
-      const pivot = new THREE.Vector3(target.x, target.y + t.LookHeight, target.z);
-      outPos.copy(pivot).addScaledVector(dir, -t.BehindDistance);
-      outPos.y += t.BehindHeight - t.LookHeight;
-      look = pivot.addScaledVector(dir, LOOK_AHEAD);
+      const pivot = new THREE.Vector3(target.x, target.y + t.LookHeight * k, target.z);
+      outPos.copy(pivot).addScaledVector(dir, -t.BehindDistance * k);
+      outPos.y += (t.BehindHeight - t.LookHeight) * k;
+      look = pivot.addScaledVector(dir, LOOK_AHEAD * k);
     }
     outPos.y = Math.max(outPos.y, this.ground(outPos.x, outPos.z) + t.AboveGround);
     this.m.lookAt(outPos, look, UP);
@@ -100,7 +102,7 @@ export class PossessionCamera {
    * Real time. target: the creature's position, or null when returning to the tree view (the camera
    * then already holds the tree-view pose CameraRig wrote this frame). True while a glide runs.
    */
-  update(rawDt: number, target: THREE.Vector3 | null, view: ViewMode): boolean {
+  update(rawDt: number, target: THREE.Vector3 | null, view: ViewMode, selectRadius = 0): boolean {
     const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
     const t = this.t;
     const c = this.camera;
@@ -111,6 +113,8 @@ export class PossessionCamera {
     const toQuat = new THREE.Quaternion();
     let toFov: number;
     if (target) {
+      const want = sizeScale(selectRadius, t.SizeReference, t.MaxSizeScale);
+      this.scale = !this.hasPose || this.glide ? want : this.scale + (want - this.scale) * smoothingAlpha(dt, t.FollowSmoothing);
       this.followPose(target, view, toPos, toQuat);
       toFov = t.FieldOfView;
       if (!this.hasPose || this.glide) {
@@ -145,4 +149,10 @@ export class PossessionCamera {
     c.updateProjectionMatrix();
     return this.glide !== null;
   }
+}
+
+/** Follow-distance scale for a body of this select radius (m): 1 up to the reference, then in proportion. */
+export function sizeScale(selectRadius: number, reference: number, max: number): number {
+  if (!(selectRadius > 0) || !(reference > 0)) return 1;
+  return Math.min(Math.max(selectRadius / reference, 1), Math.max(max, 1));
 }

@@ -1499,7 +1499,7 @@ export class TreeGame {
       if (h) {
         const b = bodyOf(h);
         if (!b) return null;
-        return { pos: b.root.position, heading: -b.root.rotation.y, setHidden: (on) => (b.bodyHidden = on) };
+        return { pos: b.root.position, heading: -b.root.rotation.y, radius: h.selectRadius, setHidden: (on) => (b.bodyHidden = on) };
       }
       if (!this.spirit.summoned || this.spirit.faded) return null;
       return { pos: this.spiritBody.focus(focus), heading: this.spirit.heading, setHidden: (on) => (this.spiritEye = on) };

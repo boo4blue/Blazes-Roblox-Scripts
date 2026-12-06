@@ -77,6 +77,10 @@ export interface PossessionTuning {
     FollowSmoothing: number; // s
     GlideSeconds: number; // tree view <-> creature
     AboveGround: number; // m: the camera never goes lower than this over the ground
+    /** m: a body with this select radius (a hare) gets the distances above; bigger bodies push the camera
+     *  back and up in proportion (radius / this), up to MaxSizeScale (user 2026-12-06: a boss filled the screen). */
+    SizeReference: number;
+    MaxSizeScale: number;
   };
 }
 
@@ -244,6 +248,7 @@ export function validateBeastTuning(b: BeastTuning): BeastTuning {
   }
   if (!(p.SnapHealthFraction > 0 && p.SnapHealthFraction < 1)) fail('Possession.SnapHealthFraction must be in (0, 1)');
   if (!(p.Camera.GlideSeconds > 0 && p.Camera.FieldOfView > 0)) fail('Possession.Camera: GlideSeconds and FieldOfView must be > 0');
+  if (!(p.Camera.SizeReference > 0 && p.Camera.MaxSizeScale >= 1)) fail('Possession.Camera: SizeReference must be > 0 and MaxSizeScale >= 1');
   const c = b.Combat;
   if (!(c.AggroRadius > 0 && c.ChaseRadius >= c.AggroRadius)) fail('Combat: need 0 < AggroRadius <= ChaseRadius');
   if (!(c.RetreatFraction > 0 && c.ResumeFraction > c.RetreatFraction && c.ResumeFraction <= 1)) fail('Combat: need 0 < RetreatFraction < ResumeFraction <= 1');

@@ -1306,6 +1306,16 @@ All numbers: `src/data/bossRuleTuning.json` (types/validation `bossRuleTypes.ts`
 - Tests: `tests/unit/bossRule.test.ts` (9); `tests/e2e/bossTab.mjs` (refused area, assign, focus, crew, move a member to
   the tree, crew growth, no wild boss rises, courier, reload; shots bt0–bt6). `monsters.mjs` and `bossChoice.mjs` still pass.
 
+### Possession camera pulls back for big bodies (web only, user 2026-12-06: "make sure anything i possess the camera zooms out enough so they arent blocking the whole screen")
+- `game/possessionCamera.ts`: `update(dt, target, view, selectRadius)` scales every follow distance (BehindDistance, BehindHeight, LookHeight, EyeHeight, EyeForward, look-ahead) by `sizeScale(radius) = clamp(radius / SizeReference, 1, MaxSizeScale)`. The scale snaps at the start of a glide and is smoothed (FollowSmoothing) afterwards, e.g. when the spirit moves between bodies.
+- Tuning: `beastTuning.json Possession.Camera.SizeReference` 0.45 m (a hare's select radius, so small animals keep the old view) and `MaxSizeScale` 10. Both are validated in `beastTypes.ts`.
+- Measured radii: hare / moth 0.45; area animals 0.6–0.96 (scale up to ×2.1); area bosses 2.6–3.1 (×5.9–×6.9; the Bog King's camera is 12.8 m back and 5.8 m up instead of 2 m and 0.9 m).
+- Wiring: creature possession passes `it.selectRadius`. The spirit's focus (`SpiritFocus.radius`, `app.ts`) passes the host's radius while she holds a body, and nothing for her own body, which keeps her own camera.
+- Tests:
+  - `tests/unit/possessionCameraSize.test.ts`
+  - `tests/e2e/possessBig.mjs`: pc1 hare / pc2 boss. It checks that the boss camera is about ×radius/0.45 farther back and higher. The test stubs Mana, because a boss costs more than an early tree holds.
+  - `possession.mjs` and `spirit.mjs` still pass.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

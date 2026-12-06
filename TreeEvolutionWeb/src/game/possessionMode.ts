@@ -17,6 +17,8 @@ export interface SpiritFocus {
   pos: THREE.Vector3;
   /** radians, creature heading convention (cos, sin) in x / z */
   heading: number;
+  /** Select radius of the body she holds (m): the camera pulls back for big ones. Omitted for her own body. */
+  radius?: number;
   setHidden(on: boolean): void;
 }
 
@@ -224,7 +226,7 @@ export class PossessionMode {
       const f = this.spiritFocus();
       if (f) {
         this.cam.turn(this.turn, realDt);
-        this.cam.update(realDt, f.pos, this.view);
+        this.cam.update(realDt, f.pos, this.view, f.radius ?? 0);
         f.setHidden(this.view === 'eye');
       }
       return;
@@ -233,7 +235,7 @@ export class PossessionMode {
     const body = l ? this.d.body(l.it) : null;
     if (l && body) {
       this.cam.turn(this.turn, realDt);
-      this.cam.update(realDt, body.root.position, this.view);
+      this.cam.update(realDt, body.root.position, this.view, l.it.selectRadius);
       body.bodyHidden = this.view === 'eye';
     } else if (this.returning) this.returning = this.cam.update(realDt, null, this.view);
   }

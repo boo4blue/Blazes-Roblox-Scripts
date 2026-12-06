@@ -92,7 +92,9 @@
 			"LookSmoothing": 0.06,
 			"FollowSmoothing": 0.08,
 			"GlideSeconds": 0.6,
-			"AboveGround": 0.15
+			"AboveGround": 0.15,
+			"SizeReference": 0.45,
+			"MaxSizeScale": 10
 		}
 	},
 	"Combat": {
