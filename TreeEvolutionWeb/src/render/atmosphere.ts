@@ -2,12 +2,9 @@
 import * as THREE from 'three';
 import { Render } from '../config/webTuning';
 import type { AtmosphereTuning } from '../data/types';
+import { createSkyDome, followLight, skyUniforms, type SkyUniforms } from './skyDome';
 
-export interface SkyUniforms {
-  top: { value: THREE.Color };
-  horizon: { value: THREE.Color };
-  fogColor: { value: THREE.Color };
-}
+export type { SkyUniforms } from './skyDome';
 
 export interface Atmosphere {
   sun: THREE.DirectionalLight;
@@ -56,36 +53,21 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
   const fogColor = new THREE.Color(a.FogColor.R, a.FogColor.G, a.FogColor.B);
   scene.fog = new THREE.Fog(fogColor, a.FogStartDistance / 100, drawDistance);
 
-  const skyUniforms: SkyUniforms = {
-    top: { value: new THREE.Color(Render.skyTopColor) },
-    horizon: { value: new THREE.Color(Render.skyHorizonColor) },
-    fogColor: { value: fogColor },
+  const sky = skyUniforms(Render.skyTopColor, Render.skyHorizonColor, fogColor);
+  const dome = createSkyDome(sky);
+  const fullSun = a.SunIntensityLux * Render.luxToIntensity;
+  dome.onBeforeRender = (_r, _s, camera) => {
+    dome.position.copy(camera.position);
+    followLight(sky, sun, fullSun, performance.now() / 1000);
   };
-  // Gradient sky dome: horizon blends into the fog colour so the forest wall fades out cleanly.
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 24, 12),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: skyUniforms as unknown as Record<string, THREE.IUniform>,
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 fogColor; varying vec3 vDir;
-        void main(){ float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.6)); c = mix(fogColor, c, smoothstep(-0.02, 0.18, vDir.y));
-        gl_FragColor = vec4(c, 1.0); }`,
-    }),
-  );
-  sky.frustumCulled = false;
-  sky.renderOrder = -1;
-  sky.onBeforeRender = (_r, _s, camera) => sky.position.copy(camera.position);
-  scene.add(sky);
+  scene.add(dome);
   scene.background = fogColor;
 
   return {
     sun,
     hemi,
-    sky: skyUniforms,
-    skyDome: sky,
+    sky,
+    skyDome: dome,
     setShadows(enabled, mapSize) {
       sun.castShadow = enabled;
       if (sun.shadow.mapSize.x !== mapSize) {

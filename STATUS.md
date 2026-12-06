@@ -1744,7 +1744,14 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    Sun [0.8,0.84,0.8] / Sky [0.9,0.98,0.92]); Elder Grove green-gold 0.96 (Light.Sun [0.9,1.0,0.72]). The clearing
    and Greenwood are not areas, so they keep the base light. Subtle on purpose. Test: tests/unit/areaGrade.test.ts.
    Quirk: AreaGrade owns renderer.toneMappingExposure every frame; set the base in webTuning, not on the renderer.
-3. Better sky and clouds: gradient sky per area, drifting clouds, sun disc, horizon haze.
+3. ~~Better sky and clouds~~ — done 2026-12-06. `render/skyDome.ts` (new; the sky dome shader moved out of
+   atmosphere.ts): gradient + warm horizon haze band, a sun disc with a soft glow that follows the directional
+   light (`followLight` in the dome's onBeforeRender: direction from the light, brightness = light intensity / full
+   sun, so the night moon shows as a dim moon-coloured disc and dawn / dusk fade it out), and drifting procedural
+   clouds (4-octave value noise on a flat layer, silver-lit towards the sun, fading at the horizon). One fragment
+   shader, every quality. Numbers: `SkyLook` in webTuning.ts. Per area (AreaGrade, worldTuning `Grade`): SkyTop /
+   SkyHorizon colour multipliers and Clouds added to the cover (Mistveil +0.3, Silkhollow +0.22, Mire +0.15, Hawk
+   Cliffs -0.15 clear, Monkey Crown -0.08). Test: areaGrade.test.ts (sky case).
 4. Day-night upgrade: dawn and dusk colours, stars and moonlight at night, glowing areas stand out after dark.
 5. God rays through the canopy, plus bloom on the glowing things (High only).
 6. Ambient occlusion: soft contact shadows (High only).

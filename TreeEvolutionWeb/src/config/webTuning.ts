@@ -61,6 +61,28 @@ export const Render = {
   occludeMaxHidden: 0.9, // at most this share of the pixels is dropped (dither), so the tree still reads as there
 };
 
+/** The sky dome's sun disc, haze and clouds (render/skyDome.ts). */
+export const SkyLook = {
+  hazeColor: 0xf2dcc0, // warm band just above the horizon
+  hazeStrength: 0.35,
+  hazeFalloff: 9, // how fast the haze fades going up
+  glowPower: 24, // soft glow around the sun (higher = tighter)
+  glowStrength: 0.45,
+  discInner: 0.99985, // cos of the disc's solid radius
+  discEdge: 0.9996, // cos of where the disc's soft edge ends
+  discStrength: 2.2,
+  cloudCover: 0.42, // 0 clear .. 1 overcast (areas add Grade.Clouds)
+  cloudSoftness: 0.22,
+  cloudScale: 1.6,
+  cloudCurve: 0.18, // flattens the cloud layer near the horizon
+  cloudSpeed: 0.006, // drift per second
+  cloudOctaves: 4,
+  cloudColor: 0xf6f8fa,
+  cloudShade: 0xb8c2cc, // thick cloud cores
+  cloudSunLit: 0.35, // silver lining towards the sun
+  cloudHorizonFade: 0.12,
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,
