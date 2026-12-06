@@ -1508,6 +1508,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 05:33 · published 1796535197-b269 from d1571b2 (Mana Sense, phase 2 of 4)
 - 2026-12-06 05:50 · published 1796536215-f2a9 from c3fd179 (tree picture Upgrades tab + 3 upgrades, phase 3 of 4)
 - 2026-12-06 06:05 · published 1796537136-274e from 4e9719b (vines limb + Creeping / Long Vines, phase 4 of 4)
+- 2026-12-06 06:31 · published 1796538678-942f from e316cb0 (Fast Roots/Boughs/Vines, roots above ground + dirt mounds, root skills on surface things)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
