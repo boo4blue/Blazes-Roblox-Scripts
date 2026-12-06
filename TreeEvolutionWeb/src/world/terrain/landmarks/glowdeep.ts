@@ -11,6 +11,7 @@ import { boulderGeometry, crystalGeometry } from '../areaDecorModels';
 import type { Area } from '../areas';
 import { createGlowMotes, type GlowMotes } from '../glowMotes';
 import type { Land } from '../worldHeight';
+import { fogShareGlowMaterial } from './glowMaterial';
 import { rngFor, scatterInArea } from './place';
 
 const ROCK_SEED = 11; // boulder shape
@@ -59,7 +60,7 @@ export class GlowdeepLandmarks {
     const spots = scatterInArea(a, se.Count, r, se.From, ok);
     const rocks = new THREE.InstancedMesh(boulderGeometry(1, ROCK_SEED), sharedMaterial('surface'), Math.max(1, spots.length));
     const maxShards = Math.max(1, spots.length * Math.ceil(se.Crystals[1]));
-    const shards = new THREE.InstancedMesh(crystalGeometry(), spiritStoneMaterial(se.FogShare), maxShards);
+    const shards = new THREE.InstancedMesh(crystalGeometry(), fogShareGlowMaterial(se.FogShare), maxShards);
     const c0 = new THREE.Color(...se.Colors[0]);
     const c1 = new THREE.Color(...se.Colors[1]);
     let n = 0;
@@ -130,25 +131,4 @@ export class GlowdeepLandmarks {
     this.seamAt = spots;
     this.counts = { seams: spots.length, crystals: n, wisps: wisps.length, river: this.river ? this.river.length : 0 };
   }
-}
-
-/** Unlit shards in their own colour that take only fogShare of the scene fog, so they glow through it. */
-function spiritStoneMaterial(fogShare: number): THREE.Material {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const share = fogShare.toFixed(3);
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <fog_fragment>',
-      `#ifdef USE_FOG
-        #ifdef FOG_EXP2
-          float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-        #else
-          float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
-        #endif
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * ${share});
-      #endif`,
-    );
-  };
-  m.customProgramCacheKey = () => `spirit-stone-${share}`;
-  return m;
 }

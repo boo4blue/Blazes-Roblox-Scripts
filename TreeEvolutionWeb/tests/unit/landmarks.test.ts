@@ -1,5 +1,6 @@
 // Map landmarks: Old Jaw Mire (terrain/landmarks/mire.ts), Mistveil Ridge (mistveil.ts, mistBanks.ts) and
-// Glowdeep (glowdeep.ts, water/spiritRiver.ts), Monkey Crown (monkeycrown.ts) and Hawk Cliffs (hawkcliffs.ts).
+// Glowdeep (glowdeep.ts, water/spiritRiver.ts), Monkey Crown (monkeycrown.ts), Hawk Cliffs (hawkcliffs.ts),
+// Silkhollow (silkhollow.ts), Elder Grove (eldergrove.ts) and the clearing (clearing.ts).
 import { describe, expect, it } from 'vitest';
 import { CORE_HALF, WORLD, validateWorldTuning, type WorldTuning } from '../../src/data/worldTypes';
 import { createLand } from '../../src/world/terrain/worldHeight';
@@ -12,6 +13,9 @@ import { HawkCliffsLandmarks } from '../../src/world/terrain/landmarks/hawkcliff
 import { MonkeyCrownLandmarks } from '../../src/world/terrain/landmarks/monkeycrown';
 import { MireLandmarks } from '../../src/world/terrain/landmarks/mire';
 import { MistveilLandmarks } from '../../src/world/terrain/landmarks/mistveil';
+import { SilkhollowLandmarks } from '../../src/world/terrain/landmarks/silkhollow';
+import { ElderGroveLandmarks } from '../../src/world/terrain/landmarks/eldergrove';
+import { ClearingLandmarks } from '../../src/world/terrain/landmarks/clearing';
 import { valleyMist } from '../../src/world/terrain/mistBanks';
 
 const base = (x: number, z: number) => Math.sin(x * 0.03) * 4 + Math.cos(z * 0.025) * 5;
@@ -160,5 +164,68 @@ describe('Hawk Cliffs landmarks', () => {
   });
   it('is the same every time', () => {
     expect(new HawkCliffsLandmarks(WORLD, land).nestAt).toEqual(h.nestAt);
+  });
+});
+
+describe('Silkhollow landmarks', () => {
+  const s = new SilkhollowLandmarks(WORLD, land);
+  const t = WORLD.Landmarks.Silkhollow;
+  it('has pale trees in the ravine, shrouds over Share of them and cocoons hanging below the shrouds', () => {
+    expect(s.counts.trees).toBeGreaterThan(t.PaleTrees.Count / 2);
+    expect(s.counts.shrouds).toBe(Math.round(s.counts.trees * t.Shrouds.Share));
+    expect(s.counts.cocoons).toBeGreaterThan(s.counts.shrouds);
+    for (const [x, z] of s.treeAt) expect(areaDistance(area('silkhollow'), x, z)).toBeLessThan(t.PaleTrees.From[1] + 1e-6);
+    for (const [x, y, z, size] of s.cocoonAt) expect(y - size).toBeGreaterThan(land.height(x, z));
+  });
+  it('is the same every time', () => {
+    expect(new SilkhollowLandmarks(WORLD, land).cocoonAt).toEqual(s.cocoonAt);
+  });
+});
+
+describe('Elder Grove landmarks', () => {
+  const e = new ElderGroveLandmarks(WORLD, land);
+  const t = WORLD.Landmarks.ElderGrove;
+  it('has root arches and mushroom clusters off the stone ring, and the ring in the middle', () => {
+    expect(e.counts.arches).toBeGreaterThan(t.RootArches.Count / 2);
+    expect(e.counts.mushrooms).toBeGreaterThan(t.Mushrooms.Clusters * t.Mushrooms.PerCluster[0] * 0.5);
+    expect(e.counts.spores).toBe(t.Spores.Count);
+    expect(e.counts.standing).toBe(t.Stones.Circle);
+    expect(e.counts.boulders).toBeGreaterThan(t.Stones.Scatter / 2);
+    expect(e.clearSpots.length).toBe(e.counts.arches + 1);
+    const [rx, rz] = e.ringAt;
+    for (const [x, z] of e.archAt) expect(Math.hypot(x - rx, z - rz)).toBeGreaterThan(t.Stones.CircleRadius + t.RootArches.Span[1] / 2);
+    for (const [x, z] of e.clusterAt) expect(Math.hypot(x - rx, z - rz)).toBeGreaterThan(t.Stones.CircleRadius);
+  });
+  it('is the same every time', () => {
+    expect(new ElderGroveLandmarks(WORLD, land).archAt).toEqual(e.archAt);
+  });
+});
+
+describe('Clearing landmarks', () => {
+  const cave = caveMouthSpot(WORLD, land.areas);
+  const stream = cave ? planStream(WORLD.Water, cave, land.height, WORLD.Shape.HollowEnd) : null;
+  const c = new ClearingLandmarks(WORLD, land, stream);
+  const t = WORLD.Landmarks.Clearing;
+  it('puts canyon walls on the bowl, east / west, off the stream', () => {
+    expect(c.counts.walls).toBe(t.CanyonWalls.Count);
+    for (const [x, z, ang] of c.wallAt) {
+      const d = Math.hypot(x, z);
+      expect(d).toBeGreaterThanOrEqual(t.CanyonWalls.Ring[0] - 1e-6);
+      expect(d).toBeLessThanOrEqual(t.CanyonWalls.Ring[1] + 1e-6);
+      expect(Math.abs(Math.cos(ang))).toBeGreaterThanOrEqual(t.CanyonWalls.Sides);
+      if (stream) expect(streamDistance(stream, x, z)).toBeGreaterThan(t.CanyonWalls.KeepOff);
+    }
+  });
+  it('puts gardens just outside the core, apart, and keeps trees and cover off walls and gardens', () => {
+    expect(c.counts.gardens).toBe(t.Gardens.Count);
+    for (const [x, z, R] of c.gardenAt) {
+      expect(Math.hypot(x, z)).toBeGreaterThan(CORE_HALF);
+      expect(c.inGarden(x, z)).toBe(true);
+      expect(c.inGarden(x + R + 3, z)).toBe(false);
+    }
+    expect(c.clearSpots.length).toBe(c.counts.walls + c.counts.gardens);
+  });
+  it('is the same every time', () => {
+    expect(new ClearingLandmarks(WORLD, land, stream).wallAt).toEqual(c.wallAt);
   });
 });

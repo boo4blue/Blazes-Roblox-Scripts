@@ -243,6 +243,37 @@ export interface LandmarksTuning {
     /** Sandstone spires round the cliff foot (From beyond 1 = outside the area's edge). */
     Spires: { Count: number; Height: [number, number]; Width: [number, number]; From: [number, number]; Sink: number; Color: Rgb };
   };
+  Silkhollow: {
+    Area: string;
+    /** Bleached dead trees on the ravine floor (Color replaces Trees.DeadColor). */
+    PaleTrees: { Count: number; Height: [number, number]; From: [number, number]; MinNy: number; Color: Rgb };
+    /** Silk shrouds over a Share of the pale trees' crowns: a sagging tent from Top × the tree's height down
+     *  Drop × its height, Radius × its height across; see-through (Opacity), lit and Glow of its colour on its own. */
+    Shrouds: { Share: number; Radius: [number, number]; Top: number; Drop: number; Sag: number; Opacity: number; Glow: number; Color: Rgb };
+    /** Cocoons hanging from each shroud's hem on silk threads (Thread m), Size m long. */
+    Cocoons: { PerShroud: [number, number]; Size: [number, number]; Thread: [number, number]; Color: Rgb };
+  };
+  ElderGrove: {
+    Area: string;
+    /** Arches of twisted roots (Strands roots each) Span m across, Height m high, roots Radius m thick at the foot,
+     *  bark below and moss on top, ends Sink m into the ground, on ground at least MinNy flat. */
+    RootArches: { Count: number; From: [number, number]; Span: [number, number]; Height: [number, number]; Radius: [number, number]; Strands: number; MinNy: number; Sink: number; Color: Rgb; Moss: Rgb };
+    /** Clusters of glowing mushrooms (Size m tall) within Spread m; the caps glow through fog (they take FogShare of it). */
+    Mushrooms: { Clusters: number; From: [number, number]; PerCluster: [number, number]; Spread: number; Size: [number, number]; MinNy: number; StemColor: Rgb; CapColors: [Rgb, Rgb]; FogShare: number };
+    /** Glowing spores drifting over the mushrooms. */
+    Spores: GlowMoteTuning;
+    /** Mossy stones: a ring of Circle standing stones CircleRadius m round the grove's middle, and Scatter boulders;
+     *  moss on faces turned up more than MossFromNy. */
+    Stones: { Circle: number; CircleRadius: number; Height: [number, number]; Width: [number, number]; Scatter: number; ScatterSize: [number, number]; From: [number, number]; Sink: number; Color: Rgb; Moss: Rgb; MossFromNy: number };
+  };
+  /** The clearing (the core and the bowl round it; distances in m from the world's middle). */
+  Clearing: {
+    /** Rock faces on the bowl's wall (Ring m out), mostly east / west where it rises most (|cos| of the bearing ≥ Sides),
+     *  KeepOff m clear of the Glowdeep Stream; trees keep off them. */
+    CanyonWalls: { Count: number; Ring: [number, number]; Sides: number; Height: [number, number]; Width: [number, number]; Depth: [number, number]; Sink: number; KeepOff: number; Color: Rgb };
+    /** Garden patches just outside the core: soil, a low stone border (Stones), Flowers flowers and Herbs herb clumps; trees keep off them. */
+    Gardens: { Count: number; Ring: [number, number]; Radius: [number, number]; MinNy: number; Flowers: number; Herbs: number; FlowerColors: Rgb[]; HerbColor: Rgb; SoilColor: Rgb; StoneColor: Rgb; Stones: number };
+  };
 }
 
 /** Ground cover of an area (terrain/groundCover.ts): chance per cell of each kind and its colours. */
@@ -530,6 +561,63 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   range(sp.Width, 'HawkCliffs.Spires.Width', 0.1);
   range(sp.From, 'HawkCliffs.Spires.From');
   colour(sp.Color, 'Landmarks.HawkCliffs.Spires');
+  const sh = lm.Silkhollow;
+  if (!areaIds.has(sh.Area)) fail('Landmarks.Silkhollow.Area');
+  const pt = sh.PaleTrees;
+  if (!(pt.Count >= 0 && pt.MinNy >= 0 && pt.MinNy < 1)) fail('Landmarks.Silkhollow.PaleTrees');
+  range(pt.Height, 'Silkhollow.PaleTrees.Height', 0.1);
+  range(pt.From, 'Silkhollow.PaleTrees.From');
+  colour(pt.Color, 'Landmarks.Silkhollow.PaleTrees');
+  const sr = sh.Shrouds;
+  if (!(sr.Share >= 0 && sr.Share <= 1 && sr.Top > 0 && sr.Drop > 0 && sr.Drop < sr.Top && sr.Sag >= 0 && sr.Opacity > 0 && sr.Opacity <= 1 && sr.Glow >= 0 && sr.Glow <= 1)) fail('Landmarks.Silkhollow.Shrouds');
+  range(sr.Radius, 'Silkhollow.Shrouds.Radius', 0.01);
+  colour(sr.Color, 'Landmarks.Silkhollow.Shrouds');
+  const cc = sh.Cocoons;
+  range(cc.PerShroud, 'Silkhollow.Cocoons.PerShroud');
+  range(cc.Size, 'Silkhollow.Cocoons.Size', 0.1);
+  range(cc.Thread, 'Silkhollow.Cocoons.Thread');
+  colour(cc.Color, 'Landmarks.Silkhollow.Cocoons');
+  const eg = lm.ElderGrove;
+  if (!areaIds.has(eg.Area)) fail('Landmarks.ElderGrove.Area');
+  const ra = eg.RootArches;
+  if (!(ra.Count >= 0 && ra.Strands >= 1 && ra.MinNy >= 0 && ra.MinNy < 1 && ra.Sink >= 0)) fail('Landmarks.ElderGrove.RootArches');
+  range(ra.From, 'ElderGrove.RootArches.From');
+  range(ra.Span, 'ElderGrove.RootArches.Span', 1);
+  range(ra.Height, 'ElderGrove.RootArches.Height', 0.5);
+  range(ra.Radius, 'ElderGrove.RootArches.Radius', 0.05);
+  colour(ra.Color, 'Landmarks.ElderGrove.RootArches');
+  colour(ra.Moss, 'Landmarks.ElderGrove.RootArches');
+  const mu = eg.Mushrooms;
+  if (!(mu.Clusters >= 0 && mu.Spread >= 0 && mu.MinNy >= 0 && mu.MinNy < 1 && mu.FogShare >= 0 && mu.FogShare <= 1)) fail('Landmarks.ElderGrove.Mushrooms');
+  range(mu.From, 'ElderGrove.Mushrooms.From');
+  range(mu.PerCluster, 'ElderGrove.Mushrooms.PerCluster');
+  range(mu.Size, 'ElderGrove.Mushrooms.Size', 0.05);
+  colour(mu.StemColor, 'Landmarks.ElderGrove.Mushrooms');
+  mu.CapColors.forEach((c) => colour(c, 'Landmarks.ElderGrove.Mushrooms.CapColors'));
+  checkGlow(eg.Spores, 'ElderGrove.Spores');
+  const sto = eg.Stones;
+  if (!(sto.Circle >= 0 && sto.CircleRadius > 0 && sto.Scatter >= 0 && sto.Sink >= 0 && sto.MossFromNy >= -1 && sto.MossFromNy < 1)) fail('Landmarks.ElderGrove.Stones');
+  range(sto.Height, 'ElderGrove.Stones.Height', 0.1);
+  range(sto.Width, 'ElderGrove.Stones.Width', 0.1);
+  range(sto.ScatterSize, 'ElderGrove.Stones.ScatterSize', 0.1);
+  range(sto.From, 'ElderGrove.Stones.From');
+  colour(sto.Color, 'Landmarks.ElderGrove.Stones');
+  colour(sto.Moss, 'Landmarks.ElderGrove.Stones');
+  const cw = lm.Clearing.CanyonWalls;
+  if (!(cw.Count >= 0 && cw.Sides >= 0 && cw.Sides < 1 && cw.Sink >= 0 && cw.KeepOff >= 0)) fail('Landmarks.Clearing.CanyonWalls');
+  range(cw.Ring, 'Clearing.CanyonWalls.Ring', 1);
+  range(cw.Height, 'Clearing.CanyonWalls.Height', 0.1);
+  range(cw.Width, 'Clearing.CanyonWalls.Width', 0.1);
+  range(cw.Depth, 'Clearing.CanyonWalls.Depth', 0.1);
+  colour(cw.Color, 'Landmarks.Clearing.CanyonWalls');
+  const gd2 = lm.Clearing.Gardens;
+  if (!(gd2.Count >= 0 && gd2.MinNy >= 0 && gd2.MinNy < 1 && gd2.Flowers >= 0 && gd2.Herbs >= 0 && gd2.Stones >= 0 && gd2.FlowerColors.length > 0)) fail('Landmarks.Clearing.Gardens');
+  range(gd2.Ring, 'Clearing.Gardens.Ring', 1);
+  range(gd2.Radius, 'Clearing.Gardens.Radius', 0.5);
+  gd2.FlowerColors.forEach((c) => colour(c, 'Landmarks.Clearing.Gardens.FlowerColors'));
+  colour(gd2.HerbColor, 'Landmarks.Clearing.Gardens');
+  colour(gd2.SoilColor, 'Landmarks.Clearing.Gardens');
+  colour(gd2.StoneColor, 'Landmarks.Clearing.Gardens');
   const ids = new Set<string>();
   for (const a of t.Areas) {
     const what = `Areas.${a.Id}`;

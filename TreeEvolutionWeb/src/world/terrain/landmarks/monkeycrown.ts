@@ -142,7 +142,7 @@ export class MonkeyCrownLandmarks {
 }
 
 /** A rough stone block w × h × d centred at the origin: corners jittered (shared corners alike), flat-shaded. */
-function rockBox(w: number, h: number, d: number, salt: number, colour: Rgb): THREE.BufferGeometry {
+export function rockBox(w: number, h: number, d: number, salt: number, colour: Rgb): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   const p = g.getAttribute('position') as THREE.BufferAttribute;
   const j = Math.min(w, h, d) * ROCK_JITTER;

@@ -25,6 +25,9 @@ import { GlowdeepLandmarks } from './terrain/landmarks/glowdeep';
 import { HawkCliffsLandmarks } from './terrain/landmarks/hawkcliffs';
 import { MonkeyCrownLandmarks } from './terrain/landmarks/monkeycrown';
 import { MistveilLandmarks } from './terrain/landmarks/mistveil';
+import { SilkhollowLandmarks } from './terrain/landmarks/silkhollow';
+import { ElderGroveLandmarks } from './terrain/landmarks/eldergrove';
+import { ClearingLandmarks } from './terrain/landmarks/clearing';
 import { planLake, planStream, WaterBodies } from './water/waterBodies';
 import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
@@ -61,6 +64,9 @@ export class Forest {
   readonly glowdeep: GlowdeepLandmarks;
   readonly monkeyCrown: MonkeyCrownLandmarks;
   readonly hawkCliffs: HawkCliffsLandmarks;
+  readonly silkhollow: SilkhollowLandmarks;
+  readonly elderGrove: ElderGroveLandmarks;
+  readonly clearing: ClearingLandmarks;
   /** Web: the lake and the stream of the open world (step C). */
   readonly water: WaterBodies;
   /** The named areas of the open world. */
@@ -88,23 +94,28 @@ export class Forest {
     this.terrain = new TerrainChunks(grid, WORLD.Grid, land, quality.drawDistance);
     this.root.add(this.terrain.group);
     const cave = caveMouthSpot(WORLD, land.areas);
-    const keepClear: ClearSpot[] = cave ? [[cave.x, cave.z, WORLD.Decor.CaveMouth.KeepClear]] : [];
+    const stream = cave ? planStream(WORLD.Water, cave, ground, WORLD.Shape.HollowEnd) : null;
+    // Built before the trees: canyon walls, gardens, root arches and the stone ring keep trees off.
+    this.clearing = new ClearingLandmarks(WORLD, land, stream);
+    this.elderGrove = new ElderGroveLandmarks(WORLD, land);
+    const keepClear: ClearSpot[] = [...(cave ? [[cave.x, cave.z, WORLD.Decor.CaveMouth.KeepClear] as ClearSpot] : []), ...this.clearing.clearSpots, ...this.elderGrove.clearSpots];
     this.trees = new WorldTrees(WORLD.Trees, WORLD.Greenwood.Trees, land, grid, level, quality.shadows, keepClear);
     this.root.add(this.trees.group);
     this.areas = land.areas;
     this.decor = new AreaDecor(WORLD, land, grid, level, quality.shadows);
     this.root.add(this.decor.group);
     const lake = planLake(WORLD.Water, land.areas, ground);
-    const stream = cave ? planStream(WORLD.Water, cave, ground, WORLD.Shape.HollowEnd) : null;
     this.water = new WaterBodies(lake, stream, ground);
-    this.cover = new GroundCover(WORLD, land, (x, z) => this.water.near(x, z, 0) !== null, level);
+    this.cover = new GroundCover(WORLD, land, (x, z) => this.water.near(x, z, 0) !== null || this.clearing.inGarden(x, z), level);
     this.root.add(this.cover.group);
     this.mire = new MireLandmarks(WORLD, land, lake);
     this.mistveil = new MistveilLandmarks(WORLD, land);
     this.glowdeep = new GlowdeepLandmarks(WORLD, land, stream, cave);
     this.monkeyCrown = new MonkeyCrownLandmarks(WORLD, land);
     this.hawkCliffs = new HawkCliffsLandmarks(WORLD, land);
+    this.silkhollow = new SilkhollowLandmarks(WORLD, land);
     this.root.add(this.mire.group, this.mistveil.group, this.glowdeep.group, this.monkeyCrown.group, this.hawkCliffs.group);
+    this.root.add(this.silkhollow.group, this.elderGrove.group, this.clearing.group);
     this.root.add(buildWaterView(WORLD.Water, lake, stream));
 
     // Terrain (receives shadows, casts none).
@@ -218,6 +229,7 @@ export class Forest {
     this.mire.glow.setScale(focalPx);
     this.mistveil.glow.setScale(focalPx);
     this.glowdeep.glow.setScale(focalPx);
+    this.elderGrove.glow.setScale(focalPx);
   }
 
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {

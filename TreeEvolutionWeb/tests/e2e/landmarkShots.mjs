@@ -87,6 +87,12 @@ try {
     const ne = f.hawkCliffs.nestAt[0];
     const nl = Math.hypot(ne[0] - hc.cx, ne[2] - hc.cz) || 1;
     const nd = [(ne[0] - hc.cx) / nl, (ne[2] - hc.cz) / nl]; // outward from the mesa's centre
+    const pale = f.silkhollow.treeAt[0]; // shrouded (the shrouded trees come first)
+    const arch = f.elderGrove.archAt[0];
+    const shroom = f.elderGrove.clusterAt[0];
+    const ring = f.elderGrove.ringAt;
+    const wall = f.clearing.wallAt[0];
+    const garden = f.clearing.gardenAt[0];
     // The river: a view across it a little way down from the cave, and one back up at the cave mouth.
     const path = f.glowdeep.river.path;
     const cv = path[0];
@@ -111,6 +117,12 @@ try {
       { name: 'monkeycrown-trees', at: [ct[0] + (th[0] - ct[0]) * 0.55, ct[1] + (th[1] - ct[1]) * 0.55, 4], look: [ct[0], ct[1], ct[2] * 0.4] },
       { name: 'monkeycrown-peak', at: [th[0] + tf[0] * 200, th[1] + tf[1] * 200, 40], look: [th[0], th[1], 0] },
       { name: 'hawkcliffs-nest', at: [ne[0] - nd[0] * 14 + nd[1] * 5, ne[2] - nd[1] * 14 - nd[0] * 5, 5], look: [ne[0], ne[2], 1] }, // on the top, behind the nest, looking out over the rim
+      { name: 'silkhollow-shroud', at: [pale[0] + 3, pale[1] + 20, 5], look: [pale[0], pale[1], pale[2] * 0.6] },
+      { name: 'eldergrove-arch', at: [arch[0] - Math.sin(arch[2]) * 16, arch[1] + Math.cos(arch[2]) * 16, 3], look: [arch[0], arch[1], 3] }, // side-on to the span
+      { name: 'eldergrove-mushrooms', at: [shroom[0] + 5, shroom[1] + 4, 2], look: [shroom[0], shroom[1], 0.3] },
+      { name: 'eldergrove-stones', at: [ring[0] + 24, ring[1] + 18, 6], look: [ring[0], ring[1], 2] },
+      { name: 'clearing-walls', at: [wall[0] * 0.45, wall[1] * 0.45, 6], look: [wall[0], wall[1], 8] },
+      { name: 'clearing-garden', at: [garden[0] * 0.85 + 4, garden[1] * 0.85, 3], look: [garden[0], garden[1], 0] },
       { name: 'hawkcliffs-cliffs', at: [hc.cx + (hc.cx - 0) * 0.55, hc.cz + (hc.cz - 0) * 0.0 - 160, 30], look: [hc.cx, hc.cz, 0] },
     ];
   });
