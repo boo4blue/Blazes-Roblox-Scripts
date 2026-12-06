@@ -1786,7 +1786,31 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
 7. Better water: rippling, reflective stream and pools with shoreline foam.
 8. Falling leaves and petals per area (spores, ash and so on, themed per area).
 9. Bigger, mossier, properly lit root arches in Elder Grove.
-10. Tree bark and leaf detail: textured bark, layered leaf clusters, rustling in the wind.
+10. Tree bark and leaf detail — **covered by the tree / foliage overhaul (Phase A, 2026-12-06)**, built on the user's
+   own spec (cohesive, organic, stylised, low poly). User picks: stylised cel foliage (not PBR), leaf cards on High only,
+   every tree-like thing (Phase A = scenery trees, **Phase B still to do**: the player's own tree (tree_core.wasm limbs,
+   world/growth/limbMesh.ts), helper trees, the sapling), variants/budget left to me (4 per kind, near ≤ 250 tris, far ≤ 48).
+   - `world/terrain/treeShapes.ts` (new): seeded variants (conifer 4, broadleaf 4, dead 2). Trunks taper, wander, flare
+     into fluted roots; broadleaf = 6 lumpy squashed rotated icosahedron clumps on 3 visible branches with gaps;
+     conifer = 5 star-edged drooping tiers; dead = bent bare limbs. Near models carry 2 rocks + 6 grass blades at the
+     foot; bark gets banding and moss at the base. Leaf colours: cool / dark low and inside, warm / light on top, each
+     clump a little off. Attributes `wind` (y^1.5), `leaf`, `clump` (clump centre). `buildLeafCards` + a padded 64²
+     DataTexture leaf silhouette for the High cards. Triangles: conifer 163 / 16, broadleaf 226 / 46, dead 134 / 18.
+   - `render/foliageShader.ts` (new): patch on the shared Lambert tree material (`sceneryTreeMaterial`, also
+     `leafCardMaterial`): normals of leaf vertices blended 90 % to the clump-centre direction; half-lambert two-tone
+     ramp with a raised floor (leaf 0.28, bark 0.18) and sky light × 1.25; rim light on the lit side; warm glow through
+     leaves when looking towards the sun, from **unshadowed** sun uniforms (`followSunForFoliage`, called by the sky
+     dome's onBeforeRender in atmosphere.ts) so leaves in their own canopy's shade still glow; per-tree hue /
+     saturation / value nudge from a world-position hash (leaves only); wind = whole tree bends from the base with
+     world-space gust noise (neighbours move together) + sway + leaf flutter, converted to model space per instance.
+   - `treeModels.ts`: `treeGeometry(kind, detail, t, variant = 0)` now builds from treeShapes (landmarks keep variant 0);
+     `treeCards`; `paint` unchanged for the other scenery. `worldDecor.ts`: meshes `[kind][variant][detail]` +
+     `[kind][variant]` leaf cards (High), variant = `treeVariant(x, z)` hash; ~24 tree draw batches (+8 cards on High).
+   - Numbers: `TreeShape`, `FoliageLook`, `FoliageWind` in webTuning.ts. Tests: `tests/unit/treeShapes.test.ts`
+     (budget, determinism, attributes, root flare, cards, variant spread), `tests/e2e/treeShots.mjs` (tr*.png, HIGH=1).
+   - Quirks: trees using the scenery material without `leaf` / `clump` (Elder Grove giants) shade as bark (ramp only).
+     The old `Render.windSpeed` sine still drives the other 'foliage' kind materials (reeds, webs). Known, not
+     touched: High quality looks hazier than Medium from the canopy view (was the same before this change).
 11. Evolution glow: energy rising through the tree when it grows or evolves.
 12. Depth of field: soft blur in the distance (High only).
 13. Canopy camera collision while flying a creature.

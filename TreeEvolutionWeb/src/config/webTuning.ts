@@ -135,6 +135,69 @@ export const AmbientOcclusion = {
   resolutionScale: 0.5, // the AO buffers' size relative to the screen (cost)
 };
 
+/** Scenery tree shapes (world/terrain/treeShapes.ts): organic trunks with root flare, canopy clumps on
+ *  branches, a few seeded variants per kind. Sizes are fractions of the tree's height (models are 1 m). */
+export const TreeShape = {
+  variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
+  deadVariants: 2,
+  maxTrianglesNear: 250, // budget checked by the unit test
+  maxTrianglesFar: 48,
+  trunkSides: { near: 6, far: 3 },
+  flare: 2.3, // root flare radius × the trunk radius at the ground
+  flareFlutes: 0.35, // alternate flare vertices pushed out by this share (roots)
+  bend: 0.035, // max sideways wander of the trunk's mid points
+  clumpJitter: 0.12, // share each clump vertex is pushed in / out (lumpy, not spheres)
+  clumpShadeInner: 0.62, // vertex colour × this on the canopy's inner side (cool and dark inside)
+  clumpHueJitter: 0.05, // per-clump colour wobble
+  coniferTiers: { near: 5, far: 2 },
+  coniferSides: { near: 7, far: 5 },
+  coniferDroop: 0.05, // how far a tier's skirt hangs below its base
+  coniferJag: 0.22, // share the skirt points stick out / in (star-shaped tiers)
+  broadleafClumps: { near: 6, far: 2 },
+  rocks: 2, // small rocks baked at the foot of near trees
+  grassBlades: 6, // grass blades baked at the foot of near trees
+  rockColor: [0.32, 0.31, 0.29] as const,
+  grassColor: [0.16, 0.3, 0.08] as const,
+  cardsPerClump: 3, // leaf cards (High only) fringing each broadleaf clump / conifer tier
+  cardSize: 1.5, // × the clump radius
+};
+
+/** Stylised foliage shading for every tree (render/foliageShader.ts): a soft two-tone ramp on half-lambert
+ *  with a raised ambient floor, normals blended towards each canopy clump's centre (reads as one soft
+ *  volume, not facets), a rim light, and a warm glow through the leaves when the sun is behind them. */
+export const FoliageLook = {
+  sphereNormals: 0.9, // 0 mesh normals .. 1 fully spherical per clump
+  rampEdge: 0.5, // half-lambert value where light turns to shade
+  rampSoftness: 0.24,
+  shadeLevel: 0.28, // the shaded side keeps this much of the sun
+  barkShadeLevel: 0.18,
+  ambientBoost: 1.25, // sky light × this (higher floor, no black undersides)
+  rimStrength: 0.35,
+  rimPower: 3,
+  translucency: 0.2, // backlit glow through leaves (0.15–0.25)
+  translucencyPower: 4,
+  translucencyGain: 3, // the glow's brightness × translucency (it only shows looking towards the sun)
+  translucencyTint: [1.0, 0.95, 0.55] as const, // the glow is warmer than the leaf colour
+  hueJitter: 0.06, // per-tree hue shift (radians of hue rotation × 1/π), from a world-position hash
+  saturationJitter: 0.12,
+  valueJitter: 0.14,
+  cardAlphaTest: 0.45,
+};
+
+/** Tree wind (render/foliageShader.ts): the whole tree bends from its base with slow world-space gusts
+ *  (neighbours move together), leaves add a quick flutter. */
+export const FoliageWind = {
+  directionDeg: 35, // the way the wind blows, from +x towards +z
+  bendM: 0.18, // m the top of a tree leans at an average gust
+  gustM: 0.22, // m extra at a full gust
+  gustScale: 0.025, // gust noise per metre (smaller = wider gust patches)
+  gustSpeed: 0.6, // noise units per second the gust field drifts downwind
+  swayHz: 0.35,
+  swayM: 0.06, // m of back-and-forth sway on top of the lean
+  flutterM: 0.035, // m leaf flutter
+  flutterHz: 2.2,
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,

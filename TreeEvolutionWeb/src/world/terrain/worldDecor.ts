@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import type { QualityLevel } from '../../config/webTuning';
 import type { AreaTreeTuning, WorldGrid, WorldTreeTuning } from '../../data/worldTypes';
-import { sceneryTreeMaterial } from '../../render/materials';
+import { leafCardMaterial, sceneryTreeMaterial } from '../../render/materials';
 import { areaWeights, pickArea, treeRules } from './areas';
 import { hash2 } from './noise2';
 import { rectDistance } from './terrainPatches';
-import { treeGeometry, type TreeDetail, type TreeKind } from './treeModels';
+import { leafCardTexture, treeCards, treeGeometry, variantCount, type TreeDetail, type TreeKind } from './treeModels';
 import type { Land } from './worldHeight';
 
 /** Floats per tree in a chunk's list: x, y, z, height, rotation, kind (0 conifer, 1 broadleaf, 2 dead), tint. */
@@ -22,6 +22,14 @@ const KINDS: TreeKind[] = ['conifer', 'broadleaf', 'dead'];
 const AREA_SALT = 7; // hash offsets for the area pick and the dead-tree roll
 const DEAD_SALT = 8;
 const DETAILS: TreeDetail[] = ['near', 'far'];
+const VARIANT_MARGIN = 1.6; // variants are picked by hash, so one can get more than its share nearby
+const VARIANT_SALT = 9.17;
+
+/** Which shape variant stands at (x, z): a stable hash of the spot (the same tree keeps its shape). */
+export function treeVariant(x: number, z: number, variants: number): number {
+  const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233 + VARIANT_SALT) * 43758.5453) % 1;
+  return Math.min(variants - 1, Math.floor(h * variants));
+}
 
 /** The trees whose jittered cells start inside [x0, x0 + size)², as TREE_STRIDE floats each. */
 /** A spot kept free of trees: x, z, radius (m). */
@@ -73,8 +81,10 @@ export function scatterTrees(
 export class WorldTrees {
   readonly group = new THREE.Group();
   private chunks = new Map<string, Float32Array>();
-  /** [kind][detail] */
-  private meshes: THREE.InstancedMesh[][];
+  /** [kind][variant][detail] */
+  private meshes: THREE.InstancedMesh[][][];
+  /** [kind][variant] leaf cards on near trees (High only; none for dead trees). */
+  private cards: (THREE.InstancedMesh | null)[][];
   private near: number;
   private cull: number;
   private density: number;
@@ -94,31 +104,46 @@ export class WorldTrees {
     this.density = t.Density[quality];
     const perArea = (t.Chance * this.density) / (t.Spacing * t.Spacing);
     const material = sceneryTreeMaterial();
-    this.meshes = KINDS.map((kind) =>
-      DETAILS.map((detail) => {
-        const radius = detail === 'near' ? this.near : this.cull;
-        const capacity = Math.ceil(Math.PI * radius * radius * perArea * CAPACITY_MARGIN);
-        const mesh = new THREE.InstancedMesh(treeGeometry(kind, detail, t), material, capacity);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // creates the per-tree tint buffer
-        mesh.count = 0;
-        mesh.castShadow = false; // setShadows
+    const cardMaterial = quality === 'high' ? leafCardMaterial(leafCardTexture()) : null;
+    const instanced = (geometry: THREE.BufferGeometry, mat: THREE.Material, capacity: number) => {
+      const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // creates the per-tree tint buffer
+      mesh.count = 0;
+      mesh.castShadow = false; // setShadows
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      return mesh;
+    };
+    const capacityFor = (detail: TreeDetail, variants: number) => {
+      const radius = detail === 'near' ? this.near : this.cull;
+      return Math.ceil((Math.PI * radius * radius * perArea * CAPACITY_MARGIN * VARIANT_MARGIN) / variants);
+    };
+    this.meshes = KINDS.map((kind) => {
+      const n = variantCount(kind);
+      return Array.from({ length: n }, (_, v) => DETAILS.map((detail) => instanced(treeGeometry(kind, detail, t, v), material, capacityFor(detail, n))));
+    });
+    this.cards = KINDS.map((kind) => {
+      const n = variantCount(kind);
+      return Array.from({ length: n }, (_, v) => {
+        const geometry = cardMaterial ? treeCards(kind, t, v) : null;
+        if (!geometry || !cardMaterial) return null;
+        const mesh = instanced(geometry, cardMaterial, capacityFor('near', n));
         mesh.receiveShadow = true;
-        this.group.add(mesh);
         return mesh;
-      }),
-    );
+      });
+    });
   }
 
   /** Near trees cast shadows only while the shadow box is out in the open world: on the clearing the
    *  low sun would put the whole clearing in their shade. */
   setShadows(on: boolean): void {
-    for (const row of this.meshes) row[0].castShadow = on && this.shadows;
+    for (const kind of this.meshes) for (const row of kind) row[0].castShadow = on && this.shadows;
   }
 
   /** Trees drawn now, for tests. */
   get count(): number {
-    return this.meshes.flat().reduce((n, m) => n + m.count, 0);
+    return this.meshes.flat(2).reduce((n, m) => n + m.count, 0);
   }
 
   private chunkTrees(x0: number, z0: number): Float32Array {
@@ -160,7 +185,8 @@ export class WorldTrees {
     const scale = new THREE.Vector3();
     const tint = new THREE.Color();
     const up = new THREE.Vector3(0, 1, 0);
-    for (const mesh of this.meshes.flat()) mesh.count = 0;
+    const all = [...this.meshes.flat(2), ...this.cards.flat().filter((m): m is THREE.InstancedMesh => m !== null)];
+    for (const mesh of all) mesh.count = 0;
     const c = this.grid.chunk;
     const first = (v: number) => Math.floor((v - this.cull + this.grid.coreHalf) / c) * c - this.grid.coreHalf;
     for (let z0 = first(camZ); z0 <= camZ + this.cull; z0 += c) {
@@ -170,17 +196,27 @@ export class WorldTrees {
         for (let k = 0; k < list.length; k += TREE_STRIDE) {
           const d = Math.hypot(list[k] - camX, list[k + 2] - camZ);
           if (d > this.cull) continue;
-          const mesh = this.meshes[list[k + 5]][d < this.near ? 0 : 1];
+          const kind = list[k + 5];
+          const variant = treeVariant(list[k], list[k + 2], this.meshes[kind].length);
+          const near = d < this.near;
+          const mesh = this.meshes[kind][variant][near ? 0 : 1];
           if (mesh.count >= mesh.instanceMatrix.count) continue;
           const h = list[k + 3];
           m.compose(pos.set(list[k], list[k + 1], list[k + 2]), q.setFromAxisAngle(up, list[k + 4]), scale.set(h, h, h));
+          tint.setScalar(list[k + 6]);
           mesh.setMatrixAt(mesh.count, m);
-          mesh.setColorAt(mesh.count, tint.setScalar(list[k + 6]));
+          mesh.setColorAt(mesh.count, tint);
           mesh.count++;
+          const cards = near ? this.cards[kind][variant] : null;
+          if (cards && cards.count < cards.instanceMatrix.count) {
+            cards.setMatrixAt(cards.count, m);
+            cards.setColorAt(cards.count, tint);
+            cards.count++;
+          }
         }
       }
     }
-    for (const mesh of this.meshes.flat()) {
+    for (const mesh of all) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();

@@ -1,0 +1,166 @@
+// Stylised foliage for every scenery tree (a patch on the shared Lambert tree material, so it stays cheap
+// on phones): normals of leaf vertices blend towards their canopy clump's centre (the canopy reads as soft
+// volumes, not facets); light falls through a soft two-tone ramp on half-lambert with a raised floor and
+// a brighter sky fill; leaves catch a rim light and glow warm when the sun is behind them; each tree's
+// leaf colour is nudged in hue / saturation / value from a hash of where it stands; and the wind bends
+// whole trees from the base with slow world-space gusts (neighbours move together) plus a leaf flutter.
+//
+// Geometry attributes (world/terrain/treeShapes.ts): `wind` 0 at the base .. 1 at the top, `leaf` 1 on
+// leaves / leaf cards (0 on bark, rocks, grass), `clump` the leaf's clump centre in model space. Models
+// missing `leaf` / `clump` read 0 there and shade as bark. Numbers: FoliageLook / FoliageWind in webTuning.ts.
+import * as THREE from 'three';
+import { FoliageLook, FoliageWind } from '../config/webTuning';
+
+const f = (n: number) => n.toFixed(4);
+
+/** The sun (or moon) for the leaf glow, unshadowed: leaves in their own canopy's shade still glow. */
+export const foliageUniforms = {
+  uTeSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uTeSunColor: { value: new THREE.Color(0, 0, 0) },
+};
+
+const sunDir = new THREE.Vector3();
+/** Call each frame after the lights are set (atmosphere.ts does, before the sky renders). */
+export function followSunForFoliage(light: THREE.DirectionalLight): void {
+  foliageUniforms.uTeSunDir.value.copy(sunDir.copy(light.position).sub(light.target.position).normalize());
+  foliageUniforms.uTeSunColor.value.copy(light.color).multiplyScalar(light.intensity);
+}
+
+function glowChunk(): string {
+  const l = FoliageLook;
+  const [tr, tg, tb] = l.translucencyTint;
+  return /* glsl */ `
+  if (vTeLeaf > 0.5) {
+    vec3 te_v = normalize(vViewPosition);
+    vec3 te_l = normalize((viewMatrix * vec4(uTeSunDir, 0.0)).xyz);
+    // Looking towards the sun through a leaf; strongest on the side facing away from it.
+    float te_toward = pow(saturate(dot(te_v, te_l)), ${f(l.translucencyPower)});
+    float te_thin = 0.5 + 0.5 * saturate(-dot(normal, te_l));
+    totalEmissiveRadiance += diffuseColor.rgb * uTeSunColor * vec3(${f(tr)}, ${f(tg)}, ${f(tb)}) * te_toward * te_thin * ${f(l.translucency * l.translucencyGain)};
+  }`;
+}
+
+const VERTEX_HEAD = /* glsl */ `
+attribute float wind;
+attribute float leaf;
+attribute vec3 clump;
+uniform float uTime;
+varying float vTeLeaf;
+varying vec3 vTeSphere;
+mat4 teTreeMatrix() {
+  #ifdef USE_INSTANCING
+  return modelMatrix * instanceMatrix;
+  #else
+  return modelMatrix;
+  #endif
+}
+float teHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float teNoise(vec2 p) {
+  vec2 i = floor(p); vec2 u = fract(p);
+  u = u * u * (3.0 - 2.0 * u);
+  return mix(mix(teHash(i), teHash(i + vec2(1.0, 0.0)), u.x), mix(teHash(i + vec2(0.0, 1.0)), teHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// Hue rotation in YIQ (keeps brightness).
+vec3 teHue(vec3 c, float a) {
+  float y = dot(c, vec3(0.299, 0.587, 0.114));
+  float i = dot(c, vec3(0.596, -0.274, -0.322));
+  float q = dot(c, vec3(0.211, -0.523, 0.312));
+  float ca = cos(a); float sa = sin(a);
+  vec2 iq = vec2(i * ca - q * sa, i * sa + q * ca);
+  return max(vec3(y + 0.956 * iq.x + 0.621 * iq.y, y - 0.272 * iq.x - 0.647 * iq.y, y - 1.106 * iq.x + 1.703 * iq.y), 0.0);
+}
+`;
+
+function vertexWind(): string {
+  const a = (FoliageWind.directionDeg * Math.PI) / 180;
+  const w = FoliageWind;
+  return /* glsl */ `
+  {
+    mat4 te_m = teTreeMatrix();
+    vec3 te_base = te_m[3].xyz;
+    float te_s2 = max(dot(te_m[0].xyz, te_m[0].xyz), 1e-6);
+    vec2 te_dir = vec2(${f(Math.cos(a))}, ${f(Math.sin(a))});
+    float te_g = teNoise(te_base.xz * ${f(w.gustScale)} - te_dir * uTime * ${f(w.gustSpeed)});
+    float te_ph = teHash(te_base.xz) * 6.2832;
+    float te_bend = ${f(w.bendM)} + ${f(w.gustM)} * te_g + ${f(w.swayM)} * sin(uTime * ${f(w.swayHz * Math.PI * 2)} + te_ph);
+    vec3 te_w = vec3(te_dir.x, 0.0, te_dir.y) * te_bend * wind;
+    vec3 te_wp = (te_m * vec4(transformed, 1.0)).xyz;
+    te_w += vec3(0.6, 1.0, 0.6) * ${f(w.flutterM)} * sin(uTime * ${f(w.flutterHz * Math.PI * 2)} + dot(te_wp, vec3(1.7, 2.3, 1.1))) * leaf * wind;
+    // World metres -> model space (uniform scale s: M^T d / s^2).
+    transformed += transpose(mat3(te_m)) * te_w / te_s2;
+  }`;
+}
+
+const VERTEX_COLOUR = /* glsl */ `
+  vTeLeaf = leaf;
+  {
+    vec3 te_sn = normalize(position - clump + vec3(0.0, 1e-4, 0.0));
+    #ifdef USE_INSTANCING
+    te_sn = mat3(instanceMatrix) * te_sn;
+    #endif
+    vTeSphere = normalize(normalMatrix * te_sn);
+  }
+  #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+  if (leaf > 0.5) {
+    vec3 te_b = teTreeMatrix()[3].xyz;
+    float te_h1 = teHash(te_b.xz * 0.731);
+    float te_h2 = teHash(te_b.zx * 1.173 + 4.1);
+    float te_h3 = teHash(te_b.xz * 0.417 + 9.7);
+    vec3 te_c = teHue(vColor.rgb, (te_h1 - 0.5) * 2.0 * ${f(FoliageLook.hueJitter * Math.PI)});
+    float te_l = dot(te_c, vec3(0.299, 0.587, 0.114));
+    te_c = mix(vec3(te_l), te_c, 1.0 + (te_h2 - 0.5) * 2.0 * ${f(FoliageLook.saturationJitter)});
+    vColor.rgb = max(te_c * (1.0 + (te_h3 - 0.5) * 2.0 * ${f(FoliageLook.valueJitter)}), 0.0);
+  }
+  #endif
+`;
+
+function lightingChunk(): string {
+  const l = FoliageLook;
+  return /* glsl */ `
+varying vec3 vViewPosition;
+struct LambertMaterial {
+  vec3 diffuseColor;
+  float specularStrength;
+};
+void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
+  float te_hl = dot(geometryNormal, directLight.direction) * 0.5 + 0.5;
+  float te_r = smoothstep(${f(l.rampEdge - l.rampSoftness)}, ${f(l.rampEdge + l.rampSoftness)}, te_hl);
+  float te_leaf = clamp(vTeLeaf, 0.0, 1.0);
+  float te_floor = mix(${f(l.barkShadeLevel)}, ${f(l.shadeLevel)}, te_leaf);
+  vec3 te_light = mix(te_floor, 1.0, te_r) * directLight.color;
+  float te_rim = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), ${f(l.rimPower)}) * ${f(l.rimStrength)} * te_r;
+  te_light += directLight.color * te_rim;
+  reflectedLight.directDiffuse += te_light * BRDF_Lambert(material.diffuseColor);
+}
+void RE_IndirectDiffuse_Lambert(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
+  reflectedLight.indirectDiffuse += irradiance * ${f(l.ambientBoost)} * BRDF_Lambert(material.diffuseColor);
+}
+#define RE_Direct RE_Direct_Lambert
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
+`;
+}
+
+function replaceOnce(src: string, find: string, by: string): string {
+  if (!src.includes(find)) throw new Error(`foliage shader: missing ${find}`);
+  return src.replace(find, by);
+}
+
+/** Patches a MeshLambertMaterial's shader (call inside onBeforeCompile). `uTime` must be bound by the caller. */
+export function applyFoliageLook(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  let v = VERTEX_HEAD + shader.vertexShader;
+  v = replaceOnce(v, '#include <color_vertex>', `#include <color_vertex>\n${VERTEX_COLOUR}`);
+  v = replaceOnce(v, '#include <begin_vertex>', `#include <begin_vertex>\n${vertexWind()}`);
+  shader.vertexShader = v;
+  shader.uniforms.uTeSunDir = foliageUniforms.uTeSunDir;
+  shader.uniforms.uTeSunColor = foliageUniforms.uTeSunColor;
+  let fs = 'varying float vTeLeaf;\nvarying vec3 vTeSphere;\nuniform vec3 uTeSunDir;\nuniform vec3 uTeSunColor;\n' + shader.fragmentShader;
+  fs = replaceOnce(fs, '#include <lights_lambert_pars_fragment>', lightingChunk());
+  fs = replaceOnce(
+    fs,
+    '#include <normal_fragment_maps>',
+    `#include <normal_fragment_maps>
+    if (vTeLeaf > 0.5) normal = normalize(mix(normal, normalize(vTeSphere), ${f(FoliageLook.sphereNormals)}));`,
+  );
+  fs = replaceOnce(fs, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glowChunk()}`);
+  shader.fragmentShader = fs;
+}

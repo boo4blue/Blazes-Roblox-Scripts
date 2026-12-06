@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Render } from '../config/webTuning';
 import type { AtmosphereTuning } from '../data/types';
+import { followSunForFoliage } from './foliageShader';
 import { createSkyDome, followLight, skyUniforms, type SkyUniforms } from './skyDome';
 
 export type { SkyUniforms } from './skyDome';
@@ -59,6 +60,7 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
   dome.onBeforeRender = (_r, _s, camera) => {
     dome.position.copy(camera.position);
     followLight(sky, sun, fullSun, performance.now() / 1000);
+    followSunForFoliage(sun);
   };
   scene.add(dome);
   scene.background = fogColor;

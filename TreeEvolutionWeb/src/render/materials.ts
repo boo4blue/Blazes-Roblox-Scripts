@@ -2,7 +2,8 @@
 // sided, wind sway weighted by vertex alpha), Emissive (unlit glow) and Water (translucent).
 // Every material supports the shared parameters HighlightAmount / HighlightColor / Depletion.
 import * as THREE from 'three';
-import { Render } from '../config/webTuning';
+import { FoliageLook, Render } from '../config/webTuning';
+import { applyFoliageLook } from './foliageShader';
 import { occluderUniforms } from './occluder';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
@@ -31,7 +32,7 @@ uniform vec3 uHighlightColor;
 uniform float uDepletion;
 `;
 
-function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false): void {
+function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false, stylised = false): void {
   const [tr, tg, tb] = Render.depletedTint;
   const [ax, ay, az] = Render.windAmplitudeM;
   material.onBeforeCompile = (shader) => {
@@ -41,7 +42,9 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     shader.uniforms.uTime = sharedUniforms.uTime;
     shader.fragmentShader = HEADER + shader.fragmentShader;
     if (occlude) addOccluder(shader);
-    if (kind === 'foliage') {
+    if (stylised) {
+      applyFoliageLook(shader);
+    } else if (kind === 'foliage') {
       shader.vertexShader = `attribute float wind;\nuniform float uTime;\n` + shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -72,7 +75,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     }
   };
   // All instances of a kind share one compiled program.
-  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}`;
+  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}${stylised ? '-sty' : ''}${(material as THREE.MeshLambertMaterial).map ? '-map' : ''}`;
 }
 
 /** World position to the fragment shader; drop dithered pixels near the camera -> focus line. */
@@ -112,7 +115,7 @@ function addOccluder(shader: THREE.WebGLProgramParametersWithUniforms): void {
   );
 }
 
-export function createMaterial(kind: MaterialKind, occlude = false): TreeMaterial {
+export function createMaterial(kind: MaterialKind, occlude = false, stylised = false): TreeMaterial {
   const params = makeParams();
   let material: THREE.Material;
   switch (kind) {
@@ -136,7 +139,7 @@ export function createMaterial(kind: MaterialKind, occlude = false): TreeMateria
       });
       break;
   }
-  patch(material, kind, params, occlude);
+  patch(material, kind, params, occlude, stylised);
   return { material, params };
 }
 
@@ -151,9 +154,23 @@ export function sharedMaterial(kind: MaterialKind): THREE.Material {
   return m.material;
 }
 
-/** Shared foliage for scenery trees: see-through where it blocks the follow camera (render/occluder.ts). */
+/** Shared foliage for scenery trees: stylised (render/foliageShader.ts) and see-through where it blocks
+ *  the follow camera (render/occluder.ts). */
 let occluding: TreeMaterial | null = null;
 export function sceneryTreeMaterial(): THREE.Material {
-  occluding ??= createMaterial('foliage', true);
+  occluding ??= createMaterial('foliage', true, true);
   return occluding.material;
+}
+
+/** Alpha-cut leaf cards fringing near tree canopies (High only): the same look, plus the leaf texture. */
+let cards: TreeMaterial | null = null;
+export function leafCardMaterial(texture: THREE.Texture): THREE.Material {
+  if (!cards) {
+    cards = createMaterial('foliage', true, true);
+    const m = cards.material as THREE.MeshLambertMaterial;
+    m.map = texture;
+    m.alphaTest = FoliageLook.cardAlphaTest;
+    m.needsUpdate = true;
+  }
+  return cards.material;
 }
