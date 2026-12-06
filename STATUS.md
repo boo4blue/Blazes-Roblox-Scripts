@@ -1672,6 +1672,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 15:10 · bcc7c12 · 1796557376-e6a8 (the 15:09 session: publishes map phase 5, whose publish was cut off by a worker restart)
 - 2026-12-06 16:10 · ad35057 · 1796557376-e6a8 (the 16:09 session: the 15:09 publish was cut off by a restart too while it waited for approval; retried)
 - 2026-12-06 17:10 · d283428 · 1796557376-e6a8 (the 17:09 session; phase 5 bcc7c12 still waits on its publish, retried first)
+- 2026-12-06 17:41 · published 1796578863-21a6 from bcc7c12 (map phase 5: Silkhollow shrouds + cocoons, Elder Grove arches + mushrooms + stones, clearing canyon walls + gardens)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
