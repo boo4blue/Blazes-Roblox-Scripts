@@ -124,6 +124,7 @@ import { SpiritBrain } from './game/spiritBrain';
 import { DROP_OFF_VERB, SpiritLink, formatWorld } from './game/spiritControl';
 import { SpiritBody } from './world/spiritBody';
 import { SpiritCard } from './ui/spiritCard';
+import { SpiritCare } from './game/spiritCare';
 import { MonsterScreen } from './ui/monsterScreen';
 import { roster, type RosterHost } from './game/monsterRoster';
 import { CreaturePortraits } from './world/creaturePortraits';
@@ -215,6 +216,7 @@ export class TreeGame {
   private spiritLink!: SpiritLink;
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
+  spiritCare!: SpiritCare;
   private spiritSlow = -1;
   private monsterScreen!: MonsterScreen;
   private monsterSlow = -1;
@@ -1491,7 +1493,36 @@ export class TreeGame {
       if (!this.spirit.summoned || this.spirit.faded) return null;
       return { pos: this.spiritBody.focus(focus), heading: this.spirit.heading, setHidden: (on) => (this.spiritEye = on) };
     });
+    const sp = this.spirit;
+    this.spiritCare = new SpiritCare(SPIRIT.Care, {
+      present: () => sp.summoned && !sp.faded,
+      health: () => sp.health,
+      maxHealth: () => sp.maxHealth(),
+      heal: (n) => (sp.health = Math.min(sp.maxHealth(), sp.health + n)),
+      addXp: (n) => sp.addXp(n),
+      xpPerLevel: () => SPIRIT.Level.XpPerLevel,
+      essence: () => this.essence.amount,
+      spendEssence: (n) => this.essence.spend(n),
+      fruit: () => this.fruit.store.stock,
+      takeFruit: (spirit) => this.fruit.store.takeFromStock(spirit),
+      treeDistance: () => {
+        const p = sp.position();
+        const tr = this.forest.sapling.trunk;
+        return p ? Math.hypot(p.x - tr[0], p.z - tr[2]) : NaN;
+      },
+      callBack: () => {
+        const tr = this.forest.sapling.trunk;
+        sp.setMode('guard');
+        if (sp.host < 0 && !sp.controlled) sp.goal = { x: tr[0], z: tr[2] };
+      },
+    });
     this.spiritCard = new SpiritCard(this.hud.element, this.spirit, {
+      care: () => this.spiritCare.actions(),
+      careAct: (id) => {
+        const msg = this.spiritCare.act(id);
+        if (msg) this.toast.show(msg, t.Interaction.ToastSeconds);
+        this.saveNow();
+      },
       control: () => {
         this.spiritCard.close();
         this.possession.startSpirit();
@@ -2275,6 +2306,15 @@ export class TreeGame {
     // Step 6a: the tap picks the spot / object for an order instead of selecting it.
     if (this.commands.targeting && this.commands.tap(pick, () => groundAtScreen(this.camera, x, y, r.width, r.height, (gx, gz) => this.forest.ground(gx, gz), input.SelectionMaxDistance / 100))) return;
     const hit = pick();
+    // The Spirit Servant's own body (not a body she holds: that is a creature and picks as one).
+    const her = this.spiritTapDistance(x, y, r.width, r.height);
+    if (her < (hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity)) {
+      this.interaction.deselect();
+      this.limbs.deselect();
+      this.fruit.close();
+      this.spiritCard.open();
+      return;
+    }
     const limb = this.limbs.pickAt(x, y, r.width, r.height);
     const hitDistance = hit ? new THREE.Vector3(...hit.focusPoint()).distanceTo(this.camera.position) : Infinity;
     const fruit = this.fruit.pick(x, y, r.width, r.height);
@@ -2290,6 +2330,18 @@ export class TreeGame {
       this.interaction.deselect();
       this.limbs.deselect();
     }
+  }
+
+  /** Distance from the camera to her own body when a tap's ray passes within Care.TapRadius of it; else Infinity. */
+  private spiritTapDistance(x: number, y: number, w: number, h: number): number {
+    const s = this.spirit;
+    if (!s?.summoned || s.faded || s.host >= 0 || s.controlled || !this.spiritBody.loaded) return Infinity;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.camera);
+    const c = this.spiritBody.focus(new THREE.Vector3());
+    const d = ray.ray.distanceToPoint(c);
+    const along = c.clone().sub(ray.ray.origin).dot(ray.ray.direction);
+    return d <= SPIRIT.Care.TapRadius && along > 0 ? along : Infinity;
   }
 
   private toggleView(): void {

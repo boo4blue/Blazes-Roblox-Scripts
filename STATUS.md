@@ -1221,6 +1221,19 @@ User chose: a burst with a cooldown, her own body only. Plan approved with "keep
 - Tests: `tests/unit/spirit.test.ts` (spirit dash ×2); `tests/e2e/spiritDash.mjs` (measured 3.26 → 9.78 m/s on foot,
   4.89 → 14.67 m/s flying; no button in a body; shots sd1–sd3).
 
+### Spirit care: tap her as the tree (web only, user 2026-12-06: "tap the spirit as the tree and do actions")
+User chose: Control / Release / Return, open her menu, give Life Essence / fruit, orders.
+- Tapping her (in her own body, summoned, not faded, not controlled, model loaded) opens her card. `app.ts tapAt`
+  checks `spiritTapDistance()` (camera ray to `spiritBody.focus()`, ≤ `Care.TapRadius` 0.8 m) before the normal pick;
+  she wins only when she is nearer than whatever else was hit.
+- New "From the tree" section on the card (`src/game/spiritCare.ts`, tuning `spiritTuning.json` Care):
+  Heal (1 Life Essence → +50% max HP), Give Fruit (+30% HP, +10 XP), Give Spirit Fruit (+1 level's XP),
+  Call back (sets mode **Guard** and walks her to the trunk). Disabled buttons stay visible with the reason.
+- Control / Release / orders = the card's existing Take control / Release body / mode buttons. "Open her menu"
+  comes with the spirit's own menu (next item).
+- Tests: `tests/unit/spiritCare.test.ts` (3); `tests/e2e/spiritCare.mjs` (tap opens the card, each action, a tap
+  beside her does not; shots sc1–sc3).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

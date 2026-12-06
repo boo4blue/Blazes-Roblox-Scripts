@@ -9,6 +9,7 @@ import { nameOf, type SpiritServant } from '../game/spiritServant';
 import { shareText } from '../game/spiritXp';
 import { el, onTap, setText } from './dom';
 import { createIcon } from './icons';
+import type { CareId, SpiritCareView } from '../game/spiritCare';
 
 export interface SpiritCardHandlers {
   control(): void;
@@ -17,6 +18,9 @@ export interface SpiritCardHandlers {
   closed(): void;
   /** Her body still loading (only her glow shows): e.g. "arriving 45%" and how much is in (0..1); null when she is here. */
   arriving?(): { text: string; fraction: number } | null;
+  /** The tree's care buttons (game/spiritCare.ts): Heal, Give Fruit, Give Spirit Fruit, Call back. */
+  care?(): SpiritCareView[];
+  careAct?(id: CareId): void;
 }
 
 const SPIRIT_COLOR = '#ffe6a8';
@@ -51,6 +55,7 @@ export class SpiritCard {
   private share: HTMLElement;
   private releaseBtn: HTMLElement;
   private controlBtn: HTMLElement;
+  private careBtns = new Map<CareId, { b: HTMLElement; label: HTMLElement; detail: HTMLElement }>();
   isOpen = false;
 
   constructor(
@@ -114,6 +119,19 @@ export class SpiritCard {
     this.servantFill = el('div', 'st-bar-fill', sb);
     this.servantFill.style.background = SPIRIT_COLOR;
     this.servants = el('div', 's-note', info);
+
+    if (h.care) {
+      el('div', 'st-section', panel, 'From the tree');
+      const row = el('div', 'sp-care', panel);
+      for (const a of h.care()) {
+        const b = el('button', 'sp-care-btn', row);
+        b.dataset.care = a.id;
+        const label = el('div', 'sp-care-label', b);
+        const detail = el('div', 'sp-care-detail', b);
+        onTap(b, () => h.careAct?.(a.id));
+        this.careBtns.set(a.id, { b, label, detail });
+      }
+    }
 
     el('div', 'st-section', panel, 'What she does on her own');
     const grid = el('div', 'sp-modes', panel);
@@ -230,6 +248,13 @@ export class SpiritCard {
     const pct = Math.round(s.share * PERCENT);
     if (document.activeElement !== this.slider) this.slider.value = String(pct);
     setText(this.share, shareText(s.share));
+    for (const a of this.h.care?.() ?? []) {
+      const c = this.careBtns.get(a.id);
+      if (!c) continue;
+      setText(c.label, a.label);
+      setText(c.detail, a.detail);
+      c.b.classList.toggle('unavailable', !a.enabled);
+    }
     this.releaseBtn.classList.toggle('disabled', !host);
     this.controlBtn.classList.toggle('disabled', s.faded);
   }

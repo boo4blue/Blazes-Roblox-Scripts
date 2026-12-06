@@ -478,3 +478,9 @@ html, body {
 .ms-bulk { border-top: 1.5px solid var(--panel-outline); margin-top: 14px; padding-top: 10px; }
 .ms-bulk-head { display: flex; align-items: center; gap: 12px; }
 .ms-bulk-count { flex: 1; font-size: 26px; font-weight: 700; }
+/* The tree's care buttons on the spirit card (game/spiritCare.ts) */
+.sp-care { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 8px; }
+.sp-care-btn { text-align: left; min-height: 84px; padding: 8px 12px; border-radius: 14px; background: var(--cell-fill); border: 1.5px solid var(--panel-outline); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.sp-care-btn.unavailable { opacity: 0.55; }
+.sp-care-label { font-size: 23px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-care-detail { font-size: 18px; color: var(--text-dim); font-variant-numeric: tabular-nums; }

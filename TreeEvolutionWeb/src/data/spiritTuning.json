@@ -119,6 +119,14 @@
       "Nutrients": 30
     }
   },
+  "Care": {
+    "EssenceCost": 1.0,
+    "EssenceHealFraction": 0.5,
+    "FruitHealFraction": 0.3,
+    "FruitXp": 10,
+    "SpiritFruitLevels": 1,
+    "TapRadius": 0.8
+  },
   "Dash": {
     "SpeedMultiplier": 3.0,
     "Seconds": 0.4,

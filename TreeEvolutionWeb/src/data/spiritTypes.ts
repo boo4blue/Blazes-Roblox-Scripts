@@ -174,6 +174,16 @@ export interface SpiritHudTuning {
   LowEnergyFraction: number; // the body's Stamina / Mana at or below this share of max is low
 }
 
+/** The tree caring for her (game/spiritCare.ts), from her card. */
+export interface SpiritCareTuning {
+  EssenceCost: number; // Life Essence one Heal costs
+  EssenceHealFraction: number; // share of her max HP one Heal restores
+  FruitHealFraction: number; // share of her max HP a fruit restores
+  FruitXp: number; // XP a fruit gives her
+  SpiritFruitLevels: number; // a spirit fruit gives this many levels' worth of XP
+  TapRadius: number; // m: a tap whose ray passes this close to her body picks her (as the tree)
+}
+
 /** Her dash (game/spiritDash.ts): a burst in her own body, on foot or flying. */
 export interface SpiritDashTuning {
   SpeedMultiplier: number; // times her speed while dashing (on top of flight's)
@@ -184,6 +194,7 @@ export interface SpiritDashTuning {
 export interface SpiritTuning {
   Hud: SpiritHudTuning;
   Dash: SpiritDashTuning;
+  Care: SpiritCareTuning;
   Storage: SpiritStorageTuning;
   Tap: SpiritTapTuning;
   Fly: SpiritFlyTuning;
@@ -219,6 +230,9 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   }
   for (const id of ['spirit_bolt', 'haunt', 'wisp_ward']) if (!ids.has(id)) fail(`missing skill ${id}`);
   if (!(s.Brain.ThinkSeconds > 0 && s.Brain.ManageSeconds > 0)) fail('Brain timers must be > 0');
+  const C = s.Care;
+  for (const k of ['EssenceCost', 'EssenceHealFraction', 'FruitHealFraction', 'TapRadius'] as const) if (!(C[k] > 0)) fail(`Care.${k} must be > 0`);
+  if (!(C.FruitXp >= 0 && C.SpiritFruitLevels >= 0)) fail('Care.FruitXp and SpiritFruitLevels must be >= 0');
   const D = s.Dash;
   if (!(D.SpeedMultiplier > 1 && D.Seconds > 0 && D.CooldownSeconds >= 0)) fail('Dash: SpeedMultiplier must be > 1, Seconds > 0, CooldownSeconds >= 0');
   const F = s.Fly;
