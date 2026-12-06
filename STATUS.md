@@ -1434,6 +1434,32 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   Vines + Long Vines, grows them (they stay < 0.6 m over the ground), checks the map rows and controls Vine 1
   (shots u2c–u2f). capture.mjs passes with no console errors.
 
+### Growth speed upgrades, roots above the ground, root skills on surface things (user 2026-12-06)
+- **Speed upgrades** (one per limb kind, upgradeTuning.json, BaseCost 0.3, CostGrowth 1.6, +15 %/level): Fast Roots
+  (`RootGrowSpeed`, in the Roots part list), Fast Boughs (`BranchGrowSpeed`, Branches), Fast Vines (`VineGrowSpeed`,
+  Vines). `limbNetwork.applyMods`: growFactor = 1 + bonus (roots/vines floored at 0.1). The part view header
+  (`.tp-partview .tp-head`) is sticky so Back stays on screen in the longer Roots list.
+- **Roots above the ground:** a root can be steered up out of the soil, up to `Roots.SurfaceMaxHeight` (2.5 m) over the
+  ground (`UndergroundField.rootSpace(aboveGround)`). `rootCrossings.ts` finds every place a root passes through the
+  ground (out or in; none within `GrowthLook.moundTrunkKeepOut` of the trunk); `world/growth/dirtMounds.ts` draws one
+  dirt mound (instanced half dome) at each, sized from the root's thickness there (`GrowthLook.moundWidth`,
+  `moundMinRadius`, `moundHeightRatio`). Recomputed only when a root's shape changes; pulling a root back through a
+  crossing removes its mound. The control camera uses the underground view only while the tip is below the ground.
+- **Root skills on surface things** (`growth/rootSurfaceActions.ts`, numbers in growthTuning.json `RootSurface`): a
+  root tip within reach + `ExtraReach` of a surface thing gets: Impale / Wrap (animals, monsters; Impale runs the
+  `attack` action from the tip; Wrap costs `WrapEnergy`, stuns it and squeezes it every `WrapHitSeconds` for
+  `WrapDamage` + `NutrientsPerHit` until Release, its death, the root withering or the tip moving `HoldSlack` out of
+  reach), Absorb / Absorb Nutrients / Extract / Extract Minerals / Break (each runs that action's data from the tip,
+  so costs, abilities like Root Strength, and rewards are unchanged), Connect / Disconnect (a steady
+  `ConnectRatePerSecond` of what its Absorb collects), and Grab (surface items, shared with branches). The run uses
+  the **nearest** fitting thing in reach. Tap-to-act: tapping a surface thing while controlling a root lists these and
+  grows the root to it (`tapTargets.ts`).
+- Quirks: `surfaceWrap` / `surfaceConnection` are not saved (a reload lets go); the actions also show while the tip
+  is just under the ground next to the thing; mounds look dark in the tree's shade.
+- Tests: `tests/unit/rootSurface.test.ts` (3), `tests/unit/vines.test.ts` speed test; `tests/e2e/rootSurface.mjs`
+  (out-and-in mounds rs0–rs2, hare Impale/Wrap/Release rs1b–c, pond Connect/Absorb rs1d, mounds gone after pulling
+  back); upgrades.mjs and capture.mjs pass with no console errors.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

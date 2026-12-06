@@ -226,8 +226,8 @@ export class LimbNetwork {
       const max = maxLength(limb, ctx.rootReachBonus, ctx.branchReachBonus ?? 0, ctx.vineReachBonus ?? 0);
       if (limb.sealed) limb.blockReason = `Split into ${this.children(limb).map((k) => k.name).join(' and ')}`;
       else if (limb.withered) limb.blockReason = 'Withered - pull it back to heal';
-      else if (limb.connection !== null) limb.blockReason = 'Connected - disconnect to grow';
-      else if (limb.wrapping !== null) limb.blockReason = 'Holding a creature - release it to grow';
+      else if (limb.connection !== null || limb.surfaceConnection !== null) limb.blockReason = 'Connected - disconnect to grow';
+      else if (limb.wrapping !== null || limb.surfaceWrap !== null) limb.blockReason = 'Holding a creature - release it to grow';
       else if (limb.length >= max - 1e-6) limb.blockReason = `Max length ${max.toFixed(1)} m`;
       else {
         const perMetre = costPerMetre(t, limb.baseRadius);
@@ -287,9 +287,9 @@ export class LimbNetwork {
           ? 'growing'
           : r.retracted > 0
             ? 'retracting'
-            : limb.wrapping !== null
+            : limb.wrapping !== null || limb.surfaceWrap !== null
               ? 'wrapping'
-              : limb.connection !== null
+              : limb.connection !== null || limb.surfaceConnection !== null
                 ? 'connected'
                 : limb.held
                   ? 'holding'

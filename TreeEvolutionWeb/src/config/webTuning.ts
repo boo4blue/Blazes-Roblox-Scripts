@@ -81,6 +81,14 @@ export const GrowthLook = {
   vineBase: 0x3f6b2a, // Creeping Vines: green all along
   vineTip: 0x9ad66a,
   vineLeafScale: 0.6, // vine leaves are this size of a branch leaf
+  // Dirt mounds where a root breaks through the ground (user 2026-12-06)
+  moundTop: 0xa07a52,
+  moundRim: 0x6a4a30,
+  moundWidth: 8, // mound radius = root radius x this
+  moundMinRadius: 0.16, // m
+  moundHeightRatio: 0.5, // height / radius
+  maxMounds: 64,
+  moundTrunkKeepOut: 0.35, // m beyond the trunk radius: no mound at the trunk flare
   withered: 0x3f3a34,
   youngLength: 0.45, // m of pale new growth behind a tip
   tipPointLength: 2.6, // pointed cap, multiple of the tip radius

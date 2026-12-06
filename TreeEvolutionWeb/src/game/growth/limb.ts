@@ -59,6 +59,12 @@ export class Limb {
   held: HeldItem | null = null;
   /** Soil creature held and drained. */
   wrapping: number | null = null;
+  /** Root above ground: surface creature (interactable index) wrapped and squeezed (rootSurfaceActions.ts). */
+  surfaceWrap: number | null = null;
+  /** Seconds to the next squeeze of surfaceWrap. */
+  wrapTimer = 0;
+  /** Root above ground: surface thing (interactable index) it drinks from steadily. */
+  surfaceConnection: number | null = null;
   /** Fruit branch: 0..1 ripeness. */
   fruit = 0;
   /** Fruit branch: its fruit is a spirit fruit (Life Essence was poured in). */

@@ -39,6 +39,7 @@ import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type Li
 import type { SeedNurture } from './seedNurture';
 import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
 import { limbMods } from './growth/limbUpgrades';
+import { isRootSurfaceAction, rootSurfaceActions, runRootSurfaceAction, SURFACE_FX, tickRootSurface } from './growth/rootSurfaceActions';
 import { LimbInput } from './limbInput';
 import { TapToAct } from './growth/tapToAct';
 import type { TapPlan, TapTarget } from './growth/tapTargets';
@@ -139,7 +140,7 @@ export class LimbControl {
     this.soil = new SoilCreatures(g.SoilCreatures, this.field, (g.Underground.Seed ^ SOIL_SEED_SALT) >>> 0, ground);
     const trunkRadius = d.data.tuning.World.SaplingTrunkRadius * UE_TO_M;
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
-    const rootSpace = this.field.rootSpace();
+    const rootSpace = this.field.rootSpace(g.Roots.SurfaceMaxHeight);
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
     const vineSpace = createSurfaceSpace(ground, g.Vines.MinGroundClearance, g.Vines.MaxHeight, () => []);
     const space = (k: LimbKind): GrowthSpace => (k === 'root' ? rootSpace : k === 'vine' ? vineSpace : branchSpace);
@@ -378,9 +379,10 @@ export class LimbControl {
     if (id === 'drip_essence' && this.pondDrip) r = this.pondDrip.run(l, id);
     else if (FRUIT_ACTIONS.has(id) && this.fruit) r = this.fruit.runLimb(l, id);
     else if (id === 'plant_seed') r = this.plantSeed(l);
+    else if (isRootSurfaceAction(id)) r = runRootSurfaceAction(l, id, this.world);
     else r = TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world);
     this.result(r);
-    if (r.ok) this.d.actionFx?.(id, at);
+    if (r.ok) this.d.actionFx?.(isRootSurfaceAction(id) ? (SURFACE_FX[id] as LimbActionId) : id, at);
   }
 
   private cardAction(id: string): void {
@@ -537,7 +539,7 @@ export class LimbControl {
     this.tapAct.refresh();
     const views =
       l.kind === 'root'
-        ? rootActions(l, this.world)
+        ? [...rootActions(l, this.world), ...rootSurfaceActions(l, this.world)]
         : l.kind === 'vine'
           ? branchGrabActions(l, this.world) // vines grab like branches; no branch types / pond drip
           : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
@@ -631,6 +633,7 @@ export class LimbControl {
       }
     }
     tickLimbEffects(this.world, dt);
+    tickRootSurface(this.world, dt);
     this.soil.update(dt, this.network, (c, limb) => {
       const now = this.d.clock.realTime;
       if (now - (this.biteNoticeAt.get(limb.id) ?? -Infinity) < BITE_NOTICE_SECONDS) return;

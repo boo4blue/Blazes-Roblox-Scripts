@@ -43,6 +43,8 @@ export interface RootTuning extends LimbKindTuning {
   StartDepth: number;
   StartPitchDeg: number;
   FlareHeight: number;
+  /** Roots may break out of the soil and grow up to this many metres above the ground (user 2026-12-06). */
+  SurfaceMaxHeight: number;
 }
 
 export interface BranchTuning extends LimbKindTuning {
@@ -179,6 +181,21 @@ export interface GrowthTuning {
   Atmosphere: UndergroundAtmosphereTuning;
   Input: { JoystickDeadzone: number; JoystickRadius: number };
   AutoGrow: AutoGrowTuning;
+  RootSurface: RootSurfaceTuning;
+}
+
+/** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
+export interface RootSurfaceTuning {
+  /** m added to the root's reach for surface things (measured to their select radius). */
+  ExtraReach: number;
+  /** m past reach before a wrapped creature / tapped source is let go. */
+  HoldSlack: number;
+  WrapEnergy: number;
+  WrapHitSeconds: number;
+  /** Damage per squeeze, before the Attack bonus / tier factor of a normal hit. */
+  WrapDamage: number;
+  NutrientsPerHit: number; // Nutrients per point of squeeze damage
+  ConnectRatePerSecond: number; // of each resource the source holds
 }
 
 /** Tap-to-act in control mode: picking what was tapped and growing the tip to it. */
@@ -228,6 +245,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Camera', g.Camera, ['GlideSeconds', 'ControlFieldOfView']);
   check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
   check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
+  check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;
 }

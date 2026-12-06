@@ -43,7 +43,18 @@ export type LimbActionId =
   | 'absorb_bloom'
   | 'connect_bloom'
   | 'disconnect_bloom'
-  | 'plant_seed';
+  | 'plant_seed'
+  // Root skills on surface things (rootSurfaceActions.ts)
+  | 'surface_impale'
+  | 'surface_wrap'
+  | 'surface_release'
+  | 'surface_absorb'
+  | 'surface_absorb_nutrients'
+  | 'surface_extract'
+  | 'surface_extract_minerals'
+  | 'surface_break'
+  | 'surface_connect'
+  | 'surface_disconnect';
 
 export interface LimbActionView {
   id: LimbActionId;
@@ -159,6 +170,8 @@ export function rootActions(limb: Limb, world: LimbWorld): LimbActionView[] {
   else {
     const g = world.field.nearest(limb.tip(), reachOf(limb), (o) => GRABBABLE_BURIED.includes(o.kind) && !isHeldByAny(world, 'underground', o.id));
     if (g) views.push({ id: 'grab', label: `Grab ${cap(g.obj.label)}`, detail: dead || 'Hold it, then pull the root back to the trunk', icon: 'Seed', enabled: !dead });
+    // A root out of the soil grabs surface items like a branch (user 2026-12-06).
+    else views.push(...branchGrabActions(limb, world));
   }
   if (limb.wrapping !== null) {
     const c = world.soil.byId(limb.wrapping);
@@ -243,13 +256,14 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
       world.network.updateActivity(limb);
       return { ok: true, message: `${limb.name} lets go` };
     case 'grab': {
-      if (limb.kind !== 'root') {
+      const buried = limb.kind === 'root' ? world.field.nearest(tip, reachOf(limb), (o) => GRABBABLE_BURIED.includes(o.kind) && !isHeldByAny(world, 'underground', o.id)) : null;
+      if (!buried) {
         const g = grabSurfaceTarget(limb, world)!;
         limb.held = { source: 'surface', id: g.interactable.index };
         world.network.updateActivity(limb);
         return { ok: true, message: `${limb.name} grabs the ${g.interactable.definition?.DisplayName ?? ''} - pull it back to the trunk` };
       }
-      const g = world.field.nearest(tip, reachOf(limb), (o) => GRABBABLE_BURIED.includes(o.kind) && !isHeldByAny(world, 'underground', o.id))!;
+      const g = buried;
       limb.held = { source: 'underground', id: g.obj.id };
       world.network.updateActivity(limb);
       return { ok: true, message: `${limb.name} grabs the ${g.obj.label} - pull it back to the trunk` };

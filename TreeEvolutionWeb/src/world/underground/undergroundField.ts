@@ -258,7 +258,11 @@ export class UndergroundField {
   }
 
   /** Where roots may grow: under the soil (MinDepth), above MaxDepth, inside the clearing area. */
-  rootSpace(): GrowthSpace {
+  /**
+   * Where roots may grow. aboveGround > 0 lets them break out of the soil and grow up to that many metres above
+   * the ground (they pass straight through the surface; the area edge and bedrock still hold).
+   */
+  rootSpace(aboveGround = 0): GrowthSpace {
     const t = this.t;
     return {
       obstacles: (p, radius, out) => this.obstacleSpheres(p, radius, out),
@@ -275,10 +279,10 @@ export class UndergroundField {
           q.z = this.origin.z + Math.sign(dz) * half;
           return { point: q, normal: new THREE.Vector3(0, 0, Math.sign(dz)), reason: 'The edge of the clearing - the old forest roots block the way' };
         }
-        const ceiling = this.ground(q.x, q.z) - t.MinDepth;
+        const ceiling = aboveGround > 0 ? this.ground(q.x, q.z) + aboveGround : this.ground(q.x, q.z) - t.MinDepth;
         if (q.y > ceiling) {
           q.y = ceiling;
-          return { point: q, normal: new THREE.Vector3(0, 1, 0), reason: 'Roots stay under the soil' };
+          return { point: q, normal: new THREE.Vector3(0, 1, 0), reason: aboveGround > 0 ? 'Roots reach no higher' : 'Roots stay under the soil' };
         }
         if (q.y < this.areaFloorY) {
           q.y = this.areaFloorY;

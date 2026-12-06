@@ -13,6 +13,8 @@ import { UndergroundObjects } from '../underground/undergroundObjects';
 import type { UndergroundField } from '../underground/undergroundField';
 import type { SoilCreatures } from '../underground/soilCreatures';
 import { LimbDecor } from './limbDecor';
+import { DirtMounds } from './dirtMounds';
+import { findRootCrossings, type RootCrossing } from '../../game/growth/rootCrossings';
 import { LimbMesh, type LimbLook } from './limbMesh';
 
 const PICK_PAD = 0.06; // m added to a limb's radius when picking (thin tips stay tappable)
@@ -37,11 +39,16 @@ export class GrowthScene {
   readonly atmosphere: UndergroundAtmosphere;
   private readonly meshes = new Map<number, LimbMesh>();
   private readonly decor: LimbDecor;
+  readonly mounds = new DirtMounds();
+  /** Where roots cross the ground this frame (one dirt mound each). */
+  crossings: RootCrossing[] = [];
+  private rootKey = '';
   private readonly objects: UndergroundObjects;
   private readonly rootLook = look(GrowthLook.rootBase, GrowthLook.rootTip);
   private readonly branchLook = look(GrowthLook.branchBase, GrowthLook.branchTip);
   private readonly vineLook = look(GrowthLook.vineBase, GrowthLook.vineTip);
   private readonly highlightColor: THREE.Color;
+  private readonly ground: (x: number, z: number) => number;
   private readonly segA = new THREE.Vector3();
   private readonly segB = new THREE.Vector3();
   private readonly closest = new THREE.Vector3();
@@ -62,6 +69,8 @@ export class GrowthScene {
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
+    this.group.add(this.mounds.mesh);
+    this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
     this.atmosphere = new UndergroundAtmosphere(scene, sceneAtmosphere, g.Atmosphere, this.objects.group, surfaceGroup, g.Underground.DustParticles);
@@ -94,6 +103,13 @@ export class GrowthScene {
     }
     this.decor.leafDensity = this.network.mods.leafDensity;
     this.decor.update(this.network.limbs, barriers);
+    const net = this.network;
+    const rootKey = net.limbs.filter((l) => l.kind === 'root').map((l) => `${l.id}:${l.version}`).join('|') + '#' + net.trunkRadius;
+    if (rootKey !== this.rootKey) {
+      this.rootKey = rootKey;
+      this.crossings = findRootCrossings(net.limbs, this.ground, net.origin, net.trunkRadius + GrowthLook.moundTrunkKeepOut);
+      this.mounds.update(this.crossings);
+    }
     this.objects.update();
   }
 

@@ -33,7 +33,8 @@
 		"DeliverRadius": 0.9,
 		"StartDepth": 0.35,
 		"StartPitchDeg": -28,
-		"FlareHeight": 0.04
+		"FlareHeight": 0.04,
+		"SurfaceMaxHeight": 2.5
 	},
 	"Branches": {
 		"StartCount": 3,
@@ -250,5 +251,14 @@
 		"PickRadiusScale": 1.4,
 		"PickMaxDistance": 14,
 		"SurfacePickMaxDistance": 30
+	},
+	"RootSurface": {
+		"ExtraReach": 0.3,
+		"HoldSlack": 0.6,
+		"WrapEnergy": 3,
+		"WrapHitSeconds": 1,
+		"WrapDamage": 0.5,
+		"NutrientsPerHit": 2,
+		"ConnectRatePerSecond": 0.6
 	}
 }

@@ -109,7 +109,8 @@ export class ControlCamera {
   private followPose(limb: Limb, outPos: THREE.Vector3, outQuat: THREE.Quaternion): void {
     const t = this.t;
     const tip = limb.tip();
-    const isRoot = limb.kind === 'root';
+    // A root out of the soil (user 2026-12-06) is followed like a branch, above the ground.
+    const isRoot = limb.kind === 'root' && tip.y < this.ground(tip.x, tip.z);
     const dir = headingDirection(this.viewYaw, this.viewPitch, this.tmp);
     const dist = isRoot ? t.FollowDistance : t.BranchFollowDistance;
     const height = isRoot ? t.FollowHeight : t.BranchFollowHeight;
