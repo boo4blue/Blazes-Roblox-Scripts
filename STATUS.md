@@ -1809,6 +1809,12 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
      `[kind][variant]` leaf cards (High), variant = `treeVariant(x, z)` hash; ~24 tree draw batches (+8 cards on High).
    - Numbers: `TreeShape`, `FoliageLook`, `FoliageWind` in webTuning.ts. Tests: `tests/unit/treeShapes.test.ts`
      (budget, determinism, attributes, root flare, cards, variant spread), `tests/e2e/treeShots.mjs` (tr*.png, HIGH=1).
+   - Refinement (same day, user-pasted spec): 5 root buttresses per near tree (3-sided wedges from the trunk's foot
+     out and **below the ground**, `rootDepth`), broadleaf branches rebuilt as a leader + 3 primaries at 35–55° from
+     upright each ending in a clump + 2 twigs forking off the primaries' middles with smaller clumps (clumps sit on
+     branch tips), `canopyGap` scales clump size (sky gaps), crisper cel step (`rampSoftness` 0.12). Triangles now
+     conifer 193 / broadleaf 280 / dead 164 near (budget 280). Leaf cards stay **High only** (user's earlier pick, even
+     though the pasted spec asks for cards everywhere).
    - Quirks: trees using the scenery material without `leaf` / `clump` (Elder Grove giants) shade as bark (ramp only).
      The old `Render.windSpeed` sine still drives the other 'foliage' kind materials (reeds, webs). Known, not
      touched: High quality looks hazier than Medium from the canopy view (was the same before this change).

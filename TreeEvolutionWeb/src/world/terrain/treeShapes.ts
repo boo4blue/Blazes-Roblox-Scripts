@@ -108,6 +108,20 @@ function tube(spine: THREE.Vector3[], radii: number[], sides: number, flutes = 0
   return g;
 }
 
+/** Root buttresses from the trunk's foot, out and down below the ground (3-sided wedges). */
+function roots(base: THREE.Vector3, trunkRadius: number, look: PartLook, rand: () => number): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const start = rand() * Math.PI * 2;
+  for (let k = 0; k < TreeShape.roots; k++) {
+    const a = start + (k / TreeShape.roots) * Math.PI * 2 + (rand() * 2 - 1) * 0.3;
+    const reach = TreeShape.rootReach * (0.75 + rand() * 0.5);
+    const from = new THREE.Vector3(base.x + Math.cos(a) * trunkRadius * 0.6, TreeShape.rootHeight * (0.8 + rand() * 0.4), base.z + Math.sin(a) * trunkRadius * 0.6);
+    const to = new THREE.Vector3(base.x + Math.cos(a) * reach, -TreeShape.rootDepth, base.z + Math.sin(a) * reach);
+    parts.push(finish(tube([from, to], [trunkRadius * 0.55, trunkRadius * 0.12], 3, 0, a), look));
+  }
+  return parts;
+}
+
 /** A bent trunk spine from the ground to `top` with this many rings (wander from the seed). */
 function spine(heights: number[], lean: THREE.Vector2, rand: () => number): THREE.Vector3[] {
   const top = heights[heights.length - 1];
@@ -217,15 +231,19 @@ interface BroadleafLayout {
   radii: number[];
   fork: THREE.Vector3;
   clumps: Clump[];
-  /** Clumps with a visible branch out to them. */
-  branched: number[];
 }
 
 const BROADLEAF_TRUNK_RADIUS = 0.032;
 const BROADLEAF_FORK = 0.5; // fork height (fraction)
 const BROADLEAF_TOP = 0.82; // the top clump's centre
 
-function broadleafLayout(variant: number, detail: ShapeDetail): BroadleafLayout {
+interface Branch {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  radius: number;
+}
+
+function broadleafLayout(variant: number, detail: ShapeDetail): BroadleafLayout & { limbs: Branch[] } {
   const rand = rng(seedOf('broadleaf', variant));
   const lean = new THREE.Vector2((rand() * 2 - 1) * 0.04, (rand() * 2 - 1) * 0.04);
   const forkY = BROADLEAF_FORK + (rand() * 2 - 1) * 0.06;
@@ -234,20 +252,46 @@ function broadleafLayout(variant: number, detail: ShapeDetail): BroadleafLayout 
   const r0 = BROADLEAF_TRUNK_RADIUS * (0.9 + rand() * 0.25);
   const radii = detail === 'near' ? [r0 * TreeShape.flare, r0 * 1.2, r0 * 0.95, r0 * 0.75] : [r0, r0 * 0.75];
   const fork = trunk[trunk.length - 1].clone();
+  const gap = TreeShape.canopyGap;
   const clumps: Clump[] = [];
-  const n = TreeShape.broadleafClumps[detail];
-  clumps.push({ centre: new THREE.Vector3(fork.x * 1.2, BROADLEAF_TOP + rand() * 0.04, fork.z * 1.2), r: 0.19 + rand() * 0.04, squash: 0.78 });
-  const start = rand() * Math.PI * 2;
-  for (let k = 1; k < n; k++) {
-    const a = start + (k / (n - 1)) * Math.PI * 2 + (rand() * 2 - 1) * 0.35;
-    const out = detail === 'near' ? 0.17 + rand() * 0.09 : 0.12;
-    const y = detail === 'near' ? 0.56 + rand() * 0.18 : 0.64;
-    clumps.push({ centre: new THREE.Vector3(fork.x + Math.cos(a) * out, y, fork.z + Math.sin(a) * out), r: detail === 'near' ? 0.12 + rand() * 0.06 : 0.22, squash: 0.7 + rand() * 0.15 });
+  const limbs: Branch[] = [];
+  if (detail === 'far') {
+    clumps.push({ centre: new THREE.Vector3(fork.x, BROADLEAF_TOP - 0.1, fork.z), r: 0.27 * gap, squash: 0.75 });
+    clumps.push({ centre: new THREE.Vector3(fork.x + 0.1, 0.6, fork.z - 0.05), r: 0.2 * gap, squash: 0.75 });
+    return { trunk, radii, fork, clumps, limbs };
   }
-  // Branches to the three lowest side clumps (they show under the canopy).
-  const side = clumps.map((c, i) => ({ i, y: c.centre.y })).slice(1).sort((a, b) => a.y - b.y);
-  const branched = detail === 'near' ? side.slice(0, 3).map((s) => s.i) : [];
-  return { trunk, radii, fork, clumps, branched };
+  const deg = Math.PI / 180;
+  const rBranch = radii[radii.length - 1];
+  // Leader on top.
+  const top = new THREE.Vector3(fork.x * 1.2, BROADLEAF_TOP + rand() * 0.04, fork.z * 1.2);
+  limbs.push({ from: fork.clone(), to: top.clone().lerp(fork, 0.35), radius: rBranch * 0.8 });
+  clumps.push({ centre: top, r: (0.17 + rand() * 0.04) * gap, squash: 0.78 });
+  // Primaries: 35-55 deg from upright, spread around, each ending in a clump.
+  const start = rand() * Math.PI * 2;
+  const tips: { at: THREE.Vector3; yaw: number; tilt: number }[] = [];
+  for (let k = 0; k < TreeShape.branches; k++) {
+    const yaw = start + (k / TreeShape.branches) * Math.PI * 2 + (rand() * 2 - 1) * 0.3;
+    const [a0, a1] = TreeShape.branchAngleDeg;
+    const tilt = (a0 + (a1 - a0) * rand()) * deg;
+    const [l0, l1] = TreeShape.branchLength;
+    const len = l0 + (l1 - l0) * rand();
+    const from = fork.clone().add(new THREE.Vector3(0, -0.03 - rand() * 0.04, 0));
+    const to = from.clone().add(new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).multiplyScalar(len));
+    limbs.push({ from, to, radius: rBranch * 0.9 });
+    clumps.push({ centre: to.clone(), r: (0.12 + rand() * 0.05) * gap, squash: 0.7 + rand() * 0.15 });
+    tips.push({ at: from.clone().lerp(to, 0.5), yaw, tilt });
+  }
+  // Twigs fork off the primaries' middles, leaning further out, each with a smaller clump.
+  for (let k = 0; k < Math.min(TreeShape.twigs, tips.length); k++) {
+    const t = tips[k];
+    const yaw = t.yaw + (rand() < 0.5 ? -1 : 1) * (0.5 + rand() * 0.4);
+    const tilt = Math.min(t.tilt + TreeShape.twigAngleDeg * deg, 80 * deg);
+    const len = 0.13 + rand() * 0.05;
+    const to = t.at.clone().add(new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).multiplyScalar(len));
+    limbs.push({ from: t.at.clone(), to, radius: rBranch * 0.5 });
+    clumps.push({ centre: to.clone(), r: (0.09 + rand() * 0.03) * gap, squash: 0.72 });
+  }
+  return { trunk, radii, fork, clumps, limbs };
 }
 
 function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette): THREE.BufferGeometry[] {
@@ -255,12 +299,13 @@ function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette): THREE.
   const L = broadleafLayout(variant, detail);
   const sides = TreeShape.trunkSides[detail];
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(finish(tube(L.trunk, L.radii, sides, detail === 'near' ? TreeShape.flareFlutes : 0), barkLook(p, rand)));
-  for (const i of L.branched) {
-    const c = L.clumps[i].centre;
-    const mid = L.fork.clone().lerp(c, 0.5).add(new THREE.Vector3(0, 0.03, 0));
-    const r = L.radii[L.radii.length - 1];
-    parts.push(finish(tube([L.fork.clone().add(new THREE.Vector3(0, -0.04, 0)), mid, c.clone().lerp(L.fork, 0.25)], [r * 0.9, r * 0.6, r * 0.35], 4), barkLook(p, rand)));
+  const bark = barkLook(p, rand);
+  parts.push(finish(tube(L.trunk, L.radii, sides, detail === 'near' ? TreeShape.flareFlutes : 0), bark));
+  if (detail === 'near') parts.push(...roots(L.trunk[0], L.radii[1], bark, rand));
+  for (const b of L.limbs) {
+    // Slight upward bow; ends inside its clump so the wood reads up to the leaves.
+    const mid = b.from.clone().lerp(b.to, 0.5).add(new THREE.Vector3(0, 0.015, 0));
+    parts.push(finish(tube([b.from, mid, b.to], [b.radius, b.radius * 0.65, b.radius * 0.3], 3, 0, 0.5), bark));
   }
   const axis = new THREE.Vector3(L.fork.x, 0.68, L.fork.z);
   for (const c of L.clumps) {
@@ -305,7 +350,9 @@ function conifer(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Bu
   const heights = detail === 'near' ? [0, 0.04, 0.32, 0.85] : [0, 0.6];
   const radii = detail === 'near' ? [r0 * TreeShape.flare, r0 * 1.15, r0 * 0.8, r0 * 0.35] : [r0, r0 * 0.5];
   const trunkSpine = spine(heights, lean, rand);
-  parts.push(finish(tube(trunkSpine, radii, TreeShape.trunkSides[detail], detail === 'near' ? TreeShape.flareFlutes : 0), barkLook(p, rand)));
+  const bark = barkLook(p, rand);
+  parts.push(finish(tube(trunkSpine, radii, TreeShape.trunkSides[detail], detail === 'near' ? TreeShape.flareFlutes : 0), bark));
+  if (detail === 'near') parts.push(...roots(trunkSpine[0], radii[1], bark, rand));
   const sides = TreeShape.coniferSides[detail];
   const at = (y: number) => new THREE.Vector2(lean.x * y * y, lean.y * y * y);
   for (const t of tiers) {
@@ -371,6 +418,7 @@ function dead(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Buffe
     },
   };
   const parts = [finish(tube(trunkSpine, radii, TreeShape.trunkSides[detail], detail === 'near' ? TreeShape.flareFlutes : 0), look)];
+  if (detail === 'near') parts.push(...roots(trunkSpine[0], radii[1], look, rand));
   const n = DEAD_LIMBS[detail];
   const start = rand() * Math.PI * 2;
   for (let k = 0; k < n; k++) {

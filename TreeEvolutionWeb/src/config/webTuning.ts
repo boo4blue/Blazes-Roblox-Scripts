@@ -140,12 +140,22 @@ export const AmbientOcclusion = {
 export const TreeShape = {
   variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
   deadVariants: 2,
-  maxTrianglesNear: 250, // budget checked by the unit test
+  maxTrianglesNear: 280, // budget checked by the unit test
   maxTrianglesFar: 48,
   trunkSides: { near: 6, far: 3 },
   flare: 2.3, // root flare radius × the trunk radius at the ground
   flareFlutes: 0.35, // alternate flare vertices pushed out by this share (roots)
   bend: 0.035, // max sideways wander of the trunk's mid points
+  roots: 5, // root buttresses flaring from the trunk's foot (near models)
+  rootReach: 0.085, // how far out a root reaches from the trunk axis
+  rootDepth: 0.03, // how far below the ground its tip goes (anchors on slopes)
+  rootHeight: 0.07, // where on the trunk a root starts
+  branches: 3, // primary broadleaf branches, each ending in a clump
+  branchAngleDeg: [35, 55] as const, // primary branches lean this far from upright
+  branchLength: [0.2, 0.28] as const,
+  twigs: 2, // secondary branches forking off primaries, each ending in a smaller clump
+  twigAngleDeg: 30, // extra lean of a twig away from its primary
+  canopyGap: 1.0, // clump radius × this: lower = more sky through the canopy (0.8 ≈ 25 % gaps)
   clumpJitter: 0.12, // share each clump vertex is pushed in / out (lumpy, not spheres)
   clumpShadeInner: 0.62, // vertex colour × this on the canopy's inner side (cool and dark inside)
   clumpHueJitter: 0.05, // per-clump colour wobble
@@ -168,7 +178,7 @@ export const TreeShape = {
 export const FoliageLook = {
   sphereNormals: 0.9, // 0 mesh normals .. 1 fully spherical per clump
   rampEdge: 0.5, // half-lambert value where light turns to shade
-  rampSoftness: 0.24,
+  rampSoftness: 0.12, // crisp cel step (0.24 = softer)
   shadeLevel: 0.28, // the shaded side keeps this much of the sun
   barkShadeLevel: 0.18,
   ambientBoost: 1.25, // sky light × this (higher floor, no black undersides)
