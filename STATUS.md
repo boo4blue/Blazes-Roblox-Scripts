@@ -1799,6 +1799,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 20:33 · 08bffc7 · 1796589181-29f7 (underground overhaul phase B published)
 - 2026-12-06 20:55 · 23a5df9 · 1796590533-9a67 (underground overhaul phase C published)
 - 2026-12-06 21:15 · 37b269d · 1796590533-9a67 (before underground system phase 1: root tunnels)
+- 2026-12-06 21:38 · 993e045 · 1796593107-3cac (underground system phase 1 published: root tunnels)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
