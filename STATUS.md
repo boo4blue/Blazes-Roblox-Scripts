@@ -1720,6 +1720,24 @@ Built by the sessions:
   (serves the .vrm in 40 chunks; shots sl1-arriving, sl2-arrived). `spiritHud.mjs`'s XP check now allows decimals.
 
 Ideas queue (the sessions may build these):
+
+### Visual upgrade queue (user-selected 2026-12-06; hourly sessions build these in order, one per session)
+The user picked these from a card. Day-night and bloom already exist, so those items improve them, not replace them.
+Screen effects (god rays, depth of field, ambient occlusion) run on High quality only, like bloom, and the auto
+step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
+1. Fix the navy shadows (shaded sides turn dark navy everywhere): find the cause first.
+2. Colour grading per area (a mood tint per area, blended by area weight).
+3. Better sky and clouds: gradient sky per area, drifting clouds, sun disc, horizon haze.
+4. Day-night upgrade: dawn and dusk colours, stars and moonlight at night, glowing areas stand out after dark.
+5. God rays through the canopy, plus bloom on the glowing things (High only).
+6. Ambient occlusion: soft contact shadows (High only).
+7. Better water: rippling, reflective stream and pools with shoreline foam.
+8. Falling leaves and petals per area (spores, ash and so on, themed per area).
+9. Bigger, mossier, properly lit root arches in Elder Grove.
+10. Tree bark and leaf detail: textured bark, layered leaf clusters, rustling in the wind.
+11. Evolution glow: energy rising through the tree when it grows or evolves.
+12. Depth of field: soft blur in the distance (High only).
+13. Canopy camera collision while flying a creature.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 
 ### Queued work (user-approved order, 2026-12-04)
