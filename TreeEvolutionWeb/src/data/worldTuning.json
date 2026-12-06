@@ -205,6 +205,12 @@
 			"BentPines": { "Count": 70, "Height": [6, 11], "Lean": 0.35, "WindDeg": 200, "From": [0.25, 0.85], "MinNy": 0.75 },
 			"Mist": { "Sheets": 26, "Layers": 3, "LayerGap": 2.5, "Size": [70, 130], "Lift": 3, "Opacity": 0.6, "Color": [0.92, 0.93, 0.95], "Drift": 0.2, "ValleyBelow": 5, "ValleyRing": 45, "SearchStep": 18 },
 			"Shimmer": { "Count": 280, "Lift": [1, 7], "Size": 0.18, "Color": [0.72, 0.84, 1.0], "Blink": 0.7 }
+		},
+		"Glowdeep": {
+			"Area": "glowdeep",
+			"Seams": { "Count": 34, "From": [0.12, 0.92], "RockSize": [5, 10], "Sink": 0.6, "RockColor": [0.2, 0.21, 0.27], "MinNy": 0.6, "Crystals": [6, 11], "CrystalSize": [1.4, 3.4], "Colors": [[0.05, 0.62, 1.0], [0.5, 0.2, 1.0]], "FogShare": 0.4, "KeepOff": 6 },
+			"River": { "Width": 2.2, "Lift": 0.2, "Back": 12, "Step": 1, "Color": [0.45, 0.95, 1.0], "Glow": 0.55, "Flow": 1.4, "BandLength": 7, "FadeEnd": 30 },
+			"Wisps": { "Count": 200, "Lift": [0.3, 2.2], "Size": 0.22, "Color": [0.5, 0.95, 1.0], "Blink": 0.9 }
 		}
 	},
 	"Areas": [

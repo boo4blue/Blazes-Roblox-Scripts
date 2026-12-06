@@ -209,6 +209,18 @@ export interface LandmarksTuning {
     /** A pale shimmer inside the mist. */
     Shimmer: GlowMoteTuning;
   };
+  Glowdeep: {
+    Area: string;
+    /** Spirit-stone outcrops: dark rocks (RockSize m across) with Crystals glowing shards (CrystalSize m) on and round them,
+     *  on ground at least MinNy flat, KeepOff m clear of the stream and outside the cave mouth's KeepClear. The shards
+     *  glow through fog: they take only FogShare of it. */
+    Seams: { Count: number; From: [number, number]; RockSize: [number, number]; Sink: number; RockColor: Rgb; MinNy: number; Crystals: [number, number]; CrystalSize: [number, number]; Colors: [Rgb, Rgb]; FogShare: number; KeepOff: number };
+    /** The spirit river (water/spiritRiver.ts): a glowing ribbon on the Glowdeep Stream, starting Back m inside the cave,
+     *  bands BandLength m long flowing at Flow m/s, fading out over the last FadeEnd m. */
+    River: { Width: number; Lift: number; Back: number; Step: number; Color: Rgb; Glow: number; Flow: number; BandLength: number; FadeEnd: number };
+    /** Spirit wisps drifting over the river. */
+    Wisps: GlowMoteTuning;
+  };
 }
 
 /** Ground cover of an area (terrain/groundCover.ts): chance per cell of each kind and its colours. */
@@ -450,6 +462,20 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   checkMist(mv.Mist, 'Mistveil.Mist');
   if (!(mv.Mist.ValleyBelow >= 0 && mv.Mist.ValleyRing > 0 && mv.Mist.SearchStep > 0)) fail('Landmarks.Mistveil.Mist: valley search');
   checkGlow(mv.Shimmer, 'Mistveil.Shimmer');
+  const gd = lm.Glowdeep;
+  if (!areaIds.has(gd.Area)) fail('Landmarks.Glowdeep.Area');
+  const se = gd.Seams;
+  if (!(se.Count >= 0 && se.Sink >= 0 && se.MinNy >= 0 && se.MinNy < 1 && se.KeepOff >= 0 && share(se.FogShare))) fail('Landmarks.Glowdeep.Seams');
+  range(se.From, 'Glowdeep.Seams.From');
+  range(se.RockSize, 'Glowdeep.Seams.RockSize', 0.1);
+  range(se.Crystals, 'Glowdeep.Seams.Crystals');
+  range(se.CrystalSize, 'Glowdeep.Seams.CrystalSize', 0.05);
+  colour(se.RockColor, 'Landmarks.Glowdeep.Seams');
+  se.Colors.forEach((c) => colour(c, 'Landmarks.Glowdeep.Seams.Colors'));
+  const rv = gd.River;
+  if (!(rv.Width > 0 && rv.Lift >= 0 && rv.Back >= 0 && rv.Step > 0 && rv.Glow > 0 && rv.Flow >= 0 && rv.BandLength > 0 && rv.FadeEnd >= 0)) fail('Landmarks.Glowdeep.River');
+  colour(rv.Color, 'Landmarks.Glowdeep.River');
+  checkGlow(gd.Wisps, 'Glowdeep.Wisps');
   const ids = new Set<string>();
   for (const a of t.Areas) {
     const what = `Areas.${a.Id}`;

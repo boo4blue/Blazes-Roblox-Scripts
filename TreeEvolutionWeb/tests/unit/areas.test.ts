@@ -39,7 +39,7 @@ describe('area tuning', () => {
     (kind.Areas[1].Shape as { Kind: string }).Kind = 'volcano';
     expect(() => validateWorldTuning(kind, CORE_HALF)).toThrow(/Kind/);
     const twin = clone();
-    twin.Areas[2].Id = twin.Areas[0].Id;
+    twin.Areas.push(structuredClone(twin.Areas[0])); // a repeat (renaming one would orphan its landmarks first)
     expect(() => validateWorldTuning(twin, CORE_HALF)).toThrow(/unique/);
     const cave = clone();
     cave.Decor.CaveMouth.Area = 'nowhere';

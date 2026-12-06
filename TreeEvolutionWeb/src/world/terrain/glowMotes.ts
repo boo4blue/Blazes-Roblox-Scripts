@@ -31,6 +31,7 @@ export function createGlowMotes(spots: [number, number, number][], g: GlowMoteTu
   if (geo.boundingSphere) geo.boundingSphere.radius += DRIFT + BOB;
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uScale: { value: 600 }, uSize: { value: g.Size }, uColor: { value: new THREE.Color(...g.Color) } }]),
+    fog: true, // so three.js keeps fogNear / fogFar / fogColor up to date
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,

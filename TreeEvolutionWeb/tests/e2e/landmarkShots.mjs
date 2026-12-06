@@ -79,6 +79,15 @@ try {
     const mi = area('mire');
     const crag = f.mistveil.cragAt[0];
     const mist = f.mistveil.mistAt[0];
+    const seam = f.glowdeep.seamAt[0];
+    // The river: a view across it a little way down from the cave, and one back up at the cave mouth.
+    const path = f.glowdeep.river.path;
+    const cv = path[0];
+    const rv = path[Math.min(path.length - 1, 40)];
+    const nx = path[Math.min(path.length - 1, 43)];
+    const len = Math.hypot(nx[0] - rv[0], nx[2] - rv[2]) || 1;
+    const dir = [(nx[0] - rv[0]) / len, (nx[2] - rv[2]) / len];
+    const side = [-dir[1], dir[0]];
     // Side-on to the jaw: its length runs along (cos Yaw, sin Yaw).
     const yaw = (window.__tree.forest.mire.group.children[0].rotation.y * -1);
     const sx = -Math.sin(yaw);
@@ -88,6 +97,9 @@ try {
       { name: 'mire-lake', at: [mi.cx - 70, mi.cz + 50, 10], look: [mi.cx, mi.cz, 0] },
       { name: 'mistveil-crag', at: [crag[0] + 35, crag[1] + 28, 30], look: [crag[0], crag[1], 8] },
       { name: 'mistveil-mist', at: [mist[0] + 80, mist[1] + 60, 30], look: [mist[0], mist[1], 0] },
+      { name: 'glowdeep-seam', at: [seam[0] - 13, seam[1] - 10, 9], look: [seam[0], seam[1], 2] },
+      { name: 'glowdeep-river', at: [rv[0] - side[0] * 9 - dir[0] * 6, rv[2] - side[1] * 9 - dir[1] * 6, 6], look: [rv[0] + dir[0] * 10, rv[2] + dir[1] * 10, 0] },
+      { name: 'glowdeep-cave', at: [cv[0] + dir[0] * 34, cv[2] + dir[1] * 34, 9], look: [cv[0], cv[2], 3] },
     ];
   });
   let i = 1;
