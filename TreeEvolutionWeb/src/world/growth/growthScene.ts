@@ -43,7 +43,7 @@ export class GrowthScene {
   /** Where roots cross the ground this frame (one dirt mound each). */
   crossings: RootCrossing[] = [];
   private rootKey = '';
-  private readonly objects: UndergroundObjects;
+  readonly objects: UndergroundObjects;
   private readonly rootLook = look(GrowthLook.rootBase, GrowthLook.rootTip);
   private readonly branchLook = look(GrowthLook.branchBase, GrowthLook.branchTip);
   private readonly vineLook = look(GrowthLook.vineBase, GrowthLook.vineTip);

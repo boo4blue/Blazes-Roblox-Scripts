@@ -70,7 +70,9 @@ export interface VineTuning extends LimbKindTuning {
 
 export interface UndergroundTuning {
   Seed: number;
-  AreaHalfExtent: number;
+  AreaHalfExtent: number; // where buried objects are generated (the clearing)
+  /** Where roots may grow: wider than the clearing so they reach the map's trees (user 2026-12-06). */
+  RootAreaHalfExtent: number;
   MinDepth: number;
   MaxDepth: number;
   TrunkKeepOut: number;
@@ -182,9 +184,34 @@ export interface GrowthTuning {
   Input: { JoystickDeadzone: number; JoystickRadius: number };
   AutoGrow: AutoGrowTuning;
   RootSurface: RootSurfaceTuning;
+  LinkedSources: LinkedSourceTuning;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
+/**
+ * Underground sources tied to things on the surface (user 2026-12-06): an aquifer under each pond (unlimited water;
+ * under an essence pond it gives Life Essence instead, one per EssenceSecondsPerUnit, taken from the pond), the roots of
+ * every map tree (an unlimited slow mix through Connect) and the roots of plants and mushrooms (the plant's own stock).
+ */
+export interface LinkedSourceTuning {
+  AquiferDepth: number; // m of soil between the pond floor and the aquifer's top
+  AquiferRadiusScale: number; // of the pond's radius
+  AquiferMaxRadius: number;
+  AquiferThickness: number; // m, vertical half size of the water lens
+  AquiferAbsorbChunk: number;
+  AquiferConnectPerSecond: number;
+  EssenceSecondsPerUnit: number;
+  TreeRootDepth: number;
+  TreeRootSpread: number; // m the root clump spreads out from under the trunk
+  TreeRootRadius: number; // reach sphere of the clump
+  TreeWaterPerSecond: number;
+  TreeNutrientsPerSecond: number;
+  TreeEnergyPerSecond: number;
+  PlantRootDepth: number;
+  PlantRootRadius: number;
+  PlantConnectPerSecond: number;
+}
+
 export interface RootSurfaceTuning {
   /** m added to the root's reach for surface things (measured to their select radius). */
   ExtraReach: number;
@@ -246,6 +273,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
   check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
+  check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;
 }

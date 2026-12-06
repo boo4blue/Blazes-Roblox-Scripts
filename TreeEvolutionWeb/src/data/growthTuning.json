@@ -119,6 +119,7 @@
 	"Underground": {
 		"Seed": 7311,
 		"AreaHalfExtent": 20,
+		"RootAreaHalfExtent": 75,
 		"MinDepth": 0.22,
 		"MaxDepth": 7.5,
 		"TrunkKeepOut": 1.6,
@@ -260,5 +261,23 @@
 		"WrapDamage": 0.5,
 		"NutrientsPerHit": 2,
 		"ConnectRatePerSecond": 0.6
+	},
+	"LinkedSources": {
+		"AquiferDepth": 0.5,
+		"AquiferRadiusScale": 0.8,
+		"AquiferMaxRadius": 2.6,
+		"AquiferThickness": 0.45,
+		"AquiferAbsorbChunk": 6,
+		"AquiferConnectPerSecond": 0.5,
+		"EssenceSecondsPerUnit": 60,
+		"TreeRootDepth": 0.35,
+		"TreeRootSpread": 2.2,
+		"TreeRootRadius": 0.75,
+		"TreeWaterPerSecond": 0.12,
+		"TreeNutrientsPerSecond": 0.08,
+		"TreeEnergyPerSecond": 0.05,
+		"PlantRootDepth": 0.25,
+		"PlantRootRadius": 0.28,
+		"PlantConnectPerSecond": 0.35
 	}
 }

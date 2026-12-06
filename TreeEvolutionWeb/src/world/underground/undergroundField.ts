@@ -8,7 +8,14 @@ import type { UndergroundTuning } from '../../data/growthTypes';
 import type { GrowthSpace, Sphere } from '../../game/growth/growthSteering';
 import { SeededRandom } from '../random';
 
-export type BuriedKind = 'rock' | 'water' | 'mineral' | 'crystal' | 'deadroot' | 'seed' | 'bone';
+export type BuriedKind = 'rock' | 'water' | 'mineral' | 'crystal' | 'deadroot' | 'seed' | 'bone' | 'aquifer' | 'treeroots' | 'plantroots';
+
+/**
+ * A source tied to something on the surface (game/growth/linkedSources.ts): the aquifer under a pond (pond = index in
+ * EssencePonds), the roots of a map tree (dead = a dead tree), or the roots of a plant / mushroom (item = its
+ * interactable index; it shares the plant's stock).
+ */
+export type SourceLink = { type: 'pond'; pond: number } | { type: 'tree'; dead: boolean } | { type: 'plant'; item: number };
 
 export interface BuriedObject {
   id: number;
@@ -28,6 +35,10 @@ export interface BuriedObject {
   sensedUntil: number;
   /** Bumped when amount / gone / position changes (visuals react). */
   version: number;
+  /** Tied to a surface thing (amount / resource are not used: linkedSources.ts reads the source). Not saved. */
+  link: SourceLink | null;
+  /** Linked sources: the aquifer lens radius / tree root clump scale, for the model (1 otherwise). */
+  size: number;
 }
 
 export interface UndergroundSave {
@@ -44,6 +55,9 @@ const LABELS: Record<BuriedKind, string> = {
   deadroot: 'dead root',
   seed: 'buried seed',
   bone: 'old bone',
+  aquifer: 'aquifer',
+  treeroots: 'tree roots',
+  plantroots: 'plant roots',
 };
 const SPACING = 0.35; // m of soil kept between generated objects
 const PLACE_ATTEMPTS = 60;
@@ -77,6 +91,34 @@ export class UndergroundField {
       this.originalPos.set(o.id, o.pos.clone());
       this.insert(o);
     }
+    this.baseCount = this.objects.length;
+  }
+
+  /** Generated objects (saved); linked sources come after them. */
+  readonly baseCount: number;
+
+  /** A source tied to a surface thing (pond aquifer, tree roots, plant roots). Added in a fixed order, never saved. */
+  addLinked(kind: 'aquifer' | 'treeroots' | 'plantroots', pos: THREE.Vector3, radius: number, label: string, link: SourceLink, path: THREE.Vector3[] | null = null, size = 1): BuriedObject {
+    const o: BuriedObject = {
+      id: this.objects.length,
+      kind,
+      label,
+      pos,
+      radius,
+      cracked: false,
+      resource: null,
+      amount: 0,
+      capacity: 0,
+      gone: false,
+      path,
+      sensedUntil: 0,
+      version: 0,
+      link,
+      size,
+    };
+    this.objects.push(o);
+    this.insert(o);
+    return o;
   }
 
   get areaFloorY(): number {
@@ -107,6 +149,8 @@ export class UndergroundField {
       path: null,
       sensedUntil: 0,
       version: 0,
+      link: null,
+      size: 1,
     };
   }
 
@@ -268,16 +312,16 @@ export class UndergroundField {
       obstacles: (p, radius, out) => this.obstacleSpheres(p, radius, out),
       clamp: (p) => {
         const q = p.clone();
-        const half = t.AreaHalfExtent;
+        const half = t.RootAreaHalfExtent;
         const dx = q.x - this.origin.x;
         const dz = q.z - this.origin.z;
         if (Math.abs(dx) > half) {
           q.x = this.origin.x + Math.sign(dx) * half;
-          return { point: q, normal: new THREE.Vector3(Math.sign(dx), 0, 0), reason: 'The edge of the clearing - the old forest roots block the way' };
+          return { point: q, normal: new THREE.Vector3(Math.sign(dx), 0, 0), reason: 'The edge of the forest floor - too far from the trunk' };
         }
         if (Math.abs(dz) > half) {
           q.z = this.origin.z + Math.sign(dz) * half;
-          return { point: q, normal: new THREE.Vector3(0, 0, Math.sign(dz)), reason: 'The edge of the clearing - the old forest roots block the way' };
+          return { point: q, normal: new THREE.Vector3(0, 0, Math.sign(dz)), reason: 'The edge of the forest floor - too far from the trunk' };
         }
         const ceiling = aboveGround > 0 ? this.ground(q.x, q.z) + aboveGround : this.ground(q.x, q.z) - t.MinDepth;
         if (q.y > ceiling) {
@@ -326,7 +370,7 @@ export class UndergroundField {
 
   toSave(): UndergroundSave {
     const s: UndergroundSave = { amounts: {}, gone: [], moved: {} };
-    for (const o of this.objects) {
+    for (const o of this.objects.slice(0, this.baseCount)) {
       if (o.amount !== o.capacity) s.amounts[o.id] = Math.round(o.amount * 100) / 100;
       if (o.gone) s.gone.push(o.id);
       const orig = this.originalPos.get(o.id);
@@ -338,15 +382,15 @@ export class UndergroundField {
   restore(s: UndergroundSave | undefined): void {
     if (!s) return;
     for (const [id, v] of Object.entries(s.amounts ?? {})) {
-      const o = this.objects[Number(id)];
+      const o = Number(id) < this.baseCount ? this.objects[Number(id)] : undefined;
       if (o && Number.isFinite(v)) o.amount = Math.min(Math.max(v, 0), o.capacity);
     }
     for (const id of s.gone ?? []) {
-      const o = this.objects[id];
+      const o = id < this.baseCount ? this.objects[id] : undefined;
       if (o) o.gone = true;
     }
     for (const [id, p] of Object.entries(s.moved ?? {})) {
-      const o = this.objects[Number(id)];
+      const o = Number(id) < this.baseCount ? this.objects[Number(id)] : undefined;
       if (o && Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) this.moveTo(o, new THREE.Vector3(p[0], p[1], p[2]));
     }
     for (const o of this.objects) o.version++;

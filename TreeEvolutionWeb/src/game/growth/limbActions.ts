@@ -22,6 +22,8 @@ import type { LimbNetwork } from './limbNetwork';
 
 export type LimbActionId =
   | 'absorb'
+  | 'source_absorb'
+  | 'source_connect'
   | 'connect'
   | 'disconnect'
   | 'grab'
@@ -160,7 +162,7 @@ export function rootActions(limb: Limb, world: LimbWorld): LimbActionView[] {
   }
   if (limb.connection !== null) {
     const o = world.field.byId(limb.connection);
-    views.push({ id: 'disconnect', label: 'Disconnect', detail: o ? `Tapped into ${o.label} · ${Math.floor(o.amount)} left` : '', icon: 'ConnectRoot', enabled: true });
+    views.push({ id: 'disconnect', label: 'Disconnect', detail: o ? (o.link ? `Tapped into the ${o.label}` : `Tapped into ${o.label} · ${Math.floor(o.amount)} left`) : '', icon: 'ConnectRoot', enabled: true });
   } else {
     const con = world.field.nearest(limb.tip(), reachOf(limb), (o) => CONNECTABLE.includes(o.kind) && o.amount > 0.01);
     if (con) views.push({ id: 'connect', label: 'Connect', detail: dead || `Tap the ${con.obj.label}: +${(ug.ConnectRatePerSecond * absorbEfficiency(limb)).toFixed(2)} ${RESOURCE_NAME[con.obj.resource!]}/s`, icon: 'ConnectRoot', enabled: !dead });
@@ -345,7 +347,8 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
       limb.wrapping = null;
     }
     // Connection: steady trickle until the source runs dry.
-    if (limb.connection !== null) {
+    // Connection: steady trickle until the source runs dry (linked sources tick in linkedSources.ts).
+    if (limb.connection !== null && !world.field.byId(limb.connection)?.link) {
       const o = world.field.byId(limb.connection);
       if (!o || o.gone || o.amount <= 0.01) {
         limb.connection = null;

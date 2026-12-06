@@ -131,6 +131,25 @@ export class WorldTrees {
     return list;
   }
 
+  /** Every tree standing inside the rectangle (x, ground y, z, height, kind 0 conifer / 1 broadleaf / 2 dead). */
+  treesIn(minX: number, maxX: number, minZ: number, maxZ: number): { x: number; z: number; height: number; kind: number }[] {
+    const c = this.grid.chunk;
+    const h = this.grid.coreHalf;
+    const first = (v: number) => Math.floor((v + h) / c) * c - h;
+    const out: { x: number; z: number; height: number; kind: number }[] = [];
+    for (let z0 = first(minZ); z0 <= maxZ; z0 += c) {
+      for (let x0 = first(minX); x0 <= maxX; x0 += c) {
+        const list = this.chunkTrees(x0, z0);
+        for (let k = 0; k < list.length; k += TREE_STRIDE) {
+          const x = list[k];
+          const z = list[k + 2];
+          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) out.push({ x, z, height: list[k + 3], kind: list[k + 5] });
+        }
+      }
+    }
+    return out;
+  }
+
   /** Call every frame with the camera's position; regathers after RebuildStep m (or when forced). */
   update(camX: number, camZ: number, force = false): void {
     if (!force && this.last && Math.hypot(camX - this.last.x, camZ - this.last.z) < this.t.RebuildStep) return;

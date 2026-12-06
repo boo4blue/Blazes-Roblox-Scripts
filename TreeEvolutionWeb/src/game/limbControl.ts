@@ -39,6 +39,10 @@ import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type Li
 import type { SeedNurture } from './seedNurture';
 import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
 import { limbMods } from './growth/limbUpgrades';
+import type { EssencePonds as LinkedPonds } from './essencePond';
+import type { LifeEssence } from './lifeEssence';
+import { placeLinkedSources } from './growth/linkedSourcePlacement';
+import { isLinkedSourceAction, linkedSourceViews, linkedWorld, runLinkedSourceAction, tickLinkedSources } from './growth/linkedSources';
 import { isRootSurfaceAction, rootSurfaceActions, runRootSurfaceAction, SURFACE_FX, tickRootSurface } from './growth/rootSurfaceActions';
 import { LimbInput } from './limbInput';
 import { TapToAct } from './growth/tapToAct';
@@ -173,6 +177,15 @@ export class LimbControl {
     };
     this.branchTypes = new BranchTypeSystem(this.world);
     forest.creatureWorld.lure = (x, z) => this.branchTypes.lure(x, z);
+    // Underground sources under ponds, plants and the map's trees (user 2026-12-06).
+    const waters = surfaceItems.filter((s) => s.interactable.id.startsWith('water_'));
+    const ponds = forest.creatureWorld.ponds.map((p) => {
+      const w = waters.reduce<SurfaceItem | null>((b, s) => (!b || Math.hypot(s.home.x - p.x, s.home.z - p.z) < Math.hypot(b.home.x - p.x, b.home.z - p.z) ? s : b), null);
+      return { x: p.x, z: p.z, radius: p.radius, name: w?.interactable.definition?.DisplayName ?? 'pond' };
+    });
+    const half = g.Underground.RootAreaHalfExtent;
+    const trees = forest.trees.treesIn(origin.x - half, origin.x + half, origin.z - half, origin.z + half);
+    placeLinkedSources(this.field, g.LinkedSources, ground, ponds, surfaceItems, trees);
 
     const hl = d.data.tuning.Interaction.HighlightColor;
     this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B));
@@ -380,9 +393,11 @@ export class LimbControl {
     else if (FRUIT_ACTIONS.has(id) && this.fruit) r = this.fruit.runLimb(l, id);
     else if (id === 'plant_seed') r = this.plantSeed(l);
     else if (isRootSurfaceAction(id)) r = runRootSurfaceAction(l, id, this.world);
+    else if (isLinkedSourceAction(id)) r = runLinkedSourceAction(l, id, this.world, (from, res, n) => this.world.wisp(from, { Resource: res, Amount: n }));
     else r = TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world);
     this.result(r);
-    if (r.ok) this.d.actionFx?.(isRootSurfaceAction(id) ? (SURFACE_FX[id] as LimbActionId) : id, at);
+    const fx = isRootSurfaceAction(id) ? (SURFACE_FX[id] as LimbActionId) : id === 'source_absorb' ? 'absorb' : id === 'source_connect' ? 'connect' : id;
+    if (r.ok) this.d.actionFx?.(fx, at);
   }
 
   private cardAction(id: string): void {
@@ -539,7 +554,7 @@ export class LimbControl {
     this.tapAct.refresh();
     const views =
       l.kind === 'root'
-        ? [...rootActions(l, this.world), ...rootSurfaceActions(l, this.world)]
+        ? [...rootActions(l, this.world), ...linkedSourceViews(l, this.world), ...rootSurfaceActions(l, this.world)]
         : l.kind === 'vine'
           ? branchGrabActions(l, this.world) // vines grab like branches; no branch types / pond drip
           : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
@@ -567,7 +582,7 @@ export class LimbControl {
     const origin = this.network.limbs[0]?.base() ?? new THREE.Vector3();
     let extent = 0;
     for (const l of this.network.limbs) for (const p of l.points) extent = Math.max(extent, Math.hypot(p.x - origin.x, p.z - origin.z));
-    const mapRadius = Math.min(Math.max(extent * MAP_MARGIN, MAP_MIN_RADIUS), this.g.Underground.AreaHalfExtent);
+    const mapRadius = Math.min(Math.max(extent * MAP_MARGIN, MAP_MIN_RADIUS), this.g.Underground.RootAreaHalfExtent);
     this.overview.render(this.network.limbs, rows, objects, this.selected ?? this.controlled, summary, mapRadius);
   }
 
@@ -634,6 +649,7 @@ export class LimbControl {
     }
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
+    tickLinkedSources(this.world, dt);
     this.soil.update(dt, this.network, (c, limb) => {
       const now = this.d.clock.realTime;
       if (now - (this.biteNoticeAt.get(limb.id) ?? -Infinity) < BITE_NOTICE_SECONDS) return;
@@ -733,6 +749,13 @@ export class LimbControl {
   /** Step 5: spirit fruit on Fruit / Spirit branches (needs Life Essence, so app.ts attaches it). */
   attachSpirit(t: EssenceTuning, host: SpiritHost): void {
     this.branchTypes.spirit = new SpiritFruitSystem(this.world, t, host);
+  }
+
+  /** Linked underground sources (user 2026-12-06): essence aquifers need the ponds and Life Essence. */
+  attachLinkedSources(ponds: LinkedPonds, essence: LifeEssence): void {
+    linkedWorld.ponds = ponds;
+    linkedWorld.essence = essence;
+    this.visuals.objects.golden = (o) => o.link?.type === 'pond' && (ponds.ponds[o.link.pond]?.essence ?? 0) > 0;
   }
 
   /** Step 5b: Drip Essence from a branch over a pond. */

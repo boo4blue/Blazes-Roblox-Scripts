@@ -1460,6 +1460,26 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   (out-and-in mounds rs0–rs2, hare Impale/Wrap/Release rs1b–c, pond Connect/Absorb rs1d, mounds gone after pulling
   back); upgrades.mjs and capture.mjs pass with no console errors.
 
+### Underground sources under ponds, map trees and plants (user 2026-12-06, part 1 of 3)
+- `UndergroundField` has linked sources (`addLinked`, `BuriedObject.link`, kinds `aquifer` / `treeroots` /
+  `plantroots`), appended after the generated objects in a fixed order (`baseCount`; linked ones are never saved).
+  Placed by `game/growth/linkedSourcePlacement.ts`, run by `game/growth/linkedSources.ts` (actions `source_absorb`,
+  `source_connect`; Disconnect is the normal one), numbers in growthTuning.json `LinkedSources`, models in
+  `world/underground/sourceModels.ts` (aquifer lens + wet sand, tree root crown with 5 tapering arms, plant root tuft).
+- **Aquifer** under each pond (Still Pond, Spring): unlimited Water (Absorb chunk + Connect). Under an **essence pond**
+  (the pond holds Life Essence) it gives no water: Connect gives 1 Life Essence every `EssenceSecondsPerUnit` (60 s),
+  taken from the pond's essence (stops at the essence cap / when the pond is empty); the lens turns gold.
+- **Tree roots** under every map tree inside the root area (123 now): Connect only, unlimited, Water 0.12 + Nutrients
+  0.08 + Nature Energy 0.05 per second (dead trees: Nutrients only, the sum). The root area is now
+  `Underground.RootAreaHalfExtent` 75 m (was the 20 m clearing; objects are still generated in the 20 m clearing), so
+  long roots (Deep Roots) can reach the first map trees ~56 m out. Ceiling / bedrock / walls / pebbles cover 75 m.
+- **Plant roots** under every Plant / Mushroom: Absorb / Connect what the plant's Absorb collects, from the plant's
+  own stock (draining one drains the other).
+- Root skills on surface things now need the tip at or within `Underground.MinDepth` under the surface (no surface
+  Absorb from deep under a pond).
+- Tests: `tests/unit/linkedSources.test.ts` (4), `tests/e2e/linkedSources.mjs` (ls0–ls3). capture.mjs passes (its
+  Razor Leaves step can rarely race a hare walking into range).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

@@ -81,6 +81,11 @@ export const GrowthLook = {
   vineBase: 0x3f6b2a, // Creeping Vines: green all along
   vineTip: 0x9ad66a,
   vineLeafScale: 0.6, // vine leaves are this size of a branch leaf
+  // Underground sources under ponds, trees and plants (user 2026-12-06)
+  aquiferSand: 0x8a7a5a,
+  aquiferGold: 0xe8c860,
+  treeRoot: 0x6b4a2e,
+  plantRoot: 0xc8b48a,
   // Dirt mounds where a root breaks through the ground (user 2026-12-06)
   moundTop: 0xa07a52,
   moundRim: 0x6a4a30,

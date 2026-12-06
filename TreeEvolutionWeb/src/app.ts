@@ -763,6 +763,7 @@ export class TreeGame {
     this.scene.add(this.pondGlow.group);
     this.auraRing = new SpiritFieldRing(() => ({ x: trunk[0], z: trunk[2] }), (x, z) => this.forest.ground(x, z));
     this.scene.add(this.auraRing.group);
+    this.limbs.attachLinkedSources(this.ponds, this.essence);
     this.limbs.attachPondDrip(ESSENCE, { essence: this.essence, ponds: this.ponds, pondName: (p) => pondInfo[p.index]?.name ?? 'pond', dripped: () => this.saveNow() });
     // ---- Fruit: the fruit card, the stock, fruit on the ground, creatures eating it, Spirit Blooms
     this.fruit = new FruitController({

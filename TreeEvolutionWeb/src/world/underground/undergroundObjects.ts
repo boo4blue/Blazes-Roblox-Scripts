@@ -7,9 +7,10 @@ import { GrowthLook } from '../../config/webTuning';
 import { createMaterial } from '../../render/materials';
 import { SeededRandom } from '../random';
 import type { SoilCreature, SoilCreatures } from './soilCreatures';
+import { sourceModel } from './sourceModels';
 import type { BuriedObject, UndergroundField } from './undergroundField';
 
-const CEILING_STEP = 1; // m between ceiling grid vertices
+const CEILING_STEP = 1.25; // m between ceiling grid vertices
 const CEILING_OFFSET = 0.015; // m below the terrain
 const PEBBLE_SEED_SALT = 0x51ab;
 const MIN_VISIBLE_FRACTION = 0.35; // drained pockets / crystals shrink to this scale
@@ -66,6 +67,10 @@ export class UndergroundObjects {
   readonly group = new THREE.Group();
   private readonly visuals: ObjectVisual[] = [];
   private readonly creatures: CreatureVisual[] = [];
+  private readonly water: THREE.Material;
+  private readonly goldWater: THREE.Material;
+  /** Aquifers under a pond holding Life Essence glow gold (set by limbControl). */
+  golden: (o: BuriedObject) => boolean = () => false;
 
   constructor(private field: UndergroundField, soil: SoilCreatures, ground: (x: number, z: number) => number) {
     const L = GrowthLook;
@@ -73,9 +78,13 @@ export class UndergroundObjects {
     const emissive = createMaterial('emissive').material;
     const water = new THREE.MeshPhongMaterial({ color: L.water, transparent: true, opacity: L.waterOpacity, shininess: 80, emissive: new THREE.Color(L.water).multiplyScalar(0.25), depthWrite: false });
 
+    this.goldWater = new THREE.MeshPhongMaterial({ color: L.aquiferGold, transparent: true, opacity: L.waterOpacity, shininess: 80, emissive: new THREE.Color(L.aquiferGold).multiplyScalar(0.45), depthWrite: false });
+    this.water = water;
     for (const o of field.objects) {
       let node: THREE.Object3D;
-      switch (o.kind) {
+      const linked = sourceModel(o, { surface, water });
+      if (linked) node = linked;
+      else switch (o.kind) {
         case 'rock':
           node = new THREE.Mesh(rockGeometry(o.radius, o.cracked, 1000 + o.id), surface);
           break;
@@ -128,6 +137,8 @@ export class UndergroundObjects {
           node = new THREE.Mesh(vertexColoured(new THREE.TubeGeometry(curve, 20, o.radius, 6, false), () => new THREE.Color(L.deadRoot)), surface);
           break;
         }
+        default:
+          node = new THREE.Group();
       }
       node.position.copy(o.pos);
       this.group.add(node);
@@ -174,13 +185,15 @@ export class UndergroundObjects {
     const t = this.field.t;
     const rng = new SeededRandom(t.Seed ^ PEBBLE_SEED_SALT);
     const geo = vertexColoured(new THREE.DodecahedronGeometry(1, 0), () => new THREE.Color(GrowthLook.pebble));
-    const im = new THREE.InstancedMesh(geo, createMaterial('surface').material, t.DecorStones);
+    const half = t.RootAreaHalfExtent;
+    const count = Math.round(t.DecorStones * (half / t.AreaHalfExtent) ** 2); // same density over the whole root area
+    const im = new THREE.InstancedMesh(geo, createMaterial('surface').material, count);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const o = this.field.origin;
-    for (let i = 0; i < t.DecorStones; i++) {
-      const x = o.x + rng.range(-t.AreaHalfExtent, t.AreaHalfExtent);
-      const z = o.z + rng.range(-t.AreaHalfExtent, t.AreaHalfExtent);
+    for (let i = 0; i < count; i++) {
+      const x = o.x + rng.range(-half, half);
+      const z = o.z + rng.range(-half, half);
       const y = rng.range(this.field.areaFloorY, ground(x, z) - 0.05);
       const s = rng.range(0.02, 0.09);
       q.setFromEuler(new THREE.Euler(rng.range(0, 3), rng.range(0, 3), 0));
@@ -195,7 +208,7 @@ export class UndergroundObjects {
     const L = GrowthLook;
     const t = this.field.t;
     const o = this.field.origin;
-    const half = t.AreaHalfExtent + 1;
+    const half = t.RootAreaHalfExtent + 1;
     const n = Math.ceil((half * 2) / CEILING_STEP);
     const ceil = new THREE.PlaneGeometry(half * 2, half * 2, n, n);
     ceil.rotateX(Math.PI / 2); // faces down
@@ -235,6 +248,10 @@ export class UndergroundObjects {
   update(): void {
     for (const v of this.visuals) {
       const o = v.obj;
+      if (o.kind === 'aquifer') {
+        const lens = v.node.userData.lens as THREE.Mesh | undefined;
+        if (lens) lens.material = this.golden(o) ? this.goldWater : this.water;
+      }
       if (o.version === v.version) continue;
       v.version = o.version;
       v.node.visible = !o.gone;

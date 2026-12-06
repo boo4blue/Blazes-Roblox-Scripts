@@ -12,6 +12,7 @@ import { executeAction, strikeCreature } from '../actionExecutor';
 import type { Interactable } from '../interactable';
 import { paralysis } from '../paralysis';
 import { questBus } from '../questEvents';
+import type { BranchWorld } from './branchTypes';
 import type { Limb } from './limb';
 import { reachOf, type LimbActionId, type LimbActionResult, type LimbActionView, type LimbWorld } from './limbActions';
 
@@ -88,6 +89,10 @@ const hasAction = (it: Interactable, id: string) => !!it.definition?.Actions?.in
 /** Root tip actions on surface things in reach (empty when nothing above ground is near the tip). */
 export function rootSurfaceActions(limb: Limb, world: LimbWorld): LimbActionView[] {
   if (limb.kind !== 'root') return [];
+  // Only a tip at or just under the surface (within the soil's top layer) can work on things above it.
+  const tip = limb.tip();
+  const ground = (world as Partial<BranchWorld>).ground;
+  if (ground && tip.y < ground(tip.x, tip.z) - world.growth.Underground.MinDepth) return [];
   const views: LimbActionView[] = [];
   const rs = world.growth.RootSurface;
   const res = world.tree().resources;
@@ -155,7 +160,7 @@ export function rootSurfaceReach(limb: Limb, world: LimbWorld): number {
 }
 
 /** Resources a Connect draws from this thing (what its Absorb collects and it still holds). */
-function connectResources(world: LimbWorld, it: Interactable): ResourceId[] {
+export function connectResources(world: LimbWorld, it: Interactable): ResourceId[] {
   const out = new Set<ResourceId>();
   for (const a of CONNECT_ACTIONS) {
     if (!hasAction(it, a)) continue;
