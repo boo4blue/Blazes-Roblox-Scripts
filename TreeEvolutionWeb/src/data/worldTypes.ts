@@ -158,6 +158,9 @@ export interface AreaTuning {
   Cover: AreaCoverTuning;
   /** Light with the camera inside: sun / sky-light colour multiplied by these (1 = unchanged), by area weight. */
   Light: { Sun: Rgb; Sky: Rgb };
+  /** Colour grade with the camera inside (world/areaGrade.ts), by area weight: the ground bounce light's colour
+   *  × Bounce, and the renderer's exposure × Exposure (1 = unchanged). */
+  Grade: { Bounce: Rgb; Exposure: number };
 }
 
 /** Soft fog / mist sheets (terrain/softMist.ts): Sheets spots, each Layers sheets LayerGap m apart. */
@@ -638,6 +641,8 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     checkDecor(a.Decor, what);
     checkCover(a.Cover, what);
     if (![...a.Light.Sun, ...a.Light.Sky].every((v) => v >= 0 && v <= 2) || a.Light.Sun.length !== 3 || a.Light.Sky.length !== 3) fail(`${what}: Light is 0..2 per channel`);
+    if (a.Grade.Bounce.length !== 3 || !a.Grade.Bounce.every((v) => v >= 0 && v <= 2)) fail(`${what}: Grade.Bounce is 0..2 per channel`);
+    if (!(a.Grade.Exposure >= 0.5 && a.Grade.Exposure <= 1.5)) fail(`${what}: Grade.Exposure is 0.5..1.5`);
   }
   const wt = t.Water;
   if (!ids.has(wt.Lake.Area) || !wt.Lake.Name || !(wt.Lake.LevelAboveFloor > 0 && wt.Lake.SearchStep > 0)) fail('Water.Lake');

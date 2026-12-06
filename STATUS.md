@@ -1733,7 +1733,15 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    `skyLightToHemisphere` 0.9 -> 1.6 (shade about a quarter of sunlit). The sky dome still uses `skyTopColor`. Night
    keeps tuning.json's NightSkyLightColor; its ground bounce is 0.3 x the new (brighter) day bounce. Quirk: do not
    tie the hemisphere colour back to the sky dome colour.
-2. Colour grading per area (a mood tint per area, blended by area weight).
+2. ~~Colour grading per area~~ — done 2026-12-06. `world/areaGrade.ts` (AreaGrade, run in app.ts right after
+   AreaSky): each area's new `Grade` (worldTuning.json, validated in worldTypes.ts) = `Bounce` (ground bounce light
+   colour multiplier) + `Exposure` (renderer toneMappingExposure multiplier, base Render.toneMappingExposure), blended
+   by area weight, faded out below the soil. No screen pass, so it runs on every quality (bloom's OutputPass reads the
+   same exposure). Chosen grades: Mistveil washed-out 1.05; Mire murky olive 0.9; Glowdeep cool teal 0.86 (glows
+   pop); Monkey Crown warm 1.06; Hawk Cliffs crisp 1.08; Silkhollow pale grey-green 0.94 (its Light also changed to
+   Sun [0.8,0.84,0.8] / Sky [0.9,0.98,0.92]); Elder Grove green-gold 0.96 (Light.Sun [0.9,1.0,0.72]). The clearing
+   and Greenwood are not areas, so they keep the base light. Subtle on purpose. Test: tests/unit/areaGrade.test.ts.
+   Quirk: AreaGrade owns renderer.toneMappingExposure every frame; set the base in webTuning, not on the renderer.
 3. Better sky and clouds: gradient sky per area, drifting clouds, sun disc, horizon haze.
 4. Day-night upgrade: dawn and dusk colours, stars and moonlight at night, glowing areas stand out after dark.
 5. God rays through the canopy, plus bloom on the glowing things (High only).
