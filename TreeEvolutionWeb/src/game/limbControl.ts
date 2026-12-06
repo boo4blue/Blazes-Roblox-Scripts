@@ -5,7 +5,7 @@
 // reach. Exit glides back to the tree view. All rules live in game/growth; this file only connects
 // them to the camera, input and HUD.
 import * as THREE from 'three';
-import { Ui } from '../config/webTuning';
+import { Ui, WrapCoilLook } from '../config/webTuning';
 import { HudMetrics } from '../core/hudLayout';
 import type { DataStore } from '../data/dataStore';
 import { GROWTH, type GrowthTuning } from '../data/growthTypes';
@@ -41,6 +41,8 @@ import { LimbNetwork, type GrowthContext } from './growth/limbNetwork';
 import { limbMods } from './growth/limbUpgrades';
 import type { EssencePonds as LinkedPonds } from './essencePond';
 import type { LifeEssence } from './lifeEssence';
+import { WrapCoils, type CoilTarget } from '../world/growth/wrapCoils';
+import { isLungeAction, LimbLunge, lungeTarget } from './growth/limbLunge';
 import { placeLinkedSources } from './growth/linkedSourcePlacement';
 import { isLinkedSourceAction, linkedSourceViews, linkedWorld, runLinkedSourceAction, tickLinkedSources } from './growth/linkedSources';
 import { isRootSurfaceAction, rootSurfaceActions, runRootSurfaceAction, SURFACE_FX, tickRootSurface } from './growth/rootSurfaceActions';
@@ -133,6 +135,9 @@ export class LimbControl {
   private hudRefresh = 0;
   private overviewRefresh = 0;
   private biteNoticeAt = new Map<number, number>();
+  private actionEnabled = new Map<string, boolean>();
+  readonly lunge: LimbLunge;
+  readonly coils = new WrapCoils();
 
   constructor(private d: LimbControlDeps) {
     const g = this.g;
@@ -176,6 +181,8 @@ export class LimbControl {
       ground,
     };
     this.branchTypes = new BranchTypeSystem(this.world);
+    this.lunge = new LimbLunge(g.Lunge);
+    d.scene.add(this.coils.group);
     forest.creatureWorld.lure = (x, z) => this.branchTypes.lure(x, z);
     // Underground sources under ponds, plants and the map's trees (user 2026-12-06).
     const waters = surfaceItems.filter((s) => s.interactable.id.startsWith('water_'));
@@ -387,6 +394,14 @@ export class LimbControl {
   private runAction(id: LimbActionId): void {
     const l = this.controlled;
     if (!l) return;
+    // Action motion: the tip shoots at the thing first, then the action runs (limbLunge.ts). Only for an action the
+    // HUD shows as available, so a refused action does not move the limb.
+    const target = isLungeAction(id) && this.actionEnabled.get(id) ? lungeTarget(l, id, this.world, this.g.Lunge) : null;
+    this.lunge.start(l, target, () => this.doAction(l, id));
+  }
+
+  private doAction(l: Limb, id: LimbActionId): void {
+    if (!this.network.limbs.includes(l)) return;
     const at = l.tip().clone(); // before the action (Break removes the rock, Grab may move things)
     let r: { ok: boolean; message: string };
     if (id === 'drip_essence' && this.pondDrip) r = this.pondDrip.run(l, id);
@@ -561,6 +576,7 @@ export class LimbControl {
     if (this.fruit) views.push(...this.fruit.actions(l));
     views.push(...this.seedActions(l));
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
+    this.actionEnabled = new Map(list.map((a) => [a.id, a.enabled]));
     this.controlHud.setActions(list);
   }
 
@@ -638,9 +654,11 @@ export class LimbControl {
       this.controlCamera.turnView(s.turn, s.vertical, dt, kt.TurnRateDeg, kt.PitchRateDeg);
       steer = this.tapAct.step(dt, s) ?? { forward: s.forward, turn: 0, vertical: 0, aim: this.controlCamera.aim };
     }
+    const lunging = this.lunge.limb;
+    this.lunge.step(dt, this.network, this.ctx);
     for (const l of [...this.network.limbs]) {
       if (!this.network.limbs.includes(l)) continue;
-      const r = this.network.step(l, l === this.controlled ? steer : NO_STEER, dt, this.ctx);
+      const r = this.network.step(l, l === lunging ? NO_STEER : l === this.controlled ? steer : NO_STEER, dt, this.ctx);
       if (r.removed) this.limbRemoved(l);
       else if (l.autoRetract && l.length <= (l.parent ? 0 : l.t.MinLength) + 1e-3) {
         l.autoRetract = false;
@@ -676,11 +694,28 @@ export class LimbControl {
     this.controlHud.setFade(this.controlCamera.fade);
   }
 
+  /** Wrapped soil creatures and surface animals, for the coils drawn around them. */
+  private coilTargets(): CoilTarget[] {
+    const out: CoilTarget[] = [];
+    for (const l of this.network.limbs) {
+      const thickness = l.tipRadius() * WrapCoilLook.thicknessScale;
+      if (l.wrapping !== null) {
+        const c = this.soil.byId(l.wrapping);
+        if (c?.alive) out.push({ key: l.id, centre: c.pos, radius: WrapCoilLook.soilRadius, thickness });
+      } else if (l.surfaceWrap !== null) {
+        const it = this.world.surfaceItems.find((x) => x.interactable.index === l.surfaceWrap)?.interactable;
+        if (it) out.push({ key: l.id, centre: new THREE.Vector3(...it.focusPoint()), radius: Math.min(it.selectRadius, WrapCoilLook.surfaceMaxRadius) * WrapCoilLook.surfaceFit, thickness });
+      }
+    }
+    return out;
+  }
+
   /** Real time, after lighting: visuals, underground atmosphere, HUD. */
   updateVisual(realDt: number, realTime: number, viewportHeightPx: number): void {
     const cam = this.d.camera;
     const tip = this.controlled && this.controlled.kind === 'root' ? this.controlled.tip() : null;
     this.visuals.update(realTime, this.controlled, this.mode === 'tree' ? this.selected : null, this.branchTypes.barriers);
+    this.coils.update(this.coilTargets(), realTime);
     const depth = this.d.forest.ground(cam.position.x, cam.position.z) - cam.position.y;
     this.visuals.atmosphere.setViewport(viewportHeightPx, cam.fov);
     this.visuals.atmosphere.apply(cam, depth, tip, realTime);

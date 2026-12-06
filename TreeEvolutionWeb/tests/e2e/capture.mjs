@@ -354,7 +354,10 @@ try {
     await shot('7c3-auto-absorbed');
   }
   // Joystick cancels.
-  const pk2 = await facePocket(1.2);
+  // Far enough that the auto-grow is still running when the joystick moves (a close one is reached and lunged at at once).
+  // The first pocket now sits at the tip (the Absorb lunge went all the way to it) and can cover the next one on screen.
+  if (pk) await page.evaluate((oid) => { const f = window.__tree.limbs.field; f.remove(f.byId(oid)); }, pk.id);
+  const pk2 = (await facePocket(2.5)) ?? (await facePocket(1.2));
   if (pk2) {
     await wait(1200);
     const sp = await pocketOnScreen(pk2.id);
@@ -363,9 +366,15 @@ try {
     const plan = await page.evaluate(() => [...document.querySelectorAll('#tapcard [data-tap]')].find((b) => b.style.display !== 'none' && !b.classList.contains('unavailable'))?.dataset.tap);
     if (!plan) problems.push('tap-to-act: second pocket card had no usable action');
     else {
-      await tapSel(`#tapcard [data-tap="${plan}"]`);
+      const pressed = await page.evaluate((plan) => {
+        const b = document.querySelector(`#tapcard [data-tap="${plan}"]`);
+        if (!b) return false;
+        for (const type of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch' }));
+        return true;
+      }, plan);
       await wait(400);
       const before = await tapAuto();
+      console.log(`cancel check: pocket ${JSON.stringify(pk2)}, plan ${plan} pressed ${pressed}, ${JSON.stringify(before)}, toast "${await page.evaluate(() => document.getElementById('toast').textContent)}"`);
       await hold('#joystick', 0.9, 0, 300);
       await wait(200);
       const after = await tapAuto();
@@ -424,7 +433,8 @@ try {
     if (!limb(await G(), root0.id).held) problems.push('seed not held after Grab');
     await shot('7e-grab');
     await fill();
-    await hold('#joystick', 0, 1, 6000);
+    // The Grab lunge (and earlier lunges) leave the root longer: pull back until the seed reaches the trunk.
+    for (let k = 0; k < 8 && limb(await G(), root0.id).held; k++) await hold('#joystick', 0, 1, 2000);
     const evo1 = await page.evaluate(() => window.__tree.evolution.points);
     gs = await G();
     if (limb(gs, root0.id).held || !(evo1 > evo0)) problems.push(`seed not delivered: held ${JSON.stringify(limb(gs, root0.id).held)}, Evolution ${evo0} -> ${evo1}`);
@@ -512,6 +522,7 @@ try {
   const res0 = await page.evaluate(() => JSON.stringify(['Water', 'Nutrients', 'Mana', 'NatureEnergy'].map((id) => window.__tree.resources.get(id).toFixed(1))));
   await hold('#joystick', 0, 1, 1500);
   const bl2 = limb(await G(), branch.id).length;
+  for (let k = 0; k < 6 && pod && limb(await G(), branch.id).held; k++) await hold('#joystick', 0, 1, 2000); // lunge length
   if (!(bl2 < bl1)) problems.push(`branch did not pull back: ${bl1} -> ${bl2}`);
   console.log(`branch ${branch.name}: ${bl0.toFixed(2)} -> ${bl1.toFixed(2)} -> ${bl2.toFixed(2)} m`);
   if (pod) {

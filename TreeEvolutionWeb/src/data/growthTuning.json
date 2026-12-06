@@ -279,5 +279,14 @@
 		"PlantRootDepth": 0.25,
 		"PlantRootRadius": 0.28,
 		"PlantConnectPerSecond": 0.35
+	},
+	"Lunge": {
+		"SpeedFactor": 12,
+		"MaxSeconds": 0.6,
+		"StabInto": 0.5,
+		"TouchGap": 0.03,
+		"ExtraRange": 1.5,
+		"SurfaceBodyMax": 0.35,
+		"SurfaceBodyFit": 0.75
 	}
 }

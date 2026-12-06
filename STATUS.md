@@ -1480,6 +1480,29 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - Tests: `tests/unit/linkedSources.test.ts` (4), `tests/e2e/linkedSources.mjs` (ls0–ls3). capture.mjs passes (its
   Razor Leaves step can rarely race a hare walking into range).
 
+### Action motion: lunge + coil (user 2026-12-06, part 2 of 3)
+- When a limb acts on a real thing, the tip first shoots at it, then the action runs on arrival
+  (`src/game/growth/limbLunge.ts`). The target comes from `lungeTarget`. The tip snaps toward it each step and grows
+  `Lunge.SpeedFactor` (12) times per frame through the normal `LimbNetwork.step`, so energy per metre, rocks and
+  bounds still apply. It stops when the tip is in the thing (Impale, Strike, Break: `StabInto` 0.5 of its radius) or
+  touching it (Wrap, Grab, Absorb, Connect, surface skills: radius + `TouchGap`). It also stops when growth is
+  blocked or after `MaxSeconds` 0.6, and the action then runs anyway. Only actions the HUD shows as available move
+  the limb.
+- **Intentional quirk:** the limb KEEPS the length it lunged, and that length costs energy like normal growth. The
+  player pulls it back or carries on from there (the user asked for this). A limb holding something (soil Wrap or
+  surface Wrap) does not lunge: its action runs where it is.
+- Wrap coils (`src/world/growth/wrapCoils.ts`): a wrapped soil creature or surface animal gets three loops of root
+  that wind on in 0.25 s and follow it until it is released or dies. Numbers are in `webTuning.ts` `WrapCoilLook`;
+  lunge numbers are in growthTuning.json `Lunge`.
+- Wiring is in `limbControl.ts`: `runAction` → `lunge.start` → `doAction`. The lunging limb gets no steer while it
+  moves. `coilTargets()` runs in updateVisual. `window.__tree.limbs.lunge` and `.coils` are exposed for tests.
+- Tests: `tests/unit/limbLunge.test.ts` (4). rootSurface.mjs checks that the tip moves toward the hare, that there is
+  one coil while wrapping and none after release. Its crossing checks now test the shape, not a fixed count. In
+  capture.mjs the seed and pod deliveries pull back until delivered, and the cancel check removes the first pocket.
+- Found, not fixed (pre-existing): the control HUD reuses action buttons by position, so if the list changes between
+  finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
+  avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

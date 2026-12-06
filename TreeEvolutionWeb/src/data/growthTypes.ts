@@ -185,6 +185,7 @@ export interface GrowthTuning {
   AutoGrow: AutoGrowTuning;
   RootSurface: RootSurfaceTuning;
   LinkedSources: LinkedSourceTuning;
+  Lunge: LungeTuning;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
@@ -193,6 +194,22 @@ export interface GrowthTuning {
  * under an essence pond it gives Life Essence instead, one per EssenceSecondsPerUnit, taken from the pond), the roots of
  * every map tree (an unlimited slow mix through Connect) and the roots of plants and mushrooms (the plant's own stock).
  */
+/**
+ * Action motion (user 2026-12-06, game/growth/limbLunge.ts): before an action on a thing runs, the tip snaps toward it
+ * and grows SpeedFactor times faster until it stabs into it (Impale / Strike / Break: StabInto of its radius) or
+ * touches it (TouchGap), or MaxSeconds pass, or growth is blocked. The limb keeps the length.
+ */
+export interface LungeTuning {
+  SpeedFactor: number;
+  MaxSeconds: number;
+  StabInto: number;
+  TouchGap: number;
+  ExtraRange: number; // m past the limb's reach a target may be looked for
+  /** A surface thing's body: min(select radius, SurfaceBodyMax) * SurfaceBodyFit (select radii are generous). */
+  SurfaceBodyMax: number;
+  SurfaceBodyFit: number;
+}
+
 export interface LinkedSourceTuning {
   AquiferDepth: number; // m of soil between the pond floor and the aquifer's top
   AquiferRadiusScale: number; // of the pond's radius
@@ -273,6 +290,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
   check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
+  check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;

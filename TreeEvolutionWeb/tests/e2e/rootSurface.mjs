@@ -48,6 +48,15 @@ const tapSel = async (sel) => {
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 };
 
+// Presses an action button in one page tick, so a HUD refresh cannot swap the button under the tap.
+const press = (id) =>
+  page.evaluate((id) => {
+    const b = document.querySelector(`#control .ctl-action[data-action="${id}"]`);
+    if (!b || b.style.display === 'none') return false;
+    for (const type of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch' }));
+    return true;
+  }, id);
+
 const state = () =>
   page.evaluate(() => {
     const t = window.__tree;
@@ -94,6 +103,7 @@ try {
   await steer(-1, 7);
   await wait(1500);
   let s = await state();
+  let n = 0;
   console.log(`out and in: ${JSON.stringify(s)}`);
   if (s.crossings.join() !== 'true,false' || s.mounds !== 2) problems.push(`out and back in: ${JSON.stringify(s)}`);
   await shot('rs0-mounds-tree-view');
@@ -149,16 +159,38 @@ try {
   for (const a of ['surface_impale', 'surface_wrap']) if (!acts.includes(a)) problems.push(`missing ${a} next to a hare: ${acts.join(' ')}`);
   await shot('rs1b-root-near-hare');
   await page.evaluate(() => window.__tree.resources.add('NatureEnergy', 50));
+  const gapBefore = await page.evaluate(() => {
+    const t = window.__tree;
+    const r = t.limbs.network.ofKind('root')[0];
+    const it = t.forest.interactables.find((x) => x.id === 'animal_hare' && x.isCreatureForm() && x.getHealth() > 0);
+    const [x, y, z] = it.focusPoint();
+    return Math.hypot(r.tip().x - x, r.tip().y - y, r.tip().z - z);
+  });
   await tapSel('#control .ctl-action[data-action="surface_wrap"]');
-  await wait(2500);
+  await wait(150);
+  await shot('rs1c0-wrap-lunge');
+  await wait(2350);
+  const coil = await page.evaluate(() => {
+    const t = window.__tree;
+    const r = t.limbs.network.ofKind('root')[0];
+    const it = t.forest.interactables.find((x) => x.index === r.surfaceWrap);
+    if (!it) return { coils: t.limbs.coils.count };
+    const [x, y, z] = it.focusPoint();
+    return { coils: t.limbs.coils.count, gap: Math.hypot(r.tip().x - x, r.tip().y - y, r.tip().z - z) };
+  });
+  console.log(`wrap lunge: tip ${gapBefore.toFixed(2)} m -> ${coil.gap?.toFixed(2)} m from the hare, coils ${coil.coils}`);
+  if (coil.coils !== 1) problems.push(`no coil around the wrapped hare: ${JSON.stringify(coil)}`);
+  if (!(coil.gap < gapBefore - 0.05)) problems.push(`the tip did not lunge at the hare: ${gapBefore} -> ${coil.gap}`);
   acts = await actions();
   const wrapped = await page.evaluate(() => window.__tree.limbs.network.ofKind('root')[0].surfaceWrap);
   console.log(`wrapping: ${wrapped} · ${acts.join(' ')}`);
   if (wrapped === null || !acts.includes('surface_release')) problems.push(`wrap did not hold the hare: ${wrapped} ${acts.join(' ')}`);
   await shot('rs1c-root-wraps-hare');
-  await tapSel('#control .ctl-action[data-action="surface_release"]');
+  if (!(await press('surface_release'))) problems.push('no release button');
   await wait(400);
   if ((await page.evaluate(() => window.__tree.limbs.network.ofKind('root')[0].surfaceWrap)) !== null) problems.push('release did not let go');
+  await wait(200);
+  if ((await page.evaluate(() => window.__tree.limbs.coils.count)) !== 0) problems.push(`coil left after release: ${JSON.stringify(await page.evaluate(() => window.__tree.limbs.network.limbs.map((l) => [l.id, l.kind, l.wrapping, l.surfaceWrap])))}`);
   // Move the hare away, bring a plant.
   await page.evaluate(() => {
     const t = window.__tree;
@@ -188,7 +220,10 @@ try {
   await wait(1500);
   s = await state();
   console.log(`back in: ${JSON.stringify(s)}`);
-  if (s.tipAbove >= 0 || s.crossings.join() !== 'true,false' || s.mounds !== 2) problems.push(`root back in: ${JSON.stringify(s)}`);
+  // The lunges at the hare and the pond may have taken the tip out and in again (action motion), so the shape is
+  // checked, not a fixed count: the tip is in the soil, the last crossing goes in, and every crossing has a mound.
+  n = s.crossings.length;
+  if (s.tipAbove >= 0 || n < 2 || n % 2 !== 0 || s.crossings[n - 1] !== false || s.mounds !== n) problems.push(`root back in: ${JSON.stringify(s)}`);
   await shot('rs2-root-back-in-control');
   await tapSel('#ctl-exit').catch(() => {});
   await wait(2500);
@@ -201,7 +236,7 @@ try {
   });
   await wait(500);
   s = await state();
-  if (s.mounds !== 1) problems.push(`after pulling back past the second crossing: ${JSON.stringify(s)}`);
+  if (s.mounds !== s.crossings.length || s.crossings.length !== n - 1 || s.crossings[n - 2] !== true) problems.push(`after pulling back past the last crossing: ${JSON.stringify(s)}`);
   await steer(0, 60, -1);
   await wait(500);
   s = await state();

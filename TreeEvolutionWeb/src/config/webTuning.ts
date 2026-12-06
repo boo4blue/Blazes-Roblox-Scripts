@@ -195,3 +195,16 @@ export const PondGlowLook = {
   pulseHz: 0.35,
   pulseDepth: 0.18,
 };
+
+/** The coil of a wrapping root (user 2026-12-06, world/growth/wrapCoils.ts). */
+export const WrapCoilLook = {
+  turns: 3,
+  windSeconds: 0.25, // real s to wind all the loops on
+  radiusScale: 1.15, // of the creature's radius
+  heightScale: 1.3,
+  minThickness: 0.012, // m
+  thicknessScale: 1.2, // of the wrapping tip's radius
+  soilRadius: 0.07, // m, a grub / beetle body
+  surfaceMaxRadius: 0.35, // m: big animals' select radii are wider than their bodies
+  surfaceFit: 0.75, // of the (capped) select radius
+};
