@@ -1,0 +1,111 @@
+// Landmark close-ups for the map phases: puts her near each landmark, then holds the camera still at a
+// chosen spot (camera rigs paused) looking at it. npm run build first. Writes tests/e2e/shots/lm*.png;
+// exits 1 on console errors. Arg: view names (comma list).
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const here = fileURLToPath(new URL('.', import.meta.url));
+const dist = join(here, '../../dist');
+const out = join(here, 'shots');
+mkdirSync(out, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+const server = createServer(async (req, res) => {
+  let path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '');
+  if (path.endsWith('/')) path += 'index.html';
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+}).listen(0);
+
+const problems = [];
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+page.on('console', (m) => {
+  if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+  if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+});
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+const wait = (ms) => page.waitForTimeout(ms);
+const shot = async (name) => {
+  await page.screenshot({ path: join(out, `${name}.png`) });
+  console.log(`saved ${name}.png`);
+};
+// Puts her (own body) at (x, z) of the open world and hands control to the player.
+const putSpirit = (x, z) => page.evaluate(({ x, z }) => {
+  const g = window.__tree;
+  const s = g.spirit;
+  if (!s.summoned) g.beast.grant('spirit_servant');
+  s.x = x;
+  s.z = z;
+  s.goal = null;
+  if (!g.possession.steeringSpirit) g.possession.startSpirit();
+  return g.forest.areaAt(x, z);
+}, { x, z });
+
+const only = process.argv[2] ? process.argv[2].split(',') : null;
+// Holds the camera at [x, z, height above the ground] looking at [x, z, height]; the rigs stop writing it.
+const freeView = (at, look) => page.evaluate(({ at, look }) => {
+  const g = window.__tree;
+  const noop = () => false;
+  g.rig.update = noop;
+  g.limbs.updateCamera = noop;
+  g.possession.updateCamera = noop;
+  const h = (x, z) => g.forest.ground(x, z);
+  g.camera.position.set(at[0], h(at[0], at[1]) + at[2], at[1]);
+  g.camera.lookAt(look[0], h(look[0], look[1]) + look[2], look[1]);
+}, { at, look });
+
+try {
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await page.touchscreen.tap(400, 300);
+  await wait(6000);
+  const views = await page.evaluate(() => {
+    const f = window.__tree.forest;
+    const area = (id) => f.areas.find((a) => a.t.Id === id);
+    const [jx, jz] = f.mire.jawAt;
+    const mi = area('mire');
+    const crag = f.mistveil.cragAt[0];
+    const mist = f.mistveil.mistAt[0];
+    // Side-on to the jaw: its length runs along (cos Yaw, sin Yaw).
+    const yaw = (window.__tree.forest.mire.group.children[0].rotation.y * -1);
+    const sx = -Math.sin(yaw);
+    const sz = Math.cos(yaw);
+    return [
+      { name: 'mire-jaw', at: [jx + sx * 30, jz + sz * 30, 5], look: [jx, jz, 5] },
+      { name: 'mire-lake', at: [mi.cx - 70, mi.cz + 50, 10], look: [mi.cx, mi.cz, 0] },
+      { name: 'mistveil-crag', at: [crag[0] + 35, crag[1] + 28, 30], look: [crag[0], crag[1], 8] },
+      { name: 'mistveil-mist', at: [mist[0] + 80, mist[1] + 60, 30], look: [mist[0], mist[1], 0] },
+    ];
+  });
+  let i = 1;
+  for (const v of views) {
+    if (only && !only.includes(v.name)) continue;
+    await putSpirit(v.at[0], v.at[1]);
+    await wait(2500);
+    await freeView(v.at, v.look);
+    await wait(3000);
+    await shot(`lm${i++}-${v.name}`);
+  }
+} catch (e) {
+  problems.push(`exception: ${e.stack ?? e}`);
+}
+await browser.close();
+server.close();
+if (problems.length) {
+  console.log('PROBLEMS:\n' + problems.join('\n'));
+  process.exit(1);
+}
+console.log('landmark shots OK');

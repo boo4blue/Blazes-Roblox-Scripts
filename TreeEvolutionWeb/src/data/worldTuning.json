@@ -189,6 +189,24 @@
 		"Plants": { "Spacing": 3.5, "Size": [0.5, 1.3], "Cull": { "high": 60, "medium": 45, "low": 32 }, "MinNy": 0.68 },
 		"StemColor": [0.12, 0.22, 0.06]
 	},
+	"Landmarks": {
+		"Seed": 211,
+		"Mire": {
+			"Area": "mire",
+			"Jaw": { "At": [0.15, -0.42], "Yaw": 35, "Length": 34, "Width": 14, "Height": 3, "Gape": 30, "Sink": 2, "Radius": 1.5, "Teeth": 9, "ToothHeight": [1.6, 3.2], "Color": [0.74, 0.7, 0.58] },
+			"Snags": { "Count": 70, "Height": [1.8, 5.5], "Radius": [0.25, 0.6], "LeanDeg": 18, "MaxDepth": 1.8, "Color": [0.26, 0.23, 0.19] },
+			"Lilies": { "Count": 320, "Size": [0.6, 1.5], "MinDepth": 0.25, "Color": [0.12, 0.28, 0.08], "FlowerShare": 0.18, "FlowerColor": [0.95, 0.88, 0.92] },
+			"Fog": { "Sheets": 16, "Layers": 3, "LayerGap": 1.2, "Size": [45, 85], "Lift": 0.6, "Opacity": 0.32, "Color": [0.5, 0.62, 0.44], "Drift": 0.35 },
+			"Fireflies": { "Count": 260, "Lift": [0.4, 3], "Size": 0.25, "Color": [0.75, 1.0, 0.3], "Blink": 1.4 }
+		},
+		"Mistveil": {
+			"Area": "mistveil",
+			"Crags": { "Count": 18, "Height": [18, 36], "Width": [9, 18], "From": [0.3, 0.9], "Sink": 3, "Color": [0.5, 0.5, 0.52] },
+			"BentPines": { "Count": 70, "Height": [6, 11], "Lean": 0.35, "WindDeg": 200, "From": [0.25, 0.85], "MinNy": 0.75 },
+			"Mist": { "Sheets": 26, "Layers": 3, "LayerGap": 2.5, "Size": [70, 130], "Lift": 3, "Opacity": 0.6, "Color": [0.92, 0.93, 0.95], "Drift": 0.2, "ValleyBelow": 5, "ValleyRing": 45, "SearchStep": 18 },
+			"Shimmer": { "Count": 280, "Lift": [1, 7], "Size": 0.18, "Color": [0.72, 0.84, 1.0], "Blink": 0.7 }
+		}
+	},
 	"Areas": [
 		{
 			"Id": "mistveil",

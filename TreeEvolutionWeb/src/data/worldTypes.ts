@@ -159,6 +159,58 @@ export interface AreaTuning {
   Light: { Sun: Rgb; Sky: Rgb };
 }
 
+/** Soft fog / mist sheets (terrain/softMist.ts): Sheets spots, each Layers sheets LayerGap m apart. */
+export interface MistTuning {
+  Sheets: number;
+  Layers: number;
+  LayerGap: number;
+  /** m across, per sheet. */
+  Size: [number, number];
+  /** m above the ground (or water) of the lowest layer. */
+  Lift: number;
+  Opacity: number;
+  Color: Rgb;
+  /** m/s the mist pattern drifts. */
+  Drift: number;
+}
+
+/** Glowing points that drift and blink (terrain/glowMotes.ts). */
+export interface GlowMoteTuning {
+  Count: number;
+  Lift: [number, number];
+  /** m across. */
+  Size: number;
+  Color: Rgb;
+  /** Blinks per second (about). */
+  Blink: number;
+}
+
+/** Hand-placed landmarks of the areas (terrain/landmarks/*.ts). Placement "At" / "From" are area-local fractions of its radii. */
+export interface LandmarksTuning {
+  Seed: number;
+  Mire: {
+    Area: string;
+    /** A giant bleached crocodile skull, mouth open, half sunk in the mud: lower jaw tip Height m up, upper jaw raised Gape degrees. */
+    Jaw: { At: [number, number]; Yaw: number; Length: number; Width: number; Height: number; Gape: number; Sink: number; Radius: number; Teeth: number; ToothHeight: [number, number]; Color: Rgb };
+    /** Broken dead trunks standing in the shallows (water at most MaxDepth deep) and on the shore. */
+    Snags: { Count: number; Height: [number, number]; Radius: [number, number]; LeanDeg: number; MaxDepth: number; Color: Rgb };
+    /** Lily pads on the lake where it is at least MinDepth deep. */
+    Lilies: { Count: number; Size: [number, number]; MinDepth: number; Color: Rgb; FlowerShare: number; FlowerColor: Rgb };
+    Fog: MistTuning;
+    Fireflies: GlowMoteTuning;
+  };
+  Mistveil: {
+    Area: string;
+    Crags: { Count: number; Height: [number, number]; Width: [number, number]; From: [number, number]; Sink: number; Color: Rgb };
+    /** Pines bent by the wind (all lean toward WindDeg, by Lean m per m of height). */
+    BentPines: { Count: number; Height: [number, number]; Lean: number; WindDeg: number; From: [number, number]; MinNy: number };
+    /** Mist banks in the valleys: spots ValleyBelow m lower than the ground ValleyRing m around them. */
+    Mist: MistTuning & { ValleyBelow: number; ValleyRing: number; SearchStep: number };
+    /** A pale shimmer inside the mist. */
+    Shimmer: GlowMoteTuning;
+  };
+}
+
 /** Ground cover of an area (terrain/groundCover.ts): chance per cell of each kind and its colours. */
 export interface AreaCoverTuning {
   Grass: number;
@@ -271,6 +323,7 @@ export interface WorldTuning {
   /** The plain forest between the areas (its trees: Trees.Chance × Density). */
   Greenwood: { Trees: AreaTreeTuning; Decor: AreaDecorTuning; Cover: AreaCoverTuning };
   GroundCover: GroundCoverTuning;
+  Landmarks: LandmarksTuning;
   Areas: AreaTuning[];
   Decor: WorldDecorTuning;
 }
@@ -353,6 +406,50 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     for (const q of QUALITIES) if (!(kind.Cull[q] > 0)) fail(`GroundCover.${k}: Cull`);
   }
   colour(gc.StemColor, 'GroundCover.StemColor');
+  const lm = t.Landmarks;
+  const range = (r: [number, number], what: string, min = 0) => {
+    if (!(r.length === 2 && r[0] >= min && r[1] >= r[0])) fail(`Landmarks.${what}: range`);
+  };
+  const checkMist = (m: MistTuning, what: string) => {
+    if (!(m.Sheets >= 0 && m.Layers >= 1 && m.LayerGap >= 0 && m.Lift >= 0 && m.Opacity > 0 && m.Opacity <= 1 && m.Drift >= 0)) fail(`Landmarks.${what}`);
+    range(m.Size, what, 0.1);
+    colour(m.Color, `Landmarks.${what}`);
+  };
+  const checkGlow = (g: GlowMoteTuning, what: string) => {
+    if (!(g.Count >= 0 && g.Size > 0 && g.Blink >= 0)) fail(`Landmarks.${what}`);
+    range(g.Lift, what);
+    colour(g.Color, `Landmarks.${what}`);
+  };
+  const areaIds = new Set(t.Areas.map((a) => a.Id));
+  const mi = lm.Mire;
+  if (!areaIds.has(mi.Area)) fail('Landmarks.Mire.Area');
+  const jw = mi.Jaw;
+  if (!(jw.Length > 0 && jw.Width > 0 && jw.Height > 0 && jw.Gape >= 0 && jw.Gape < 80 && jw.Sink >= 0 && jw.Radius > 0 && jw.Teeth >= 0)) fail('Landmarks.Mire.Jaw');
+  range(jw.ToothHeight, 'Mire.Jaw.ToothHeight', 0.01);
+  colour(jw.Color, 'Landmarks.Mire.Jaw');
+  if (!(mi.Snags.Count >= 0 && mi.Snags.MaxDepth >= 0 && mi.Snags.LeanDeg >= 0)) fail('Landmarks.Mire.Snags');
+  range(mi.Snags.Height, 'Mire.Snags.Height', 0.1);
+  range(mi.Snags.Radius, 'Mire.Snags.Radius', 0.01);
+  colour(mi.Snags.Color, 'Landmarks.Mire.Snags');
+  if (!(mi.Lilies.Count >= 0 && mi.Lilies.MinDepth >= 0 && share(mi.Lilies.FlowerShare))) fail('Landmarks.Mire.Lilies');
+  range(mi.Lilies.Size, 'Mire.Lilies.Size', 0.01);
+  colour(mi.Lilies.Color, 'Landmarks.Mire.Lilies');
+  colour(mi.Lilies.FlowerColor, 'Landmarks.Mire.Lilies');
+  checkMist(mi.Fog, 'Mire.Fog');
+  checkGlow(mi.Fireflies, 'Mire.Fireflies');
+  const mv = lm.Mistveil;
+  if (!areaIds.has(mv.Area)) fail('Landmarks.Mistveil.Area');
+  if (!(mv.Crags.Count >= 0 && mv.Crags.Sink >= 0)) fail('Landmarks.Mistveil.Crags');
+  range(mv.Crags.Height, 'Mistveil.Crags.Height', 0.1);
+  range(mv.Crags.Width, 'Mistveil.Crags.Width', 0.1);
+  range(mv.Crags.From, 'Mistveil.Crags.From');
+  colour(mv.Crags.Color, 'Landmarks.Mistveil.Crags');
+  if (!(mv.BentPines.Count >= 0 && mv.BentPines.Lean >= 0 && mv.BentPines.MinNy >= 0 && mv.BentPines.MinNy < 1)) fail('Landmarks.Mistveil.BentPines');
+  range(mv.BentPines.Height, 'Mistveil.BentPines.Height', 0.1);
+  range(mv.BentPines.From, 'Mistveil.BentPines.From');
+  checkMist(mv.Mist, 'Mistveil.Mist');
+  if (!(mv.Mist.ValleyBelow >= 0 && mv.Mist.ValleyRing > 0 && mv.Mist.SearchStep > 0)) fail('Landmarks.Mistveil.Mist: valley search');
+  checkGlow(mv.Shimmer, 'Mistveil.Shimmer');
   const ids = new Set<string>();
   for (const a of t.Areas) {
     const what = `Areas.${a.Id}`;

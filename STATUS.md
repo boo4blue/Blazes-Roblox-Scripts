@@ -1568,6 +1568,15 @@ Phase 1 built:
 - No save reset was needed for phase 1 (nothing saved changed); do the planned one when a later phase moves saved things (bump `layoutSignature` in forestDirector).
 - Tests: `tests/unit/groundCover.test.ts` (7). e2e: mapTour, areaBanner pass, no console warnings.
 
+### Whole map, phase 2 of 5: Old Jaw Mire and Mistveil Ridge landmarks (user "Go", 2026-12-06)
+- `world/terrain/landmarks/mire.ts` (MireLandmarks): a giant bleached crocodile skull with the mouth open (lower jaw low with teeth up, upper jaw swung up Jaw.Gape° about the buried hinge, teeth down), broken snags in the shallows (water ≤ Snags.MaxDepth) and now and then on the shore, lily pads (some in flower) where the lake is ≥ Lilies.MinDepth deep, low green fog sheets and fireflies. Keeps clear of the jaw.
+- `world/terrain/landmarks/mistveil.ts` (MistveilLandmarks): pale faceted rock crags (three flat-shaded jittered columns per crag, taller than the pines), pines all sheared toward Landmarks.Mistveil.BentPines.WindDeg (instance matrix = translate · bend(shear in the wind's frame) · local), mist banks and a pale shimmer inside them.
+- `world/terrain/mistBanks.ts`: valley search for the mist (spots ValleyBelow m under the ring ValleyRing m around them, deepest first, spread ≥ 0.7 × smallest size; the rest wraps the ridge's foot).
+- Shared: `world/terrain/softMist.ts` (stacked flat sheets, drifting noise, faded near the camera, scene fog, dimmed by the fog colour at night), `world/terrain/glowMotes.ts` (additive drifting / blinking points, brighter when the fog colour is dark; size kept in metres via Forest.setViewport), `world/terrain/landmarks/place.ts` (area-local fractions → world, seeded ring scatter).
+- Numbers: worldTuning.json `Landmarks` (Seed, Mire.*, Mistveil.*), validated in worldTypes.ts. Built once in Forest (forestDirector.ts) as `forest.mire` / `forest.mistveil`.
+- **Quirk:** the Mistveil area fog is very short (FogFar 0.18), so its mist banks are deliberately whiter and more opaque (0.6) than the Mire fog, or they vanish into the area fog.
+- Tests: `tests/unit/landmarks.test.ts` (7). New e2e `tests/e2e/landmarkShots.mjs [view,…]`: puts her near each landmark, pauses the camera rigs (rig.update / limbs.updateCamera / possession.updateCamera → no-op) and holds a free camera; writes lm*.png. Add each phase's views to its list.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

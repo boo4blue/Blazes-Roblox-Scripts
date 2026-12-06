@@ -20,6 +20,8 @@ import { createMoteField } from './moteField';
 import { Sapling } from './sapling';
 import { AreaDecor, caveMouthSpot } from './terrain/areaDecor';
 import { GroundCover } from './terrain/groundCover';
+import { MireLandmarks } from './terrain/landmarks/mire';
+import { MistveilLandmarks } from './terrain/landmarks/mistveil';
 import { planLake, planStream, WaterBodies } from './water/waterBodies';
 import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
@@ -51,6 +53,8 @@ export class Forest {
   readonly trees: WorldTrees;
   readonly decor: AreaDecor;
   readonly cover: GroundCover;
+  readonly mire: MireLandmarks;
+  readonly mistveil: MistveilLandmarks;
   /** Web: the lake and the stream of the open world (step C). */
   readonly water: WaterBodies;
   /** The named areas of the open world. */
@@ -89,6 +93,9 @@ export class Forest {
     this.water = new WaterBodies(lake, stream, ground);
     this.cover = new GroundCover(WORLD, land, (x, z) => this.water.near(x, z, 0) !== null, level);
     this.root.add(this.cover.group);
+    this.mire = new MireLandmarks(WORLD, land, lake);
+    this.mistveil = new MistveilLandmarks(WORLD, land);
+    this.root.add(this.mire.group, this.mistveil.group);
     this.root.add(buildWaterView(WORLD.Water, lake, stream));
 
     // Terrain (receives shadows, casts none).
@@ -199,6 +206,8 @@ export class Forest {
   setViewport(heightPx: number, fovDeg: number): void {
     const focalPx = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
     this.motes.uniforms.uScale.value = Render.moteGlowScale * 2 * UE_TO_M * focalPx;
+    this.mire.glow.setScale(focalPx);
+    this.mistveil.glow.setScale(focalPx);
   }
 
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
