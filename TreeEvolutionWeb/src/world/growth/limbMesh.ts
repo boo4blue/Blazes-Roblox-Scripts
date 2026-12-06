@@ -16,6 +16,8 @@ export interface LimbLook {
   wiggleAmplitude: number; // m
   wiggleSpeed: number; // rad/s
   wiggleRings: number; // rings behind the tip that wiggle
+  /** Roots ("dirty water" overhaul phase C): ridges and spiral stripes on the older part (RootBarkLook). */
+  bark?: { ringDepth: number; creaseDark: number; stripes: number; stripeDark: number; stripeTwist: number; smoothLength: number };
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -24,10 +26,12 @@ const SIDE = new THREE.Vector3(1, 0, 0);
 export class LimbMesh {
   readonly mesh: THREE.Mesh;
   readonly material: TreeMaterial;
-  private readonly geometry = new THREE.BufferGeometry();
+  /** Shared with the tunnel trail (tunnelTrail.ts), which reads `aRadius`. */
+  readonly geometry = new THREE.BufferGeometry();
   private readonly pos: Float32Array;
   private readonly nrm: Float32Array;
   private readonly col: Float32Array;
+  private readonly rad: Float32Array; // ring radius per vertex (0 at the point)
   private readonly maxRings: number;
   private builtVersion = -1;
   private wiggled = false;
@@ -45,9 +49,11 @@ export class LimbMesh {
     this.pos = new Float32Array(verts * 3);
     this.nrm = new Float32Array(verts * 3);
     this.col = new Float32Array(verts * 3);
+    this.rad = new Float32Array(verts);
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute('aRadius', new THREE.BufferAttribute(this.rad, 1).setUsage(THREE.DynamicDrawUsage));
     // Index buffer for the maximum ring count; the draw range picks the used part.
     const idx = new Uint32Array(((this.maxRings - 1) * sides * 2 + sides) * 3);
     let k = 0;
@@ -101,8 +107,11 @@ export class LimbMesh {
       }
       this.b.crossVectors(this.t, this.n).normalize();
       const frac = along / length;
-      const radius = this.limb.radiusAt(frac);
       const fromTip = length - along;
+      const bark = look.bark;
+      // 0 on the young growth behind the tip, 1 once it is older than smoothLength.
+      const mature = bark ? Math.min(Math.max((fromTip - bark.smoothLength * 0.5) / (bark.smoothLength * 0.5), 0), 1) : 0;
+      const radius = this.limb.radiusAt(frac) * (bark && r % 2 === 0 ? 1 + bark.ringDepth * mature : 1);
       const young = Math.min(Math.max(1 - fromTip / look.youngLength, 0), 1);
       if (withered) this.c.copy(look.witheredColor);
       else this.c.copy(look.baseColor).lerp(look.tipColor, young);
@@ -130,9 +139,12 @@ export class LimbMesh {
         this.nrm[i] = this.v.x;
         this.nrm[i + 1] = this.v.y;
         this.nrm[i + 2] = this.v.z;
-        this.col[i] = this.c.r;
-        this.col[i + 1] = this.c.g;
-        this.col[i + 2] = this.c.b;
+        const crease = bark && r % 2 === 1 ? 1 - bark.creaseDark * mature : 1;
+        const shade = bark ? crease * (1 - bark.stripeDark * mature * (0.5 + 0.5 * Math.cos(a * bark.stripes + along * bark.stripeTwist))) : 1;
+        this.col[i] = this.c.r * shade;
+        this.col[i + 1] = this.c.g * shade;
+        this.col[i + 2] = this.c.b * shade;
+        this.rad[r * sides + s] = radius;
       }
       w = r;
     }
@@ -163,6 +175,7 @@ export class LimbMesh {
     this.col[ti] = this.c.r;
     this.col[ti + 1] = this.c.g;
     this.col[ti + 2] = this.c.b;
+    this.rad[tipIndex] = 0;
     // The fan triangles live after the tube quads in the index buffer; rewrite them for this ring count.
     const index = this.geometry.index!;
     const arr = index.array as Uint32Array;
@@ -179,7 +192,7 @@ export class LimbMesh {
     this.lastFanStart = fanStart;
     index.needsUpdate = true;
     this.geometry.setDrawRange(0, fanStart + sides * 3);
-    for (const name of ['position', 'normal', 'color']) (this.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
+    for (const name of ['position', 'normal', 'color', 'aRadius']) (this.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
   }
 
   private lastFanStart = -1;

@@ -451,6 +451,8 @@ export class LimbControl {
     this.result(r);
     const fx = isRootSurfaceAction(id) ? (SURFACE_FX[id] as LimbActionId) : id === 'source_absorb' ? 'absorb' : id === 'source_connect' ? 'connect' : id;
     if (r.ok) this.d.actionFx?.(fx, at);
+    // The controlled root's tip glows and sheds crumbs for a moment (tipAura.ts).
+    if (r.ok && l === this.controlled && l.kind === 'root' && (fx === 'sense' || fx === 'absorb' || fx === 'connect')) this.visuals.tipAura.pulse();
   }
 
   private cardAction(id: string): void {

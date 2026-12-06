@@ -1510,8 +1510,8 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   - A (done): fog, tip light, strata backdrop, soil motes.
   - B (done, 20:09 session): faceted rocks with cracks and dark soil rims, translucent aqua water pockets (Fresnel
     rim, ripples, caustic pulse), pulsing mineral / mana nodes with sparkle motes. Details below.
-  - C: ridged / striped roots, glowing root hairs near growing tips, tip aura + dirt crumbs (fx), the tunnel trail
-    (darker dirt rim along tunnelled roots).
+  - C (done, 20:33 session): ridged / striped roots, glowing root hairs on every growing tip, tip aura + dirt
+    crumbs on the controlled tip, the tunnel trail (dark dirt rim). Details below.
 - **Root cause of the murk:** the `Atmosphere` fog colours were sRGB-looking numbers but three.js reads these arrays as
   **linear**, so [0.085, 0.058, 0.036] showed as ~#523f30 tan. Now linear values of the targets: topsoil #1a120d, clay
   #22130d, stone #181614 (sRGB). Fog 1.2–13 m → 3–14 m (crisp near, deep earth fades to near-black). Tip light
@@ -1544,6 +1544,29 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
     `GrowthLook.waterOpacity` (0.55) for pockets are no longer used underground.
   - Tests: `tests/unit/nodeSparkles.test.ts`; undergroundShots.mjs gained `ug4-crystal` and picks a rock from the
     deeper half for `ug3-deep-rock`. The blue sheet under the gold aquifer in ls1 was there before (not this change).
+- Phase C files:
+  - `limbMesh.ts`: optional `LimbLook.bark` (roots only, `RootBarkLook`): every other ring `ringDepth` thicker, the
+    rings between darker (`creaseDark`), one dark spiral stripe; all fade in over `smoothLength` behind the tip, so
+    young growth stays smooth and pale. New per-vertex `aRadius` attribute (ring radius, 0 at the point); `geometry`
+    is now public (shared with the trail). QUIRK: `stripes` must stay 1–2: with 7 tube sides, more stripes sample into
+    a flat tone. QUIRK (pre-existing, not changed): the tube's triangles wind with their front faces pointing INTO
+    the tube (normals point out), so roots draw their far inner wall; it looks right because of the normals.
+  - `tunnelTrail.ts` (new): a second mesh per root sharing its geometry, pushed out along the normal by
+    radius × `radiusScale` + `minWidth`, flat dark colour, fogged, drawn **FrontSide** (= the far wall, because of the
+    winding above; BackSide covered the whole root in black). GrowthScene hides the trail group above ground
+    (atmosphere blend 0).
+  - `rootHairs.ts` (new): one LineSegments draw. Hairs on every root that is not sealed / withered (max `maxTips`),
+    in the `zone` behind the tip (none on the cap). Each sits in a fixed slot along the root (every `spacing` m from
+    the base, seeded jitter / angle / tilt / length), so they stay put as the tip grows on; longer further back, fading
+    out at the far end, swaying. Underground only.
+  - `tipAura.ts` (new): additive pulsing halo + a pool of falling crumbs (CPU, rough-edged points) at the controlled
+    root's tip while it is growing or connected, and for `actionSeconds` after Sense / Absorb / Connect
+    (`limbControl.doAction` → `visuals.tipAura.pulse()`). Fades in / out.
+  - Numbers: `RootBarkLook`, `TunnelTrailLook`, `RootHairLook`, `TipAuraLook` in webTuning.ts (with the other look
+    numbers, not fxTuning.json: these are not fx-director recipes).
+  - Tests: `tests/unit/rootHairs.test.ts` (hair placement, fixed slots, lengths, which roots; aura fade / pulse).
+    undergroundShots.mjs pulses the aura before each shot and fails if there are no hairs or no aura / crumbs.
+    rootSurface's "wrap did not hold the hare" failed once and passed on rerun (hare timing, not this change).
 - Tests: `tests/unit/soilMotes.test.ts`; `tests/e2e/undergroundShots.mjs` grows roots 1–3 to the nearest water pocket,
   mineral vein and rock, takes control and saves ug1–ug3 (HIGH=1 → `-high`). rootSurface, linkedSources, capture,
   world e2e pass.

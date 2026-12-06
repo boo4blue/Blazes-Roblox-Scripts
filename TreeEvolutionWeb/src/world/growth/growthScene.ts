@@ -2,7 +2,7 @@
 // changes), leaves / thorns / fruit / barriers, the buried objects and soil creatures, and the
 // underground atmosphere. Also ray-picks limbs for taps and pulses the selected one.
 import * as THREE from 'three';
-import { GrowthLook, LimbPick } from '../../config/webTuning';
+import { GrowthLook, LimbPick, RootBarkLook } from '../../config/webTuning';
 import { pickLimb } from '../../game/growth/limbPick';
 import type { GrowthTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
@@ -17,6 +17,9 @@ import { LimbDecor } from './limbDecor';
 import { DirtMounds } from './dirtMounds';
 import { findRootCrossings, type RootCrossing } from '../../game/growth/rootCrossings';
 import { LimbMesh, type LimbLook } from './limbMesh';
+import { RootHairs } from './rootHairs';
+import { TipAura } from './tipAura';
+import { tunnelTrailMaterial, tunnelTrailMesh } from './tunnelTrail';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -36,13 +39,19 @@ export class GrowthScene {
   readonly group = new THREE.Group();
   readonly atmosphere: UndergroundAtmosphere;
   private readonly meshes = new Map<number, LimbMesh>();
+  // "Dirty water" overhaul phase C: tunnel trails around roots (underground only), root hairs, the tip aura.
+  private readonly trails = new Map<number, THREE.Mesh>();
+  private readonly trailGroup = new THREE.Group();
+  private readonly trailMaterial = tunnelTrailMaterial();
+  readonly hairs = new RootHairs();
+  readonly tipAura = new TipAura();
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
   /** Where roots cross the ground this frame (one dirt mound each). */
   crossings: RootCrossing[] = [];
   private rootKey = '';
   readonly objects: UndergroundObjects;
-  private readonly rootLook = look(GrowthLook.rootBase, GrowthLook.rootTip);
+  private readonly rootLook: LimbLook = { ...look(GrowthLook.rootBase, GrowthLook.rootTip), bark: RootBarkLook };
   private readonly branchLook = look(GrowthLook.branchBase, GrowthLook.branchTip);
   private readonly vineLook = look(GrowthLook.vineBase, GrowthLook.vineTip);
   private readonly highlightColor: THREE.Color;
@@ -64,6 +73,7 @@ export class GrowthScene {
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     this.group.add(this.mounds.mesh);
+    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group);
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
@@ -84,6 +94,11 @@ export class GrowthScene {
         m.mesh.userData.limbId = l.id;
         this.meshes.set(l.id, m);
         this.group.add(m.mesh);
+        if (l.kind === 'root') {
+          const trail = tunnelTrailMesh(m.geometry, this.trailMaterial);
+          this.trails.set(l.id, trail);
+          this.trailGroup.add(trail);
+        }
       }
       const searching = l === controlled && !l.sealed && !l.withered && (l.activity === 'idle' || l.activity === 'growing');
       m.update(searching ? realTime : -1);
@@ -95,6 +110,9 @@ export class GrowthScene {
     for (const [id, m] of this.meshes) {
       if (alive.has(id)) continue;
       this.group.remove(m.mesh);
+      const trail = this.trails.get(id);
+      if (trail) this.trailGroup.remove(trail);
+      this.trails.delete(id);
       m.dispose();
       this.meshes.delete(id);
     }
@@ -108,6 +126,14 @@ export class GrowthScene {
       this.mounds.update(this.crossings);
     }
     this.objects.update(realTime);
+    // Underground-only extras (the atmosphere's blend is last frame's, a frame late at the surface is invisible).
+    const under = this.atmosphere.blend > 0;
+    this.trailGroup.visible = under;
+    this.hairs.lines.visible = under;
+    this.hairs.update(this.network.limbs, realTime);
+    const root = controlled && controlled.kind === 'root' && !controlled.withered ? controlled : null;
+    const working = root !== null && (root.activity === 'growing' || root.activity === 'connected');
+    this.tipAura.update(root ? root.tip() : null, working, realTime);
   }
 
   /** The limb a tap means (nearest, sub-limbs before their parent - limbPick.ts), with the distance along the ray. */

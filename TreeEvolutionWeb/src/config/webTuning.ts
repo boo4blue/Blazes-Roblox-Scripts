@@ -419,6 +419,60 @@ export const SoilMotes = {
   layerTint: 0.45, // 0..1 how much specks / pebbles take the soil layer's colour
 };
 
+/** Root bark ("dirty water" overhaul phase C, world/growth/limbMesh.ts): every other ring a little thicker (ridges)
+ *  and dark stripes spiralling along the root. The young growth behind the tip stays smooth and pale. */
+export const RootBarkLook = {
+  ringDepth: 0.16, // ridges: every other ring this fraction thicker
+  stripes: 1, // dark stripes around the root (the tube has only GrowthLook.tubeSides sides: more than 2 blur away)
+  creaseDark: 0.22, // the rings between ridges are this much darker
+  stripeDark: 0.4, // 0..1 how much darker a stripe is
+  stripeTwist: 5, // rad per m along the root (spiral)
+  smoothLength: 0.6, // m behind the tip: ridges / stripes fade in over this
+};
+
+/** Dark dirt rim around roots underground, as if each sits in its own tunnel (world/growth/tunnelTrail.ts).
+ *  Drawn only while the camera is under the soil. */
+export const TunnelTrailLook = {
+  color: 0x120a06,
+  radiusScale: 0.3, // rim width = root radius × this + minWidth (m)
+  minWidth: 0.004,
+};
+
+/** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
+ *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
+export const RootHairLook = {
+  zone: 0.55, // m behind the tip that carries hairs
+  tipGap: 0.05, // no hairs on the pointed cap
+  spacing: 0.018, // m between hairs along the root
+  length: [0.035, 0.11] as [number, number], // short near the tip, long further back
+  color: 0xfff0c8,
+  glow: 1.3, // self-lit brightness
+  alpha: 0.8,
+  swayM: 0.006,
+  swayHz: 0.7,
+  maxTips: 24, // growing roots that get hairs
+};
+
+/** Glow and falling dirt crumbs at the controlled root's tip while it grows, taps a source, or after Sense / Absorb
+ *  (world/growth/tipAura.ts). Sizes in metres. */
+export const TipAuraLook = {
+  color: 0xffd48a,
+  haloSize: 0.42, // diameter
+  haloAlpha: 0.5,
+  pulseHz: 1.1,
+  fadeIn: 4, // per second
+  fadeOut: 1.5, // per second
+  actionSeconds: 1.6, // Sense / Absorb / Connect keep the aura on this long
+  crumbs: 48, // pool size
+  crumbRate: 16, // per second while active
+  crumbLife: [0.7, 1.3] as [number, number], // s
+  crumbSize: [0.018, 0.04] as [number, number],
+  crumbSpeed: 0.3, // m/s outwards
+  crumbGravity: 1.4, // m/s²
+  crumbColor: 0x5a3e28,
+  crumbLight: 0x9c7650, // crumbs vary between these
+};
+
 /** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
 /** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
 /** Seed Nurture helper trees and falling seeds (world/helperTrees.ts). */

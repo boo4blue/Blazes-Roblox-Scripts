@@ -103,7 +103,17 @@ try {
     const s = await growTowards(index, kind, stand, deep);
     console.log(`${name}: ${JSON.stringify(s)}`);
     if (s.error) problems.push(`${name}: ${s.error}`);
-    await wait(2500);
+    await wait(2000);
+    // Phase C: root hairs on the growing tips, the tip aura + crumbs (a Sense-style pulse), trails underground.
+    await page.evaluate(() => window.__tree.limbs.visuals.tipAura.pulse());
+    await wait(600);
+    const fx = await page.evaluate(() => {
+      const v = window.__tree.limbs.visuals;
+      return { hairs: v.hairs.count, aura: +v.tipAura.strength.toFixed(2), crumbs: v.tipAura.liveCrumbs };
+    });
+    console.log(`  phase C: ${JSON.stringify(fx)}`);
+    if (fx.hairs === 0) problems.push(`${name}: no root hairs`);
+    if (fx.aura < 0.5 || fx.crumbs === 0) problems.push(`${name}: tip aura not showing`);
     await shot(`${name}${tag}`);
   }
 } catch (e) {
