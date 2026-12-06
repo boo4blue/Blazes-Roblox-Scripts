@@ -438,6 +438,18 @@ export const TunnelTrailLook = {
   minWidth: 0.004,
 };
 
+/** Open tunnels roots leave in the soil (underground system phase 1, world/underground/tunnelView.ts): the inside of
+ *  each tunnel is drawn (its far wall), dark in the middle and lighter / crumbly towards the rim, so it reads as a
+ *  hollow in the dirt. Gameplay sizes: growthTuning.json Tunnels. */
+export const TunnelLook = {
+  sides: 7,
+  wall: 0x3a2717, // the far wall where you look straight at it
+  deep: 0x0d0805, // towards the edges (into the tunnel)
+  speckle: 0.35, // 0..1 crumbly light specks on the wall
+  speckleScale: 22, // per m
+  jitter: 0.18, // ± fraction of the radius: crumbly, uneven walls
+};
+
 /** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
  *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
 export const RootHairLook = {

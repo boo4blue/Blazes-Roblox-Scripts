@@ -9,6 +9,7 @@ import type { EnergySave } from './creatureEnergy';
 import type { SkillTreeSave } from './creatureSkillTree';
 import type { LimbSave } from './growth/limb';
 import type { UndergroundSave } from '../world/underground/undergroundField';
+import type { TunnelSave } from './underground/tunnelNetwork';
 import { Save as SaveTuning, type QualityLevel } from '../config/webTuning';
 import type { CameraMode } from './cameraRig';
 import type { InteractableSave } from './interactable';
@@ -54,7 +55,7 @@ export interface GameSave {
   evolution?: number; // Evolution points
   daySeconds?: number; // in-game seconds since dawn of day 1
   upgrades?: Record<string, number>; // upgrade id -> level
-  growth?: { limbs: LimbSave[]; underground: UndergroundSave }; // Step 2: roots / branches + buried world
+  growth?: { limbs: LimbSave[]; underground: UndergroundSave; taproot?: number | null; tunnels?: TunnelSave }; // Step 2: roots / branches + buried world
   rank?: RankSave; // Step 3: Tier, learned skills, open skill choice
   quests?: QuestSave; // Step 4: main quest index / progress, today's dailies
   rebirth?: RebirthSave; // Step 4: rebirth count, Legacy level, when this life began

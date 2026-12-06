@@ -116,6 +116,23 @@ try {
     if (fx.aura < 0.5 || fx.crumbs === 0) problems.push(`${name}: tip aura not showing`);
     await shot(`${name}${tag}`);
   }
+  // Underground system phase 1: root 2 is pulled back halfway; the tunnel it dug must stay open and drawn.
+  const tun = await page.evaluate(() => {
+    const t = window.__tree;
+    const r = t.limbs.network.ofKind('root')[2];
+    const oldTip = r.tip().clone();
+    const before = +r.length.toFixed(2);
+    for (let i = 0; i < 400 && r.length > before / 2; i++) t.limbs.network.step(r, { forward: -1, turn: 0, vertical: 0 }, 0.05, t.limbs.ctx);
+    t.limbs.control(r);
+    t.limbs.controlCamera.setView(r.yaw + 100, -25); // from the side, to see the empty tunnel past the tip
+    const tn = t.limbs.tunnels;
+    return { before, after: +r.length.toFixed(2), paths: tn.paths.length, open: +tn.openLength.toFixed(1), oldTipOpen: tn.openAt(oldTip), meshes: t.limbs.visuals.tunnelView.count };
+  });
+  console.log(`tunnels: ${JSON.stringify(tun)}`);
+  if (!tun.oldTipOpen) problems.push('tunnel closed where the root was pulled back from');
+  if (tun.meshes === 0) problems.push('no tunnel meshes');
+  await wait(2500);
+  await shot(`ug5-tunnel${tag}`);
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot(`ug-fail${tag}`).catch(() => {});

@@ -26,6 +26,7 @@ import type { Forest } from '../world/forestDirector';
 import { GrowthScene } from '../world/growth/growthScene';
 import { SoilCreatures } from '../world/underground/soilCreatures';
 import { UndergroundField, type UndergroundSave } from '../world/underground/undergroundField';
+import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
 import type { TreeContext } from './actionEvaluator';
 import type { CameraRig } from './cameraRig';
 import type { GameClock } from './clock';
@@ -86,6 +87,8 @@ export interface GrowthSaveData {
   underground: UndergroundSave;
   /** Id of the root chosen as Taproot. */
   taproot?: number | null;
+  /** Tunnels roots left in the soil (underground system phase 1). Absent in older saves: rebuilt from the roots. */
+  tunnels?: TunnelSave;
 }
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -116,6 +119,7 @@ export class LimbControl {
   readonly network: LimbNetwork;
   readonly field: UndergroundField;
   readonly soil: SoilCreatures;
+  readonly tunnels: TunnelNetwork;
   readonly branchTypes: BranchTypeSystem;
   readonly visuals: GrowthScene;
   private readonly world: BranchWorld;
@@ -153,6 +157,7 @@ export class LimbControl {
     this.soil = new SoilCreatures(g.SoilCreatures, this.field, (g.Underground.Seed ^ SOIL_SEED_SALT) >>> 0, ground);
     const trunkRadius = d.data.tuning.World.SaplingTrunkRadius * UE_TO_M;
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
+    this.tunnels = new TunnelNetwork(g.Tunnels, ground);
     const rootSpace = this.field.rootSpace(g.Roots.SurfaceMaxHeight);
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
     const vineSpace = createSurfaceSpace(ground, g.Vines.MinGroundClearance, g.Vines.MaxHeight, () => []);
@@ -199,7 +204,7 @@ export class LimbControl {
     placeLinkedSources(this.field, g.LinkedSources, ground, ponds, surfaceItems, trees);
 
     const hl = d.data.tuning.Interaction.HighlightColor;
-    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B));
+    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels);
     this.controlCamera = new ControlCamera(d.camera, g.Camera, ground);
     this.input = new LimbInput(g.Input.JoystickDeadzone);
 
@@ -711,6 +716,7 @@ export class LimbControl {
         this.d.toast(`${l.name} is pulled back`);
       }
     }
+    this.tunnels.update(this.network.limbs);
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
     tickLinkedSources(this.world, dt);
@@ -884,7 +890,7 @@ export class LimbControl {
 
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave() };
   }
 
   restore(s: GrowthSaveData | undefined): void {
@@ -892,6 +898,7 @@ export class LimbControl {
     this.field.restore(s.underground);
     if (!this.network.restore(s.limbs)) return;
     this.network.taprootId = typeof s.taproot === 'number' ? s.taproot : null;
+    this.tunnels.restore(s.tunnels);
     // Held / connected things that no longer exist are let go.
     for (const l of this.network.limbs) {
       if (l.connection !== null && !this.field.byId(l.connection)) l.connection = null;

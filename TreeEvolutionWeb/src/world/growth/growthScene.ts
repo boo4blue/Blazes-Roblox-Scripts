@@ -20,6 +20,8 @@ import { LimbMesh, type LimbLook } from './limbMesh';
 import { RootHairs } from './rootHairs';
 import { TipAura } from './tipAura';
 import { tunnelTrailMaterial, tunnelTrailMesh } from './tunnelTrail';
+import { TunnelView } from '../underground/tunnelView';
+import type { TunnelNetwork } from '../../game/underground/tunnelNetwork';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -45,6 +47,8 @@ export class GrowthScene {
   private readonly trailMaterial = tunnelTrailMaterial();
   readonly hairs = new RootHairs();
   readonly tipAura = new TipAura();
+  /** Open tunnels roots left (underground system phase 1). */
+  readonly tunnelView: TunnelView;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
   /** Where roots cross the ground this frame (one dirt mound each). */
@@ -67,13 +71,15 @@ export class GrowthScene {
     g: GrowthTuning,
     ground: (x: number, z: number) => number,
     highlight: THREE.Color,
+    tunnels: TunnelNetwork,
   ) {
+    this.tunnelView = new TunnelView(tunnels);
     this.highlightColor = highlight.clone();
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     this.group.add(this.mounds.mesh);
-    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group);
+    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group);
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
@@ -129,6 +135,8 @@ export class GrowthScene {
     // Underground-only extras (the atmosphere's blend is last frame's, a frame late at the surface is invisible).
     const under = this.atmosphere.blend > 0;
     this.trailGroup.visible = under;
+    this.tunnelView.group.visible = under;
+    this.tunnelView.update();
     this.hairs.lines.visible = under;
     this.hairs.update(this.network.limbs, realTime);
     const root = controlled && controlled.kind === 'root' && !controlled.withered ? controlled : null;

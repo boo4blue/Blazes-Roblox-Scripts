@@ -1503,6 +1503,47 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
   avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
 
+### Underground system: tunnels, nests, caves (user 2026-12-06)
+User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
+bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels
+to reach the roots, and stop spawning once the base is dug out and all its bugs killed.
+- **User picks:** **hybrid dirt** (a tunnel network everywhere + voxel dirt inside nests and caves); bugs travel
+  **tunnels + dig slowly**; a nest is cleared by **digging out X% + killing all (queen too) → never spawns again**
+  (saved), new nests start elsewhere after N in-game days; **the spirit and possessed creatures can enter** caves,
+  nest halls and wide tunnels.
+- **Approved plan (phases, each built, tested, screenshot-checked and published):**
+  1. tunnels left by roots (done, below);
+  2. diggable voxel dirt in nests / caves (`game/underground/dirtVolume.ts`, `world/underground/dirtMesher.ts`);
+  3. bug nests (`game/underground/nests.ts`, `bugTravel.ts`, `world/underground/nestView.ts`, nest card): ant nest
+     with anthill + exit shaft, beetle burrow, grub warren; the free-roaming grubs / beetles go (bugs only come from
+     nests);
+  4. 2 natural caves in root range with surface mouths (`game/underground/caves.ts`, terrain hole at each mouth);
+  5. walking / flying in for the spirit and possessed creatures (`undergroundBody.ts`, camera in tight spaces).
+  Defaults: everything inside the root area (±75 m), nests / caves get a deeper limit (~14 m); root tunnels are
+  bug-sized, only caves and nest halls fit the spirit / bodies; a one-time underground save reset when nests arrive;
+  open world step C (Glowdeep) stays paused and is separate.
+- **Phase 1 — root tunnels (done):**
+  - `game/underground/tunnelNetwork.ts` (new, pure, saved in `GrowthSaveData.tunnels`): each root carves a tunnel
+    path (node i = root point start + i). Points within `MatchDistance` of the path follow it; the moving tip drags
+    the last node; where the root leaves its old path (pulled back and grown another way) a new path branches off
+    from the previous point. Pulling back / losing a root never fills a tunnel in. Radius = root radius × `Widen`
+    (≥ `MinRadius`), the widest it ever was; nodes less than `MinDepth` under the ground have radius 0 (not tunnel).
+    Past `MaxNodes` the oldest paths no root is carving are filled in. Queries for later phases: `nearest(p)`
+    (depth inside the nearest tunnel), `openAt(p, margin)`, `openLength`; a 1 m grid rebuilt lazily on change.
+    Saves without tunnels rebuild them from the roots' current paths on the first update.
+  - `world/underground/tunnelView.ts` (new): one tube per path (open stretches only), outward-wound and drawn
+    **BackSide** = the inside / far wall; dark towards the edges, crumbly specks, walls jittered per vertex (seeded).
+    Fogged. GrowthScene shows it only underground. Numbers: `TunnelLook` (webTuning.ts), `Tunnels` (growthTuning.json).
+  - Wiring: `LimbControl` owns `tunnels` (updated after the limbs step each frame, saved / restored);
+    `GrowthScene(…, tunnels)` owns `tunnelView`. save.ts's `growth` type now also lists `taproot` (it was already
+    saved, the type lacked it) and `tunnels`.
+  - QUIRK: a growing root's path rebuilds its tube every frame (the tip drags the last node); fine at today's sizes
+    (≤ 240 nodes a root), revisit if Phase 3 adds many diggers.
+  - The Phase C tunnel trail (dark rim on live roots) is kept; it sits inside the tunnel wall.
+  - Tests: `tests/unit/tunnelNetwork.test.ts` (8: carve, wider than the root, stays after pull-back / removal, reuse
+    vs branch, tip drag, none near the surface, save / restore, cap, tube geometry). undergroundShots.mjs `ug5-tunnel`
+    pulls root 2 back halfway, checks its old tip is still in an open tunnel and meshes exist, side view.
+
 ### Underground "dirty water" overhaul (user 2026-12-06, pasted critique: murky brown fog + smooth floating blobs)
 - User picks: **dark fog, keep the ambient** (objects stay readable away from the tip); strata as **banded backdrop +
   motes + tunnel trail**; root hairs on **every growing tip** (aura + crumbs on the controlled tip only); order

@@ -209,6 +209,22 @@ export interface GrowthTuning {
   RootSurface: RootSurfaceTuning;
   LinkedSources: LinkedSourceTuning;
   Lunge: LungeTuning;
+  Tunnels: TunnelTuning;
+}
+
+/**
+ * Tunnels roots leave in the soil (underground system phase 1, user 2026-12-06; game/underground/tunnelNetwork.ts):
+ * every root point below the ground becomes a tunnel node, radius = root radius × Widen (at least MinRadius). They
+ * stay open after the root is pulled back. A regrowing root reuses the old tunnel while its points are within
+ * MatchDistance of it. MinDepth: points less than this under the ground are not tunnel (the crossing has a mound).
+ * MaxNodes caps the total; past it the oldest tunnels no root is using are filled in.
+ */
+export interface TunnelTuning {
+  Widen: number;
+  MinRadius: number;
+  MatchDistance: number;
+  MinDepth: number;
+  MaxNodes: number;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
@@ -316,6 +332,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
+  check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
   return g;

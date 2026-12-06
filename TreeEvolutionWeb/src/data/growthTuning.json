@@ -303,5 +303,12 @@
 		"ExtraRange": 1.5,
 		"SurfaceBodyMax": 0.35,
 		"SurfaceBodyFit": 0.75
+	},
+	"Tunnels": {
+		"Widen": 1.7,
+		"MinRadius": 0.045,
+		"MatchDistance": 0.06,
+		"MinDepth": 0.05,
+		"MaxNodes": 9000
 	}
 }
