@@ -238,18 +238,18 @@
 		"LookAhead": 0.7
 	},
 	"Atmosphere": {
-		"FogColor": [0.085, 0.058, 0.036],
-		"FogColorSubsoil": [0.11, 0.06, 0.035],
-		"FogColorDeep": [0.07, 0.068, 0.068],
+		"FogColor": [0.0103, 0.006, 0.004],
+		"FogColorSubsoil": [0.016, 0.0065, 0.004],
+		"FogColorDeep": [0.0091, 0.008, 0.007],
 		"LayerBlend": 0.8,
-		"FogNear": 1.2,
-		"FogFar": 13,
+		"FogNear": 3,
+		"FogFar": 14,
 		"AmbientSky": [0.78, 0.64, 0.5],
 		"AmbientGround": [0.32, 0.24, 0.17],
 		"AmbientIntensity": 2.1,
 		"TipLightColor": [1, 0.85, 0.6],
-		"TipLightIntensity": 2.4,
-		"TipLightDistance": 6,
+		"TipLightIntensity": 5,
+		"TipLightDistance": 8,
 		"BlendDepth": 0.06
 	},
 	"Input": {

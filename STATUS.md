@@ -1503,6 +1503,34 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
   avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
 
+### Underground "dirty water" overhaul (user 2026-12-06, pasted critique: murky brown fog + smooth floating blobs)
+- User picks: **dark fog, keep the ambient** (objects stay readable away from the tip); strata as **banded backdrop +
+  motes + tunnel trail**; root hairs on **every growing tip** (aura + crumbs on the controlled tip only); order
+  **A → B → C**, each phase published and screenshot-checked.
+  - A (done): fog, tip light, strata backdrop, soil motes.
+  - B (next): faceted rocks with cracks and dark soil rims, translucent aqua water pockets (Fresnel rim, ripples,
+    caustic pulse), pulsing mineral / mana nodes with sparkle motes.
+  - C: ridged / striped roots, glowing root hairs near growing tips, tip aura + dirt crumbs (fx), the tunnel trail
+    (darker dirt rim along tunnelled roots).
+- **Root cause of the murk:** the `Atmosphere` fog colours were sRGB-looking numbers but three.js reads these arrays as
+  **linear**, so [0.085, 0.058, 0.036] showed as ~#523f30 tan. Now linear values of the targets: topsoil #1a120d, clay
+  #22130d, stone #181614 (sRGB). Fog 1.2–13 m → 3–14 m (crisp near, deep earth fades to near-black). Tip light
+  2.4 / 6 m → 5 / 8 m. Ambient unchanged (2.1). Comment on `UndergroundAtmosphereTuning.FogColor` says "linear".
+- `world/underground/strataShell.ts` (new): camera-centred back-faced sphere at 0.98 × fog far, drawn **first in the
+  transparent pass and writing depth** (nearer things cover it, water / motes still draw over it). Bands as if on a
+  wall `SoilStrata.wallDistance` m away, coloured by the layer fog colours × `gain`, wavy edges, sediment lines, grains.
+  QUIRK: `gain` must stay near 1 — things fading into the fog go to the plain fog colour, so a bright backdrop
+  makes every far object (and the bedrock floor) a dark silhouette (tried 2.6: the floor read as a dark pool).
+- `world/underground/soilMotes.ts` (new, replaces the dust inside undergroundAtmosphere.ts): one Points draw of
+  specks, rough little pebbles and twinkling mineral glints (fractions in `SoilMotes`), wrapping around the camera,
+  specks / pebbles tinted towards the current layer's hue. Count still `Underground.DustParticles` (360).
+  `GrowthLook.dust*` moved to `SoilMotes`. Shaders now include tone mapping / colour space (the old dust did not).
+- Bedrock floor (`undergroundObjects.ts`): a tessellated bed with random dips (≤ `bedrockRoughness`, never up into
+  root space), flat facets, colours between `bedrock` and `bedrockLight`.
+- Tests: `tests/unit/soilMotes.test.ts`; `tests/e2e/undergroundShots.mjs` grows roots 1–3 to the nearest water pocket,
+  mineral vein and rock, takes control and saves ug1–ug3 (HIGH=1 → `-high`). rootSurface, linkedSources, capture,
+  world e2e pass.
+
 ### Underground rework: placement, models, readability (user 2026-12-06, part 3 of 3)
 - **Placement** (`src/world/underground/undergroundPlacement.ts`, `BuriedPlacer`; the field calls it). The soil has
   layers, set in growthTuning.json `Underground.Layers` with depths under the root ceiling:

@@ -159,7 +159,22 @@ export class UndergroundObjects {
     ceiling.position.copy(o);
     this.group.add(ceiling);
 
-    const floor = new THREE.Mesh(vertexColoured(new THREE.PlaneGeometry(half * 2, half * 2).rotateX(-Math.PI / 2), () => new THREE.Color(L.bedrock)), createMaterial('surface').material);
+    // Bedrock: a rough, faceted stone bed (dips only, so it never rises into root space) in light and dark slate,
+    // not a flat plane, so it reads as stone instead of a dark pool under the soil bands (user 2026-12-06).
+    const bed = new THREE.PlaneGeometry(half * 2, half * 2, n, n).rotateX(-Math.PI / 2);
+    const bedPos = bed.getAttribute('position');
+    const bedDark = new THREE.Color(L.bedrock);
+    const bedLight = new THREE.Color(L.bedrockLight);
+    const bedCol = new Float32Array(bedPos.count * 3);
+    for (let i = 0; i < bedPos.count; i++) {
+      bedPos.setY(i, -rng.range(0, L.bedrockRoughness));
+      const c = bedDark.clone().lerp(bedLight, rng.next());
+      bedCol.set([c.r, c.g, c.b], i * 3);
+    }
+    bed.setAttribute('color', new THREE.BufferAttribute(bedCol, 3));
+    bed.computeVertexNormals();
+    const floor = new THREE.Mesh(bed.toNonIndexed(), createMaterial('surface').material);
+    floor.geometry.computeVertexNormals(); // flat facets
     floor.position.set(o.x, this.field.areaFloorY - 0.05, o.z);
     this.group.add(floor);
 

@@ -307,6 +307,8 @@ export const GrowthLook = {
   soilCeiling: 0x3b2a1c,
   soilCeilingLight: 0x5a452c,
   bedrock: 0x2a2622,
+  bedrockLight: 0x46403a, // the bedrock bed's facets vary between bedrock and this
+  bedrockRoughness: 0.3, // m the bed dips between vertices
   wall: 0x2e2116,
   rock: 0x6b6660,
   rockCrack: 0xc9b48a,
@@ -330,11 +332,41 @@ export const GrowthLook = {
   pebbleDeep: 0x6e6b67,
   grub: 0xefe3c4,
   beetle: 0x22313a,
-  dust: 0xc8a878,
-  dustSize: 0.03, // m
-  dustBox: 6, // m, dust fills a box this size around the camera
   senseMarkerColor: '#c9b8ff',
   creatureMarkerColor: '#ffc773',
+};
+
+/** Underground backdrop (world/underground/strataShell.ts): soil bands painted where the fog is complete, so the
+ *  far earth reads as layered soil, not murky water (user 2026-12-06). Band colours are the soil layer's fog colour
+ *  (growthTuning.json Atmosphere) × these gains. */
+export const SoilStrata = {
+  wallDistance: 9, // m: bands are drawn as if on a wall this far away (sets how fast they move as you dive)
+  gain: 1.35, // band brightness × the fog colour (near 1, so things fading into the fog do not stand out as silhouettes)
+  sedimentLines: 7, // thin darker lines per metre of depth
+  sedimentDepth: 0.45, // 0..1 how dark those lines are
+  waviness: 0.25, // m the band edges wander
+  speckles: 0.5, // 0..1 strength of light / dark grains
+  layerSharpness: 0.35, // m over which one layer's band turns into the next
+};
+
+/** Floating soil around the camera underground (world/underground/soilMotes.ts): fine specks, small pebbles and
+ *  mineral glints, tinted by soil layer. Total count: growthTuning.json Underground.DustParticles. */
+export const SoilMotes = {
+  box: 6, // m: motes fill a box this size around the camera (wrapping)
+  drift: 0.05, // m/s
+  speckSize: 0.03, // m
+  speckColor: 0xc8a878,
+  speckAlpha: 0.5,
+  pebbleFraction: 0.3,
+  pebbleSize: 0.075, // m
+  pebbleColor: 0x3a2a1e,
+  pebbleAlpha: 0.9,
+  glintFraction: 0.12,
+  glintSize: 0.022, // m
+  glintColor: 0xffe2a8,
+  glintAlpha: 0.95,
+  glintTwinkleHz: 0.6,
+  layerTint: 0.45, // 0..1 how much specks / pebbles take the soil layer's colour
 };
 
 /** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */

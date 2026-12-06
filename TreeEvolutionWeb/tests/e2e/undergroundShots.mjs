@@ -1,0 +1,113 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const here = fileURLToPath(new URL('.', import.meta.url));
+const dist = join(here, '../../dist');
+const out = join(here, 'shots');
+mkdirSync(out, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+const server = createServer(async (req, res) => {
+  let path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '');
+  if (path.endsWith('/')) path += 'index.html';
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+}).listen(0);
+
+const problems = [];
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+page.on('console', (m) => {
+  if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
+  if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+});
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+const wait = (ms) => page.waitForTimeout(ms);
+const shot = async (name) => {
+  await page.screenshot({ path: join(out, `${name}.png`) });
+  console.log(`saved ${name}.png`);
+};
+const tapSel = async (sel) => {
+  const b = await page.locator(sel).first().boundingBox();
+  if (!b) throw new Error(`not visible: ${sel}`);
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+};
+
+// Underground look (user 2026-12-06 "dirty water" overhaul): grows a root towards a water pocket (topsoil / clay),
+// a mineral vein and a deep rock, takes control of it and photographs each view. Writes tests/e2e/shots/ug*.png
+// (HIGH=1: High quality, file names ug*-high). npm run build first; exits 1 on any problem.
+const HIGH = process.env.HIGH === '1';
+const tag = HIGH ? '-high' : '';
+
+/** Grows root `index` towards the nearest object of `kind` (in its layer), stopping `stand` m short. */
+const growTowards = (index, kind, stand) =>
+  page.evaluate(
+    ([index, kind, stand]) => {
+      const t = window.__tree;
+      const r = t.limbs.network.ofKind('root')[index];
+      const tip0 = r.tip();
+      const targets = t.limbs.field.objects.filter((o) => o.kind === kind && !o.gone && !o.link);
+      targets.sort((a, b) => a.pos.distanceTo(tip0) - b.pos.distanceTo(tip0));
+      const o = targets[0];
+      if (!o) return { error: `no ${kind}` };
+      for (let i = 0; i < 1200; i++) {
+        const tip = r.tip();
+        const d = o.pos.clone().sub(tip);
+        if (d.length() < stand + o.radius) break;
+        r.yaw = (Math.atan2(d.z, d.x) * 180) / Math.PI;
+        r.pitch = (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
+        t.resources.add('NatureEnergy', 5);
+        const before = r.length;
+        t.limbs.network.step(r, { forward: 1, turn: 0, vertical: 0 }, 0.05, t.limbs.ctx);
+        if (r.length === before && i > 40) break; // blocked or out of length
+      }
+      t.limbs.control(r);
+      const g = t.forest.ground;
+      return { kind, id: r.id, len: +r.length.toFixed(1), depth: +(g(r.tip().x, r.tip().z) - r.tip().y).toFixed(2), gap: +(r.tip().distanceTo(o.pos) - o.radius).toFixed(2) };
+    },
+    [index, kind, stand],
+  );
+
+try {
+  if (HIGH) await page.addInitScript(() => localStorage.setItem('tree-evolution.save.v1.settings', JSON.stringify({ quality: 'high' })));
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.getByText('Tap to start').waitFor({ timeout: 60000 });
+  await page.touchscreen.tap(400, 300);
+  await wait(6000);
+  await page.evaluate(() => (window.__tree.gfx.holdQuality = true));
+  const views = [
+    ['ug1-water', 0, 'water', 1.6],
+    ['ug2-vein', 1, 'mineral', 1.4],
+    ['ug3-deep-rock', 2, 'rock', 2.2],
+  ];
+  for (const [name, index, kind, stand] of views) {
+    const s = await growTowards(index, kind, stand);
+    console.log(`${name}: ${JSON.stringify(s)}`);
+    if (s.error) problems.push(`${name}: ${s.error}`);
+    await wait(2500);
+    await shot(`${name}${tag}`);
+  }
+} catch (e) {
+  problems.push(`exception: ${e.message}`);
+  await shot(`ug-fail${tag}`).catch(() => {});
+}
+
+await browser.close();
+server.close();
+if (problems.length) {
+  console.log('PROBLEMS:\n' + problems.join('\n'));
+  process.exit(1);
+}
+console.log('underground shots OK');

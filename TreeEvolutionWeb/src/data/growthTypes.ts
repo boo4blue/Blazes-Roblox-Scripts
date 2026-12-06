@@ -177,6 +177,7 @@ export interface ControlCameraTuning {
 }
 
 export interface UndergroundAtmosphereTuning {
+  /** Linear RGB (three.js reads these arrays as linear): topsoil #1a120d, clay #22130d, stone #181614 in sRGB. */
   FogColor: Rgb; // topsoil
   /** The fog turns to these in the clay subsoil and the deep stony layer (Underground.Layers depths). */
   FogColorSubsoil: Rgb;
