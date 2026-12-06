@@ -1503,6 +1503,39 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
   avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
 
+### Underground rework: placement, models, readability (user 2026-12-06, part 3 of 3)
+- **Placement** (`src/world/underground/undergroundPlacement.ts`, `BuriedPlacer`; the field calls it). The soil has
+  layers, set in growthTuning.json `Underground.Layers` with depths under the root ceiling:
+  - topsoil, 0–1.4 m: bones, buried seeds, and dead roots that run nearly level;
+  - clay subsoil, to 3.6 m: water pockets, each under the lowest of 8 random spots, so under low ground;
+  - deep stone, below that: rocks.
+  Mineral veins sit on a rock's side, partly sunk in (85%). Mana crystals grow on the deepest rocks' sides (90%).
+  Whatever has no room is placed loose in its band. The starter rock (cracked), water, seed and vein stay 1.9–3.4 m
+  from the trunk and ≤1.1 m deep; the starter vein is on the starter rock. A probe of the live layout found no
+  object inside an aquifer or tree-root clump.
+- **Saves:** `UndergroundSave.layout` = `Layers.LayoutVersion` (2). Saves from another layout, including all older
+  saves, which have none, are ignored, so the underground starts fresh rather than putting old amounts on new objects.
+  Bump LayoutVersion whenever the generated layout changes.
+- **Models** (`buriedModels.ts`; linked sources still come from `sourceModels.ts`):
+  - rock: a layered boulder with stones at its foot, and a pale split if cracked;
+  - water: a lumpy lens in a dark damp bowl;
+  - mineral vein: a grey seam with ochre ore nubs;
+  - mana crystal: a fan of six-sided glowing crystals on a dark stone;
+  - seed: an acorn with a cap and a sprout;
+  - bone: a long bone with a smaller one across it;
+  - dead root: gnarled and tapering, with knots and rootlets.
+  Shapes stay within the collision radius.
+- **Readability:**
+  - Rims (`buriedOutline.ts`, inverted hull in `BuriedOutlineLook`) mark usable things: blue for water and aquifers,
+    amber for Nutrients, violet for Mana, green for seeds and living roots, pale for cracked rocks. Plain rocks and
+    see-through water meshes get none.
+  - The fog colour follows the camera's soil layer: brown, reddish clay, then grey stone (`Atmosphere.FogColorSubsoil`,
+    `FogColorDeep`, `LayerBlend`).
+  - Pebbles are tinted by layer.
+  - The underground is brighter: AmbientIntensity 0.9 → 2.1, lighter ambient colours, fog 0.4–9 m → 1.2–13 m.
+- Tests: `tests/unit/undergroundPlacement.test.ts` (5). linkedSources, rootSurface and capture e2e pass. The capture
+  "too far" tap-to-act check now finds no water pocket beyond reach, so that step is skipped.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

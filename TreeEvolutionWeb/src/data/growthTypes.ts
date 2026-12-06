@@ -68,6 +68,21 @@ export interface VineTuning extends LimbKindTuning {
   LeafSpacing: number; // drawn leaves only (vine leaves give no Nature Energy)
 }
 
+export interface UndergroundLayerTuning {
+  /** Bumped whenever the generated layout changes (older saves then start the underground fresh). */
+  LayoutVersion: number;
+  TopsoilDepth: number;
+  SubsoilDepth: number;
+  WaterTop: number;
+  BoneTop: number;
+  WaterLowGroundSamples: number;
+  MineralOnRockChance: number;
+  CrystalOnRockChance: number;
+  /** Share of a vein / crystal sunk into its host rock. */
+  EmbedFraction: number;
+  DeadRootPitchMax: number;
+}
+
 export interface UndergroundTuning {
   Seed: number;
   AreaHalfExtent: number; // where buried objects are generated (the clearing)
@@ -109,6 +124,8 @@ export interface UndergroundTuning {
   SenseRadius: number;
   SenseSeconds: number;
   SenseManaCost: number;
+  /** Soil layers and where each kind lies (world/underground/undergroundPlacement.ts). Depths: m under the root ceiling. */
+  Layers: UndergroundLayerTuning;
   DecorStones: number;
   DustParticles: number;
 }
@@ -160,7 +177,12 @@ export interface ControlCameraTuning {
 }
 
 export interface UndergroundAtmosphereTuning {
-  FogColor: Rgb;
+  FogColor: Rgb; // topsoil
+  /** The fog turns to these in the clay subsoil and the deep stony layer (Underground.Layers depths). */
+  FogColorSubsoil: Rgb;
+  FogColorDeep: Rgb;
+  /** Metres over which one layer's fog colour turns into the next. */
+  LayerBlend: number;
   FogNear: number;
   FogFar: number;
   AmbientSky: Rgb;
@@ -285,6 +307,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   if (g.Branches.AttachHeights.length < g.Branches.StartCount) throw new Error('growthTuning Branches.AttachHeights needs one height per branch');
   check('Underground', g.Underground, ['AreaHalfExtent', 'MaxDepth', 'GridCellSize', 'AbsorbChunk']);
   if (g.Underground.MinDepth >= g.Underground.MaxDepth) throw new Error('growthTuning Underground.MinDepth must be < MaxDepth');
+  const ly = g.Underground.Layers;
+  if (!ly || !(ly.TopsoilDepth > 0 && ly.SubsoilDepth > ly.TopsoilDepth && ly.SubsoilDepth < g.Underground.MaxDepth)) throw new Error('growthTuning Underground.Layers: need 0 < TopsoilDepth < SubsoilDepth < MaxDepth');
   check('SoilCreatures', g.SoilCreatures, ['GrubHealth', 'BeetleHealth', 'BiteInterval', 'CheckInterval']);
   check('Camera', g.Camera, ['GlideSeconds', 'ControlFieldOfView']);
   check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);

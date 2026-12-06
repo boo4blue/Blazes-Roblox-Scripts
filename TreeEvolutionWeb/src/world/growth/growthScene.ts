@@ -73,7 +73,10 @@ export class GrowthScene {
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
-    this.atmosphere = new UndergroundAtmosphere(scene, sceneAtmosphere, g.Atmosphere, this.objects.group, surfaceGroup, g.Underground.DustParticles);
+    this.atmosphere = new UndergroundAtmosphere(scene, sceneAtmosphere, g.Atmosphere, this.objects.group, surfaceGroup, g.Underground.DustParticles, {
+      subsoil: g.Underground.MinDepth + g.Underground.Layers.TopsoilDepth,
+      deep: g.Underground.MinDepth + g.Underground.Layers.SubsoilDepth,
+    });
   }
 
   /** Real time. controlled: tip wiggles; selected: pulses. */

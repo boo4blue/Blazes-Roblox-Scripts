@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import type { ResourceId } from '../../core/resourceLedger';
 import type { UndergroundTuning } from '../../data/growthTypes';
 import type { GrowthSpace, Sphere } from '../../game/growth/growthSteering';
-import { SeededRandom } from '../random';
+import type { SeededRandom } from '../random';
+import { BuriedPlacer } from './undergroundPlacement';
 
 export type BuriedKind = 'rock' | 'water' | 'mineral' | 'crystal' | 'deadroot' | 'seed' | 'bone' | 'aquifer' | 'treeroots' | 'plantroots';
 
@@ -42,6 +43,8 @@ export interface BuriedObject {
 }
 
 export interface UndergroundSave {
+  /** Underground.Layers.LayoutVersion the save was made with (absent: the first layout). */
+  layout?: number;
   amounts: Record<string, number>;
   gone: number[];
   moved: Record<string, [number, number, number]>;
@@ -59,14 +62,6 @@ const LABELS: Record<BuriedKind, string> = {
   treeroots: 'tree roots',
   plantroots: 'plant roots',
 };
-const SPACING = 0.35; // m of soil kept between generated objects
-const PLACE_ATTEMPTS = 60;
-const STARTER_MIN = 1.9; // the first water pocket, mineral vein and cracked rock sit this close to the trunk...
-const STARTER_MAX = 3.4; // ...so the starting roots find something quickly
-const STARTER_DEPTH_MAX = 1.1;
-const COMMON_DEPTH_MAX = 5.5; // most objects sit in the upper part of the soil
-const DEAD_ROOT_POINTS = 7;
-const AREA_MARGIN = 0.8;
 
 export class UndergroundField {
   readonly objects: BuriedObject[] = [];
@@ -78,15 +73,7 @@ export class UndergroundField {
     readonly origin: THREE.Vector3, // trunk base
     private ground: (x: number, z: number) => number,
   ) {
-    const rng = new SeededRandom(t.Seed);
-    const r = (min: number, max: number) => rng.range(min, max);
-    this.place(rng, 'water', t.WaterPockets, () => r(t.WaterRadiusMin, t.WaterRadiusMax), true);
-    this.place(rng, 'mineral', t.Minerals, () => t.MineralRadius, true);
-    this.place(rng, 'rock', t.Rocks, () => r(t.RockRadiusMin, t.RockRadiusMax), true);
-    this.place(rng, 'crystal', t.ManaCrystals, () => t.CrystalRadius, false);
-    this.place(rng, 'seed', t.BuriedSeeds, () => t.SeedRadius, true);
-    this.place(rng, 'bone', t.Bones, () => t.BoneRadius, false);
-    this.placeDeadRoots(rng);
+    new BuriedPlacer({ t, origin, ground, floorY: origin.y - t.MaxDepth, objects: this.objects, make: (k, p, r, rng) => this.make(k, p, r, rng) }).run();
     for (const o of this.objects) {
       this.originalPos.set(o.id, o.pos.clone());
       this.insert(o);
@@ -152,75 +139,6 @@ export class UndergroundField {
       link: null,
       size: 1,
     };
-  }
-
-  private fits(p: THREE.Vector3, radius: number): boolean {
-    if (Math.hypot(p.x - this.origin.x, p.z - this.origin.z) < this.t.TrunkKeepOut + radius) return false;
-    return this.objects.every((o) => {
-      if (o.path) return o.path.every((q) => q.distanceTo(p) > o.radius + radius + SPACING);
-      return o.pos.distanceTo(p) > o.radius + radius + SPACING;
-    });
-  }
-
-  private randomPoint(rng: SeededRandom, radius: number, starter: boolean): THREE.Vector3 {
-    const a = rng.range(0, Math.PI * 2);
-    const maxR = this.t.AreaHalfExtent - AREA_MARGIN - radius;
-    const d = starter ? rng.range(STARTER_MIN, STARTER_MAX) + radius : this.t.TrunkKeepOut + radius + Math.sqrt(rng.next()) * (maxR - this.t.TrunkKeepOut - radius);
-    const x = this.origin.x + Math.cos(a) * d;
-    const z = this.origin.z + Math.sin(a) * d;
-    const top = this.ground(x, z) - this.t.MinDepth - radius - 0.1;
-    const bottom = this.areaFloorY + radius + 0.2;
-    const deepest = Math.max(bottom, top - (starter ? STARTER_DEPTH_MAX : COMMON_DEPTH_MAX));
-    return new THREE.Vector3(x, rng.range(deepest, top), z);
-  }
-
-  private place(rng: SeededRandom, kind: BuriedKind, count: number, radius: () => number, firstIsStarter: boolean): void {
-    for (let i = 0; i < count; i++) {
-      const rad = radius();
-      const starter = firstIsStarter && i === 0;
-      for (let a = 0; a < PLACE_ATTEMPTS; a++) {
-        const p = this.randomPoint(rng, rad, starter);
-        if (!this.fits(p, rad)) continue;
-        const o = this.make(kind, p, rad, rng);
-        if (starter && kind === 'rock') {
-          o.cracked = true;
-          o.label = 'cracked rock';
-        }
-        this.objects.push(o);
-        break;
-      }
-    }
-  }
-
-  private placeDeadRoots(rng: SeededRandom): void {
-    const t = this.t;
-    for (let i = 0; i < t.DeadRoots; i++) {
-      for (let a = 0; a < PLACE_ATTEMPTS; a++) {
-        const start = this.randomPoint(rng, t.DeadRootRadius, false);
-        let yaw = rng.range(0, Math.PI * 2);
-        let pitch = rng.range(-0.5, 0.1);
-        const path = [start];
-        const step = t.DeadRootLength / (DEAD_ROOT_POINTS - 1);
-        for (let k = 1; k < DEAD_ROOT_POINTS; k++) {
-          yaw += rng.range(-0.35, 0.35);
-          pitch = Math.min(Math.max(pitch + rng.range(-0.2, 0.2), -0.7), 0.3);
-          const prev = path[k - 1];
-          path.push(new THREE.Vector3(prev.x + Math.cos(pitch) * Math.cos(yaw) * step, prev.y + Math.sin(pitch) * step, prev.z + Math.cos(pitch) * Math.sin(yaw) * step));
-        }
-        const inside = path.every(
-          (q) =>
-            Math.abs(q.x - this.origin.x) < t.AreaHalfExtent - AREA_MARGIN &&
-            Math.abs(q.z - this.origin.z) < t.AreaHalfExtent - AREA_MARGIN &&
-            q.y < this.ground(q.x, q.z) - t.MinDepth - t.DeadRootRadius &&
-            q.y > this.areaFloorY + t.DeadRootRadius,
-        );
-        if (!inside || !path.every((q) => this.fits(q, t.DeadRootRadius))) continue;
-        const o = this.make('deadroot', path[Math.floor(DEAD_ROOT_POINTS / 2)].clone(), t.DeadRootRadius, rng);
-        o.path = path;
-        this.objects.push(o);
-        break;
-      }
-    }
   }
 
   // ---- Grid
@@ -369,7 +287,7 @@ export class UndergroundField {
   }
 
   toSave(): UndergroundSave {
-    const s: UndergroundSave = { amounts: {}, gone: [], moved: {} };
+    const s: UndergroundSave = { layout: this.t.Layers.LayoutVersion, amounts: {}, gone: [], moved: {} };
     for (const o of this.objects.slice(0, this.baseCount)) {
       if (o.amount !== o.capacity) s.amounts[o.id] = Math.round(o.amount * 100) / 100;
       if (o.gone) s.gone.push(o.id);
@@ -380,7 +298,8 @@ export class UndergroundField {
   }
 
   restore(s: UndergroundSave | undefined): void {
-    if (!s) return;
+    // A save from another layout names other objects by the same ids: the underground starts fresh instead.
+    if (!s || (s.layout ?? 1) !== this.t.Layers.LayoutVersion) return;
     for (const [id, v] of Object.entries(s.amounts ?? {})) {
       const o = Number(id) < this.baseCount ? this.objects[Number(id)] : undefined;
       if (o && Number.isFinite(v)) o.amount = Math.min(Math.max(v, 0), o.capacity);

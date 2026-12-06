@@ -72,6 +72,17 @@ export const Ui = {
 };
 
 /** Step 2 look (colours are sRGB hex). Gameplay numbers for growth live in data/growthTuning.json. */
+/** Rims around usable underground things (world/underground/buriedOutline.ts). */
+export const BuriedOutlineLook = {
+  thickness: 0.018, // m pushed out along the normals
+  opacity: 0.8,
+  water: 0x7cc8ff,
+  nutrients: 0xffbf66,
+  mana: 0xc9adff,
+  living: 0xa8e878,
+  cracked: 0xf2e2b8,
+};
+
 export const GrowthLook = {
   tubeSides: 7,
   rootBase: 0x7a5a3c,
@@ -122,6 +133,13 @@ export const GrowthLook = {
   wall: 0x2e2116,
   rock: 0x6b6660,
   rockCrack: 0xc9b48a,
+  rockStrata: 0x857d71, // lighter stone bands (user 2026-12-06 underground rework)
+  dampSoil: 0x2a1d13, // the wet bed under a water pocket
+  seam: 0x5e5650, // grey host stone of a mineral vein
+  crystalBase: 0x3d3648, // dark stone a crystal cluster grows from
+  seedCap: 0x6a4a28,
+  sprout: 0xd2e6a4,
+  boneShade: 0xb8ad94,
   water: 0x3f8fd8,
   waterOpacity: 0.55,
   mineral: 0xd09a48,
@@ -131,6 +149,8 @@ export const GrowthLook = {
   bone: 0xe8e2d0,
   deadRoot: 0x4a3423,
   pebble: 0x5d5046,
+  pebbleClay: 0x7a5038,
+  pebbleDeep: 0x6e6b67,
   grub: 0xefe3c4,
   beetle: 0x22313a,
   dust: 0xc8a878,

@@ -1,5 +1,5 @@
-// Meshes for everything underground: buried objects (rocks with visible cracks, translucent water
-// pockets, mineral clusters, glowing mana crystals, seeds, bones, old dead roots), soil creatures,
+// Meshes for everything underground: buried objects (models in buriedModels.ts / sourceModels.ts, rims on usable
+// things in buriedOutline.ts), soil creatures,
 // scattered pebbles for depth, the underside of the surface as a ceiling, bedrock and the edge of
 // the dig area. Low-poly, built once; per frame only moved / changed things are touched.
 import * as THREE from 'three';
@@ -7,6 +7,8 @@ import { GrowthLook } from '../../config/webTuning';
 import { createMaterial } from '../../render/materials';
 import { SeededRandom } from '../random';
 import type { SoilCreature, SoilCreatures } from './soilCreatures';
+import { addOutline, outlineColour } from './buriedOutline';
+import { buriedModel } from './buriedModels';
 import { sourceModel } from './sourceModels';
 import type { BuriedObject, UndergroundField } from './undergroundField';
 
@@ -26,29 +28,6 @@ function vertexColoured(g: THREE.BufferGeometry, colour: (i: number, p: THREE.Ve
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
-}
-
-function rockGeometry(radius: number, cracked: boolean, seed: number): THREE.BufferGeometry {
-  const rng = new SeededRandom(seed);
-  const g = new THREE.IcosahedronGeometry(radius, 1);
-  const pos = g.getAttribute('position');
-  const p = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    p.fromBufferAttribute(pos, i);
-    p.multiplyScalar(rng.range(0.82, 1.1));
-    p.y *= 0.8;
-    pos.setXYZ(i, p.x, p.y, p.z);
-  }
-  g.computeVertexNormals();
-  const base = new THREE.Color(GrowthLook.rock);
-  const crack = new THREE.Color(GrowthLook.rockCrack);
-  const tilt = rng.range(-0.6, 0.6);
-  return vertexColoured(g, (_i, q) => {
-    const c = base.clone().multiplyScalar(rng.range(0.8, 1.1));
-    // A bright jagged band around the rock marks it as cracked (breakable).
-    if (cracked && Math.abs(q.y - q.x * tilt + Math.sin(q.z * 9) * radius * 0.08) < radius * 0.12) return crack;
-    return c;
-  });
 }
 
 interface ObjectVisual {
@@ -80,66 +59,11 @@ export class UndergroundObjects {
 
     this.goldWater = new THREE.MeshPhongMaterial({ color: L.aquiferGold, transparent: true, opacity: L.waterOpacity, shininess: 80, emissive: new THREE.Color(L.aquiferGold).multiplyScalar(0.45), depthWrite: false });
     this.water = water;
+    const seedMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: L.seedGlow });
     for (const o of field.objects) {
-      let node: THREE.Object3D;
-      const linked = sourceModel(o, { surface, water });
-      if (linked) node = linked;
-      else switch (o.kind) {
-        case 'rock':
-          node = new THREE.Mesh(rockGeometry(o.radius, o.cracked, 1000 + o.id), surface);
-          break;
-        case 'water':
-          node = new THREE.Mesh(new THREE.SphereGeometry(o.radius, 16, 10), water);
-          node.scale.y = 0.7;
-          break;
-        case 'mineral': {
-          const grp = new THREE.Group();
-          const rng = new SeededRandom(2000 + o.id);
-          for (let k = 0; k < 6; k++) {
-            const m = new THREE.Mesh(vertexColoured(new THREE.OctahedronGeometry(o.radius * rng.range(0.3, 0.5)), () => new THREE.Color(L.mineral).multiplyScalar(rng.range(0.75, 1.15))), surface);
-            m.position.set(rng.range(-0.5, 0.5) * o.radius, rng.range(-0.4, 0.4) * o.radius, rng.range(-0.5, 0.5) * o.radius);
-            m.rotation.set(rng.range(0, 3), rng.range(0, 3), 0);
-            grp.add(m);
-          }
-          node = grp;
-          break;
-        }
-        case 'crystal': {
-          const grp = new THREE.Group();
-          const rng = new SeededRandom(3000 + o.id);
-          for (let k = 0; k < 4; k++) {
-            const g = vertexColoured(new THREE.OctahedronGeometry(o.radius * 0.45), () => new THREE.Color(L.crystal).multiplyScalar(rng.range(0.55, 0.9)));
-            g.scale(0.6, 1.9, 0.6);
-            const m = new THREE.Mesh(g, emissive);
-            m.position.set(rng.range(-0.3, 0.3) * o.radius, 0, rng.range(-0.3, 0.3) * o.radius);
-            m.rotation.set(rng.range(-0.5, 0.5), rng.range(0, 3), rng.range(-0.5, 0.5));
-            grp.add(m);
-          }
-          node = grp;
-          break;
-        }
-        case 'seed': {
-          const g = vertexColoured(new THREE.SphereGeometry(o.radius, 12, 8), (_i, q) => new THREE.Color(L.seed).multiplyScalar(0.8 + q.y / o.radius * 0.25));
-          g.scale(1.35, 1, 1);
-          const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: L.seedGlow }));
-          node = m;
-          break;
-        }
-        case 'bone': {
-          const g = vertexColoured(new THREE.CapsuleGeometry(o.radius * 0.35, o.radius * 2.2, 3, 8), () => new THREE.Color(L.bone));
-          const m = new THREE.Mesh(g, surface);
-          m.rotation.set(Math.PI / 2, 0, 0.6 + o.id);
-          node = m;
-          break;
-        }
-        case 'deadroot': {
-          const curve = new THREE.CatmullRomCurve3(o.path!.map((p) => p.clone().sub(o.pos)));
-          node = new THREE.Mesh(vertexColoured(new THREE.TubeGeometry(curve, 20, o.radius, 6, false), () => new THREE.Color(L.deadRoot)), surface);
-          break;
-        }
-        default:
-          node = new THREE.Group();
-      }
+      const node = sourceModel(o, { surface, water }) ?? buriedModel(o, { surface, emissive, water, seed: seedMat }) ?? new THREE.Group();
+      const rim = outlineColour(o);
+      if (rim !== null) addOutline(node, rim);
       node.position.copy(o.pos);
       this.group.add(node);
       this.visuals.push({ obj: o, node, version: -1 });
@@ -184,7 +108,10 @@ export class UndergroundObjects {
   private buildPebbles(ground: (x: number, z: number) => number): void {
     const t = this.field.t;
     const rng = new SeededRandom(t.Seed ^ PEBBLE_SEED_SALT);
-    const geo = vertexColoured(new THREE.DodecahedronGeometry(1, 0), () => new THREE.Color(GrowthLook.pebble));
+    const geo = vertexColoured(new THREE.DodecahedronGeometry(1, 0), () => new THREE.Color(1, 1, 1));
+    // Pebble colour by soil layer: dark topsoil stones, reddish clay lumps, grey deep stone.
+    const layers = [new THREE.Color(GrowthLook.pebble), new THREE.Color(GrowthLook.pebbleClay), new THREE.Color(GrowthLook.pebbleDeep)];
+    const Ly = t.Layers;
     const half = t.RootAreaHalfExtent;
     const count = Math.round(t.DecorStones * (half / t.AreaHalfExtent) ** 2); // same density over the whole root area
     const im = new THREE.InstancedMesh(geo, createMaterial('surface').material, count);
@@ -199,6 +126,8 @@ export class UndergroundObjects {
       q.setFromEuler(new THREE.Euler(rng.range(0, 3), rng.range(0, 3), 0));
       m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * 0.7, s));
       im.setMatrixAt(i, m);
+      const d = ground(x, z) - t.MinDepth - y;
+      im.setColorAt(i, layers[d < Ly.TopsoilDepth ? 0 : d < Ly.SubsoilDepth ? 1 : 2].clone().multiplyScalar(rng.range(0.8, 1.15)));
     }
     this.group.add(im);
   }
@@ -258,7 +187,7 @@ export class UndergroundObjects {
       if (o.kind !== 'deadroot') v.node.position.copy(o.pos);
       if (o.capacity > 0 && (o.kind === 'water' || o.kind === 'crystal' || o.kind === 'mineral')) {
         const s = MIN_VISIBLE_FRACTION + (1 - MIN_VISIBLE_FRACTION) * (o.amount / o.capacity);
-        v.node.scale.set(s, o.kind === 'water' ? s * 0.7 : s, s);
+        v.node.scale.setScalar(s);
         v.node.visible = !o.gone && o.amount > 0.01;
       }
     }

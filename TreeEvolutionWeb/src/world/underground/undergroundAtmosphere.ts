@@ -2,6 +2,8 @@
 // close, the sky and the surface world are hidden, the light becomes a dim earthy ambient plus a
 // warm glow from the controlled root tip, and dust drifts around the camera. Blends over the first
 // BlendDepth metres so the dive through the surface is continuous. Runs after DayNightLighting.
+// The fog colour shows the soil layer the camera is in (user 2026-12-06): dark brown topsoil, reddish clay subsoil,
+// grey deep stone, blending over LayerBlend metres at each boundary (Underground.Layers depths).
 import * as THREE from 'three';
 import { GrowthLook } from '../../config/webTuning';
 import type { UndergroundAtmosphereTuning } from '../../data/growthTypes';
@@ -18,6 +20,9 @@ export class UndergroundAtmosphere {
   private readonly dust: THREE.Points;
   private readonly dustUniforms;
   private readonly fogColor: THREE.Color;
+  private readonly fogTop: THREE.Color;
+  private readonly fogSub: THREE.Color;
+  private readonly fogDeep: THREE.Color;
   private readonly skyColor: THREE.Color;
   private readonly groundColor: THREE.Color;
   private readonly baseNear: number;
@@ -30,8 +35,13 @@ export class UndergroundAtmosphere {
     private undergroundGroup: THREE.Object3D,
     private surfaceGroup: THREE.Object3D,
     dustCount: number,
+    /** Depths under the surface where the subsoil and the deep layer start. */
+    private layers: { subsoil: number; deep: number },
   ) {
     this.fogColor = new THREE.Color(...t.FogColor);
+    this.fogTop = this.fogColor.clone();
+    this.fogSub = new THREE.Color(...t.FogColorSubsoil);
+    this.fogDeep = new THREE.Color(...t.FogColorDeep);
     this.skyColor = new THREE.Color(...t.AmbientSky);
     this.groundColor = new THREE.Color(...t.AmbientGround);
     const fog = scene.fog as THREE.Fog;
@@ -118,6 +128,8 @@ export class UndergroundAtmosphere {
       return;
     }
     const fog = this.scene.fog as THREE.Fog;
+    const step = (edge: number) => Math.min(Math.max((depthBelowSurface - edge) / t.LayerBlend + 0.5, 0), 1);
+    this.fogColor.copy(this.fogTop).lerp(this.fogSub, step(this.layers.subsoil)).lerp(this.fogDeep, step(this.layers.deep));
     fog.color.lerp(this.fogColor, b);
     this.atmosphere.sky.fogColor.value.copy(fog.color); // background
     fog.near = this.baseNear + (t.FogNear - this.baseNear) * b;
