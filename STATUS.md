@@ -1632,6 +1632,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 10:33 · published 1796553190-146d from 1a54a03 (limb menus in Tree Status, control menu button, sub-limb taps, tab fit)
 - 2026-12-06 10:57 · published 1796554657-1eac from 87574b3 (map phase 1: ground cover, area light, see-through trees)
 - 2026-12-06 11:14 · published 1796555677-66b0 from 2453743 (map phase 2: Mire + Mistveil landmarks)
+- 2026-12-06 11:15 · d31c2f2 · 1796555677-66b0 (hourly session: map phase 3, Glowdeep)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
