@@ -1402,6 +1402,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 03:02 · 0de6ae9 · 1796525876-5fcc (user request: tree waypoint + Spirit Eyes)
 - 2026-12-06 04:10 · 022378a · 1796525876-5fcc (hourly run; user request: camera zoom for big bodies + waypoint + Spirit Eyes)
 - 2026-12-06 04:36 · published 1796531778-1471 from 0a8208e (possession camera pulls back for big bodies)
+- 2026-12-06 04:54 · published 1796532837-d1bf from 7c48aa8 (tree waypoint + Spirit Eyes)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
