@@ -1591,7 +1591,7 @@ Phase 1 built:
 - `world/terrain/landmarks/hawkcliffs.ts` (HawkCliffsLandmarks, `forest.hawkCliffs`): giant stick nests with eggs round the mesa rim (rays from area fraction 0.5 out to 1.3; a nest sits Inset m back from where the top has dropped RimDrop m); conifers on the top all bent one way (WindDeg, Lean); sandstone spires (Mistveil's `cragGeometry`) at the cliff foot, only where the ground is below the top.
 - `landmarks/place.ts` gains `windBend(windDeg, lean)` and `flatEnough(height, x, z, minNy, step)`, and Mistveil now uses them (its output is unchanged).
 - Numbers: worldTuning.json `Landmarks.MonkeyCrown` (Throne, CrownTrees, Platforms, Vines), `Landmarks.HawkCliffs` (Nests, BentTrees, Spires), Monkey Crown `Shape.Top` / `Rock`; all validated in worldTypes.ts.
-- **Known issue (not fixed):** faces out of direct sun (tree shadows, cliff sides turned from the sun) render dark navy everywhere in the world. Raising the area's Sky multiplier and a ground-bounce multiplier on the hemisphere light (tried here) made no visible difference, so both were dropped; the cause is still open (shadow darkness, the sky colour, or fog).
+- **Known issue (fixed 2026-12-06, visual upgrade item 1):** faces out of direct sun (tree shadows, cliff sides turned from the sun) render dark navy everywhere in the world. Raising the area's Sky multiplier and a ground-bounce multiplier on the hemisphere light (tried here) made no visible difference, so both were dropped; the cause is still open (shadow darkness, the sky colour, or fog).
 - Tests: landmarks.test.ts now has 17 tests (Monkey Crown: flat top, throne and trees, Top refused on a non-peak; Hawk Cliffs: nests on the rim, trees and spires, deterministic). landmarkShots adds `monkeycrown-throne`, `monkeycrown-trees`, `monkeycrown-peak`, `hawkcliffs-nest` (camera on the top behind the nest) and `hawkcliffs-cliffs`.
 
 ### Whole map, phase 5 of 5: Silkhollow, Elder Grove and the clearing (user "Go", built in the 12:09–14:09 hourly sessions, 2026-12-06)
@@ -1725,7 +1725,13 @@ Ideas queue (the sessions may build these):
 The user picked these from a card. Day-night and bloom already exist, so those items improve them, not replace them.
 Screen effects (god rays, depth of field, ambient occlusion) run on High quality only, like bloom, and the auto
 step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
-1. Fix the navy shadows (shaded sides turn dark navy everywhere): find the cause first.
+1. ~~Fix the navy shadows~~ — done 2026-12-06. Cause: the daytime hemisphere (sky fill) light used the sky dome's
+   saturated top colour (0x6fa6d6) at about a tenth of the sun, with a near-black ground bounce, so every face out of
+   the sun lit only by deep blue. Fix (webTuning.ts `Render`): new `skyFillColor` 0xc4d2dc (pale, low saturation) for
+   the day hemisphere in atmosphere.ts + dayNightLighting.ts; `groundBounceColor` 0x3d4a2a -> 0x8a8358 (warm moss);
+   `skyLightToHemisphere` 0.9 -> 1.6 (shade about a quarter of sunlit). The sky dome still uses `skyTopColor`. Night
+   keeps tuning.json's NightSkyLightColor; its ground bounce is 0.3 x the new (brighter) day bounce. Quirk: do not
+   tie the hemisphere colour back to the sky dome colour.
 2. Colour grading per area (a mood tint per area, blended by area weight).
 3. Better sky and clouds: gradient sky per area, drifting clouds, sun disc, horizon haze.
 4. Day-night upgrade: dawn and dusk colours, stars and moonlight at night, glowing areas stand out after dark.

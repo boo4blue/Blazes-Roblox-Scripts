@@ -19,7 +19,7 @@ export class DayNightLighting {
   private daySkyHorizon = new THREE.Color(Render.skyHorizonColor);
   private nightSkyTop: THREE.Color;
   private nightSkyHorizon: THREE.Color;
-  private dayHemi = new THREE.Color(Render.skyTopColor);
+  private dayHemi = new THREE.Color(Render.skyFillColor);
   private nightHemi: THREE.Color;
   private dayGround = new THREE.Color(Render.groundBounceColor);
   private nightGround = new THREE.Color(Render.groundBounceColor).multiplyScalar(NIGHT_GROUND_BOUNCE_SCALE);

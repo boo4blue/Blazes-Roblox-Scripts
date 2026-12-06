@@ -39,10 +39,11 @@ export const Render = {
   shadowNormalBias: 0.02,
   sunDistanceM: 60,
   luxToIntensity: 0.38, // Atmosphere.SunIntensityLux (Unreal lux) -> three.js light intensity
-  skyLightToHemisphere: 0.9, // Atmosphere.SkyLightIntensity -> hemisphere light intensity
-  skyTopColor: 0x6fa6d6,
+  skyLightToHemisphere: 1.6, // Atmosphere.SkyLightIntensity -> hemisphere light intensity (shade ~ a quarter of sunlit)
+  skyTopColor: 0x6fa6d6, // the sky dome's top only
   skyHorizonColor: 0xcfe3d8,
-  groundBounceColor: 0x3d4a2a,
+  skyFillColor: 0xc4d2dc, // the daytime hemisphere (sky fill) colour: soft and pale, so shaded sides are not navy
+  groundBounceColor: 0x8a8358, // light bounced up from the mossy ground (lights undersides warm)
   windSpeed: 1.6, // radians per second (same look-dev values as Scripts/setup_project.py)
   windPhaseScale: 0.4, // per metre
   windAmplitudeM: [0.03, 0.0, 0.02] as const,

@@ -50,7 +50,7 @@ export function createAtmosphere(scene: THREE.Scene, a: AtmosphereTuning, drawDi
   sun.shadow.normalBias = Render.shadowNormalBias;
   scene.add(sun, sun.target);
 
-  const hemi = new THREE.HemisphereLight(Render.skyTopColor, Render.groundBounceColor, a.SkyLightIntensity * Render.skyLightToHemisphere);
+  const hemi = new THREE.HemisphereLight(Render.skyFillColor, Render.groundBounceColor, a.SkyLightIntensity * Render.skyLightToHemisphere);
   scene.add(hemi);
 
   const fogColor = new THREE.Color(a.FogColor.R, a.FogColor.G, a.FogColor.B);
