@@ -1316,6 +1316,49 @@ All numbers: `src/data/bossRuleTuning.json` (types/validation `bossRuleTypes.ts`
   - `tests/e2e/possessBig.mjs`: pc1 hare / pc2 boss. It checks that the boss camera is about ×radius/0.45 farther back and higher. The test stubs Mana, because a boss costs more than an early tree holds.
   - `possession.mjs` and `spirit.mjs` still pass.
 
+### Tree waypoint + Spirit Eyes (web only, user 2026-12-06: "Add a waypoint back to the tree when you are the spirit and give the spirit a skill called spirit eyes ...")
+**User's choices:**
+- Waypoint: arrow + distance.
+- Eyes: an on/off toggle with no cost.
+- Unlock: bought in her menu.
+- Tamed monsters: the same strength colour plus a tag.
+
+**Tree waypoint** (`ui/treeWaypoint.ts`):
+- Shown only while the player steers her (`spiritLink.active`), in her own body or a body she holds.
+- When the trunk is on screen, a marker sits over it (MarkerHeight m up) reading "Tree · N m".
+- When the trunk is off screen, an arrow at the edge points toward it.
+  - When the trunk is behind her, the arrow goes to the nearer side edge, never the bottom, where the action buttons would hide it.
+  - It stays out of TopReserve / BottomReserve.
+
+**Spirit Eyes** (`game/spiritEyes.ts`):
+- A new 5th upgrade, 'eyes', in `spiritProgressTuning.json` Upgrades: "Spirit Eyes", 5 levels, cost 20 × 1.6^lv, PerLevel unused.
+  - Level 1 unlocks it.
+  - Range is BaseRange 40 m + RangePerLevel 15 m per level above 1.
+  - Menu note: "locked → sees 40 m", then "sees 40 m → sees 55 m", and so on.
+- Action-bar toggle `spirit:eyes` (`spiritControl.ts`), in her body and in a held body.
+  - Locked: "Buy Spirit Eyes in her menu (Upgrades)", greyed.
+  - Then "Off · sees N m" / "On · N m · tap to turn off".
+  - The on/off state is saved (`save.spiritEyes`).
+- Labels:
+  - Monsters: "Name Lv N[ · tag] · D m". The tag is "tamed", "<Boss>'s crew" or "her servant".
+  - Resource objects with stock: "Name · Water 3.0 / 8.0 · … · D m".
+  - The body she holds is never labelled.
+- Colours (`toneFor`) compare the monster's level with hers, or with the level of the body she holds:
+  - red `#ff5a4f` when it is ≥ +StrongerBy 5 levels;
+  - green `#6fe07a` when it is ≤ −WeakerBy 5 levels;
+  - yellow `#ffd34d` in between;
+  - resources are blue `#9fd8ff`.
+- Scanning (`ui/spiritEyesLabels.ts`):
+  - Rescans every RefreshSeconds 0.25 and shows the nearest 24 monsters, then the nearest 8 resources.
+  - Only on-screen labels are drawn.
+  - A label that would cover a nearer one, or the tree waypoint, is skipped. Sizes are estimated from LabelCharWidth / LabelHeight, so there are no layout reads per frame.
+- Tuning: `src/data/spiritEyesTuning.json` + `spiritEyesTypes.ts`. Wiring: `app.ts` `updateSpiritSight()` and `spiritEyesTag()`.
+
+**Tests:**
+- `tests/unit/spiritEyes.test.ts` (6).
+- `tests/e2e/spiritEyes.mjs`: se1 edge arrow + locked button, se2 bought in her menu, se3 labels, se4 marker over the trunk, se5 after Return. It checks every visible label's colour against its level and asserts ≥ 2 tones, because in guard mode she may kill the weak one meanwhile.
+- `spiritMenu` / `spiritDash` / `spirit` / `spiritHud` / `spiritTap` still pass.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

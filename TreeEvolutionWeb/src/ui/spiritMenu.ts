@@ -3,6 +3,8 @@
 // tapping her status panel while the player steers her. Tabs: Skills (her skill points, Auto), Evolve (her
 // forms), Quests (three, claimed here), Upgrades (bought with Spirit Essence). Rows are built once and
 // updated in place (a rebuilt button loses a tap that spans a refresh).
+import { SPIRIT_EYES } from '../data/spiritEyesTypes';
+import { eyesRange } from '../game/spiritEyes';
 import { SPIRIT_QUEST_KINDS, SPIRIT_STAT_IDS, SPIRIT_UPGRADE_IDS, type SpiritQuestKind, type SpiritStatId, type SpiritUpgradeId } from '../data/spiritProgressTypes';
 import type { SpiritServant } from '../game/spiritServant';
 import { el, onTap, setText } from './dom';
@@ -300,6 +302,7 @@ export class SpiritMenu {
         if (id === 'storage') return `storage ${pct(k)}`;
         if (id === 'regen') return `health regen ${pct(k)}`;
         if (id === 'dashCooldown') return `dash cooldown ${(s.t.Dash.CooldownSeconds * k).toFixed(2)} s`;
+        if (id === 'eyes') return level >= 1 ? `sees ${eyesRange(level, SPIRIT_EYES).toFixed(0)} m` : 'locked';
         return `re-forms in ${(s.t.Body.ReformSeconds * k).toFixed(0)} s`;
       };
       const cost = U.cost(id);

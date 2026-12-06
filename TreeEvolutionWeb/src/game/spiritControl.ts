@@ -5,11 +5,13 @@
 // the camera looks (pitch up climbs, down dives, within ± Fly.LevelDeadzoneDeg she holds her height).
 // Tap-to-act: a trip picked on the tap card (spiritAutoMove.ts) steers her until the joystick moves.
 // While her storage holds anything, a Drop off button starts the trip back to the trunk (own body or a body).
+// Spirit Eyes (game/spiritEyes.ts): a toggle in both, once bought in her menu.
 import type { SpiritSkillId } from '../data/spiritTypes';
 import type { AutoJob } from './spiritAutoMove';
 import type { Interactable } from './interactable';
 import type { PossessAction } from './possession';
 import type { SpiritAutoMove } from './spiritAutoMove';
+import type { SpiritEyes } from './spiritEyes';
 import { nameOf, type SpiritServant } from './spiritServant';
 import { shareText } from './spiritXp';
 
@@ -24,6 +26,8 @@ export interface SpiritControlHost {
   treeDistance?(): number;
   /** Name of open water (lake / stream) within her collect reach, or null. */
   waterNear?(): string | null;
+  /** Her Spirit Eyes toggle (game/spiritEyes.ts); absent in tests without it. */
+  eyes?: SpiritEyes;
 }
 
 const POSSESS = 'spirit:possess';
@@ -33,6 +37,7 @@ const FLY = 'spirit:fly';
 const DROP_OFF = 'spirit:dropoff';
 const FILL = 'spirit:fill';
 const DASH = 'spirit:dash';
+const EYES = 'spirit:eyes';
 
 /** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
 export const DROP_OFF_VERB = 'Bring it to the tree';
@@ -126,6 +131,8 @@ export class SpiritLink {
       const why = s.skillBlock(k.Id);
       out.push({ id: SKILL + k.Id, label: k.Name, detail: why || s.skillDetail(k.Id), icon: k.Icon, enabled: !why });
     }
+    const eyes = this.h.eyes;
+    if (eyes) out.push({ id: EYES, label: eyes.active ? 'Spirit Eyes · on' : 'Spirit Eyes', detail: eyes.detail(), icon: 'View', enabled: eyes.unlocked });
     const carried = s.store.total;
     if (carried > 0 && this.h.dropOffJob) {
       const d = this.h.treeDistance?.() ?? NaN;
@@ -183,6 +190,7 @@ export class SpiritLink {
       return n.it ? s.possess(n.it) : n.why;
     }
     if (id === FLY) return s.fly(!s.flight.airborne);
+    if (id === EYES) return this.h.eyes?.toggle() ?? '';
     if (id === DASH) {
       this.auto?.cancel(); // a dash is the player steering
       return s.dashNow();

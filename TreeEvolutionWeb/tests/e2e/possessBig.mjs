@@ -81,6 +81,12 @@ try {
     const g = window.__tree;
     g.beast.noteFriendly();
     g.beast.grant('possession');
+    // Wild ones stay Lv 1 so nothing knocks the hare out of possession before the camera is measured.
+    for (const o of g.forest.interactables) {
+      if (!o.levelDef() || !o.isCreatureForm()) continue;
+      o.setLevel(1);
+      o.heal();
+    }
   });
   const hare = await possess('hare');
   if (hare.why) throw new Error(`hare: ${hare.why}`);

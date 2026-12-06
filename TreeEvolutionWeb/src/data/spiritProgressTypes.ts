@@ -9,8 +9,9 @@ export const SPIRIT_STAT_IDS: SpiritStatId[] = ['health', 'power', 'defense', 's
 export type SpiritQuestKind = 'kill' | 'fly' | 'carry';
 export const SPIRIT_QUEST_KINDS: SpiritQuestKind[] = ['kill', 'fly', 'carry'];
 
-export type SpiritUpgradeId = 'storage' | 'regen' | 'dashCooldown' | 'reform';
-export const SPIRIT_UPGRADE_IDS: SpiritUpgradeId[] = ['storage', 'regen', 'dashCooldown', 'reform'];
+export type SpiritUpgradeId = 'storage' | 'regen' | 'dashCooldown' | 'reform' | 'eyes';
+/** 'eyes' unlocks Spirit Eyes at level 1 and widens its range above (spiritEyesTuning.json; PerLevel unused). */
+export const SPIRIT_UPGRADE_IDS: SpiritUpgradeId[] = ['storage', 'regen', 'dashCooldown', 'reform', 'eyes'];
 
 export interface SpiritStatDef {
   Id: SpiritStatId;

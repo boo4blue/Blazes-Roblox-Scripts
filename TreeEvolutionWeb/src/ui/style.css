@@ -524,3 +524,14 @@ html, body {
 #spirit .st-life-val { width: 320px; white-space: nowrap; }
 #spirit-open .st-dot { left: 46px; top: 8px; right: auto; width: 14px; height: 14px; }
 #spirit-menu .panel { min-height: 760px; top: 4%; transform: translateX(-50%); }
+/* Spirit Eyes labels and the tree waypoint (ui/spiritEyesLabels.ts, ui/treeWaypoint.ts) */
+#spirit-eyes { position: absolute; inset: 0; pointer-events: none; }
+.se-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 0 0; }
+.se-label > * { transform: translate(-50%, -100%); }
+.se-dot { display: none; }
+.se-text { font-size: 20px; font-weight: 700; white-space: nowrap; padding: 2px 10px; border-radius: 10px; background: rgba(10, 18, 14, 0.62); text-shadow: var(--shadow); }
+.se-label[data-kind="resource"] .se-text { font-size: 17px; font-weight: 600; }
+.tree-waypoint { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; }
+.tree-waypoint > * { transform: translateX(-50%); }
+.tw-arrow { width: 0; height: 0; margin: -16px 0 0 0; border-left: 26px solid currentColor; border-top: 15px solid transparent; border-bottom: 15px solid transparent; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.6)); position: relative; left: 0; }
+.tw-text { font-size: 20px; font-weight: 800; white-space: nowrap; padding: 2px 10px; margin-top: 6px; border-radius: 10px; background: rgba(10, 18, 14, 0.62); text-shadow: var(--shadow); }

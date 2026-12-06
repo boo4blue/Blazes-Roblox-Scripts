@@ -25,6 +25,10 @@ import { AreaFog } from './world/areaFog';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
 import { BossRule, stockText } from './game/bossRule';
+import { SpiritEyes, type EyesMark } from './game/spiritEyes';
+import { SPIRIT_EYES } from './data/spiritEyesTypes';
+import { SpiritEyesLabels } from './ui/spiritEyesLabels';
+import { TreeWaypoint } from './ui/treeWaypoint';
 import type { BossTabHost } from './ui/bossTab';
 import { BossCrewAi } from './game/bossCrewAi';
 import { BOSS_RULE } from './data/bossRuleTypes';
@@ -221,6 +225,11 @@ export class TreeGame {
   private spirit!: SpiritServant;
   private spiritBrain!: SpiritBrain;
   private spiritLink!: SpiritLink;
+  private spiritEyes!: SpiritEyes;
+  private spiritEyesLabels!: SpiritEyesLabels;
+  private treeWaypoint!: TreeWaypoint;
+  private eyesMarks: EyesMark[] = [];
+  private eyesScanIn = 0;
   private spiritBody!: SpiritBody;
   private spiritCard!: SpiritCard;
   private spiritMenu!: SpiritMenu;
@@ -1397,6 +1406,20 @@ export class TreeGame {
     this.spiritAuto = new SpiritAutoMove(SPIRIT.Tap);
     this.spiritAuto.onMessage = (text) => this.toast.show(text, t.Interaction.ToastSeconds);
     this.spiritCarry = this.spirit.store;
+    // Spirit Eyes and the tree waypoint while the player steers her (game/spiritEyes.ts, ui/treeWaypoint.ts).
+    this.spiritEyes = new SpiritEyes(
+      {
+        upgradeLevel: () => this.spirit.progress.upgrades.level('eyes'),
+        viewerLevel: () => this.spirit.hostIt()?.getLevel() ?? this.spirit.level,
+        where: () => this.spirit.position(),
+        all: () => this.forest.interactables,
+        holding: () => this.spirit.hostIt(),
+        tag: (x) => this.spiritEyesTag(x),
+      },
+      SPIRIT_EYES,
+    );
+    this.spiritEyesLabels = new SpiritEyesLabels(this.hud.element, SPIRIT_EYES);
+    this.treeWaypoint = new TreeWaypoint(this.hud.element, SPIRIT_EYES.Waypoint);
     this.spiritLink = new SpiritLink(
       this.spirit,
       {
@@ -1413,6 +1436,7 @@ export class TreeGame {
           const me = this.spirit.position();
           return me ? this.forest.water.near(me.x, me.z, SPIRIT.Tap.CollectReach)?.name ?? null : null;
         },
+        eyes: this.spiritEyes,
       },
       this.spiritAuto,
     );
@@ -1655,6 +1679,38 @@ export class TreeGame {
         this.portraits?.dispose(); // the pictures stay cached
       },
     });
+  }
+
+  /** Spirit Eyes tag of a monster: '' wild, else whose it is (the monster screen's grouping). */
+  private spiritEyesTag(x: Interactable): string {
+    const boss = this.bossRule?.bossOf(x);
+    if (boss) return `${boss.definition?.DisplayName ?? 'boss'}'s crew`;
+    if (this.spirit.servants.has(x.index)) return 'her servant';
+    return this.bonds.isFriendly(x) ? 'tamed' : '';
+  }
+
+  /** Real time: the tree waypoint and Spirit Eyes labels, only while the player steers her. */
+  private updateSpiritSight(realDt: number): void {
+    const W = this.hud.widthUnits;
+    const H = this.hud.heightUnits;
+    const me = this.spiritLink.active ? this.spirit.position() : null;
+    if (!me) {
+      this.treeWaypoint.hide();
+      this.spiritEyesLabels.clear();
+      this.eyesMarks = [];
+      this.eyesScanIn = 0;
+      return;
+    }
+    const tr = this.forest.sapling.trunk;
+    const foot = new THREE.Vector3(tr[0], this.forest.ground(tr[0], tr[2]), tr[2]);
+    this.treeWaypoint.update(foot, Math.hypot(me.x - tr[0], me.z - tr[2]), this.camera, W, H);
+    this.eyesScanIn -= realDt;
+    if (this.eyesScanIn <= 0) {
+      this.eyesScanIn = SPIRIT_EYES.RefreshSeconds;
+      this.eyesMarks = this.spiritEyes.scan();
+    }
+    if (this.eyesMarks.length) this.spiritEyesLabels.update(this.eyesMarks, this.camera, W, H, this.treeWaypoint.rect ? [this.treeWaypoint.rect] : []);
+    else this.spiritEyesLabels.clear();
   }
 
   /** Tamed bosses that rule areas for the tree (game/bossRule.ts) and their crews' autopilot (game/bossCrewAi.ts). */
@@ -2667,6 +2723,7 @@ export class TreeGame {
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
+      spiritEyes: this.spiritEyes.toSave(),
     };
   }
 
@@ -2712,6 +2769,7 @@ export class TreeGame {
     });
     this.areaBosses.restore(s.areaLife); // after the objects: which slots are alive comes from them
     this.bossRaids.restore(s.bossRaids);
+    this.spiritEyes.restore(s.spiritEyes);
     this.bossRule.restore(s.bossRule); // after the area bosses: the homes of the areas' animals are theirs
     if (s.camera) this.rig.restore(s.camera);
     if (typeof s.evolution === 'number') this.evolution.restore(s.evolution);
@@ -2936,6 +2994,7 @@ export class TreeGame {
     this.pillars.update(fxDt);
     this.particles.update(fxDt, this.camera, this.gfx.renderer);
     this.numbers.update(fxDt, this.camera, this.hud.widthUnits, this.hud.heightUnits);
+    this.updateSpiritSight(c.realDt);
     this.fruit.tick(c.worldDt);
     this.seeds.tick(c.worldDt);
     if (this.limbs.controlling || this.essencePanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen) this.fruit.close();
