@@ -119,6 +119,11 @@
       "Nutrients": 30
     }
   },
+  "Dash": {
+    "SpeedMultiplier": 3.0,
+    "Seconds": 0.4,
+    "CooldownSeconds": 2.0
+  },
   "Fly": {
     "CruiseHeight": 4.0,
     "MinHeight": 1.5,

@@ -15,6 +15,7 @@ import type { DriveInput } from '../world/creature';
 import type { CreatureLevelDef } from '../data/types';
 import type { Interactable } from './interactable';
 import { SpiritFlight, type FlightSave } from './spiritFlight';
+import { SpiritDash } from './spiritDash';
 import { SpiritCarry, type StoreSave } from './spiritCarry';
 import { hostScale, possessBlock, servantSeconds } from './spiritHost';
 import { addLevels, clampShare, spiritStats, splitHostXp, type SpiritStats } from './spiritXp';
@@ -127,6 +128,8 @@ export class SpiritServant {
   readonly store: SpiritCarry;
   /** Fly mode of her own body (spiritFlight.ts). */
   readonly flight: SpiritFlight;
+  /** Her dash in her own body (spiritDash.ts). */
+  readonly dash: SpiritDash;
   /** Called on level ups, fades, re-forms, possess / release, servants (for saving). */
   onChange: () => void = () => {};
 
@@ -138,6 +141,7 @@ export class SpiritServant {
     this.health = this.stats().maxHealth;
     this.share = t.Xp.DefaultSpiritShare;
     this.flight = new SpiritFlight(t.Fly);
+    this.dash = new SpiritDash(t.Dash);
     this.store = new SpiritCarry(t.Storage.Caps);
   }
 
@@ -240,6 +244,21 @@ export class SpiritServant {
     this.onChange();
   }
 
+  /** Why she cannot dash now ('' = she can): only in her own body, while the player controls her. */
+  dashBlock(): string {
+    if (!this.summoned || this.faded) return 'She is re-forming';
+    if (this.host >= 0) return 'Only in her own body';
+    if (!this.controlled) return 'Take control of her first';
+    const left = this.dash.cooldownLeft(this.api.now());
+    return left > 0 ? `Ready in ${left.toFixed(1)} s` : '';
+  }
+
+  /** The player's Dash button: a burst along the stick (or straight ahead). '' or why not. */
+  dashNow(): string {
+    const why = this.dashBlock();
+    return why || this.dash.start(this.api.now(), this.moveX, this.moveZ, this.heading);
+  }
+
   /** Player steering (world direction, length 0..1); y = up / down, used while she flies. */
   setMove(x: number, z: number, y = 0): void {
     this.moveX = x;
@@ -285,6 +304,7 @@ export class SpiritServant {
     const why = this.possessBlock(it, ignoreReach);
     if (why) return why;
     this.host = it.index;
+    this.dash.stop();
     this.held = 0;
     this.wasFriend = this.api.isBonded(it);
     this.goal = null;
@@ -419,6 +439,7 @@ export class SpiritServant {
     this.angry.clear();
     this.goal = null;
     this.wardShield = 0;
+    this.dash.stop();
     this.flight.reset();
     this.api.fx?.('fade', this.x, 0, this.z);
     this.api.notify(`The Spirit Servant fades · she re-forms at the tree in ${this.t.Body.ReformSeconds} s`);
@@ -586,7 +607,14 @@ export class SpiritServant {
     let dx = 0;
     let dz = 0;
     let dy = 0;
-    if (this.controlled) {
+    const now = this.api.now();
+    const dashing = this.controlled && this.host < 0 && this.dash.active(now);
+    if (dashing) {
+      const d = this.dash.direction(this.moveX, this.moveZ);
+      dx = d.x;
+      dz = d.z;
+      if (this.flight.phase === 'air') dy = this.moveY;
+    } else if (this.controlled) {
       dx = this.moveX;
       dz = this.moveZ;
       if (this.flight.phase === 'air') dy = this.moveY;
@@ -603,7 +631,7 @@ export class SpiritServant {
     const len = Math.hypot(dx, dz, dy);
     this.flight.dive(dy < -1e-3, dt);
     if (len < 1e-3) return;
-    const step = this.stats().speed * this.flight.speedScale() * Math.min(1, len) * dt;
+    const step = this.stats().speed * this.flight.speedScale() * (dashing ? this.dash.scale(now) : 1) * Math.min(1, len) * dt;
     if (dy !== 0) this.flight.climbBy((dy / len) * step);
     const flat = Math.hypot(dx, dz);
     if (flat < 1e-3) return;

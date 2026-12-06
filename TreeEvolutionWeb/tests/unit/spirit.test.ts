@@ -386,3 +386,44 @@ describe('spirit flight', () => {
     expect(w.spirit.store.total).toBe(0);
   });
 });
+
+describe('spirit dash', () => {
+  const D = SPIRIT.Dash;
+  it('moves her SpeedMultiplier times as far for Seconds, then needs CooldownSeconds', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.controlled = true;
+    w.spirit.setMove(1, 0);
+    let x = w.spirit.x;
+    w.spirit.tick(0.1);
+    const walk = w.spirit.x - x;
+    expect(walk).toBeGreaterThan(0);
+    expect(w.spirit.dashNow()).toBe('');
+    x = w.spirit.x;
+    w.spirit.tick(0.1);
+    expect(w.spirit.x - x).toBeCloseTo(walk * D.SpeedMultiplier, 6);
+    expect(w.spirit.dashNow()).toMatch(/Ready in/);
+    w.advance(D.Seconds);
+    x = w.spirit.x;
+    w.spirit.tick(0.1);
+    expect(w.spirit.x - x).toBeCloseTo(walk, 6); // over
+    w.advance(D.CooldownSeconds);
+    expect(w.spirit.dashBlock()).toBe('');
+  });
+
+  it('with the stick centred she dashes straight ahead; not in a body, not when not controlled', () => {
+    const w = world();
+    w.spirit.summon();
+    expect(w.spirit.dashBlock()).toMatch(/control/);
+    w.spirit.controlled = true;
+    w.spirit.heading = Math.PI / 2; // +z
+    w.spirit.setMove(0, 0);
+    const z = w.spirit.z;
+    expect(w.spirit.dashNow()).toBe('');
+    w.spirit.tick(0.1);
+    expect(w.spirit.z - z).toBeGreaterThan(0);
+    const hare = w.add(1, w.spirit.x + 0.5, w.spirit.z, 1);
+    expect(w.spirit.possess(hare)).toBe('');
+    expect(w.spirit.dashBlock()).toMatch(/own body/);
+  });
+});

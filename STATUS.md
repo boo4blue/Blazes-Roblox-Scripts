@@ -1208,6 +1208,19 @@ user chose: **1. monsters (this), 2. spirit's own menu, 3. bosses**; publish eac
   killed followers plus one new every 10 min up to 50 — gathers / hunts by the focus you set, sends deliveries to the
   tree, defends the area and brings weakened monsters to the tree; move monsters between tree, spirit and bosses).
 
+### Spirit dash (web only, user 2026-12-06: "add a dash for walking/running spirit and flying")
+User chose: a burst with a cooldown, her own body only. Plan approved with "keep working".
+- `src/game/spiritDash.ts` (state) + `SpiritServant.dash / dashBlock() / dashNow()`; `moveBody` multiplies her step by
+  `Dash.SpeedMultiplier` 3.0 for `Dash.Seconds` 0.4, then `Dash.CooldownSeconds` 2.0 (`spiritTuning.json` Dash,
+  validated in `spiritTypes.ts`). Works on foot and flying (on top of flight's ×1.5). The stick steers the dash; with
+  it centred she dashes where she faces. Ended by taking a body, fading, or giving up control (cooldown stays).
+- Button `spirit:dash` in `spiritControl.ts` (own body only): "×3 speed for 0.4 s · 2 s cooldown", greyed with
+  "Ready in N.N s" while cooling down. A dash cancels a tap trip (it is the player steering).
+- **Deviation from the plan:** no Mana cost. She is designed to cost no Mana ("no Mana cost" on her HUD), so the dash
+  is cooldown-only.
+- Tests: `tests/unit/spirit.test.ts` (spirit dash ×2); `tests/e2e/spiritDash.mjs` (measured 3.26 → 9.78 m/s on foot,
+  4.89 → 14.67 m/s flying; no button in a body; shots sd1–sd3).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

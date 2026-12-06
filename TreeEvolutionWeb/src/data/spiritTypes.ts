@@ -174,8 +174,16 @@ export interface SpiritHudTuning {
   LowEnergyFraction: number; // the body's Stamina / Mana at or below this share of max is low
 }
 
+/** Her dash (game/spiritDash.ts): a burst in her own body, on foot or flying. */
+export interface SpiritDashTuning {
+  SpeedMultiplier: number; // times her speed while dashing (on top of flight's)
+  Seconds: number; // how long a dash lasts
+  CooldownSeconds: number; // after it ends, before the next one
+}
+
 export interface SpiritTuning {
   Hud: SpiritHudTuning;
+  Dash: SpiritDashTuning;
   Storage: SpiritStorageTuning;
   Tap: SpiritTapTuning;
   Fly: SpiritFlyTuning;
@@ -211,6 +219,8 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   }
   for (const id of ['spirit_bolt', 'haunt', 'wisp_ward']) if (!ids.has(id)) fail(`missing skill ${id}`);
   if (!(s.Brain.ThinkSeconds > 0 && s.Brain.ManageSeconds > 0)) fail('Brain timers must be > 0');
+  const D = s.Dash;
+  if (!(D.SpeedMultiplier > 1 && D.Seconds > 0 && D.CooldownSeconds >= 0)) fail('Dash: SpeedMultiplier must be > 1, Seconds > 0, CooldownSeconds >= 0');
   const F = s.Fly;
   if (!(F.LowHeight >= 0 && F.LowHeight < F.MinHeight && F.MinHeight <= F.CruiseHeight && F.CruiseHeight <= F.MaxHeight)) fail('Fly heights out of order');
   if (!(F.ClimbSpeed > 0 && F.SpeedMultiplier > 0)) fail('Fly.ClimbSpeed and SpeedMultiplier must be > 0');

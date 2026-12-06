@@ -32,6 +32,7 @@ const SKILL = 'spirit:skill:';
 const FLY = 'spirit:fly';
 const DROP_OFF = 'spirit:dropoff';
 const FILL = 'spirit:fill';
+const DASH = 'spirit:dash';
 
 /** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
 export const DROP_OFF_VERB = 'Bring it to the tree';
@@ -66,6 +67,7 @@ export class SpiritLink {
 
   end(): void {
     this.auto?.cancel();
+    this.s.dash.stop();
     this.s.controlled = false;
     this.s.setMove(0, 0);
   }
@@ -147,6 +149,15 @@ export class SpiritLink {
     else {
       const f = s.flight;
       const F = s.t.Fly;
+      const T = s.t.Dash;
+      const dashWhy = s.dashBlock();
+      out.push({
+        id: DASH,
+        label: 'Dash',
+        detail: dashWhy || `×${T.SpeedMultiplier}\u00a0speed for ${T.Seconds}\u00a0s · ${T.CooldownSeconds}\u00a0s cooldown`,
+        icon: 'View',
+        enabled: !dashWhy,
+      });
       out.push({
         id: FLY,
         label: f.airborne ? 'Land' : 'Fly',
@@ -172,6 +183,10 @@ export class SpiritLink {
       return n.it ? s.possess(n.it) : n.why;
     }
     if (id === FLY) return s.fly(!s.flight.airborne);
+    if (id === DASH) {
+      this.auto?.cancel(); // a dash is the player steering
+      return s.dashNow();
+    }
     if (id === DROP_OFF) {
       const j = this.h.dropOffJob?.() ?? null;
       if (!j || !this.auto) return 'She carries nothing';
