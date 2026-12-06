@@ -1345,6 +1345,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 02:33 · a4a991c · 1796523425-476a (spirit menu built; its publish waits for approval: retry next session)
 - 2026-12-06 02:36 · published 1796524586-0761 from a4a991c (spirit menu)
 - 2026-12-06 02:56 · 8766a24 · 1796524586-0761 (Bosses tab built: tamed bosses rule areas)
+- 2026-12-06 02:58 · published 1796525876-5fcc from 85b8f1c (Bosses tab)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
