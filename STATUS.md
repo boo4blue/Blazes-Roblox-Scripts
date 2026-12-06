@@ -1670,6 +1670,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 11:43 · published 1796557376-e6a8 from 1e5eb3c (map phase 4: Monkey Crown throne + crown trees, Hawk Cliffs nests + spires)
 - 2026-12-06 14:10 · fc21d4f · 1796557376-e6a8 (the 12:09, 13:09 and 14:09 sessions, delivered late after a worker restart: they finish map phase 5)
 - 2026-12-06 15:10 · bcc7c12 · 1796557376-e6a8 (the 15:09 session: publishes map phase 5, whose publish was cut off by a worker restart)
+- 2026-12-06 16:10 · ad35057 · 1796557376-e6a8 (the 16:09 session: the 15:09 publish was cut off by a restart too while it waited for approval; retried)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
