@@ -29,6 +29,13 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 - Missing-function warning checks the same globals the tabs call (not `getgenv()`).
 
 ### Intentional quirks — do not "fix"
+- Spirit Servant: the body she possesses counts as friendly only through `bonds.extraFriend`; fallen-friend deaths,
+  the friend skill tree and the tree's own Possession use `isBonded` on purpose (a held wild body is not a real
+  friend, and the tree cannot possess a body she holds). Guard / Smart modes attack ANY wild creature near the trunk,
+  harmless ones included (user: "fights anything that comes close").
+- Step 3: age is computed from the day clock (`daySeconds`), not stored. Debug-advancing days ages the tree.
+- Step 3: withering lowers regen through a negative EnergyRegen bonus source, so the status sheet's Energy can read +0.08/s.
+- Step 3: the breakthrough has no YES/NO confirm (buy-on-tap, as agreed for upgrades).
 - Blocked RemoteFunctions return `nil` to the game's caller (the server is never asked).
 - Our own fires (`checkcaller()` true) are never blocked or logged.
 - Custom args stay locked even as new calls are captured, until "Use captured args".
@@ -47,3 +54,1826 @@ file on purpose. Sections inside the file are kept one-system-per-block:
 - Also hook `FireServer`/`InvokeServer` via `hookfunction` to catch non-namecall calls.
 - Save/load settings with WindUI's config manager.
 - Remote search / clear log (needs WindUI element removal — not verified that the API exists).
+
+## TreeEvolution (Unreal Engine 5.5, C++) — Step 1: Mobile 3D Foundation
+
+Run / test instructions: `TreeEvolution/README.md`. **Not yet compiled in Unreal** (no engine in the
+build container); the engine-independent core is compiled and unit-tested natively, and also runs in
+the browser build (`TreeEvolutionWeb`, below). `Effect: None` actions return before charging (fixed in both).
+Evolution / day-night / monster levels (web Step 1.1) added **data only** here: `FTreeDayNightTuning`,
+`FTreeEvolutionTuning`, `FTreeCreatureLevelDef` (`FTreeObjectDef.Level`), `FTreeObjectDef.RemainsTimeoutSeconds`
+in `TreeTuningTypes.h`, plus `FTreeUpgradeDef` / `FTreeTuning.Upgrades` and enum `ETreeUpgradeEffect`
+(`TreeTypes.h`) for Step 1.2; `validate_tuning.py` knows the new sections. No UE gameplay uses them yet
+(hare / moth keep `MaxHealth 2` as the UE fallback; the web build uses the level stats instead).
+
+### Architecture (one system per file, all under `TreeEvolution/Source/TreeEvolution/`)
+| Folder | Contents |
+|---|---|
+| `Core/` | Pure C++20, no UE headers: gesture classifier, look math, time-scale stack, resource ledger/pools, action rules, HUD layout, icon strokes, noise/terrain, sapling/prop/creature/decor mesh builders, forest layout + chunk assembler. Tested by `Tests/Native`. |
+| `Data/` | `TreeTypes.h` (UENUMs mirroring Core), `TreeTuningTypes.h` (all tuning USTRUCTs), `UTreeDataSubsystem` (loads + validates `Content/Data/TreeTuning.json`). |
+| `Mesh/` | `TreeMeshAdapter` (Core mesh -> ProceduralMeshComponent), `UTreeMaterialSubsystem` (4 materials by path + fallback). |
+| `Time/` | `UTreeTimeScaleSubsystem` — the only code that sets global time dilation (stack of requests, eased). |
+| `Resources/` | `UTreeResourceComponent` (tree's 4 resources, regen, change delegate). |
+| `Player/` | `ATreePawn` (sapling mesh, camera, components), `UTreeCameraComponent` (eye/canopy rig, smoothing, focus framing), `UTreeProgressComponent` (abilities). |
+| `Input/` | `UTreeTouchInputComponent` — touch -> look-drag / tap (wraps Core gesture classifier). |
+| `Interaction/` | Selection trace (Interact channel), `UTreeInteractableComponent` (per-object state: pools, health, analyzed, protected, respawn, highlight), `UTreeInteractionComponent` (selection, slow-mo, action dispatch). |
+| `Actions/` | `TreeActionEvaluator` (state + status text per action), `TreeActionExecutor` (cost, effect, message). |
+| `World/` | GameMode (spawns forest before pawn), PlayerController (touch, settings, HUD), `AForestDirector` (generation), props, creatures, wisps, motes, atmosphere. |
+| `UI/` | Native UMG (no Blueprint assets): HUD root, resource panel, interaction popup, action button, settings, toast, vector icon widget, touch blocker, style constants. |
+| `Settings/` | `UTreeUserSettings` save game (sensitivity, invert Y). |
+| `Tests/` | UE automation tests (data wiring). |
+
+Other: `Content/Data/TreeTuning.json` (all balance/feel numbers + object/action/resource data),
+`Config/*.ini`, `Scripts/setup_project.py` (materials + map), `Tests/Native`, `Tests/Data/validate_tuning.py`,
+`Tools/Preview` (three.js geometry preview + screenshot capture).
+
+### Intentional quirks — do not "fix"
+- The map is empty on purpose; everything is spawned by `ATreeGameMode::EnsureForest` before the pawn.
+- Camera, UI, wisps and highlight pulses run on **real** time; creatures, regen and respawn run on
+  dilated time. Selecting slows the world to 0.25x, settings to 0.05x — the UI never slows.
+- Global time dilation is set only by `UTreeTimeScaleSubsystem`. Don't call `SetGlobalTimeDilation` elsewhere.
+- Look drag only starts on the right part of the screen (`LookZoneStartFraction`); taps work everywhere.
+- Greyed (unaffordable / out of reach / full) action buttons stay tappable and answer with the reason.
+- Locked actions (Break, Connect Root, Influence) are shown with a lock and "Requires X": abilities are
+  not obtainable in Step 1. `Effect: None` actions never charge their cost.
+- `CameraComponent` sensitivity starts at -1 so a saved value is never overwritten by the default.
+- Named internal namespaces instead of anonymous ones (unity-build safety).
+- No collision on any procedural mesh; selection uses one sphere per object on the Interact channel.
+- UE ignores unknown JSON keys: run `Tests/Data/validate_tuning.py` after editing the tuning file.
+
+## TreeEvolutionWeb (browser build: Step 1 + Step 2, TypeScript + three.js + WebAssembly)
+
+Playable on a phone from a private Claude artifact link (the owner has no PC, so the Unreal build
+cannot be run yet). Run / test instructions: `TreeEvolutionWeb/README.md`.
+
+### Architecture (one system per file, under `TreeEvolutionWeb/src/`)
+| Folder | Contents |
+|---|---|
+| `wasm/` | `tree_core.wasm` = the **same** C++ `Core/` as the Unreal project, compiled with zig (`wasm/build.sh`, `wasm/web_api.cpp` C API). `coreBridge.ts` converts Unreal space (cm, Z up) to three.js (m, Y up). All geometry (terrain, decor chunks, props, creatures, sapling, icons) comes from here. |
+| `core/` | TS ports of the tested C++ logic: gesture classifier, look math, time-scale stack, resource ledger, action rules, HUD layout. |
+| `data/` | `tuning.json` (byte-identical copy of `TreeEvolution/Content/Data/TreeTuning.json`, enforced by a test), types, `DataStore`. |
+| `config/webTuning.ts` | Browser-only numbers: quality presets + auto step-down, render look-dev values, save interval, UI timings. |
+| `render/` | Renderer (quality, auto step-down), materials (highlight / depletion / wind injected into three's shaders), mesh adapter, atmosphere (sun, fog, sky dome), `dayNightLighting.ts` (sun/moon arc, sky light, fog + sky colours from the day clock). |
+| `game/` | Clock (real vs world time), camera rig, touch input, selection (ray/sphere + sweep), interaction flow, interactable state, tree resources, progress, action evaluator/executor, save. `dayNight.ts` (in-game day clock), `evolution.ts` (Evolution points ledger), `creatureStats.ts` (level roll, stats, rewards), `upgrades.ts` (upgrade levels, costs, effect bonuses). |
+| `world/` | Forest director, interactable prop, creature (hare/moth), sapling, wisps, mote field (GPU points), highlight driver, seeded RNG. |
+| `ui/` | HTML HUD scaled to 1080 units on the short side: HUD root/layout, resource panel, interaction panel, settings, toast, `clockPanel.ts` (day clock + Evolution under the resources; tap = status), `statusPanel.ts` (tree status + upgrades), icons (SVG from the C++ strokes), loading + rotate overlays, `style.css`. |
+| `app.ts` / `main.ts` | Wiring + frame loop / boot. |
+
+Tests: `npm test` (79 vitest: core ports, WASM geometry, data parity, actions, growth, levels / rewards /
+remains / respawn, day clock) and `npm run shots` (headless Galaxy Note 10 landscape run with real
+touch input: eye view, popup, action, hare kill + absorb Evolution check, night, dawn payout, status sheet + buying an upgrade by tap, canopy,
+settings, save + reload incl. Evolution, portrait overlay; fails on any console error or warning).
+
+### Step 1.1 — Evolution points, day / night, monster levels (web gameplay)
+- **Day / night**: 10 min day + 10 min night of in-game time (`DayNight` in tuning). Runs on world
+  time, only while the game is open. New game starts 45 s after dawn of Day 1. Each dawn pays
+  `Evolution.PointsPerDay` (0.1); the first after one full day. HUD: "Day N · Day/Night m:ss left" + "Evolution x.xx".
+- **Monster levels**: each spawn rolls a level in the creature's `Level` range (hare 1–5, glowmoth 3–8).
+  Stats = Base + PerLevel × (Level − 1): health (hits needed), defense (fraction of damage ignored,
+  capped), speed (hop time / orbit speed). Popup title "Hare · Lv 4"; Analyze shows the numbers.
+- **Rewards**: kill = `KillPointsPerLevel` × Lv (0.1); absorbing the remains pays up to
+  `RemainsPointsPerLevel` × Lv more (0.1), in proportion to the share absorbed. (Raised from 0.05 in
+  Step 1.2 to match the user's reference: a hare kill ≈ +0.6 with remains.)
+- **Remains / respawn**: glowmoths can now be attacked (`remains_glowmoth`). Remains vanish when fully
+  absorbed or after `RemainsTimeoutSeconds` (300); the creature then respawns at home after its
+  `RespawnSeconds` (180) with a newly rolled level.
+- Saved: Evolution points, day clock seconds, per-object level and remains timer.
+
+### Step 1.2 — Tree status sheet + upgrades (spending Evolution)
+- Tap the day clock / Evolution box (has a "›") to open **Tree Status**: species (Sapling), Evolution,
+  day, how points are earned, and 4 upgrades from tuning `Upgrades`. Opening it slows the world like settings.
+- Upgrades (originally Lv 0–5; **no cap since the upgrades work below**, level n costs BaseCost × 1.6^(n−1)): **Deep Roots** +15 % root reach / Lv,
+  **Thorned Roots** +0.25 attack damage / Lv, **Broad Leaves** +25 % Nature Energy regen / Lv,
+  **Heartwood** +20 capacity on every resource / Lv. Rows show "current → next" values and the cost.
+- Effects are read through `TreeUpgrades.bonus(effect)`: reach in `rootReachM()`, damage in the
+  executor, capacity / regen via `TreeResources.applyBonuses()`. Upgrade levels are saved; they are
+  restored before resources so Heartwood capacity is in place first.
+- Not built: ascending to a new species / stage (the reference's "Ascension"), abilities beyond these 4.
+
+### Step 2 — Physical root & branch control (web only; Unreal not updated)
+- **Network**: 3 roots + 3 living branches start on the trunk (`game/growth/limbNetwork.ts`). Each limb
+  is a path of points (`limb.ts`) drawn as a tapered tube (`world/growth/limbMesh.ts`). Branches carry
+  leaves (each adds Nature Energy regen, `extraRegen` in `treeResources.ts`), thorns and fruit
+  (`limbDecor.ts`).
+- **Selecting**: tap a branch, or open **Roots & Branches** (button under the clock; map + list in
+  `ui/networkOverview.ts`). The card (`ui/limbCard.ts`) shows length / max, thickness, health, speed,
+  energy per metre, absorb, Deep Roots bonus; actions Control, Split, Retract / Stop, Inspect, and Type
+  for branches. Card open = world at the selection time scale.
+- **Control** (`game/limbControl.ts` = controller, `controlCamera.ts`, `limbInput.ts`, `ui/controlHud.ts`):
+  camera glides to just behind the tip (dark fade when it crosses the surface). **Steering follows the
+  view** (user request, after Step 6a): the control camera keeps an absolute view yaw / pitch
+  (`ControlCamera.aim`); right-side drags and joystick left / right turn it (at the kind's turn rates),
+  joystick up grows the tip *toward the view centre*, up/down included (`steerToward`, turn-rate
+  limited; `SteerInput.aim`), down pulls back (heals, ignores the aim). The ▲ / ▼ buttons were removed
+  (user chose "stick only"). Split, Stop, ‹ › switch limb, network, Exit (glides back). Keyboard: WASD /
+  arrows, R / F (or E / Q) tilt the view.
+- **Growth rules** (`growthSteering.ts`, `growthCosts.ts`): Nature Energy per metre (thicker = dearer),
+  max length (Deep Roots +15 % / Lv for roots), max tips, slides around rocks (head-on = "Blocked by a
+  rock"), roots stay under the soil and inside the 40 m area, branches stay 0.12–5 m above ground.
+  With no energy growth stops and only creeps at what regeneration pays (warning shown).
+- **Underground** (`world/underground/`): seeded field under the clearing: rocks (some cracked =
+  breakable), water pockets, mineral veins, mana crystals, dead roots, buried seeds, old bones, grubs
+  and beetles that bite roots. Fog, dust, tip glow and the soil ceiling when the camera is below ground
+  (`undergroundAtmosphere.ts`).
+- **Root actions** (`limbActions.ts`, contextual, only what is in reach): Absorb, Connect / Disconnect
+  (slow trickle), Grab / Drop (bring to the trunk: seeds → Evolution, bones → Nutrients), Impale, Wrap /
+  Release, Break (cracked rock / dead root), Sense (marks things within 11 m for 25 s; markers in
+  `ui/senseMarkers.ts`). Roots have health, wither at 0, heal while pulled back.
+- **Branches** (`branchTypes.ts`): grab seed pods / puffballs and bring them to the trunk. Types: Thorn
+  (needs Thorned Roots Lv 1: Strike, Thorn Barrier that hurts hares), Fruit (ripens in 90 s, lures hares
+  and moths, Pick Fruit), Mana (Mana from nearby motes, Send Mana boosts the last controlled root),
+  Sensory (markers + "approaching" notices for creatures within 14 m).
+- **Tuning**: `src/data/growthTuning.json` (validated in `growthTypes.ts`); visuals in `GrowthLook`
+  (`config/webTuning.ts`). The shared `tuning.json` is untouched.
+- **Save**: `GameSave.growth = { limbs, underground }` (paths, health, type, connection, held item,
+  fruit; object amounts / gone / moved). Soil creatures are not saved (they respawn).
+- Tests: 20 growth unit tests (`tests/unit/growth.test.ts`); e2e covers branch tap → card, overview →
+  root card, Control dive, joystick grow / turn, look down + grow digs deeper, Absorb, Grab seed → Evolution, no-energy stop,
+  Split, ‹ › switch, overview, Exit, branch control / grow / retract / grab pod → trunk, branch types
+  (Thorn locked, Fruit set), save + reload of the network.
+- Deferred to Step 3+ (see below).
+
+### Step 3 — Tier rank, lifespan, breakthrough skills, monster tiers (web only)
+Mechanics are taken from the real source the user pointed to: the web novel *Evolution Begins With a Big Tree*
+(ch. 1, 18, 302 status screens). The five reference images were AI mock-ups and are **not** the source:
+quests and the grid inventory are not in the novel, so they were not built in Step 3 (quests were added in
+Step 4 because the user asked for them). Only the mechanics are used;
+names, characters and ability names are original.
+- **Tuning**: `src/data/rankTuning.json`, validated in `src/data/rankTypes.ts` (`RANK`).
+- **Rank** (`game/treeRank.ts`): Tier 0 Mortal (life 20 yrs) → Tier 1 Awakened (200) → Tier 2 Ascendant
+  (1000). A breakthrough costs Evolution (3.00, then 12.00) and adds Tier bonuses (energy regen,
+  attack, storage, root reach). These come in through `TreeUpgrades.addSource`, so every system that reads
+  `upgrades.bonus()` sees them. At Tier 1 and Tier 2 you pick 1 new skill out of those not learned yet. The next
+  breakthrough is blocked until you choose.
+- **Lifespan** (`game/lifespan.ts`): age = 0.4 + in-game days × 1 yr (derived from the day clock, so
+  there's no extra save). At the cap the tree **withers**: Nature Energy regen bonus −0.6 until a
+  breakthrough raises the cap. It warns 3 years before the cap. 3 years after the cap the tree dies and
+  must be reborn (Step 4).
+- **Active skills** (`game/activeSkills.ts`, buttons in `ui/skillBar.ts` at the bottom left of the tree view):
+  - Razor Leaves: ranged hit on the selected creature, ≤30 m, 8 Energy, cooldown 6 s.
+  - Morning Mist: hurt creatures do not flee for 30 s, 5 Mana.
+  - Drowse Spores: creatures within 12 m move at 0.35× for 20 s, 10 Energy.
+
+  Cooldowns run on real time and effects on world time. The creature hooks are `CreatureWorld.calm` and `speedFactor`.
+- **Monster tiers**: Lv 1–4 = Tier 0, Lv 5–8 = Tier 1, Lv 9+ = Tier 2. The popup shows "Hare · Lv 4 · Tier 0".
+  **Rank suppression**: hits on a monster of a higher tier than the tree do half damage. This applies to
+  `strikeCreature` in `actionExecutor.ts`, which Attack and Razor Leaves both use. Root Impale is not affected yet.
+- **Status sheet** is now tabbed (`ui/statusPanel.ts`):
+  - Status (`ui/statusOverview.ts`): race, title, rank, life bar, Evolution, day, talent, root and branch counts, live stats, Break through.
+  - Upgrades: unchanged.
+  - Skills (`ui/skillsTab.ts`): the open choice plus the learned skills.
+
+  The clock box gets a third line, "Tier 1 · Life 3.4 / 200 yrs", which turns orange when withering or a choice is open.
+- **Save**: `GameSave.rank = { tier, skills, choosing }`. It is restored before upgrades and resources, because Tier storage bonuses raise capacities.
+- Tests:
+  - 8 unit tests (`tests/unit/rank.test.ts`).
+  - e2e covers 25 days → withered, status sheet, breakthrough by tap, skill choice by tap, Razor Leaves by tap at 10 m on a hare, and save + reload of the rank.
+- **Next** (from the novel): Life Essence (a healing liquid that makes beasts evolve and grow loyal); spirit fruits grown on Fruit branches; a first pet raised with essence, then pacts with beasts; spending Evolution on single body parts (mutating one branch or root); gaining a new ability by absorbing special creatures.
+
+### Step 4 — Quests + rebirth (web only)
+Asked for by the user; designed from their answers (rebirth both ways, pick ONE carry-over, main + daily
+quests, rewards paid automatically, a Quests tab plus a main-screen popup).
+- **Tuning**: `src/data/questTuning.json` (validated in `src/data/questTypes.ts`, `QUESTS`) and the
+  `Rebirth` block of `rankTuning.json` (MinTier 1, DeathGraceYears 3, KeepEvolutionFraction 0.25, Legacy
+  +10% regen / +0.10 attack / +10 storage per level).
+- **Quest events** (`game/questEvents.ts`, `questBus`): gameplay emits `kill` (creature id, or `soil_grub` /
+  `soil_beetle`), `absorb` (resource, amount actually stored), `grow` (root / branch metres, reported in
+  ≥ 0.5 m steps by `app.trackGrowth`), `deliver` (held item reaches the trunk), `upgrade`, `dawn`, `skill`
+  (an active skill used), `tier` (breakthrough) and `rebirth`. Emit points: `actionExecutor.ts`
+  (`strikeCreature`, `executeCollect`), `growth/limbActions.ts` (`addResource`, `rewardKill`, deliveries),
+  `growth/branchTypes.ts` (thorn barrier kills), `app.ts` (the rest).
+- **Quest log** (`game/quests.ts`, `QuestLog`): an 11-step main chain (always active, auto-advances) and
+  2 dailies rolled from a pool of 9 at each sunrise (old ones are replaced, done or not). Dailies count
+  only after **Accept**. Rewards (Evolution and/or resources, different per quest) pay the moment a quest
+  completes — there is no claim step. Skill dailies only roll once a skill is learned. A "reach Tier N" main
+  quest that is already met completes as soon as it appears.
+- **Popup** (`ui/questPopup.ts`): right side, under the top buttons. It shows "New …" for 10 s, progress for
+  4 s and "… complete! Got …" for 7 s. A newer progress update on the same quest replaces the one on screen,
+  and new / complete notices cut a progress notice short. Notices wait while a sheet covers the screen.
+  Tapping it opens the Quests tab.
+- **Quests tab** (`ui/questsTab.ts`): the 4th tab of Tree Status. Shows the main quest (n / 11) and the
+  dailies, each with a bar, numbers and the reward, plus Accept / Active / Done.
+- **Rebirth** (`game/rebirth.ts`, `ui/rebirthDialog.ts`):
+  - Voluntary from Tier 1 via **Rebirth…** on the Status tab.
+  - Forced when age ≥ lifespan + 3 years. The dialog then has no Cancel, and other sheets and limb control close.
+  - The player picks ONE thing to keep: **Legacy N** (permanent, stacking bonuses), **Seed Memory** (25% of
+    Evolution) or **Old Instinct** (one learned skill). Then a confirm step.
+  - `rebornSave()` (pure) writes the new life: Tier 0, no upgrades / resources / grown limbs, the chosen
+    carry-over, `rebirth = { count+1, legacy, birthSeconds = now, pending }`. Then the page reloads, the same
+    path as a quality change. The forest, creatures, day count and quests carry over.
+  - Age counts from `birthSeconds`. The Status tab shows "Lives: Reborn ×N · Legacy L". The clock line shows
+    "Withering · dies in X yrs".
+- **Save**: `GameSave.quests = { mainIndex, mainProgress, dailies[] }`, `GameSave.rebirth = { count, legacy,
+  birthSeconds, pending? }`. A save without quests starts the chain (older saves keep working).
+- **Bug fixed on the way** (Step 2): exiting limb control set the top-button row to `display: ''`, so the
+  buttons stacked vertically. It is now `'flex'` again. This mattered because the popup sits under the row.
+- Tests:
+  - 12 unit tests (`tests/unit/quest.test.ts`).
+  - e2e covers: first quest announced; progress and complete popups; auto reward; popup tap → Quests tab;
+    accepting a daily by tap and finishing it; rebirth by choice through the dialog (Legacy) with reload
+    checks; forced death after the grace years (no Cancel); Seed Memory keeping 25%.
+- Step 3's e2e now advances 20 days, not 25, because 25 would now kill the tree.
+
+### Step 5 — Life Essence + spirit fruit (web only)
+From the novel's healing "life essence" and spirit fruit, with original names. Designed from the user's
+answers: its own HUD row, heal the tree (limbs + years), feed creatures (heal → friendly → evolve), spirit
+fruit by pouring essence and from a Spirit branch, eating gives a random stat + years, creatures steal it.
+- **Tuning**: `src/data/essenceTuning.json` (validated in `src/data/essenceTypes.ts`, `ESSENCE`). Essence is NOT
+  a ledger resource (`RESOURCE_IDS` is shared with Unreal), so it is its own store.
+- **Store** (`game/lifeEssence.ts`, `LifeEssence`): amount (start 1, cap 10, +1 per in-game day, world time),
+  `brew` (15 Nature Energy + 10 Mana + 10 Water → +1), `healTree` (1 essence: `heal(maxHealth)` on every hurt /
+  withered limb, +1 year up to +5 per life), `eatSpiritFruit` (random EnergyRegen +0.05 / AttackDamage +0.05 /
+  Capacity +5, plus +1 year up to +20 per life). Gifts feed `TreeUpgrades.addSource`; the years feed
+  `lifeState(..., bonusYears)`.
+- **Bonds** (`game/creatureBond.ts`, `CreatureBonds`): per creature (layout index). Feeding (1 essence, inside
+  root reach) heals fully and adds trust; 3 trust = friendly. Friendly creatures get +1 level per feeding (max
+  Lv 15). `attach()` sets `Interactable.guard`, which makes `applyDamage` deal 0 (so thorns, Razor Leaves and
+  Attack all miss, and no `damaged` event means no fleeing). `strikeCreature` refuses with a message. A creature
+  that dies and respawns is a new one (`forget`).
+- **Spirit fruit** (`game/growth/spiritFruit.ts`, `SpiritFruitSystem`, attached by `LimbControl.attachSpirit`):
+  `Limb.spirit` marks a Fruit branch's fruit as spirit (Pour Essence, 2); the new `spirit` branch type (Tier 1)
+  grows one in 1200 world s. Ripe spirit fruit lures creatures within 30 m (before plain fruit). Creatures eating
+  it moved to the Fruit system (`game/fruit/fruitFeeding.ts`, below). Drawn gold and larger in `limbDecor.ts`.
+- **UI**: `ui/essencePanel.ts` (HUD row `#essence-open` under `#net-open` + the `#essence` card: Stored, Brew,
+  Heal, gifts this life). Creature cards get Feed Essence / the "Friendly" tag / "Trust n / 3" through
+  `InteractionPanel.extras` (`PanelExtras`), wired in `app.ts`. The card slows time like other sheets.
+- **Quests**: 2 new dailies, `d_brew` (brew ×2) and `d_befriend` (befriend ×1). The main chain is unchanged.
+- **Save**: `GameSave.essence = { amount, healedYears, spiritYears, gifts }`, `GameSave.bonds = { [index]: { trust,
+  friendly } }`, `LimbSave.spirit?`. Old saves load (all optional). `rebornSave` drops `essence`, keeps `bonds`.
+- Tests: 14 unit tests (`tests/unit/essence.test.ts`); e2e shots 13–13g (row, card, brew, heal, feed, friendly,
+  evolve) and 14–14e (Spirit locked, pour + ripe gold fruit, eat, theft, Spirit unlocked) in their own browser context.
+
+### Step 5b — Essence ponds (web only)
+From the user's answers: drip essence from a branch above a pond; creatures drinking there heal and level
+up with no cap; more essence = faster; stronger creatures gain less (never 0); drinking drains 0.01 / s.
+- **Tuning**: `Pond` block of `essenceTuning.json`. The Lv 15 cap on Feed Essence was removed at the user's
+  request (`Bond.MaxLevel` is gone): every creature stat grows without limit, speed included.
+- **Pond store** (`game/essencePond.ts`, `EssencePonds`): essence per water disc (Still Pond and Spring, core
+  order), no limit, `under / nearest / nearestWithEssence / shore`, glow strength.
+- **Drip** (`game/growth/pondDrip.ts`, `PondDripSystem`, `LimbControl.attachPondDrip`): a branch whose tip is
+  over the water gets **Drip Essence** on its card and in the control HUD (1 Life Essence → +1 in the pond).
+- **Drinking** (`game/pondDrinking.ts`, `PondDrinking`): XP/s = 2 × (1 + 0.2 × pond essence) ÷ level;
+  100 XP per level; heals 5% max health / s; each drinker uses 0.01 essence / s.
+  - Wild creatures: a visit every 120–240 world s if a pond with essence is within 25 m; drink 10–30 s.
+  - Friendly creatures: **Drink** (go to the nearest pond with essence at any distance and drink until **Stop
+    drinking** or the pond is dry) or **Self-drink: On/Off** (visits like wild ones). Default: never.
+  - `world/creature.ts` asks `drink.goal()` and calls `drink.sip()` at the shore (`DrinkHook`). Hares hop there
+    (0.25 s pauses) and stand still while drinking; fleeing interrupts. Moths hover low over the shore.
+- **Look** (`world/pondGlow.ts`, `PondGlowLook` in `config/webTuning.ts`): additive gold sheen + rising motes,
+  brightness 0.25 + 0.75 × essence / 10 (capped), pulsing; hidden at 0.
+- **UI**: the pond card shows "Essence 3.00 · 2 drinking"; every creature card shows "XP n / 100" (+ "drinking
+  essence"); friendly cards add Drink / Stop drinking and Self-drink. A friendly creature levelling at
+  the pond shows a toast.
+- **Save**: `GameSave.ponds` (essence per pond), `GameSave.drinking = { xp, orders }`. Both carry over a rebirth.
+- Tests: 5 unit tests in `essence.test.ts`; e2e 15–15e (drip card, pond glow + number, Drink command, a friendly
+  and a wild hare drinking, XP / level up and slow drain, Stop drinking / Self-drink, save).
+
+### Step 6a — Commanding friendly creatures (web only)
+From the user's request ("do whatever you think is best"; powers come from Evolution once you have a friendly
+monster, from breakthrough choices, or from quests). Possession / Shared Sight (6b) and monster abilities
+(6c) come next.
+- **Tuning**: `data/beastTuning.json` + `data/beastTypes.ts` (`BEAST`): `Powers` (id, name, Evolution cost) and
+  `Orders` (reach, carry amount, attack damage / interval, guard radius, adventure time and loot).
+- **Beast powers** (`game/beastPowers.ts`, `BeastPowers`): `unlocked` once the tree has had a friendly creature;
+  then buyable in **Tree Status › Skills › Beast powers**. A breakthrough also offers the first unlearned
+  power next to the skills (`TreeRank.extraChoices` / `closeChoice`). The main quest **A Friend in the
+  Clearing** (befriend 1, inserted after Buried Treasure) gives **Beast Command** (`QuestReward.Power`; if
+  already known, its Evolution cost instead).
+- **Orders** (`game/monsterOrders.ts`, `MonsterOrders`), one per friendly creature, beat drinking:
+  Stay · Go here (tap ground) · Go to (tap object; follows creatures) · Gather (tap a thing that holds
+  resources; carries 3 to the trunk, repeats, waits for regrowth) · Attack (tap a wild creature; strikes
+  0.5 + 0.15/level every 1.2 s with monster-tier suppression; kills pay Evolution + 15 XP/level of the prey)
+  · Guard (tap a spot; fights wild ones within 8 m, chases to 12 m) · Adventure (walks to the clearing edge,
+  hidden 180 world s, returns with 4–10 (+1.5/level) of a random resource, 35% chance of 0.05–0.2 Evolution,
+  30 + 8/level XP) · Free.
+- **Creature AI** (`world/creature.ts`): `CreatureTask {x, z, reach, act}`; `currentTask()` = order, else
+  drinking (the old `DrinkHook` is wrapped into a task). Tasks re-plan every 0.25 s between hops; a new order
+  ends the old task at once.
+- **XP**: `PondDrinking.grantXp` is the one XP store (drinking, kills, adventures).
+- **UI**: friendly card → **Command** (locked "Needs the Beast Command power" until learned) → command sheet
+  (`ui/commandMenu.ts`, 3×3 grid, world slowed) → orders needing a target show a top banner ("Tap the
+  ground…", Cancel) and the next world tap is used for it (`game/commandController.ts`, `game/groundPick.ts`).
+  The friendly card's first line shows the order ("Order: gather from the Sunpetal · carrying 2 / 3").
+- **Save**: `GameSave.beast = {learned, unlocked}`, `GameSave.orders` (per layout index; an adventure keeps the
+  time it had left). `QuestSave.mainId` stores the main quest by id; old index-only saves are mapped through
+  `questTuning.LegacyMainOrder`.
+- Tests: `tests/unit/beast.test.ts` (10), 2 quest-save tests; e2e 16–16h (locked Command, buy the power, the
+  sheet, Gather banner + gathering, Go here by a real ground tap, Attack damage, Adventure away/back, save).
+
+### Skill reveal (web only, after Step 6a)
+User: skills show up "when you do things related to them, some just show, some only at a tier"; hidden ones
+are fully invisible; a revealed skill can be learned for Evolution or as the free breakthrough pick.
+- **Tuning**: each skill in `rankTuning.json` has `EvolutionCost` and `Reveal`: Razor Leaves `always`
+  (2.00), Morning Mist `event` `hit` ×5 (2.00), Drowse Spores `tier` 1 (2.50). Validated in `rankTypes.ts`.
+- **`game/skillReveal.ts`** (`SkillReveal`): counts reveal events (`hit` = questBus `hit`, emitted by
+  `strikeCreature` when damage is dealt and by root Impale), keeps the set of revealed skills, `update()`
+  returns newly revealed ones. `TreeRank.isRevealed` filters breakthrough `choices()` and `learnable()`;
+  `TreeRank.learn(id, evolution)` buys one ('ok' / 'known' / 'hidden' / 'points'; closes an open choice
+  that has nothing left to offer).
+- **Beast powers** are hidden the same way: `BeastPowers.unlearned()` is empty until the first friendly
+  creature, so a breakthrough never offers a locked power; the Beast powers section is hidden until then.
+  Befriending the first creature queues "New power revealed: Beast Command".
+- **UI**: Skills tab sections: breakthrough choice · **Ready to learn** (revealed, "Learn 2.00", greyed when
+  short) · Learned skills · Beast powers. Reveal news uses `Toast.queue` (shown after the current message).
+- **Save**: `GameSave.reveal = {counts, seen}`. Kept by `rebornSave` (`...s`): reveals carry over a rebirth.
+  New games and loads mark already-met rules quietly (no toast for Razor Leaves at start).
+- Tests: `tests/unit/reveal.test.ts` (7); e2e 10b checks the breakthrough offers only revealed skills,
+  10e reveal toast, 10f Ready to learn + buy Morning Mist, reload keeps reveals.
+
+### Tap-to-act while controlling (web only, after skill reveal)
+User: tap an object while controlling a root / branch → a small card with what this limb can do → the
+limb grows there by itself and does it; skills fire from the tip. Limits the user chose: the joystick
+cancels, growing costs energy as normal and stops with a warning at 0, targets beyond max length are
+refused, skills fire from the tip.
+- **`game/growth/tapTargets.ts`**: `pickTapTarget` (ray vs pick spheres; underground camera → buried
+  objects / soil creatures, above ground → surface creatures / props) and `tapPlans(limb, target)` — the
+  same reach rules as the in-reach buttons (root `reachOf` vs `surfaceDistance`; branch Grab range;
+  Thorn Strike range), each plan with `reach` + `distance(tip)`.
+- **`game/growth/limbAutoGrow.ts`** (`LimbAutoGrow`): `start` → '' (growing) / 'now' (in reach) / refusal
+  ("Too far: needs about X m more, NAME can grow Y m", sealed, withered, connected, wrapping); `tick`
+  steers straight at the target (aim from `headingFromDirection`) through the normal `LimbNetwork.step`
+  until `arriveDistance` (reach − min(reach × 0.2, 0.25 m)), and fails on target gone / no energy / max
+  length / no progress for 1.5 s while heading within 45° of the target (a U-turn first moves away, so
+  turning does not count, capped at 6 s without progress); arrives instead when already inside plain reach.
+- **`game/growth/tapToAct.ts`** (`TapToAct`, owned by `LimbControl.tapAct`): tap → card
+  (`ui/tapActionCard.ts`, `#tapcard`; each action shows "In reach", "Grow X m · ~Y Energy" or why not);
+  `step(dt, input)` runs before growth each world step and overrides the steer while auto-growing (any
+  stick / key input cancels: "Stopped growing to the …"); the control HUD title shows "growing to the …
+  (X m)". Reset on limb change / exit; Stop also cancels.
+- **Skills in control** (`game/controlSkills.ts`): the skill bar stays visible and sits above the
+  joystick (`LimbControl.joystickTop`). Skills use `origin` = tip (x, z): Razor Leaves' range is measured
+  from the tip at the last tapped creature (`ActiveSkills.blocked(..., ignoreRange)` so the bar does not
+  grey out when it can grow into range — tapping it auto-grows, then fires); Drowse Spores centre on the
+  tip (`speedFactor(x, z)` now takes world coordinates); Morning Mist fires at once. Razor Leaves is also
+  on the tap card for creatures.
+- **Tuning**: `growthTuning.json` `AutoGrow` (ArriveFraction, ArriveMarginMaxMetres, StuckSeconds,
+  StuckProgressMetres, pick radii / distances), validated in `growthTypes.ts`.
+- Tests: `tests/unit/tapToAct.test.ts` (10); e2e 7c1–7c4 (tap a pocket → card → Absorb → grows and
+  absorbs, joystick cancels, too-far refused) and 10d2 / 10d3 (skill bar above the joystick, Razor
+  Leaves grows a branch into range and hits).
+
+### Fruit (web only, after tap-to-act)
+The approved fruit plan. All numbers in `essenceTuning.json` `Fruit` (validated in `essenceTypes.ts`).
+- **`game/fruit/fruitStore.ts`** (`FruitStore`): the fruit **stock** (normal / spirit), **ground fruit**
+  (dropped fruit falls at 9.8 m/s² world time and rests with its centre one radius above the ground; a
+  normal one rots after `RotDays` = 1 in-game day on the ground, a spirit one never) and **Spirit
+  Blooms** (a landed spirit fruit is planted; after `BloomGrowDays` = 2 days it opens and fills with
+  Life Essence at +2 a day up to 5; only the time since it opened counts). `version` bumps on add / remove.
+- **`game/fruit/fruitFeeding.ts`** (`FruitFeeding`, hooked in as `CreatureWorld.food`; the creature AI order
+  is now order > fruit > drinking): a **wild** creature goes for the nearest landed ground fruit within
+  `GroundLureRadius` (14 m) or ripe branch fruit it can **reach** (hares: fruit at most `HareReachHeight`
+  = 0.5 m above the ground; glowmoths: any height) within the branch lure radius, and eats it on arrival:
+  heals, +`NormalTrust` (1) / +`SpiritTrust` (2) trust (`CreatureBonds.addTrust`; reaching 3 = Friendly,
+  with the same quest event / beast-power reveal as essence feeding), and a spirit fruit also +2 levels.
+  Friendly creatures never take the tree's fruit; they eat what you **Give** them from their card (needs
+  root reach, takes one from the stock).
+- **`game/fruit/fruitActions.ts`** (`FruitActions`): the **fruit card** — ripe branch fruit: Eat (normal:
+  +12 Nutrients, +8 Energy with wisps; spirit: the spirit gift), Take (into the stock), Drop (falls from
+  where it hangs); ground fruit: Take, and Plant for a landed spirit fruit (both need root reach from the
+  trunk); a bloom: its state. **Limb actions** in the control HUD: a branch drops a stocked fruit / spirit
+  fruit from its tip; a root whose tip is within `BloomRootReach` (0.9 m) of a grown bloom's roots (0.3 m
+  under its base) can **Absorb Bloom** (takes what fits in Life Essence) or **Connect Bloom** (drinks
+  0.02 / s, world time, until Disconnect / the root moves away / withers). Connections are not saved.
+- **`game/fruit/fruitController.ts`** (`FruitController`): glue owned by `app.ts` — tap picking in the tree
+  view (ray within `PickRadius` 0.35 m of a ripe branch fruit, a ground fruit or a bloom; a fruit wins over
+  the branch it hangs on and over anything farther away), the fruit card (`TapActionCard` with id
+  `#fruitcard`; the card class is now `.tapcard`), Give Fruit / Give Spirit Fruit rows on creature cards, ticks.
+- **`world/groundFruit.ts`** (`GroundFruitView`): instanced ground fruit (red / glowing gold) and blooms (a
+  stem with a gold bulb that grows from a sprout and glows brighter with more essence, pulsing).
+  Look numbers in `config/webTuning.ts` `GroundFruitLook`.
+- **UI**: the Life Essence card shows "Fruit stock: N fruit · M spirit" (`#fruit-stock`).
+- **Save**: `GameSave.fruit = { stock, ground[], blooms[] }` (optional; old saves load). Rebirth empties the
+  stock (it was the old tree's) and keeps ground fruit and blooms (they are in the world).
+- Tests: `tests/unit/fruit.test.ts` (11) + the rewritten spirit-fruit eating test in `essence.test.ts`;
+  e2e 17–17e (fruit card, stock on the essence card, dropped fruit, spirit fruit card with Plant, Spirit
+  Bloom card, Give Fruit) and 14d (a wild creature that can reach a low spirit fruit eats it).
+- E2E harness fixes made on the way: the main page is closed before the rebirth pages (its 5 s autosave
+  shared their localStorage and could overwrite a rebirth), the reload check compares with the limbs at
+  save time, and the adventure check waits up to 12 s.
+
+### Upgrades: unlimited + new limb upgrades (web only, after fruit)
+- **Phase 1 (done)**: the web upgrade list moved to **`src/data/upgradeTuning.json`** (validated in
+  `data/upgradeTypes.ts`; the shared `tuning.json` keeps Unreal's capped list and stays untouched). A def
+  can carry several `Effects` (`{Effect, PerLevel}`); `MaxLevel` is optional and none of the web defs set it,
+  so **every upgrade is unlimited**: level n costs BaseCost × 1.6^(n−1), full effect every level.
+  `TreeUpgrades` reads both shapes (`upgradeEffects()`). Tree Status rows come from the list; their
+  "now → next" text is `ui/upgradeText.ts` and wraps to show every number.
+- **Phase 2 (done)**, original names (the novel's are not used):
+  - **Wild Boughs** (0.6): +1 branch tip cap, +10 % branch growth speed, thorn Strike / Razor Leaves hits
+    paralyse +0.5 s per level (`game/paralysis.ts`: a world-time store; a paralysed creature's AI is skipped in
+    `Creature.update`; never friends, never a kill).
+  - **Hungry Roots** (0.6): +1 root tip cap, Wrap / Impale +20 % (drain and damage), +1 Mana per second of
+    Wrap and per Impale.
+  - **Taproot** (0.8): a **Make Taproot** button on a root's card (shown once bought). One root at a time
+    (tapping it on another root moves it); split tips of the Taproot count too. Absorb +10 % per metre the tip is
+    below the ground, per level; health +25 % per level. Saved as `growth.taproot`.
+  - **Regrowth** (0.5): limb health regen +50 % per level; from Lv 1 a withered limb heals where it is (without it,
+    it must be pulled back, as before).
+  - **Ironbark** (0.7): limb damage taken × 1 / (1 + 0.2 × level).
+  - Code: `game/growth/limbUpgrades.ts` (`limbMods()` turns upgrade bonuses into `LimbMods`); `LimbControl`
+    sets `network.mods` each frame and calls `LimbNetwork.applyMods()`, which writes per-limb factors
+    (`healthFactor`, `damageFactor`, `absorbFactor`, `growFactor`, `inTaproot`) that `Limb.maxHealth`,
+    `Limb.damage`, `growthSpeed` and `absorbEfficiency` read. Tip caps: `LimbNetwork.maxTips(kind)`.
+  - Tests: `tests/unit/upgrades.test.ts` (5), `tests/unit/limbUpgrades.test.ts` (8); `tests/e2e/upgrades.mjs`
+    (quick check: shots u1–u4, buys all five, Ironbark to Lv 2, Make Taproot).
+- **Phase 3 (done)**: **Verdant Aura** (1.0; effect `SpiritField` = its level; numbers in `upgradeTuning.json`
+  `SpiritField`, validated in `upgradeTypes.ts`). A ring around the trunk, radius 3 m + 0.5 m per level
+  (`world/spiritFieldRing.ts`: a pulsing green band on the ground plus a faint fill; look in `webTuning.ts`
+  `SpiritFieldLook`). Wild creatures inside move at max(30 %, 1 − 10 % × level); friendly creatures inside heal 2 %
+  of max health per world second; Mana and Nature Energy regen +10 % per level everywhere
+  (`TreeResources.applyBonuses` now takes a Mana regen scale). Logic: `game/spiritField.ts`; hooks
+  `CreatureWorld.speedFactor(x, z, it)` (now gets the creature) and the new `CreatureWorld.aura`.
+  Tests: `tests/unit/spiritField.test.ts` (5); `tests/e2e/upgrades.mjs` shots u5 / u6.
+- **Phase 4 (done)**: **Seed Nurture** (0.8; effect `SeedNurture` = its level; numbers in `upgradeTuning.json`
+  `SeedNurture`). From Lv 1 a buried seed a root brings to the trunk goes into the **seed stock**
+  (`LimbWorld.keepSeed` hook in `limbActions.ts`) instead of giving Evolution. A controlled branch has **Plant Seed**
+  (`plant_seed`, routed in `LimbControl`): the seed falls from the tip (world time) and takes root where it lands;
+  it must be ≥ 1.2 m from the trunk and other helpers, at most 12 helpers. A helper grows over 3 in-game days;
+  each grown helper adds 5 % × level to Mana and Nature Energy regen (with Verdant Aura in the `applyBonuses`
+  call). Logic `game/seedNurture.ts`; visuals `world/helperTrees.ts` (sapling-sized trunk + two cones, sprout
+  → full size, brighter crown once grown; look `HelperTreeLook`). The Life Essence card shows "Seeds (Seed
+  Nurture)" (`#seed-stock`) once bought or once helpers exist. Save `GameSave.seeds = { stock, trees[] }` (a seed
+  still falling saves as a planted tree). Rebirth empties the stock and **keeps the helper trees** (their regen
+  needs Seed Nurture bought again). Tests: `tests/unit/seedNurture.test.ts` (5); `tests/e2e/upgrades.mjs` u7–u11.
+- The approved upgrade plan is complete.
+
+### Step 6b — Possession / Shared Sight (web only, after the upgrades)
+Two new beast powers (`beastTuning.json` `Powers`; learned like Beast Command: Skills tab for Evolution once you
+have had a friendly creature, a breakthrough pick, or a quest — **Shared Sight** is now also the reward of the
+main quest *Apex of the Clearing*). A friendly creature's card shows **Possess** and **Shared Sight** with the
+drain "Mana −x/s here" (locked with "Needs the … power" until learned; greyed with the reason otherwise).
+- **Possession** (Evolution 2): drive the creature. Joystick up = forward where the camera looks, left / right
+  turns the view (same scheme as limb control; keyboard W/S/A/D fallback), right-side drags look around. A hare
+  moves continuously with a hop bob, a glowmoth hovers 1.2 m up (may cross water). Action buttons: **Eat** (the
+  nearest fruit in reach, ground or branch; a hare still cannot reach high fruit), **Drink** (toggle at a pond
+  edge with essence; heals + XP like normal drinking; stops when you move), **Attack** (nearest wild creature
+  in reach, the Beast Command strike damage and cooldown; kills pay Evolution / XP as usual).
+  Drain = (0.5 + 0.1 × level) Mana/s × (1 + 0.05 × metres from the trunk).
+- **Shared Sight** (Evolution 1): view only, its AI / order keeps running. Drain = (0.2 + 0.05 × level) ×
+  the same distance factor.
+- Both: third-person camera behind the creature with an **Eyes / Behind** button (eye view hides its body), a
+  status panel "Mana 12.4 · −0.71/s · 8.2 m from the trunk" (+ low-Mana / health warnings), and a "Sees: …"
+  label naming the nearest thing within 14 m and ±70° of the view. **Return** ends it. One link at a time.
+- Snap back to the tree when: Mana runs out, the creature is lost (dies, leaves, stops being friendly), or a
+  possessed creature is badly hurt. While possessed the friend guard is **off** (it can be hurt; the user
+  allowed this), but `Interactable.floor` stops any hit at 20 % health, so you always return first and it flees.
+  Since mortal friends, wild creatures do attack friends, so this snap-back matters in fights.
+- Files: logic `game/possession.ts` (drain, gating, snap-back, actions, Shared Sight label), camera
+  `game/possessionCamera.ts`, mode glue `game/possessionMode.ts` (camera + HUD + input), HUD
+  `ui/possessionHud.ts` + `ui/joystick.ts`, creature hook `CreatureWorld.drive` → `Creature.tickDriven`
+  (`world/creature.ts`). Small hooks: `Interactable.floor`, `MonsterOrders.strike` / `damageAgainst` (public),
+  `FruitFeeding.nearestFor`, `PondDrinking.sipFrom`. Tuning: `beastTuning.json` `Possession`.
+- Not saved: a reload while possessing starts back at the tree (the powers themselves are saved).
+- Tests: `tests/unit/possession.test.ts` (7); `tests/e2e/possession.mjs` shots p1–p9.
+
+### Mortal friends + Auto Hunt (web only, after Step 6b)
+User: "my monsters can die" + "add auto hunt to the command skill". Answers: mortal but revivable, weaker after;
+damage from prey fighting back and wild creatures attacking friends (NOT the tree's own skills); Auto Hunt =
+weaker prey only, anywhere in the clearing; retreat at low health. Defaults approved ("Go").
+- **Damage**: `Interactable.applyDamage(amount, fromCreature)`. The friend guard only stops the tree's attacks;
+  creature hits (`fromCreature = true`: orders, possessed Attack, wild attacks) get through.
+- **Fights** (`game/creatureCombat.ts`, hooked as `CreatureWorld.combat`, asked before orders / fruit / drinking):
+  a wild creature hit by a creature fights back until below `WildGiveUpFraction` (25%), then flees. A wild
+  creature attacks a friend of a LOWER level within `AggroRadius` (6 m) and gives up when the friend is
+  `ChaseRadius` (12 m) from where the fight started. A friend with no order defends itself; one with an order
+  follows the order. `combat.stands(it)` stops a fighter fleeing from hits.
+- **Retreat**: a friend in fights (attack / guard / hunt order, or defending itself) below `RetreatFraction`
+  (30%) goes to the trunk and rests (`RestHealFractionPerSecond` 2%/s) until `ResumeFraction` (70%), then
+  resumes its order. Wild creatures leave a resting friend alone.
+- **Auto Hunt** (`MonsterOrders` kind `hunt`, Command sheet entry): attacks the nearest wild creature at or below
+  its own level anywhere; waits where it is when there is none. Saved like other orders.
+- **Fallen friends** (`game/fallenFriends.ts`): a friend that dies keeps its body for `BodyDays` (3 in-game days,
+  `Interactable.holdRemains`); `Interactable.locked` blocks absorbing it ("A fallen friend: revive it instead").
+  Card: tag "Fallen friend", **Revive** (2 Life Essence, root reach). Comes back where it lies, at full health,
+  levels − max(1, round(25%)) (min Lv 1), still friendly, **Weakened** 2 days (×0.8 max health via
+  `Interactable.healthScale`, ×0.8 attack via `OrderHost.attackScale`). If the body fades it respawns later as a
+  new wild creature (bond forgotten, as before). Saved (`GameSave.fallen`); fights / resting are not saved.
+- Tuning: `beastTuning.json` `Combat`, `Fallen`. Tests: `tests/unit/mortalFriends.test.ts` (8);
+  `tests/e2e/mortal.mjs` shots m1–m6.
+- Fixed on the way: kill toasts named the remains ("killed the Hare Remains") because the name was read after the hit.
+
+### Step 6c — Creature abilities (web only, after mortal friends)
+User answers: creatures use their own abilities, and the player can use them from the card and while possessing;
+each ability costs Stamina, Mana or both from the CREATURE's own pools; while possessed, a friend spends its own
+Mana first, then the tree's; wild creatures use abilities too; card buttons need root reach, and a long-range
+ability adds its Range to that reach; wild cards show Stamina / Mana; simple visual effects.
+- **Energy** (`game/creatureEnergy.ts`): every creature has Stamina and Mana that grow with level
+  (`Energy.StaminaBase/PerLevel`, `ManaBase/PerLevel`) and refill over time (Mana ×`PondManaRegenFactor` while
+  drinking at a pond). Saved (`GameSave.energy`, by layout index); a respawned creature starts full.
+- **Abilities** (`game/creatureAbilities.ts`, list in `beastTuning.json` `Abilities.List`), unlocked at Lv 1 / 5 / 10:
+  - Hare: **Kick** (hit ×Power + knockback, needs a foe within Range), **Dash** (faster for Seconds),
+    **Burrow** (underground: hidden, cannot be hit or targeted; a FRIEND brings up Nutrients
+    `Power + PerLevel × level` and, with `Chance`, a seed into the seed stock).
+  - Glowmoth: **Glow Dust** (foes within Range move ×Power for Seconds), **Soar** (Power m higher, cannot be hit
+    or targeted), **Lure Light** (creatures of the other side within Range walk to it; friends with an order are
+    not drawn).
+- **Own choice** (`think`, every `ThinkSeconds`, not while possessed): Soar when hurt with a foe in `DangerRadius`;
+  a wild hare burrows to escape below `EscapeHealthFraction`; Kick / Glow Dust in fights; Dash back to the trunk
+  when resting, or to catch a foe beyond `DashChaseDistance`; a friend on hunt / guard shines Lure Light when no
+  foe is within `IdleClearRadius`; a wild moth lures a lower-level friend; an idle friend burrows to dig.
+- **Player use**: friend cards list all three (locked ones say "Unlocks at Lv N"; out of reach = "Out of root
+  reach", reach = root reach + Range). While possessed, the HUD shows "Stamina x / y · Mana a / b" and one
+  button per ability next to Eat / Drink / Attack. Button text puts cost and cooldown first.
+- **Hooks**: `Interactable.untouchable` (no damage at all), `CreatureCombat` / `MonsterOrders` skip untouchable
+  targets, `CreatureWorld.abilities` (hidden body, burrow pause, Soar lift, lure task after fights),
+  `Creature.shove` (knockback), `MonsterOrders.strike(..., scale)`. Effects: `world/abilityFx.ts` (puff, ring,
+  hole; sizes and real-time durations `FxRadius` / `FxSeconds`).
+- Tests: `tests/unit/creatureAbilities.test.ts` (8); `tests/e2e/abilities.mjs` shots a1–a7.
+- Test fix on the way: `tests/e2e/possession.mjs` sets other creatures to Lv 1 (a wild Lv 6 moth sometimes attacked
+  the Lv 2 pet under the mortal-friends rules and ended the possession; failed on the old build too).
+
+### Friend skill tree (web only, after Step 6c)
+User answers: every level a friend gains gives a skill point; the player spends it on one of six stats or on the
+friend's skills (rank up, early unlock, branch nodes: "all of them"), or sets the friend to Auto (fixed spending
+order by species); wild creatures spend theirs at random; its own menu, opened from a Skill Tree button on the
+friend's card, NOT a tab of the tree's sheets. Then "do whatever you want" for the details.
+- **Rules** (`game/creatureSkillTree.ts`, tuning `beastTuning.json` `SkillTree`): `PointsPerLevel` per level above 1
+  (retroactive). Every spend is kept in order (`'stat:health'`, `'unlock:dash'`, `'rank:kick'`, `'node:double_kick'`).
+  - Stats: Health / Attack / Defense +5% per point, Speed +3% (of the level value); Stamina / Mana +0.5 flat.
+    Health / Defense / Speed through `Interactable.statScale` (Defense: damage taken ÷ scale); Attack through the
+    orders host's `attackScale`; Stamina / Mana through `CreatureEnergy`'s bonus argument.
+  - Early unlock: a Lv 5 ability for 3 points, a Lv 10 one for 6 (`EarlyUnlockPoints`).
+  - Ranks 0–`MaxRank` (10), 1 point each: Power + `RankPower` × rank, Seconds × (1 + 0.06 × rank), cost ×
+    max(0.5, 1 − 0.04 × rank).
+  - Two branch nodes per ability, 2 points each, need rank 3 / 6: Stunning Kick, Double Kick, Long Dash, Second
+    Wind, Deep Dig, Ambush, Heavy Dust, Sleep Dust, Long Soar, Healing Wind, Wide Lure, Bright Lure (effects in
+    `creatureAbilities.ts`; stuns use `paralysis.stun`).
+  - Auto (per friend, off by default): spends by `SkillTree.Auto[species]`, one pass of the list at a time, then any
+    stat. Wild creatures spend at random on stats, ranks of unlocked abilities and nodes they qualify for
+    (never early unlocks). Both every `AutoSeconds` of world time.
+  - Refunds: level loss (a revive) pops the newest spends until it fits; Reset in the menu refunds all for
+    `ResetEssence` (1) Life Essence; points spent while wild are refunded when the creature becomes a friend.
+- **Menu** (`ui/creatureSkillMenu.ts`, `#skilltree`): name + level, "Points N · spent a / b", Auto On/Off, Reset ·
+  1 Essence, close; a message line; six stat cells (bonus, points, value now, per-point step, +); one column per
+  ability (rank / unlock cost, power · seconds · cost) with its two nodes under it, joined by lines (cost,
+  effect numbers, needed rank, Learned). Slows world time like the other sheets; closes if the friend dies or
+  stops being a friend. Card button "Skill Tree · N pts" when points are unspent.
+- Saved as `GameSave.skills` (layout index → spends, Auto, wild flag). Debug: `window.__tree.debugSkills()`.
+- Tests: `tests/unit/creatureSkillTree.test.ts` (10); `tests/e2e/skilltree.mjs` shots k1–k6b.
+
+### Visuals pass — batch 1 of 3 (web only, after the skill tree)
+User: "make all skills and actions have good visuals". Answers: fake glow everywhere + real bloom on High;
+"magical nature" style; floating numbers + hit flash; three batches, playable after each. Batch 1 = particle
+engine, creature abilities + body motions, numbers / flashes, bloom. Batch 2 = tree skills + limb actions;
+batch 3 = card actions + moments (level-up, befriend, revive, brew, skill spend).
+- **Tuning**: every number in `src/data/fxTuning.json` (checked by `validateFxTuning` in `data/fxTypes.ts`):
+  `Particles` (pool size and count scale per quality, fades), `Bloom`, `HitFlash`, `Numbers`, `Recipes`
+  (24 particle recipes: sprite, additive, count, shape sphere/up/ring/disc/forward/orbit, speed, life, size
+  start→end, colour start→end, intensity, gravity, drag, spin, orbit, up), `Motions` (kick, dash, emerge,
+  flutter, soar, lure, flinch), `Abilities` (per ability: burst recipes at the target, user recipes at the
+  feet, motion, trail recipes + period), `States` (drowsy, stunned, asleep, underground, soaring → recipe +
+  period), `Events` (hit, kill, heal, emerge → recipes).
+- **Particles** (`world/fx/`): `particlePool.ts` (flat arrays, swap-remove, no three.js), `fxSprites.ts`
+  (canvas atlas: soft, spark, leaf, ring, z, heart, dust, star), `particles.ts` (two `THREE.Points` draw calls,
+  additive glow + plain dust, sizes in metres, tone mapped like the scene). Real time.
+- **Director** (`world/fx/fxDirector.ts`): turns ability uses, `Interactable` `hurt` / `healed` events and
+  creature states into recipes, motions, flashes and numbers. Hits and heals on one creature within
+  `MergeSeconds` add up into one number; a heal shown with a hit sits above it; regen under `MinHeal` shows
+  nothing. "Stunned" / "Asleep" word once per stun.
+- **Body motions** (`world/fx/creatureMotion.ts`, applied in `creature.ts` after the normal update, only to
+  living creatures): lunge / lift / pitch / roll wobble / spin / stretch / pop, out and back. World time.
+- **Hit flash**: `InteractableProp.flash` drives the highlight shader uniforms (red for damage, green for heals).
+- **Numbers** (`ui/floatingNumbers.ts`): pooled HUD labels that follow their world point, rise and fade.
+- **Bloom** (`render/bloom.ts`, High only): EffectComposer + UnrealBloomPass + OutputPass. The auto step-down
+  turns bloom off first, before pixel ratio and shadows.
+- The Step 6c `abilityFx.ts` puff is now a faint additive glow (opacity 0.08); its ring (Lure) and hole
+  (Burrow) are unchanged.
+- Test hooks: `gfx.holdQuality` (no auto step-down), `fxTimeScale` (slows effects so headless screenshots
+  catch them), `debugStun(it, s)`; `debugAbilities()` lists `particles` and live `numbers`.
+- Tests: `tests/unit/fx.test.ts` (19); `tests/e2e/visuals.mjs` shots v0–v9b.
+
+### Visuals pass — batch 2 of 3 (tree skills + limb actions, web only)
+- **Tree effects** (`world/fx/treeFx.ts`, real time): skills (`fxTuning.json` `Skills`: a burst where the
+  skill is cast, from the crown or from the controlled tip if the skill comes from it; Razor Leaves also sends
+  leaves aimed at the target that land in `FlightSeconds`, then the impact), lasting areas (`Zones`: Morning
+  Mist fog rolling out around the trunk, Drowse Spores haze and motes at the cloud centre, every `Seconds`,
+  sized to the area radius), tip actions (`Actions`: impale thorns, wrap vines, break shards and dust,
+  connect / grab / sense / strike / barrier / absorb), a cyan glow running from tip to base along roots
+  connected to water / crystals (`Pulse`), and vines around wrapped creatures (`Wrap`).
+- `LimbControl` reports a successful action through `actionFx(id, at)`; `at` is the tip *before* the action
+  (Break / Sense / Grab play where the tip was). `app.fireSkill` calls `treeFx.skill` only when the skill fired.
+- Particle pool additions: `EmitOptions.dirY`, `speedScale`; recipe `Upright` (no random rotation, for
+  thorns) and `Spread` (forward scatter). Sprite atlas is now 4 × 3 (adds thorn, shard, mist, spore).
+- Particles fade out when closer than `Particles.NearFade` metres to the camera; `MaxSizePx` is 512 (mist).
+- Tests: `tests/unit/fx.test.ts` (29); `tests/e2e/treefx.mjs` shots t0–t7.
+
+### Visuals pass — batch 3 of 3 (card actions + moments, web only)
+- **Moments** (`world/fx/momentFx.ts`, real time): object-card actions that succeed play `Cards` recipes at
+  the object (Analyze: cyan scan ring + rising motes; Protect: leaf burst + green glow); a protected creature
+  keeps a faint green bubble and circling leaves (`Shield`) while protected. `Moments`: `level_up` (gold
+  stars, rising column, ring and a "Lv N" word), `befriend` (pink hearts), `revive` (gold motes + ring),
+  `brew` (green-to-violet swirl), `skill_spend` (sparkle on the creature).
+- **Revive light pillar** (`world/fx/lightPillar.ts`): an open additive cylinder, bright at the ground,
+  soft at its edges, that grows in then fades and narrows (`Pillar` in `fxTuning.json`). One mesh per pillar.
+- Hooks: `InteractionListener.acted(actionId, at)` (`at` = the object's focus point *before* the action);
+  `Interactable.events.leveled(level)` fires from `setLevel` only when the level goes up (pond XP, essence
+  evolution, spirit fruit) — loading a save or a revive does not fire it; `SkillMenuHandlers.spent(it)`;
+  `app.onBefriended(it)` now takes the creature; brew and revive call `momentFx` in `app.ts`.
+- Influence has no effect: its card action has `Effect: "None"` (does nothing yet), so there is nothing to show.
+- Tests: `tests/unit/fx.test.ts` (36); `tests/e2e/moments.mjs` shots n1–n7.
+
+### Open world — step A (web only): 2 km land, chunked terrain, the Greenwood, border, fog
+User asked for "a crapton bigger" map with all forest areas of the source story. Chosen: ~16x (about 2 km
+across), land first, creatures later, web only. Step A = the land itself; step B (area shapes + decor) and
+step C (water, Glowdeep underground river, spread objects / creatures, area banners) are still to come.
+- Files (under `TreeEvolutionWeb/src/`): `data/worldTuning.json` + `data/worldTypes.ts` (all open-world
+  numbers, validated at load), `world/terrain/noise2.ts` (hash / value noise / fbm / ridged),
+  `world/terrain/worldHeight.ts` (land height + colour), `world/terrain/terrainPatches.ts` (pure patch
+  selection + mesh build), `world/terrain/terrainChunks.ts` (lazy chunk builds, LRU), `world/terrain/treeModels.ts`
+  + `world/terrain/worldDecor.ts` (Greenwood trees, instanced), `render/fogCurve.ts` (split fog curve).
+- Land: ground = core ground + `landExtra`, which is exactly 0 within `HollowStart` (86 m, past the core
+  square's corners at 60·sqrt2), so the clearing is unchanged. Outside: a hollow that rises into canyon walls
+  (higher east / west), fbm hills, and a ridged snow-capped mountain border from 780 to 1060 m.
+- Grid: chunk 120 m (= the core square), tile 360 m (3x3 chunks), 7x7 tiles (half extent 1260 m). Far tiles
+  10 m cells (prebuilt), chunks within 60 m of the camera split to 4 m, 1.5 m near chunk edges. Skirts hide
+  seams. One chunk built per frame; up to 40 kept.
+- Greenwood: seeded scatter per chunk (conifers + broadleaves, glades, tree line, slope limit), drawn as 4
+  instanced meshes (kind x near/far), regathered every 15 m of camera movement.
+- Creatures: a possessed creature may walk out to 880 m (slope limit 38 deg); AI creatures that end up
+  outside the clearing may walk until they are back inside.
+- Tests: `tests/unit/world.test.ts` (18); `tests/e2e/world.mjs` shots w1–w8.
+- Cost (headless, medium): clearing view 160 calls / 346k triangles without the open world, 174 / 467k with
+  it. Not yet measured on a real phone.
+
+### Open world — step B (web only): the named areas
+Each area of the source story has its own land, ground colours, trees, decor and fog (original names;
+step C adds water, the Glowdeep underground river, objects / creatures spread out and area banners).
+| Area | Where (north = −z) | Land | Decor / trees | Fog |
+|---|---|---|---|---|
+| Mistveil Ridge | north, ~660 m | `dome` ridge ~120 m high, bare above the tree line | conifers only, boulders | thick pale mist, thickest at its heart (fog end ×0.18) |
+| Old Jaw Mire | north-east, ~540 m | `basin` 16 m below its centre's natural ground | dead trees (60%), reeds | green-grey |
+| Glowdeep | east, ~360 m | `dome` mound with a cave mouth (rock outcrop + arch) facing the clearing | glowing crystals, boulders, no trees near the mouth | faint blue |
+| Monkey Crown | south, ~700 m | `peak` ~170 m, the highest of the inner world (snow) | broadleaf-heavy forest | none |
+| Hawk Cliffs | south-south-east, ~630 m | `mesa`: flat top 75 m up, near-sheer sides | sparse, boulders | none |
+| Silkhollow | west, ~470 m | winding `ravine` 40 m deep | silk strands rim to rim, big spider webs across it, half dead trees | pale |
+| Elder Grove | south-west, ~620 m | low `dome` | giant mossy elders (38–58 m) among broadleaves | soft green |
+- Files: `world/terrain/areas.ts` (pure: area weights, shapes, soft-border pick, rock colour, area fog
+  maths), `world/terrain/areaDecor.ts` + `areaDecorModels.ts` (boulders, reeds, crystals, giants per chunk;
+  strands, webs and cave mouth built once), `world/areaFog.ts` (applies the fog), dead-tree model in
+  `treeModels.ts`. Numbers: `worldTuning.json` `Areas`, `Greenwood`, `Decor`, `Trees.Dead*`.
+- Areas are ellipses (Centre, Radius, Angle); weight fades over the outer Blend. Shapes bend the height in
+  order; outlines are ragged (Shape.Ragged). Each tree / decor item takes the rules of one area picked by
+  chance in proportion to the weights (soft borders). `forest.areaAt(x, z)` gives the area id (for banners).
+- Tests: `tests/unit/areas.test.ts` (21); `tests/e2e/world.mjs` shots wa0–wa7 (one per area + overview).
+- Cost (headless, medium): clearing view 179 calls / 466k triangles (step A: 174 / 467k).
+
+### Open world — step C (web only, user 2026-12-05: "make the rest of the map")
+Un-paused by the user. Parts, built in order, each tested + committed: 1 area banners, 2 water (Mire lake, Glowdeep
+stream), 3 Glowdeep underground spirit river, 4 area bosses with followers + area props (one-time save reset, approved).
+Boss rules (user): every area has a boss; one may spawn every 30 min (real time) and only one per area at a time;
+it comes with 1–40 followers of its area's kinds (some kinds in packs, some spread out); more followers = higher
+boss level and stats; killing or taming the boss makes all its followers your tames.
+- **Part 1 — area banners (done):** `game/areaBanner.ts` (AreaBannerWatch: the camera must stay
+  `Banner.EnterSeconds` (1.5 s) in a named area before it counts; the same area is not announced again within
+  `RepeatSeconds` (90 s); the plain forest / clearing are never announced; underground (blend > 0.5) counts as none),
+  `ui/areaBanner.ts` ("ENTERING" over the name, fade 0.5 s in / 2.5 s hold / 1 s out, top at 30 % of the safe area),
+  CSS `#area-banner`, numbers in `worldTuning.json` `Banner` (validated in `worldTypes.ts`), wired in `app.ts` (reads
+  the camera's position, real time). Tests: `tests/unit/areaBanner.test.ts` (4), `tests/e2e/areaBanner.mjs` (ab1, ab2).
+- **Part 2 — water (done):** `world/water/waterBodies.ts` (pure: `planLake` finds the lowest ground of the Mire
+  (`Water.Lake.SearchStep` 6 m grid) and sets the level `LevelAboveFloor` (2.5 m) above it; `planStream` walks
+  downhill from `StartOut` (6 m) outside the Glowdeep cave mouth, each `Step` (3 m) taking the lowest of 5 directions
+  within ±`TurnDeg` (50°), stopping when all climb > `StopRise`, at `Shape.HollowEnd` or at `MaxLength` (240 m);
+  `WaterBodies.near(x, z, reach)`), `world/water/waterView.ts` (lake = one disc at the level, the basin terrain hides
+  the rest; stream = 3.2 m ribbon 0.12 m over the ground; shared see-through material `Water.Color / Opacity`),
+  built in `forestDirector.ts` (`forest.water`). Gameplay: a possessed creature's **Drink** works at open water too
+  ("Mire Lake · refills ST / MP": `Water.Drink` 1.5 Stamina + 0.6 Mana per world s, no essence / XP;
+  `CreatureEnergy.refill`, `PondNear.water` in `possession.ts`); the spirit gets **Fill up** (`spiritControl.ts`,
+  host `waterNear`, reach `Tap.CollectReach`): tops her Water storage to the cap, on foot only ("land first").
+  Tests: `tests/unit/water.test.ts` (4), `tests/e2e/water.mjs` (wd1, wd2), `tests/e2e/world.mjs` (wc1, wc2).
+  Choices: trees keep standing in the lake (a flooded mire); no flow animation yet; wild AI creatures do not visit
+  the open water (the area creatures of part 4 may).
+- **Part 3 — underground river:** deferred until after part 4 (user order: one part at a time).
+- **Part 4a/b — area animals + bosses (done; taming is part 4c below):** user answers: one new animal per area and a
+  boss that is "a completely different, evolved version" of it; the 30-minute timer counts **play time** (`c.realDt`
+  while the game runs, not wall clock); the one-time save reset was approved.
+  - Data: `data/areaLifeTuning.json` (all numbers: `Wild` 6 per area, respawn 240 s; `Boss.SpawnMinutes` 30,
+    `Followers` [1, 40], `LevelPerFollower` 0.5, `HealthPerFollower` 0.06, `DefensePerFollower` 0.02,
+    `FloorFraction` 0.01, `MenuReach` 6; `Tame` days for 4c; one `Kinds` entry per area: toad (Mire), crystal beetle
+    (Glowdeep), spider (Silkhollow), monkey (Monkeycrown), hawk (Hawkcliffs), wolf (Mistveil), boar (Eldergrove), each
+    with gait hop/fly, sizes, colours, boss colours and `Group.Pattern` cluster / pack / spread),
+    `data/areaLifeTypes.ts` (validation, ids `area_<id>` / `area_<id>_boss`, `areaLifeObjects()` builds the animal,
+    boss and remains objects that `main.ts` adds to the DataStore — **not** written into `tuning.json`, the parity file).
+  - Models: `world/areaLife/areaCreatureModels.ts` (flat-shaded part DSL; each boss has its own extra parts — e.g. the toad's
+    bone-spur crown, the beetle's crystal spires, the spider's glowing eye cluster, the boar's garden back — not a
+    scaled copy; the hawk's wings use the `surface` material via the new
+    optional `PropMeshes.materials`, read in `interactableProp.ts`).
+  - Slots: `world/areaLife/areaPopulation.ts` pre-allocates every body at load (stable save keys: index =
+    `SlotBase` 100000 + area order × 1000 + n; bosses, then wild, then followers). Unused slots are consumed with
+    `respawnAt` −1 (`Interactable.isDormant()`), skipped by `forest.update` and hidden.
+  - Reigns: `game/areaBosses.ts` (`AreaBosses`): per area one boss at a time; when the timer reaches 0 a boss rises on
+    dry ground with n followers (n rolled 1–40, capped by free slots) placed by pattern (`planFollowers`); boss level =
+    rolled + round(n × 0.5), health × (1 + n × 0.06), defence × (1 + n × 0.02) (hooks wrapped in `app.ts`);
+    `endReign` befriends the living followers and restarts the 30-minute timer. A rise is announced only when the
+    camera is in that area. Save: `SaveGame.areaLife` (timers, reigns, follower lists, homes).
+  - Performance: props out of view now update every `Render.culledPropUpdateEvery` (4) frames with the summed time
+    step (staggered, catch up when visible); dormant slots are skipped. Forest update ≈ 0.7 ms in the test scene.
+  - Tests: `tests/unit/areaLife.test.ts` (9), `tests/e2e/areaLife.mjs` (al0a–al0g close-ups, al1–al7 bosses).
+    `tests/e2e/spirit.mjs` now holds her bolt and pins the hurt hare during the possess step (more creatures nearby;
+    her auto-bolt finished the hare before the tap — by design, not a bug).
+- **Part 4c — taming the bosses (built; e2e `tests/e2e/bossChoice.mjs`):** user: "once you attack it it can only
+  go down to 1% life, then you can possess it, spare it or kill it from the menu"; "the boss won't become tamed in
+  3 days, it takes longer the stronger they are"; "if the tree or spirit is way stronger it can tame it without
+  attacking"; later: "if you spare a boss it gains trust and lets you try to tame it with essence and other stuff".
+  - Floor: a reigning boss's health stops at `Boss.FloorFraction` (1 %) of max (`AreaBosses.floor`, composed with
+    the possession floor in `app.ts`). "Beaten" = at most 1 % × (1 + `BeatenMargin` 0.5).
+  - Menu: `ui/bossMenu.ts` (reuses `TapActionCard`, id `#bossmenu`), rules in `game/bossChoice.ts`. Opens for the
+    nearest reigning boss within `MenuReach` (6 m) of the spirit, the tree's possessed body or the camera, when it is
+    beaten or someone is way stronger. Shows Lv, health x / y (%), followers, distance. Close (×) hides it until
+    another boss comes up.
+    - **Possess:** the Spirit Servant must be within 6 m; she goes in (`possess(it, ignoreReach)`). The boss becomes
+      her servant after `bossTameDays` = min(12, 3 + 0.15 × level + 0.1 × followers) world days (`SpiritApi.servantDays`).
+      Untouched bosses: only if she is ≥ `WayStrongerLevels` (10) above it (`SpiritApi.takeBlock`). Her own brain never
+      takes a boss (`BrainApi.notForBrain`).
+    - **Tame:** the tree, only when way stronger. Tree level for this rule = `Tame.TreeTierLevels` by rank tier
+      (Mortal 10, Awakened 30, Ascendant 60) — chosen default, the tree has no level of its own.
+    - **Spare:** heals to `SpareHealFraction` (100 %), keeps its reign, +`SpareTrust` (1) trust, and from then on
+      takes trust like any creature (Life Essence feedings, fruit). A boss needs `TrustToBefriend` (3) +
+      min(`MaxExtraTrust` 9, round(0.1 × level + 0.1 × followers)) trust. Unspared reigning bosses refuse trust
+      ("It does not trust you: beat it, then spare it"; `CreatureBonds.trustBlock` / `trustNeeded`). Each feeding
+      always adds trust (no failure roll) — chosen default.
+    - **Kill:** ends the reign (followers become tames), then lets the floor go and kills it.
+  - Any way the boss becomes a real friend (servant, Tame, essence) ends the reign and its living followers become
+    tames (`AreaBosses.update` → `endReign`). Bosses count only real bonds: the spirit merely inside one does not.
+  - `CreatureBonds.befriendNow` replaces the "add TrustToBefriend trust" shortcut used by the spirit servant, followers,
+    Tame and the Dev "befriend" button (those must work whatever trust a creature needs).
+  - Save: `areaLife.spared` (spared reigning bosses). Tests: `tests/unit/bossChoice.test.ts` (5),
+    `tests/unit/essence.test.ts` (wary / more-trust case).
+  - **Peace while trusted (user):** a spared reigning boss with trust > 0 and its followers are peaceful
+    (`AreaBosses.peaceful`): wild aggression skips them (`CombatHost.peaceful` in `preyFor`) and the Spirit Servant
+    does not count them as foes (`SpiritApi.peaceful` in `isFoe`). Any hurt to the boss or one of its followers
+    (`events.hurt`, wrapped in `app.ts`) breaks it: the spare is cleared, the trust reset to 0 (`bonds.forget`), a
+    toast says they turn on you, and they are ordinary hostile wild creatures again (must be beaten + spared anew).
+    Friends with a hunt / attack order can still pick them as targets (that counts as attacking them).
+  - **Growth (user: "bosses level up over time so if you don't take care of them they can get too strong"):** a
+    reigning boss gains 1 level every `Boss.LevelUpMinutes` (10) of play time, up to `MaxGrowthLevels` (50) above the
+    level it rose with; health fraction kept. Its tame days and needed trust grow with it. The menu shows
+    "next Lv in m:ss". Save: `areaLife.growIn` / `grown`. Unit: `tests/unit/areaBossesPeace.test.ts` (2).
+  - **New followers over time (user: "when a boss alive it spawns a new monster every 10mins up to a max of 50 when
+    some of its monsters dies it can slowly spawn more and when you kill the boss no new ones spawn until another wild
+    boss spawns and trusted bosses still slowly spawn monsters"):** `AreaBosses.spawnFollowers` adds one follower
+    every `Boss.FollowerSpawnMinutes` (10) of play time while the reigning boss has fewer than `Boss.MaxFollowers`
+    (50) living followers and a follower slot is free. Dead ones are replaced through the same clock (one per
+    period). At the cap, or with no free slot, the clock waits at a full period. "Trusted" was read as a spared boss
+    that still reigns (peaceful): it keeps spawning, and its new followers are peaceful too. A boss tamed by the tree
+    ends its reign, so it no longer spawns. When the reign ends (kill, tame, or it dies) the area's clock is
+    dropped, and nothing spawns until the next wild boss rises (`Boss.SpawnMinutes` later). Placement uses the kind's
+    pattern for one follower (cluster: round the boss; pack: by the boss; spread: anywhere in the leash).
+    Deliberate choices: a spawned follower does NOT raise the boss's `strength` (health/defense/level use the count it
+    rose with, so max health never jumps mid-fight), and no toast is shown. Limit: tamed followers keep their slots
+    (`FollowerSlots` 80, validated >= MaxFollowers), so after a few reigns an area can run out of slots and spawning
+    stops early. The boss menu shows "N / 50 followers · +1 in m:ss" (`AreaBosses.followerIn`). Save:
+    `areaLife.spawnIn`. Unit: 4 tests in `tests/unit/areaBossesPeace.test.ts`; e2e: step 7b of
+    `tests/e2e/bossChoice.mjs` (shot bc6b). That suite's war step now keeps every toast, because the spirit
+    fading in the raid could cover the "Raid!" toast.
+  - **Raids (user: "every 10 days an untamed or untrusted boss will send its monsters to attack your base area";
+    then "Not each just the weakest boss at the time sends its followers / If your a crap ton stronger they will send
+    gifts instead and you can accept them or attack the gifter follower and it starts a war with them"):**
+    `game/bossRaids.ts` (`BossRaids`). ONE shared world-time clock (`Raid.EveryDays` 10 world days) runs while any
+    reigning boss is angry (neither tamed nor peaceful) and not at war; it pauses while a gift waits. At 0 only the
+    **weakest** such boss with living followers visits (lowest level, then fewest followers; `BossRaids.weakest`):
+    - **Raid** (the usual): all its living followers are moved (not refreshed) to one spot `ArriveDistance` (40 m)
+      from the trunk and get camp homes within `CampRadius` (8 m) of it, so they walk in. While raiding they attack
+      any friend within `AggroRadius` (15 m) whatever its level (`CombatHost.raider`). After `DurationSeconds` (300
+      world s), or when none is left, survivors go home. Toasts: "Raid! The … sends N … against your tree" / "The raid
+      is over · N raiders go home". Taming / killing the boss mid-raid makes its raiders tames.
+    - **Gift** when the tree's side is `Gift.StrongerLevels` (20) above the boss's level. Tree's side (`RaidHost.power`)
+      = max(summoned spirit's level, `treePowerLevel(tier)` = `Tame.TreeTierLevels`). One follower walks to a camp spot
+      carrying round(`Essence` 2 / `Nutrients` 40 × (1 + `PerBossLevel` 0.05 × boss level)) (`giftAmounts`). The
+      bearer is peaceful (combat + spirit `peaceful` hooks). Within `Gift.CardReach` (25 m) of the trunk a card
+      (`ui/giftCard.ts`, id `giftcard`) shows "Life Essence +E · Nutrients +N · waits m:ss · d m from your tree" with
+      **Accept** (adds them; the bearer goes home) and **Attack**. It waits `WaitSeconds` (600 world s), then leaves
+      with the gift. The card hides while a creature card or the boss menu is open (same spot on screen).
+    - **War**: tapping Attack, or any hurt to the bearer (`events.hurt` wrapper in `app.ts`), starts a war with its
+      boss: a raid at once (the bearer joins it), then a raid every `War.EveryDays` (5) world days on its own clock,
+      whatever the tree's strength. The war ends when that boss's reign ends (tamed / killed) or it becomes peaceful
+      (spared + trust; toast "… trusts you now · the war is over"). Bosses at war are not picked for the shared visits.
+    - **Gift chain (user: "If you get gifts instead then the next stronger boss will attack or send gifts depending
+      on if you're a crap ton stronger than them and so on"):** a visit walks up `visitOrder()` (weakest first): each
+      boss the tree is `StrongerLevels` above sends a gift and the next one up decides too; the first one it is not
+      that far above raids and ends the chain (stronger ones stay home). So several gifts can wait at once
+      (`BossRaids.gifts`, one per area); each is answered on its own (`accept(g)` / `attackGift(g)`; hurting a bearer
+      starts a war with that bearer's boss only). The gift card shows the waiting gift nearest the tree and
+      "N more gifts waiting"; after Accept / Attack it moves to the next. Save: `bossRaids.gifts` (older `gift` read).
+    - The boss menu shows "raids your tree in N days" / "sends you a gift in N days" (only on the next visitor) or
+      "at war · raids your tree in N days".
+    Chosen defaults: the tree has no health in this game, so raiders fight the tree's creatures, not the tree; the
+    whole follower group raids. Save: `bossRaids` (`visitIn`, raids, wars, the gift; older per-area `raidIn` ignored).
+    Unit: `tests/unit/bossRaids.test.ts` (8). E2E: `tests/e2e/bossChoice.mjs` steps 8–10 (shots bc7–bc9).
+  - **Size and look (user: "Make all the monsters and bosses 2x bigger" / "any blocky legs or anything make them
+    look like the rest of the body"):** every area kind's `Size` and `BossSize` in areaLifeTuning.json doubled (the
+    clearing's core hares / glowmoths are not area monsters and are unchanged). In `areaCreatureModels.ts` every box
+    part that is not a glowing marking (legs, arms, tails, snouts, antennae, wings, tail fans) is built as a faceted
+    ball of the same extents (`rounded`), like the bodies; emissive markings (runes, sigil bars) stay boxes. Beetle
+    legs thickened (0.025 → 0.045) so they read as legs, not loose sticks.
+  - **A beaten boss stays put:** `CreatureWorld.held` (world/creature.ts, set in app.ts to `AreaBosses.beaten`) stops
+    a reigning boss at its floor from moving or fleeing (unless driven/possessed), so its menu stays in reach.
+    Found by the e2e: it fled out of `MenuReach` after the last hit and the menu closed.
+  - **E2E status after part 4c (2026-12-05):** the full suite (23 files) passes except `capture.mjs`'s "Razor Leaves
+    from the tip: grow false" check, which fails the same way on the build before part 4 (pre-existing, not fixed).
+    **Fixed 2026-12-05 (23:09 session), test-only:** that check read `autoGrow.active` once, 400 ms after the
+    tap. By then the growth had often finished, or the live hare had walked into range itself, so no growth was
+    needed. It now polls every 50 ms, and it also passes when the hare was already in range at the tap. The same
+    session found a second flaky check, "no friendly creature to command" (also step 5c "creatures not drinking"):
+    wild creatures attack lower-level friends (mortal friends, intended), and the script lowered the wild levels
+    only at the ponds, so the befriended hare was sometimes killed before then. The levels are now lowered right
+    after the hare is befriended, and the failure message lists every bonded creature. `capture.mjs` passed twice
+    in a row with 0 problems. The game is unchanged: nothing to republish.
+    `possession.mjs` now records every toast (`watchToasts` / `seenToast`): a fight ending nearby could cover the
+    snap-back / Out of Mana toast it checks.
+- Seen while testing (pre-existing, not fixed): at ground level the top of the sky renders black in headless
+  Chromium (sky dome `gl_Position = p.xyww` sits exactly on the far plane and is clipped). Reported to the user.
+
+### Advanced Tree Evolution — Part 1: architecture (web only)
+User design (2026-12-04): six evolution paths, species, mutations, rare materials, physical transformation and a
+research-style interface, built in six parts. Choices made with the user: **open-world step C is paused**; the path is
+picked at the **Tier 1 breakthrough** and **rebirth clears it**; **all five rare materials now**, from existing sources;
+**Spirit, Predator, Worldroot and Sacred** are choosable first (Abyssal and Elemental show as "Coming later").
+- **Tuning**: `src/data/speciesTuning.json`, validated in `src/data/speciesTypes.ts` (`SPECIES`): paths (reveal rules,
+  Enabled), species (Stage 1 at Tier 1, Stage 2 at Tier 2, one hybrid `spiritfang` = Spirit + Predator), effects
+  (upgrade effect names; negative = drawback), costs (Evolution + materials), `UnrevealedCostScale` 2, material drops.
+- **Materials** (`game/evolutionMaterials.ts`): Ancient Seeds (buried seed taken in at the trunk), Spirit Cores (glowmoth
+  killed by the tree; 1 per 30 Mana from underground crystals), Beast Cores (tree kills of Tier 1+ creatures, per tier),
+  Elemental Shards (1 per 30 Mana from surface `crystal_azure`), Abyssal Fragments (1 per 30 Nutrients from dead roots /
+  bones). Amount-based ones keep partial progress. Gains toast "+1 Spirit Cores".
+- **Play record** (`game/playRecord.ts`): Mana absorbed, crystal Mana, decay Nutrients, tree kills, Tier 1+ kills,
+  befriended, root / branch metres, brews. Reveal rules: Spirit 60 Mana, Predator 6 tree kills, Worldroot 30 m root,
+  Sacred 1 friend. A path reveal toasts once.
+- **Species** (`game/species.ts`): `options()` (locked reason, revealed, scaled price, affordable), `choose(id, tier)`,
+  `pending(tier)`, `bonus(effect)`. Bonuses go through `TreeUpgrades.addSource` (with Tier, Legacy, essence), so every
+  existing upgrade still works and stacks. `TreeRank.extraBlock` blocks the next breakthrough while a pick is open
+  (`check()` → `'species'`).
+- **New effect** `ManaRegen` (Mana regen scale, `applyBonuses` third argument, clamped ≥ 0).
+- **Quest bus fields** (all optional): `kill.by` ('tree' | 'friend') + `kill.level`, `absorb.source` (buried kind or prop
+  definition id), `deliver.item`. **Change**: tapped (connected) underground sources now emit `absorb` events too, so
+  absorb quests and the counters see connection trickles.
+- **UI**: Tree Status has a 5th tab, **Evolution** (`ui/evolutionTab.ts`): your species with benefits / drawbacks, the
+  open pick (description, effects, cost with "have", requirements, Evolve button; locked rows show why), the path map
+  (Your path / Revealed / Hidden with counter progress / Coming later, species chain and hybrid), materials with counts
+  and "Next: 12 / 30". The tab and clock box ("choose a species ›") mark an open pick; the Status tab shows
+  "Spirit Sapling · <species>" and "Choose your species first (Evolution tab)".
+- **Save**: `GameSave.species {picks}`, `materials {amounts, partial}`, `record` (all optional; old saves load, and an
+  old Tier 1+ save simply has a pick open). Restored right after the rank. `rebornSave` drops all three.
+- **Not yet** (at Part 1): no visual change on the tree (done in Part 4), no mutations (done in Part 3), no 3D preview (done in Part 5). Elemental Shards / Abyssal Fragments come from surface
+  crystals and underground decay until step C adds Glowdeep crystals and Mire props.
+- Tests: `tests/unit/species.test.ts` (13); `tests/e2e/species.mjs` (Tier 1 breakthrough → Evolution tab → Spiritleaf →
+  Mana regen up, cores spent → reload keeps it → rebirth clears it; shots sp1–sp7).
+
+### Advanced Tree Evolution — Part 2: species skills + species-only perks (web only)
+- **Species skills** (`game/speciesSkills.ts`, tuning `speciesTuning.json` `Skills`): granted by picks
+  (`SpeciesDef.Skills: [{Id, Power}]`; the highest Power of a skill counts). Same skill bar as the Tier skills
+  (`ui/skillBar.ts` now takes any `BarSkill`); real-time cooldown, resource cost, instant. Range is measured from the
+  trunk, or from the controlled tip. Damage / healing × Power (advanced forms 1.5).
+  - Spiritleaf **Spirit Pulse** (6 Mana, 30 s, 14 m): hurt friends heal 40% of max health.
+  - Thornfang **Thorn Barrage** (12 Energy, 20 s, 8 m): 0.75 damage (+ AttackDamage bonus) to the 6 nearest wild
+    creatures, via `strikeCreature` (kill Evolution, rank suppression, quest `hit` / `kill` events as a root attack).
+  - Worldroot **Rootquake** (15 Energy, 40 s, 10 m): 0.4 damage to the 8 nearest wild creatures + 2 s stun.
+  - Lifebloom **Life Blossom** (8 Mana, 60 s, 12 m): friends heal 25%, every root / branch heals 30% of max.
+  - Spiritfang hybrid grants both Spirit Pulse and Thorn Barrage.
+  - A skill that would do nothing is blocked with a short reason that fits the button ("No prey in 8 m",
+    "Nobody hurt in 14 m", "Nothing is hurt"). Effects reuse existing particle recipes (`fxTuning.json` Skills).
+- **Perks** (`SpeciesDef.Perks`, summed by `TreeSpecies.perk()`): `BeastCores` (Predator: +1 Beast Core per Tier 1+ kill,
+  `EvolutionMaterials.beastBonus`), `BondTrust` (Lifebloom: +1 trust on every trust gain, essence or fruit,
+  `CreatureBonds.extraTrust`), `FriendHeal` (Sacred: Verdant Aura heals friends +50% per pick, `SpiritFieldHost.healBonus`),
+  `FruitGrowth` (Sacred: fruit and spirit fruit ripen +25% faster per pick, `TreeContext.perk`).
+- **UI**: Evolution tab rows list "Skill — <name>: numbers · cost · cooldown" and perks among the benefits; the pick
+  toast names the new skill.
+- Tests: `tests/unit/speciesSkills.test.ts` (8); `tests/e2e/species.mjs` now also checks the Thornfang row text, the
+  Spirit Pulse button and a live cast healing a hurt friend by 40% (shots sp8–sp9).
+
+### Advanced Tree Evolution — Part 3: mutations (web only)
+User choices (2026-12-04): **discover, then buy**; **no limit** on how many; **permanent for the life, rebirth
+clears**; **exclusive pairs + path-only rares**.
+- **Tuning**: `src/data/mutationTuning.json`, validated in `src/data/mutationTypes.ts` (`MUTATIONS`): 24 mutations, 4 per
+  category (Root, Trunk, Branch, Leaf, Heart, Sensory); Rarity (Common / Uncommon / Rare / Legendary), `MinTier`, `Paths`
+  (rare ones: Maw Roots + Hunter's Sense = Predator, Pillar Trunk = Worldroot, Orchard Boughs = Sacred, Lumen Canopy =
+  Spirit), `Excludes` (must be listed both ways: Ironroot / Questing Roots, Stone / Supple Bark, Broad / Silver Leaves,
+  Kindred / Hungry Heart), `Reveal` (play counters), `Effects` (upgrade effects), `Perks` (species perks), `Cost`
+  (Evolution + materials). `CostGrowthPerOwned` 0.25: each mutation owned makes the next ×1.25 more Evolution (my
+  balance choice for "no limit").
+- **System** (`game/mutations.ts`, `TreeMutations`): `options()` (owned / discovered / locked reason / price /
+  affordable), `take(id)`, `bonus(effect)` (added to `TreeUpgrades.addSource` next to species), `perk(id)` (app's
+  `perk()` = species + mutations, used by every perk hook), `newlyDiscovered()` (toast "Mutation discovered: …", once).
+- **New play counters**: Water absorbed, Nutrients absorbed, Skills used, Creatures hit by the tree. **New perk**
+  `SenseRange` (sensory branch notice range, `branchTypes.ts`).
+- **UI**: the Evolution tab has a **Species | Mutations** switch (`ui/mutationList.ts`): a summary line (owned,
+  discovered of 24, the price rule), then each category, owned → discovered → hidden. Hidden rows show only rarity and
+  "Discover: <counter> n / N"; discovered rows show description, benefits / drawbacks, requirements, why locked, cost
+  with "have", and **Take**.
+- **Save**: `GameSave.mutations {owned}`; restored after the species; already-discovered ones are not re-announced.
+  `rebornSave` drops it. `effectLines()` is shared by species and mutation rows.
+- Tests: `tests/unit/mutations.test.ts` (8); `tests/e2e/mutations.mjs` (discover → toast → Mutations view (24 rows) →
+  Take Stone Bark → Ironbark +0.1 → Supple Bark shows the clash, no Take → next price 0.63 → reload keeps it, no
+  re-toast; shots mu1–mu5). The species E2E's live Spirit Pulse cast now places and casts in one JS tick (a hopping
+  hare overwrote a moved position, and a nearby fight could replace the toast).
+
+### Advanced Tree Evolution — Part 4: physical transformation + camera scale (web only)
+User choices (2026-12-04): size from **Tier + species** (Tier scale 1 / 1.6 / 2.4, species sets the build);
+**rebuilt procedural tree + add-on meshes**; **small gameplay tie-in** (limbs start on the bigger trunk / higher branch
+heights; each size step adds storage); **cinematic** (grow + skippable orbit).
+- **Tuning**: `src/data/formTuning.json`, validated in `src/data/formTypes.ts` (`FORM`): `TierScale`, `StoragePerTier`
+  (0 / +10 / +20 Capacity), `TierBranchesAdd` / `TierRootsAdd`, caps, `Stage2` (advanced form / hybrid: ×1.12 height,
+  ×1.15 girth, ×1.6 add-on count), per-path build (`HeightScale`, `GirthScale`, branch / root adds, bark / leaf tint,
+  add-ons) for all six paths, looks for 10 mutations, `Transition` (grow 2 s, orbit 4 s, half a turn, distances,
+  smoothing, how much the camera follows the size).
+- **Form** (`game/treeForm.ts`, pure): `computeForm(tuning, World sapling base, tier, species, mutations)` → height /
+  trunk radius (cm), branch / root counts, tints, add-ons, `key`. Main path = the first species' path; a hybrid's second
+  path adds its add-ons and half its tint. Mutation add-ons do not grow with the stage. `formBonus` adds the size
+  storage to `TreeUpgrades.addSource`. **No save data**: it is rebuilt from Tier / species / mutations.
+- **Sapling** (`world/sapling.ts`): `rebuild(form)` regenerates bark + leaves with the core (`buildSapling` at the new
+  size), multiplies the vertex colours by the tints, adds `TreeAddons`; `crownTop` is updated in place; `setGrowScale`
+  squashes the inner body (the group, i.e. the trunk base, never moves).
+- **Add-ons** (`world/treeAddons.ts`): thorns (Predator, Barbed Boughs), motes (Spirit, Lumen Canopy; bob), buttresses
+  (Worldroot), blossoms (Sacred, Orchard Boughs; unlit), stone plates (Stone Bark), heart knot (Ancient Heart; pulses).
+  Placed on the generated mesh (bark / leaf vertices), seeded. Unlit colours are multiplied by
+  `Render.emissiveStrength` (2.2), so their tuning colours are about half brightness.
+- **Limbs** (`LimbNetwork.fitTrunk(radius, heightScale)`): every limb that starts on the trunk is moved, with its split
+  tips, so roots start 1.1 trunk radii out and branches 0.6 radii out at `AttachHeights × heightScale`. It works from
+  where the limbs are, so it is idempotent (a reload re-fits nothing) and old saves get fitted on load.
+- **Camera** (`CameraRig.setTreeSize`): eye height follows the new crown; eye pull-back and canopy pivot / distance ×
+  `1 + (heightScale − 1) × 0.85`, eased. `setCinematic(shot)` blends position + look-at into / out of a shot.
+- **Cinematic** (`game/formTransition.ts` timing, `world/treeFormView.ts` view, `ui/cinematicBar.ts`): a species pick,
+  a breakthrough or a mutation with a look queues it; it **waits until no panel is open and the player is not steering
+  a limb or a creature**, so a pick in the Evolution tab plays when the tab closes (two changes in one visit = one
+  cinematic). The new tree is built, squashed to the old size and grows back over 2 s while the camera orbits it for
+  4 s; the limbs slide with the trunk. Caption: "Your tree transforms · Tier N · Species", "Height a → b m · Trunk
+  c → d cm wide · Storage +N", seconds left, **Skip**. Load applies the form with no cinematic.
+- Tests: `tests/unit/treeForm.test.ts` (8: validation, Tier scale + storage, path build, stage 2 / hybrid, mutation
+  looks, transition timing, limb re-fit incl. split tips + idempotence, WASM rebuild + add-on counts);
+  `tests/e2e/form.mjs` (Tier 0 → breakthrough + Worldroot pick waits for the tab → grow / orbit with caption → limbs on
+  the 9 cm trunk, top branch at 1.52 m, storage +25 +10 +30, camera ×1.44 → Tier 2 Colossus + Pillar Trunk in one
+  visit, Skip → 3.93 m tree, 8 buttresses → reload: same form, no cinematic; shots fo1–fo9).
+
+### Advanced Tree Evolution — Part 5: evolution screen + rotatable 3D preview (web only)
+User choices (2026-12-04): **own full screen**; preview shows **now + "try on"**; **drag + slow auto-spin**; **time
+slowed like the other panels**.
+- **Screen** (`ui/evolutionScreen.ts`, `#evo-screen`, close button "Close evolution", z-index 10 so the HUD panels stay
+  under it; the toast is z 11 so purchase messages show over it): left = 3D preview, "Previewing: X", numbers
+  "Height a → b m · Trunk Ø c → d cm · Branches · Roots · Size storage +N", "Look: <add-ons ×count>" (or "No visible
+  change"), **Current tree** button; right = the species / mutation lists (`EvolutionTab`, moved here, still
+  `#evolution-tab` / `#mutation-list`). Tapping a species or discovered (not owned) mutation **row** tries it on (the
+  row gets `.previewing`); the **Evolve / Take** buttons still buy. Locked / unaffordable rows can be tried on.
+- **Evolve closes the screen** (the transformation cinematic then plays on the world tree); **Take keeps it open** (the
+  preview shows the new tree, the cinematic waits for the close). Opening resets the try-on and scrolls the list up.
+- **Tree Status › Evolution** is now a summary (`ui/evolutionSummary.ts`, `#evolution-summary`: species, mutations
+  owned / takeable, picks open, tree size) + **Open Evolution** (`#open-evolution`), which closes the sheet and opens the
+  screen. A breakthrough with a species pick (or a breakthrough refused for a pending pick) opens the screen instead
+  of the tab. `StatusHandlers.chooseSpecies / takeMutation` were replaced by `openEvolution`; `StatusSource.form()`.
+- **Preview** (`world/treePreview.ts`): its own canvas + `WebGLRenderer` (alpha, ACES, SRGB, no shadows), hemisphere +
+  sun + rim lights, a ground disc, and a **second `Sapling`** built by the core (`App` now keeps `core`). `show(form)`
+  rebuilds only on a new form key; the framing eases to the tree height. Created on open, `dispose()`d on close
+  (`forceContextLoss`, canvas removed) — **no second WebGL context lingers**. Updated from the app's frame loop with
+  real time (time is slowed while open).
+- **Orbit** (`game/previewOrbit.ts`, pure): yaw / pitch / zoom; one-finger / mouse drag turns + tilts (pitch clamped),
+  pinch or wheel zooms (clamped), auto-spin pauses while touched and resumes `SpinResumeSeconds` after.
+- **Try-on form**: `formWith(tuning, base, tier, species, mutations, candidate)` in `game/treeForm.ts` (pure; an owned
+  candidate changes nothing). Uses the current Tier.
+- **Tuning**: `formTuning.json` `Preview` (spin 18°/s, resume 2.5 s, drag 0.4°/px, pitch −5…50° (start 14°), zoom
+  0.6–1.8, wheel 10 %/notch, FOV 35°, distance 2.3 × height (min 0.9 m), look-at 0.52 × height, framing ease 0.25 s,
+  ground disc 0.55 × height, light levels, pixel-ratio cap 2), validated in `formTypes.ts`.
+- **App** (`src/app.ts`): `openEvolution` / `closeEvolution` push / release the same slow time as Tree Status
+  (`evoSlow`); the screen counts as an open panel for touch input, the skill bar, quest popups, fruit and
+  `canPlayCinematic`; `debugEvolutionScreen({open, tryOn})` test hook. `chooseSpecies` now returns whether it bought.
+- Tests: `tests/unit/treeForm.test.ts` (+3: Preview validation, `formWith`, `PreviewOrbit` spin / hold / resume, drag
+  clamps, zoom clamps, wheel); `tests/e2e/evolutionScreen.mjs` (summary → open: time slowed, auto-spin, drag turns and
+  stops the spin, wheel zooms, close frees the canvas → Tier 1 breakthrough opens the screen → tap Worldroot row:
+  "2.24 → 2.13 m", roots 8 → 12, 5 buttresses, not bought → Thornfang: thorns → Current tree → Evolve closes + cinematic
+  → reopen shows the new tree; shots ev1–ev6). `species.mjs`, `mutations.mjs`, `form.mjs`, `capture.mjs` updated for
+  the moved lists / the breakthrough opening the screen.
+- Landscape only (the game shows "Turn your phone sideways" in portrait), so there is no portrait layout.
+
+### Concept: anime character models (TreeEvolutionWeb/concept/anime/, standalone page, not in the game build)
+- Replaces the old procedural concept page (`concept/characters.html`, kept in the repo) as the viewer behind artifact `d5f9267f-…`.
+- One shared licensed base body: `base.vrm` = pixiv's VRM1_Constraint_Twist_Sample (VRM Public License 1.0, see `CREDITS.md`), loaded 3× via `@pixiv/three-vrm` 3.6.1.
+- Files: `tuning.js` (all numbers), `genshinShader.js` (cel shader + outlines), `characters.js` (load, material swap, pose, idle life), `outfits.js` (palettes + garments), `fx.js`, `stage.js`, `geo.js`, `main.js`, `index.html`.
+- Quirks to keep: the face-shadow frame uses the **normalized** head bone (raw VRoid bones are rotated ~90°, which put a pink band across the face); garments are re-centred on a pivot before `bone.attach` so sway turns about the waist; the base shirt is tucked by moving its bind-pose vertices; base shorts (and the spirit's shoes) are hidden, not deleted; the GLSL variable is `castSh` because `cast` is reserved.
+- Face shapes: `sculpt.js` reshapes one character's bind-pose face (stretch, jaw/cheek squeeze, eye scale, baked morphs) with numbers in `T.faces`; only the elder sister has one so far (longer face, pointed chin, smaller eyes, slightly serious brows, smaller mouth, head ×0.94). Face normals are deliberately NOT recomputed. Baking `Fcl_EYE_Close` was tried and dropped (white showed above the iris).
+- Elder sister (2nd pass): chinDrop 0.08 (was 0.14, user: too long), thin upswept brows (`brow` in T.faces), grey-blue eyes, base hair trimmed at y 1.31 (`trimHair` drops triangles below the cut) plus an added high ponytail with the rose ribbon (outfits.js `ponytailGeos`; points scaled with the head via `onHead`).
+- Elder sister hair (final, after several experiments): she wears the base model's own hand-made hair, recoloured crimson by `palette.hair` (red eyes via `palette.iris`); headScale 0.97. The generated-hair attempts (spiky locks, then a clump system in hair.js) were removed at the user's request ("do it like the base model hair"). QUIRK: the base hair's spring bones need about a second of physics to fall into place; a screenshot taken before that (or right after the character is spun with root.rotation) shows the tips flicked out over the shoulders. That is NOT a model defect: do not trim, restyle or replace the hair to "fix" it. The scratchpad screenshot scripts settle the spring bones (300 × 1/60 s updates) before every shot. `trimHair(byMat, y, zMax)` and the `backHairCut` hook in characters.js remain but are unused.
+- Elder hair restyle (`concept/anime/hairRestyle.js`, tuning in `T.faces.elder.hairRestyle`): edits the base Hair_00_HAIR mesh in place in its bind pose, so the hand-made strands and shading stay. (1) Longer: below `longer.fromY` (1.34 m) every long strand AND its `J_Sec_Hair*` spring-bone chain is stretched by `longer.stretch` (1.6, waist -> hip); bone inverses are rebuilt (new = inverse(newWorld) * oldWorld * oldInverse) and `springBoneManager.setInitState()` is called. (2) Messy, sharper tips: strands are grouped by tip position (the mesh has layered copies of each strand that must share one random draw), each group gets its own length (±10%) and a small sideways flick, and the last 8 cm of every strand is pinched toward its centre line (seed 7, deterministic). (3) Side-swept bangs: the fringe strands (ymin > 1.3) and their 2-joint chains (roots above 1.49 m) are sheared toward +x (character's left) and the ones on that side hang 3.5 cm lower, partly covering one brow. QUIRK: spring bones turn matrixAutoUpdate off, so after moving a bone call `bone.updateMatrix()` before `updateMatrixWorld` or the inverses come out stale (the tips then sit ~30 cm too low). Runs before headScale and before outlines. Only the elder uses it; younger/spirit/fused keep the stock hair.
+- Test locally over HTTP (fetch of `base.vrm` fails on file://).
+
+### Spirit Servant (web only, after the concept models)
+User request (2026-12-05): the concept "spirit" girl becomes a summoned spirit servant: a second body and auto
+companion. Answers: unlock in the Skills tab with the full model; she fights and cannot die; auto modes = all of
+them; servant after 3 in-game days; 25% of her stats added to a body; XP ×1.5 in a body split by a slider
+(default spirit 49% / monster 51%); ×0.5 XP in her own spirit body.
+- Files: `src/data/spiritTuning.json` + `spiritTypes.ts` (ALL numbers), `game/spiritXp.ts` (stats, XP split, pure),
+  `game/spiritHost.ts` (possess rules, host stat bonus, pure), `game/spiritServant.ts` (state, possession, skills,
+  fade / re-form, servants, save), `game/spiritBrain.ts` (auto modes), `game/spiritControl.ts` (`SpiritLink`: the
+  player steering her through PossessionMode), `world/spiritBody.ts` (3D body), `ui/spiritCard.ts` (HUD row + card).
+  Wiring: `app.ts` `setupSpirit()` and the `spirit*` methods; save key `GameSave.spirit` (kept through rebirth).
+- Unlock: beast power `spirit_servant` (beastTuning.json, 5 Evolution, `AlwaysOffered`: for sale in Skills before
+  the first friendly creature, but NOT a breakthrough pick until powers are unlocked). Buying it summons her.
+- Model: the concept `base.vrm` + `LOOKS.spirit` + `spiritFx` + `updateLighting`, imported from `concept/anime/`
+  with a lazy `import()` (separate chunks + the 10.8 MB .vrm only download once she exists). A glow sprite stands
+  in until it loads. `.d.ts` files next to the concept JS let TypeScript import them. Model scale `Body.ModelScale`.
+- Possession: she may take a living creature at or below `Possess.WeakFraction` (30%) health, OR lower level than
+  her, OR tamed. Any distance, no Mana. She stays until Release. The body she is in counts as friendly
+  (`CreatureBonds.extraFriend`), so orders / combat / abilities treat it as the tree's; `isBonded` = a real friend.
+  The body gets `HostShare` (25%) of her health / attack / defense + speed via `statScale` and orders `attackScale`.
+  If the body dies she pops out unhurt. After `ServantDays` × day length in one body it becomes her servant (bonded).
+  A wild body she leaves goes back to wild (orders cleared); a servant / old friend stays a friend.
+- XP: `PondDrinking.xpFilter` routes every XP a held body earns (kills, drinking, trickle) through `bodyXp`:
+  ×HostMultiplier, her share to her level, the rest to the body. Her own-body kills give her ×SpiritBodyMultiplier.
+- Skills: Spirit Bolt (nearest foe in range), Haunt (slows foes), Wisp Ward (shield, own body only). Bolt and Haunt
+  also work in a body. Fading: 0 health -> hidden, re-forms at the trunk after `Body.ReformSeconds`.
+- Auto modes (card): Smart (default), Guard, Hunt & Possess, Gather, Manage. Manage re-orders only servants with no
+  order or one SHE gave; the player's orders are kept. "Send Spirit" on a creature card sends her to take it.
+- Control: card "Take control" or a held body's card -> PossessionMode in spirit mode (joystick, Eyes, Return);
+  buttons = the body's Attack + abilities, her skills, Release / Possess.
+- Tests: `tests/unit/spirit.test.ts`, `tests/e2e/spirit.mjs` (sp*.png).
+
+### Spirit animations + fly mode (web only, after the Dev tab)
+User request (2026-12-05): animations for the spirit and a fly mode. Answers: fly = Fly / Land toggle when you
+control her + automatic on her own; flying is faster only (no other rule changes); scope = the spirit only (creatures,
+tree and plants NOT animated in this pass); procedural animation in code (no mocap clips).
+- Files: `data/spiritTuning.json` `Fly` + `Anim` blocks (all numbers) and `spiritTypes.ts`; `game/spiritFlight.ts`
+  (ground → takeoff crouch → climb → air → landing sink + settle; height, cruise height, speed ×Fly.SpeedMultiplier,
+  `autoWant`, save `SpiritSave.fly`); `world/spiritAnimator.ts` (bone poses); `world/spiritBody.ts` (feeds the
+  animator, plays moments); hooks in `spiritServant.ts` (`flight`, `fly()`, `liftHeight()`), `spiritBrain.ts`
+  (`autoFly`), `spiritControl.ts` (Fly / Land button + "Flying · X m up" line; Rise / Descend were REMOVED later for look-to-fly), `ui/spiritCard.ts`
+  (where-line shows flying height), `app.ts` (fx hook → `spiritBody.event`, `spiritView` fields).
+- Poses (normalized VRM bones, additive over the rest pose): float-walk stride synced to distance moved, idle arm
+  drift, hover → fast flying lean by speed with bank into turns and leg flutter, takeoff / landing squat, Spirit Bolt
+  arm thrust (upper body turns to the target), Haunt arms sweep, Wisp Ward arms cross. Moments (whole body): dive
+  into a possessed body, emerge on release, sink + shrink + spin on fade, grow on re-form / summon.
+- Auto flying: on her own she flies to goals farther than `Fly.AutoFlyDistance` and whenever she moves in
+  `Fly.AutoFlyModes` (hunt, gather); she lands after `Fly.AutoLandSeconds` with nowhere to go.
+- Tests: `tests/unit/spirit.test.ts` (flight), `tests/unit/spiritAnimator.test.ts`, `tests/e2e/spiritAnim.mjs`
+  (spa*.png, 3/4 side camera).
+
+### Spirit tap-to-act (web only, after spirit animations)
+User request (2026-12-05): "the spirit can click on things and do things, just like the tree can, when I'm possessing
+it". Answers: tap -> card + she goes there herself (joystick cancels); actions = her own moves + gather for the tree
+(carried back) + the tree's social actions; works in her own body AND a body she holds; card has an Info button.
+- Files: `game/spiritTapActs.ts` (what a tapped thing offers + reach; `SpiritTapHost` glue), `game/spiritAutoMove.ts`
+  (the trip: go -> wait for cooldown -> act -> optional hold / follow-up; fails on gone / stuck / too long),
+  `game/spiritCarry.ts` (her load, `collectOptions` / `collectInto` = the tree's Collect actions judged by her reach,
+  `deposit`), `spiritTuning.json` `Tap` (all numbers). Hooks: `SpiritLink.steer` (joystick or trip; any stick input
+  incl. turning cancels; far trips in her own body take off), `SpiritServant.skillBlock(id, {target, ignoreRange,
+  ignoreCooldown})` + `useSkill(id, target)` (aimed Spirit Bolt), `app.ts` `spiritTapAt` / `renderSpiritTap` /
+  `makeSpiritTapHost` / `spiritDropOff`, card = `TapActionCard` id `#spirit-tapcard`.
+- Card per target: wild creature -> Attack + body abilities (in a body), Spirit Bolt / Haunt at it, Possess (own body),
+  Feed Essence / fruit gifts (feedable); friend -> Feed / gifts / Command; resource object -> the tree's Collect
+  actions (Absorb, Harvest, Extract...; Break etc. stay locked by the tree's abilities); pond -> Drink (body only);
+  ground / branch fruit -> Eat (body only); always Info (the tree's own card; the possession action bar hides under it).
+- Gathering: she takes at most what fits her own storage (`Storage.Caps`, per resource — see the next section) and never more than the tree has room for; the action's
+  Cost is paid when she collects; remains pay Evolution then. She then walks back by herself; the load goes into the
+  stock whenever she (or her body) is within `Tap.DepositReach` of the trunk, even after a cancel.
+- Tests: `tests/unit/spiritTap.test.ts` (7), `tests/e2e/spiritTap.mjs` (st1-st8: plant card, carry, deliver, foe card,
+  bolt, possess by card, joystick cancel, Info).
+
+### Spirit storage, HUD + look-to-fly (web only, after tap-to-act)
+User request (2026-12-05): "Give her own storage bars and hud for her stuff while possessing her" + "make her flying
+fly where she looks and can fly however high or low she wants". Answers: own bars per resource (saved, still emptied
+into the tree at the trunk); her panel SWAPS IN for the tree's resource panel while steering her; stats = Health + XP
+and the body she is in; numbers = value / max only.
+- Storage: `game/spiritCarry.ts` `SpiritCarry(caps)` = her own Nature Energy / Mana / Water / Nutrients, each capped
+  by `spiritTuning.json` `Storage.Caps` (30 each). Owned by the servant (`SpiritServant.store`, saved as
+  `SpiritSave.store`, clamped to caps on load). `Tap.CarryCapacity` is gone. A full resource blocks Collect of that
+  resource only ("Her Nature Energy storage is full"). Deposit at the trunk is unchanged — and it is by horizontal
+  distance, so flying over the trunk at any height empties her storage too.
+- HUD: `ui/spiritHud.ts` (`SpiritHud`, `SpiritHudModel`, `HUD_COLORS`) — a compact 2-column grid (icon, short label,
+  value / max, bar): her HP (+shield) and XP; HER STORAGE (resource icons, no names, to fit a phone); IN THE <BODY>:
+  HP, ST, MP and servant progress (% · time left, or "Servant"). `app.ts` `updateSpiritHud()` / `spiritHudModel()`
+  each frame; `#hud.spirit-hud` hides `#resources` AND `#clock` (no room on a landscape phone). The possession status
+  box no longer repeats Health / XP / Stamina / Mana (its lines are now the flying line or servant time + XP share).
+- Look-to-fly: in the air in her own body the stick's forward moves her along the camera (`PossessionCamera.viewPitch`
+  → `SpiritLink.steer(…, pitchDeg, forward)` → `flightPitch()` → `SpiritServant.setMove(x, z, y)` → `moveBody` 3D step
+  → `SpiritFlight.climbBy`). Within ± `Fly.LevelDeadzoneDeg` (6°) she holds her height. Height range
+  `Fly.LowHeight` (0.3 m) .. `Fly.MaxHeight` (40 m); in the air she always has the full flying pose / speed
+  (`lift()` = 1), even skimming. Diving at LowHeight for `Fly.DiveLandSeconds` lands her. A takeoff from the ground
+  goes to `CruiseHeight`; after that `cruise` = wherever the player left her. Tap trips fly level. On the ground the
+  camera pitch does not slow her. Pose: hips tilt back into a climb / forward into a dive by `Anim.FlyClimbTiltDeg`
+  (`AnimInput.climb` = measured height change ÷ her full speed, from `spiritBody.ts`).
+- Tests: `tests/unit/spirit.test.ts` (flight climb / dive / land, flightPitch, 3D steering, storage save),
+  `tests/unit/spiritTap.test.ts` (per-resource caps), `tests/e2e/spiritHud.mjs` (sh1-sh5: own body, high, dive,
+  in a body, back to the tree), `spiritAnim.mjs` (look-up climb replaces Rise), `spiritTap.mjs` (storage bar).
+
+### Dev tab (web only, after the Spirit Servant)
+User request (2026-12-05): a Dev tab in Settings to give / unlock things. Answers: always visible; type a number
+per row; categories = resources & points, unlocks, Tier / time / creatures, Spirit Servant, and spawn + place.
+- Files: `src/data/devTuning.json` (defaults, limits, banner seconds), `game/devTools.ts` (the rows, `DevHost`
+  interface, number clamping, `pickSpawn`), `ui/devPanel.ts` (rows: label, number box, button; spawn kind list),
+  `ui/settingsPanel.ts` (Settings | Dev tabs; Dev content scrolls), `app.ts` `devHost()` + `placeSpawn()` + the
+  `devSpawn` tap mode in `tapAt`. Helpers: `Interactable.devRefresh(level)`, `Creature.moveHome(x, y, z)`.
+- Rows: give each resource (capped by capacity) / fill all, Evolution points, Life Essence (capped); learn every beast
+  power (also summons the Spirit Servant), learn every tree skill (marks them revealed), set Tree Tier (clamped to the
+  highest), skip days (pays dawns like normal play); selected creature: befriend, set level, heal; Spirit: summon,
+  give levels, make the body she is in her servant now; spawn & place.
+- "Selected" = what was selected when Settings opened (`devTarget`), so select a creature first, then open Settings.
+- Spawn: picks the kind + level, closes Settings and shows "Tap the ground to place"; the next tap places it.
+- Tests: `tests/unit/dev.test.ts`, `tests/e2e/dev.mjs` (dev*.png).
+
+### Tamed monster management screen (web only, user 2026-12-06) — phase 1 of 3
+User asked for a whole tamed-monster management screen, then a Bosses tab, then the spirit's own menu. Build order the
+user chose: **1. monsters (this), 2. spirit's own menu, 3. bosses** (all three done); publish each when done.
+- **HUD row** `#monsters-open` ("Monsters · N tamed") in the left column under the Spirit row, or in its place while she
+  is not summoned (`app.ts placeMonsterRow`). Hidden with no tamed monster, while controlling limbs, and while possessing
+  (`#hud.possessing` CSS rule). Opening it slows time like the other cards (`monsterSlow`).
+- **Screen** `src/ui/monsterScreen.ts` (`#monsters` modal): filters All / Tree's / Spirit's with counts; one card per
+  living friend (`src/game/monsterRoster.ts`: friends that are available or away, health > 0; the tree's first, then the
+  spirit's — her servants and the body she is in; level high→low, then name). A card shows a 3D picture, name,
+  `Lv · owner · m from the trunk`, `XP x / y · z to Lv n+1` with a bar, `HP x / y` with a bar, its order, and badges
+  (Auto Fight, unspent skill points, Skills: Auto). Refreshed every `MonsterScreen.RefreshSeconds` (0.5 s).
+- **Tap a card** → detail: every number again, `Skill points (n)` (opens the friend skill tree), `Skills: Auto / by
+  hand` toggle, and the order buttons: Follow spirit, Guard spirit, Follow me, Attack what I attack, Guard tree, Hunt,
+  Gather, Adventure, Attack, Go here, Guard a spot, Stay, Free, Auto Fight on/off. Spot / target orders close the screen
+  and use the command banner ("tap the ground / a creature"); one tap gives the order to the whole group
+  (`CommandController.targetFor`, plural toasts).
+- **Select** → tick cards (Select all / Clear) → the same buttons for the whole group.
+- **Gate:** every order except Auto Fight needs the Beast Command power (message "Needs the Beast Command power: Tree
+  Status › Skills"). Follow / Guard spirit show "The Spirit Servant is not here" while she is not summoned or re-forms.
+- **New orders** (`src/game/monsterOrders.ts`, numbers in `beastTuning.json Orders`): `followSpirit` / `followMe` keep
+  within `FollowDistance` 2.5 m of her / of "me"; `guardSpirit` / `guardTree` hold there and fight wild ones within
+  `GuardRadius`; `assist` (Attack what I attack) follows "me" and strikes whatever the player hit in the last
+  `AssistMemorySeconds` 8 s (`src/game/playerFocus.ts`, fed by the tree's hits through the quest bus `hit` event — now
+  carrying `target` — her hits while controlled, and strikes by a body the player drives). "Me" = what the player
+  controls now: a possessed body, else the spirit while controlled, else the trunk (`app.ts leaderAt`). With no anchor
+  (she is not here), follow/guard-spirit wait where they are.
+- **Auto Fight** (per monster, saved as `autoFight` in the save): with NO order, it fights the nearest wild creature
+  within `AutoFightRadius` 6 m. Any order comes first. `forget` clears it.
+- **Pictures** `src/world/creaturePortraits.ts`: a copy of the creature's own body rendered from a 3/4 view (yaw 35°,
+  pitch 30°, `MonsterScreen` tuning) into a 160 px image, cached by kind + size; one small WebGL renderer lives only
+  while the screen is open. The glowmoth's picture is mostly its white wings — that is its real look.
+- **Quirk:** the detail view and bulk bar are updated in place, never rebuilt on refresh, because `onTap` needs the same
+  element for pointerdown and pointerup (rebuilding every 0.5 s dropped taps). Do not "simplify" back to a rebuild.
+- Tests: `tests/unit/monsterManagement.test.ts` (9: follow/guard orders, assist, PlayerFocus, Auto Fight, roster);
+  `tests/e2e/monsters.mjs` (shots mm1–mm8: HUD row, grid, locked detail, orders, select, targeting, moved, freed).
+- Seen, not fixed (outside this task): a friend's HP can read slightly above its max (e.g. `HP 2.6 / 2.5`) after its
+  level or skill-point refund changes its max without rescaling current health.
+- **Next:** phase 2 — the spirit's own menu (tap her stats: skill points per level, evolve forms at set levels paid
+  with Spirit Essence she earns, her own quests and upgrades; tree Evolution stays separate). Phase 3 — Bosses tab
+  (assign a dead/tamed area boss to rule an area: no wild bosses spawn there; it runs a crew of its kind — its tamed or
+  killed followers plus one new every 10 min up to 50 — gathers / hunts by the focus you set, sends deliveries to the
+  tree, defends the area and brings weakened monsters to the tree; move monsters between tree, spirit and bosses).
+
+### Spirit dash (web only, user 2026-12-06: "add a dash for walking/running spirit and flying")
+User chose: a burst with a cooldown, her own body only. Plan approved with "keep working".
+- `src/game/spiritDash.ts` (state) + `SpiritServant.dash / dashBlock() / dashNow()`; `moveBody` multiplies her step by
+  `Dash.SpeedMultiplier` 3.0 for `Dash.Seconds` 0.4, then `Dash.CooldownSeconds` 2.0 (`spiritTuning.json` Dash,
+  validated in `spiritTypes.ts`). Works on foot and flying (on top of flight's ×1.5). The stick steers the dash; with
+  it centred she dashes where she faces. Ended by taking a body, fading, or giving up control (cooldown stays).
+- Button `spirit:dash` in `spiritControl.ts` (own body only): "×3 speed for 0.4 s · 2 s cooldown", greyed with
+  "Ready in N.N s" while cooling down. A dash cancels a tap trip (it is the player steering).
+- **Deviation from the plan:** no Mana cost. She is designed to cost no Mana ("no Mana cost" on her HUD), so the dash
+  is cooldown-only.
+- Tests: `tests/unit/spirit.test.ts` (spirit dash ×2); `tests/e2e/spiritDash.mjs` (measured 3.26 → 9.78 m/s on foot,
+  4.89 → 14.67 m/s flying; no button in a body; shots sd1–sd3).
+
+### Spirit care: tap her as the tree (web only, user 2026-12-06: "tap the spirit as the tree and do actions")
+User chose: Control / Release / Return, open her menu, give Life Essence / fruit, orders.
+- Tapping her (in her own body, summoned, not faded, not controlled, model loaded) opens her card. `app.ts tapAt`
+  checks `spiritTapDistance()` (camera ray to `spiritBody.focus()`, ≤ `Care.TapRadius` 0.8 m) before the normal pick;
+  she wins only when she is nearer than whatever else was hit.
+- New "From the tree" section on the card (`src/game/spiritCare.ts`, tuning `spiritTuning.json` Care):
+  Heal (1 Life Essence → +50% max HP), Give Fruit (+30% HP, +10 XP), Give Spirit Fruit (+1 level's XP),
+  Call back (sets mode **Guard** and walks her to the trunk). Disabled buttons stay visible with the reason.
+- Control / Release / orders = the card's existing Take control / Release body / mode buttons. "Open her menu"
+  comes with the spirit's own menu (next item).
+- Tests: `tests/unit/spiritCare.test.ts` (3); `tests/e2e/spiritCare.mjs` (tap opens the card, each action, a tap
+  beside her does not; shots sc1–sc3).
+
+### Spirit's own menu (web only, user 2026-12-06: "when i click the stats ui it pops up actions for skill points or evolving and quest for the spirit and upgrades")
+Opened from **"Spirit menu"** on her card (also after tapping her as the tree) and by **tapping her status panel**
+while the player steers her (`#pos-status` gets `.hit.sm-open` + a "Tap for her menu ›" line; `PossessionHud.setStatusTap`,
+`PossessionMode.onSpiritStatus`). Tree Evolution stays separate. All numbers: `src/data/spiritProgressTuning.json`
+(types/validation `spiritProgressTypes.ts`); everything saved in `SpiritSave.progress`.
+- Files: `game/spiritProgress.ts` (ties it together; `SpiritServant.progress`), `spiritEssence.ts`, `spiritSkillPoints.ts`,
+  `spiritForms.ts`, `spiritQuests.ts`, `spiritUpgrades.ts`, `ui/spiritMenu.ts` (`#spirit-menu`, tabs Skills / Evolve /
+  Quests / Upgrades with a dot when something waits; rows update in place).
+- **Spirit Essence** (her own currency): +1 per kill (+0.2 per creature level), +0.1 per resource unit she brings to
+  the tree, and quest rewards. Shown in the menu header, on her card ("Spirit · 12.5 Spirit Essence · 3 free skill
+  points") and in kill / delivery toasts. The HUD Spirit row shows a **dot** when something waits in her menu (the row
+  has no room for the number).
+- **Skills:** 1 point per level above her start level (worked out from her level; only spent points are saved):
+  Health +6%, Power +6%, Defense +1% (her defense never goes past 75%), Speed +3%, Fly speed +4%, Dash +5%
+  (per point). **Auto** puts each free point where she has the fewest (list order breaks ties), now and on level up.
+- **Evolve:** Bright Spirit Lv 10 / 30, Radiant Spirit Lv 25 / 120, Ascended Spirit Lv 50 / 400 Spirit Essence:
+  all stats ×1.15 / ×1.35 / ×1.6, a tinted aura (cyan / violet / gold, `spiritBody.ts` sprite) and ×1.04–1.12 body size.
+  Same model. One way.
+- **Quests:** always 3, one of each: defeat 5 creatures in her own body, fly 300 m, carry 50 resources to the tree.
+  Claimed in the menu (+Spirit Essence +XP); the next one of that kind is 25% bigger (target and rewards).
+- **Upgrades** (Spirit Essence, 5 levels, cost ×1.6 per level): Storage +25%/level (her carry caps), Health regen
+  +30%/level, Dash cooldown −12%/level, Re-form time −12%/level. The dash button text shows the upgraded numbers.
+- **Deviations from the plan:** no Mana skill / Mana regen upgrade (she costs no Mana by design) → Defense skill and
+  Health regen upgrade; no "flight duration" (her flight has no limit) → Re-form time.
+- Also fixed on her card: "Lv 12 · XP 15 / 100" wrapped onto two lines at two-digit levels (`#spirit .st-life-val`
+  wider, no wrap).
+- Tests: `tests/unit/spiritProgress.test.ts` (8) + 2 in `spirit.test.ts` ("spirit progression in play");
+  `tests/e2e/spiritMenu.mjs` (card → menu, point + Auto, evolve + aura, quest claim, upgrade, menu from her steering
+  HUD, kept through a reload; shots sm0–sm7).
+
+### Bosses tab: tamed bosses rule areas (web only, user 2026-12-06) — phase 3 of 3
+User: "a bosses tab that lets me ... assign a boss to a area and the boss of that area needs to be dead or tamed before
+i can set them there when they are there no bosses spawn but they are on autopilot they have their own tamed monsters of
+their kind ... the boss sends tamed monsters to bring things to the tree ... set the focus like resources or hunting ...
+they will protect that area ... you can check what monsters are under the boss ... take them off the boss and onto the
+tree or spirit or onto the bosses". Crew answer chosen: its followers + 1 new every 10 min, up to 50.
+All numbers: `src/data/bossRuleTuning.json` (types/validation `bossRuleTypes.ts`); saved in `GameSave.bossRule`.
+- Files: `game/bossRule.ts` (who rules where, crews, focus, stock, couriers, spawning, save), `game/bossCrewAi.ts`
+  (the autopilot: the creature AI asks it before the monster orders — `app.ts buildBossRule` wraps
+  `creatureWorld.orders`), `ui/bossTab.ts` (the tab), plus small hooks: `AreaBossHost.ruled` (no wild boss rises in a
+  ruled area; its clock waits), `MonsterOrders.strike(..., quiet)` (crew kills pay Evolution + XP without a toast),
+  `MonsterOrders.reachOf` now public, roster owner `'boss'` (`RosterEntry.bossName / bossIndex`).
+- **Monster screen filters:** All / Tree's / Spirit's / **Crews** (crew members) / **Bosses** (the tab). A crew card
+  reads "Lv · <Boss>'s · m"; its order line "Crew of <Boss> · Hunting in <Area>" (or courier / waiting).
+- **Bosses tab:** one panel per tamed living boss: Lv, health, "Rules <Area>" / "Rules no area", `Crew n / 50 · next in
+  m:ss`, `Stock x · per resource`, the courier line; Focus buttons **Resources / Hunting / Defend** (+ what it does);
+  **Give it an area / Move to another area** (lists every area: refused with the reason while its wild boss reigns or
+  another boss rules it), **Leave the area**, **See crew (n)** (Crews filter for that boss only).
+- **Assigning:** only an area with no reigning wild boss and no ruler. The FIRST time a boss rules, the tree's tamed
+  followers of its own kind (no order, not the spirit's, not in a crew) become its crew. The boss's seat and each
+  member's post are spots in the area; their wander homes move there (area slots: saved by areaBosses; others re-applied
+  from `posts` on load). Leaving keeps the crew with the boss (it waits). A boss that dies loses its rule; its crew is
+  the tree's again.
+- **Crew growth:** 1 new member every 10 play-minutes while ruling and under 50, from its kind's free follower slots,
+  placed in the ruled area, befriended quietly (no befriend moment / quest count).
+- **Autopilot (`bossCrewAi`):** an order of its own beats it ("Free" hands it back). Everyone (boss too) attacks wild
+  creatures within 7 m of itself. Hunting: chase wild creatures inside the area within 60 m, up to its level; each kill
+  stocks 1.5 + 0.3 × prey level, split over Nutrients / NatureEnergy. Defend: attack wild creatures inside the area within
+  18 m of its post. Resources: each working member forages 1 unit / play-minute (split over the 4 resources). Otherwise
+  it walks back when > 12 m from its post / seat.
+- **Couriers:** at 10 in stock (or any stock after 5 min) one crew member without an order walks it to the trunk
+  (delivered into the tree's storage, toast "<Boss>'s <animal> brought x to the tree"), then back to its post. A courier
+  that dies loses the load; one that has not arrived after 6 min counts as delivered (a stuck walker: the areas are
+  380–700 m away over lakes and hills).
+- **Move to** (monster detail, under the order buttons): The tree / The Spirit Servant (adds/removes it from her servants
+  directly) / <Boss>'s crew (reason shown when not allowed). Bosses themselves have no Move row.
+- Also fixed (pre-existing): monster pictures were blank for the areas' animals — the portrait looked up
+  `forest.props[it.index]`, but an area animal's index is its save key (100000+), not its list position.
+- Not in this slice (later): bringing weakened / dead monsters to the tree to tame / absorb.
+- Tests: `tests/unit/bossRule.test.ts` (9); `tests/e2e/bossTab.mjs` (refused area, assign, focus, crew, move a member to
+  the tree, crew growth, no wild boss rises, courier, reload; shots bt0–bt6). `monsters.mjs` and `bossChoice.mjs` still pass.
+
+### Possession camera pulls back for big bodies (web only, user 2026-12-06: "make sure anything i possess the camera zooms out enough so they arent blocking the whole screen")
+- `game/possessionCamera.ts`: `update(dt, target, view, selectRadius)` scales every follow distance (BehindDistance, BehindHeight, LookHeight, EyeHeight, EyeForward, look-ahead) by `sizeScale(radius) = clamp(radius / SizeReference, 1, MaxSizeScale)`. The scale snaps at the start of a glide and is smoothed (FollowSmoothing) afterwards, e.g. when the spirit moves between bodies.
+- Tuning: `beastTuning.json Possession.Camera.SizeReference` 0.45 m (a hare's select radius, so small animals keep the old view) and `MaxSizeScale` 10. Both are validated in `beastTypes.ts`.
+- Measured radii: hare / moth 0.45; area animals 0.6–0.96 (scale up to ×2.1); area bosses 2.6–3.1 (×5.9–×6.9; the Bog King's camera is 12.8 m back and 5.8 m up instead of 2 m and 0.9 m).
+- Wiring: creature possession passes `it.selectRadius`. The spirit's focus (`SpiritFocus.radius`, `app.ts`) passes the host's radius while she holds a body, and nothing for her own body, which keeps her own camera.
+- Tests:
+  - `tests/unit/possessionCameraSize.test.ts`
+  - `tests/e2e/possessBig.mjs`: pc1 hare / pc2 boss. It checks that the boss camera is about ×radius/0.45 farther back and higher. The test stubs Mana, because a boss costs more than an early tree holds.
+  - `possession.mjs` and `spirit.mjs` still pass.
+
+### Tree waypoint + Spirit Eyes (web only, user 2026-12-06: "Add a waypoint back to the tree when you are the spirit and give the spirit a skill called spirit eyes ...")
+**User's choices:**
+- Waypoint: arrow + distance.
+- Eyes: an on/off toggle with no cost.
+- Unlock: bought in her menu.
+- Tamed monsters: the same strength colour plus a tag.
+
+**Tree waypoint** (`ui/treeWaypoint.ts`):
+- Shown only while the player steers her (`spiritLink.active`), in her own body or a body she holds.
+- When the trunk is on screen, a marker sits over it (MarkerHeight m up) reading "Tree · N m".
+- When the trunk is off screen, an arrow at the edge points toward it.
+  - When the trunk is behind her, the arrow goes to the nearer side edge, never the bottom, where the action buttons would hide it.
+  - It stays out of TopReserve / BottomReserve.
+
+**Spirit Eyes** (`game/spiritEyes.ts`):
+- A new 5th upgrade, 'eyes', in `spiritProgressTuning.json` Upgrades: "Spirit Eyes", 5 levels, cost 20 × 1.6^lv, PerLevel unused.
+  - Level 1 unlocks it.
+  - Range is BaseRange 40 m + RangePerLevel 15 m per level above 1.
+  - Menu note: "locked → sees 40 m", then "sees 40 m → sees 55 m", and so on.
+- Action-bar toggle `spirit:eyes` (`spiritControl.ts`), in her body and in a held body.
+  - Locked: "Buy Spirit Eyes in her menu (Upgrades)", greyed.
+  - Then "Off · sees N m" / "On · N m · tap to turn off".
+  - The on/off state is saved (`save.spiritEyes`).
+- Labels:
+  - Monsters: "Name Lv N[ · tag] · D m". The tag is "tamed", "<Boss>'s crew" or "her servant".
+  - Resource objects with stock: "Name · Water 3.0 / 8.0 · … · D m".
+  - The body she holds is never labelled.
+- Colours (`toneFor`) compare the monster's level with hers, or with the level of the body she holds:
+  - red `#ff5a4f` when it is ≥ +StrongerBy 5 levels;
+  - green `#6fe07a` when it is ≤ −WeakerBy 5 levels;
+  - yellow `#ffd34d` in between;
+  - resources are blue `#9fd8ff`.
+- Scanning (`ui/spiritEyesLabels.ts`):
+  - Rescans every RefreshSeconds 0.25 and shows the nearest 24 monsters, then the nearest 8 resources.
+  - Only on-screen labels are drawn.
+  - A label that would cover a nearer one, or the tree waypoint, is skipped. Sizes are estimated from LabelCharWidth / LabelHeight, so there are no layout reads per frame.
+- Tuning: `src/data/spiritEyesTuning.json` + `spiritEyesTypes.ts`. Wiring: `app.ts` `updateSpiritSight()` and `spiritEyesTag()`.
+
+**Tests:**
+- `tests/unit/spiritEyes.test.ts` (6).
+- `tests/e2e/spiritEyes.mjs`: se1 edge arrow + locked button, se2 bought in her menu, se3 labels, se4 marker over the trunk, se5 after Return. It checks every visible label's colour against its level and asserts ≥ 2 tones, because in guard mode she may kill the weak one meanwhile.
+- `spiritMenu` / `spiritDash` / `spirit` / `spiritHud` / `spiritTap` still pass.
+
+### No progression caps (web only, user 2026-12-06: "all spirits or monsters or anything at all have unlimited stats unlimited upgrades unlimited level") — phase 1 of 4
+The user chose "Progression caps": every max level / max rank / max upgrade is gone; resource storage stays capped (but grows).
+- **Tree Tier:** `rankTuning.json` `Endless` block + `rankTypes.ts` `tierDef(r, tier)`. Past the last listed tier the tree
+  keeps breaking through: name "<last> +k", cost FirstCost × CostGrowth^k, lifespan × LifespanGrowth^k, bonuses step up
+  by the Endless *Bonus values, no skill choice (SkillChoices 0). `TreeRank.isMax` is always false. Tree form and
+  StoragePerTier clamp to their last entry (the look stops changing past Tier 2 on purpose).
+- **Spirit:** `spiritProgressTuning.json` has no MaxPoints / MaxLevel. Upgrades with negative PerLevel (cooldowns,
+  costs) shrink as (1+p)^level so they never reach 0 or below. Her menu shows "Lv N" with no "/ max".
+- **Creatures / bosses:** skill tree MaxRank, boss MaxGrowthLevels and Boss crew MaxCrew are optional and unset
+  (types still accept a cap; tests set one in try/finally). Crew text is "Crew N · next in …" with no max.
+  `devTuning.json` Limits.MaxLevel is 1,000,000 (the dev set-level box).
+- **Kept on purpose (maths safety, not progression):** Defense MaxDefense 0.75 and MinCostFraction floors.
+- **Known risk:** an endless crew only grows while free animal slots exist; very long play can mean many followers
+  (performance). Mention to the user if it shows up.
+- Tests: rank / spiritProgress / spiritEyes / bossRule / areaBossesPeace / creatureSkillTree unit tests updated; e2e
+  bossTab, skilltree, spiritMenu, form, upgrades, bossChoice pass; Tier 3 status screen checked ("Tier 3 · Ascendant +1").
+
+### Mana Sense — the tree's skill (web only, user 2026-12-06) — phase 2 of 4
+- **Unlock:** the skill quest "Sense the Flow" (Quests tab, "Skill quest" section, always counting) — absorb 30 Mana from
+  any source (questBus `absorb` Mana events). Until it is done the skill is hidden everywhere. Done → toast, a dot on
+  the Skills tab, and a "Senses" card in the Skills tab: Learn for 1 Evolution. Then the card offers range levels
+  (Range button, cost UpgradeBaseCost × UpgradeCostGrowth^(lv−1), no highest level).
+- **Use:** a "Mana Sense" toggle on the skill bar (bottom left; the bar now also shows when Mana Sense is the only
+  skill). `BarSkill.stateText` / `on` were added to `ui/skillBar.ts` for toggles. Toggling does not count as a skill use.
+- **What it reads** (only in the tree's own view: off while steering her, possessing, or with a full-screen sheet open):
+  every living monster that is (a) on screen and within range m of the trunk (40 m + 15 m per level), or (b) within
+  LimbRadius 6 m (flat) of ANY point of any non-withered root or branch — those are shown even off screen, pinned
+  to the screen edge with ◂ / ▸ (behind the camera: bottom edge). Nearest 16 to the trunk.
+- **Label:** line 1 "Name Lv N · Power P · D m" in the strength colour (Spirit Eyes' colours / thresholds, compared
+  with the tree's power level `treePowerLevel(AREA_LIFE.Tame, tier)`), line 2 "HP a / b · MP a / b · ST a / b".
+  Power = Health × maxHP / (1 − defense) + Mana × maxMP + Stamina × maxST + Level × level (weights in tuning).
+  Labels are clamped fully on screen; one that would cover a nearer one is skipped.
+- Files: `src/data/manaSenseTuning.json` + `manaSenseTypes.ts`, `src/game/manaSense.ts`, `src/ui/manaSenseLabels.ts`
+  (+ `#mana-sense` / `.ms-*` CSS), Skills tab card (`skillsTab.ts` Senses), Quests tab card (`questsTab.ts`), wiring
+  `app.ts` `updateManaSense()` / `senseBarView()` / learnSense / upgradeSense, save `manaSense`.
+- Rebirth does not reset Mana Sense (it is a sense, not a Tier skill) — intentional for now.
+- Tests: `tests/unit/manaSense.test.ts` (7); `tests/e2e/manaSense.mjs` ms1 quest, ms2 card, ms3 learned, ms4 labels,
+  ms5 pinned (a root point pushed next to an off-screen hare), ms6 reload. treefx / mortal / spiritEyes / upgrades pass.
+
+### Tree picture Upgrades tab + Long Boughs / Lush Canopy / Forked Growth (web only, user 2026-12-06) — phase 3 of 4
+- **Upgrades tab = a drawn tree** (`src/ui/treePicture.ts`, SVG, layout units only) next to a part list
+  (`src/ui/upgradesTab.ts`). Tap a part on the drawing or in the list → that part glows gold, the rest dim, and the
+  side shows a Back button, the part's name + description and its upgrade rows (level, "now → next" numbers, cost,
+  Upgrade). Back → whole tree again. Part buttons show "N upgrades · L levels" and glow when something can be bought.
+- **Which upgrades a part opens:** `src/data/treePartsTuning.json` (+ `treePartsTypes.ts`, validated: no upgrade on two
+  parts). Roots: deep_roots, thorned_roots, hungry_roots, taproot · Trunk: heartwood, ironbark, regrowth, verdant_aura,
+  seed_nurture · Branches: wild_boughs, long_boughs · Sub-branches: forked_growth · Leaves: broad_leaves, lush_canopy.
+  An upgrade missing from the file is listed under the Trunk. The Vines part is drawn only once the file has it (phase 4).
+- **New upgrades** (`upgradeTuning.json`, no highest level): Long Boughs (BranchReach +15 % branch max length per level —
+  roots keep Deep Roots' RootReach), Lush Canopy (LeafDensity +25 % leaves per metre per level: Nature Energy leaf count
+  in `branchTypes.totalLeaves` and the drawn leaves in `limbDecor`), Forked Growth (SplitChildren +1 sub-branch per branch
+  split per level, plus BranchTips +1). New effects are in `UPGRADE_EFFECTS`, `LimbMods.splitChildren / leafDensity`,
+  `GrowthContext.branchReachBonus`, `LimbNetwork.splitCount()`, `upgradeText.ts`, `evolutionTab.ts`.
+- Known limit: drawn leaves stay capped at `GrowthLook.maxLeaves` (700) for speed; Nature Energy counts every leaf.
+- Tests: `tests/unit/treeParts.test.ts` (3: every upgrade on one part); `tests/e2e/upgrades.mjs` (picture, leaves
+  highlight + Back, buying the three new upgrades and their growth numbers); `capture.mjs` opens Roots before Deep Roots.
+
+### Vines — a third limb kind (web only, user 2026-12-06) — phase 4 of 4
+- `LimbKind` is now `'root' | 'branch' | 'vine'`. Vine tuning: `growthTuning.json` `Vines` (`VineTuning` in
+  `growthTypes.ts`: thin 0.012 m, 6 m long, 1.2 Energy/m, 5 HP, MaxTips 3 **per vine on the trunk**, StartPitchDeg −10,
+  BaseHeight 0.05, MinGroundClearance 0.03, MaxHeight 3, LeafSpacing 0.3). Vines grow in their own surface space
+  (low clearance) and head slightly down, so they creep along the ground.
+- **How you get them:** Tree Status > Upgrades > Vines (the drawn tree shows ground vines). Creeping Vines (VineCount
+  +1 per level) — each level sprouts one vine at the trunk base at once (`LimbNetwork.addVine`, golden-angle spread;
+  `limbControl.updateWorld` adds vines until `vineCount()` = the level). Long Vines (VineReach +20 % vine length).
+  Vines are never removed (selling levels does not exist); a vine on the trunk cannot be pulled back below MinLength.
+- **What they do:** controllable like any limb (control list order roots → branches → vines, label "Vine"); grab surface
+  items like branches (`branchGrabActions`, tap-to-act surface plans). No branch types, fruit, pond drip, seeds or Nature
+  Energy leaves (their leaves are drawn only: smaller, `GrowthLook.vineLeafScale`). Green tube look
+  (`GrowthLook.vineBase/vineTip`), teal on the Roots & Branches map, plus a "Vines N/M tips · X m" summary line.
+- Not counted (intentional for now): growth quests / play record count root and branch metres only.
+- Tests: `tests/unit/vines.test.ts` (4); `tests/e2e/upgrades.mjs` taps the vines on the drawing, buys 2× Creeping
+  Vines + Long Vines, grows them (they stay < 0.6 m over the ground), checks the map rows and controls Vine 1
+  (shots u2c–u2f). capture.mjs passes with no console errors.
+
+### Growth speed upgrades, roots above the ground, root skills on surface things (user 2026-12-06)
+- **Speed upgrades** (one per limb kind, upgradeTuning.json, BaseCost 0.3, CostGrowth 1.6, +15 %/level): Fast Roots
+  (`RootGrowSpeed`, in the Roots part list), Fast Boughs (`BranchGrowSpeed`, Branches), Fast Vines (`VineGrowSpeed`,
+  Vines). `limbNetwork.applyMods`: growFactor = 1 + bonus (roots/vines floored at 0.1). The part view header
+  (`.tp-partview .tp-head`) is sticky so Back stays on screen in the longer Roots list.
+- **Roots above the ground:** a root can be steered up out of the soil, up to `Roots.SurfaceMaxHeight` (2.5 m) over the
+  ground (`UndergroundField.rootSpace(aboveGround)`). `rootCrossings.ts` finds every place a root passes through the
+  ground (out or in; none within `GrowthLook.moundTrunkKeepOut` of the trunk); `world/growth/dirtMounds.ts` draws one
+  dirt mound (instanced half dome) at each, sized from the root's thickness there (`GrowthLook.moundWidth`,
+  `moundMinRadius`, `moundHeightRatio`). Recomputed only when a root's shape changes; pulling a root back through a
+  crossing removes its mound. The control camera uses the underground view only while the tip is below the ground.
+- **Root skills on surface things** (`growth/rootSurfaceActions.ts`, numbers in growthTuning.json `RootSurface`): a
+  root tip within reach + `ExtraReach` of a surface thing gets: Impale / Wrap (animals, monsters; Impale runs the
+  `attack` action from the tip; Wrap costs `WrapEnergy`, stuns it and squeezes it every `WrapHitSeconds` for
+  `WrapDamage` + `NutrientsPerHit` until Release, its death, the root withering or the tip moving `HoldSlack` out of
+  reach), Absorb / Absorb Nutrients / Extract / Extract Minerals / Break (each runs that action's data from the tip,
+  so costs, abilities like Root Strength, and rewards are unchanged), Connect / Disconnect (a steady
+  `ConnectRatePerSecond` of what its Absorb collects), and Grab (surface items, shared with branches). The run uses
+  the **nearest** fitting thing in reach. Tap-to-act: tapping a surface thing while controlling a root lists these and
+  grows the root to it (`tapTargets.ts`).
+- Quirks: `surfaceWrap` / `surfaceConnection` are not saved (a reload lets go); the actions also show while the tip
+  is just under the ground next to the thing; mounds look dark in the tree's shade.
+- Tests: `tests/unit/rootSurface.test.ts` (3), `tests/unit/vines.test.ts` speed test; `tests/e2e/rootSurface.mjs`
+  (out-and-in mounds rs0–rs2, hare Impale/Wrap/Release rs1b–c, pond Connect/Absorb rs1d, mounds gone after pulling
+  back); upgrades.mjs and capture.mjs pass with no console errors.
+
+### Underground sources under ponds, map trees and plants (user 2026-12-06, part 1 of 3)
+- `UndergroundField` has linked sources (`addLinked`, `BuriedObject.link`, kinds `aquifer` / `treeroots` /
+  `plantroots`), appended after the generated objects in a fixed order (`baseCount`; linked ones are never saved).
+  Placed by `game/growth/linkedSourcePlacement.ts`, run by `game/growth/linkedSources.ts` (actions `source_absorb`,
+  `source_connect`; Disconnect is the normal one), numbers in growthTuning.json `LinkedSources`, models in
+  `world/underground/sourceModels.ts` (aquifer lens + wet sand, tree root crown with 5 tapering arms, plant root tuft).
+- **Aquifer** under each pond (Still Pond, Spring): unlimited Water (Absorb chunk + Connect). Under an **essence pond**
+  (the pond holds Life Essence) it gives no water: Connect gives 1 Life Essence every `EssenceSecondsPerUnit` (60 s),
+  taken from the pond's essence (stops at the essence cap / when the pond is empty); the lens turns gold.
+- **Tree roots** under every map tree inside the root area (123 now): Connect only, unlimited, Water 0.12 + Nutrients
+  0.08 + Nature Energy 0.05 per second (dead trees: Nutrients only, the sum). The root area is now
+  `Underground.RootAreaHalfExtent` 75 m (was the 20 m clearing; objects are still generated in the 20 m clearing), so
+  long roots (Deep Roots) can reach the first map trees ~56 m out. Ceiling / bedrock / walls / pebbles cover 75 m.
+- **Plant roots** under every Plant / Mushroom: Absorb / Connect what the plant's Absorb collects, from the plant's
+  own stock (draining one drains the other).
+- Root skills on surface things now need the tip at or within `Underground.MinDepth` under the surface (no surface
+  Absorb from deep under a pond).
+- Tests: `tests/unit/linkedSources.test.ts` (4), `tests/e2e/linkedSources.mjs` (ls0–ls3). capture.mjs passes (its
+  Razor Leaves step can rarely race a hare walking into range).
+
+### Action motion: lunge + coil (user 2026-12-06, part 2 of 3)
+- When a limb acts on a real thing, the tip first shoots at it, then the action runs on arrival
+  (`src/game/growth/limbLunge.ts`). The target comes from `lungeTarget`. The tip snaps toward it each step and grows
+  `Lunge.SpeedFactor` (12) times per frame through the normal `LimbNetwork.step`, so energy per metre, rocks and
+  bounds still apply. It stops when the tip is in the thing (Impale, Strike, Break: `StabInto` 0.5 of its radius) or
+  touching it (Wrap, Grab, Absorb, Connect, surface skills: radius + `TouchGap`). It also stops when growth is
+  blocked or after `MaxSeconds` 0.6, and the action then runs anyway. Only actions the HUD shows as available move
+  the limb.
+- **Intentional quirk:** the limb KEEPS the length it lunged, and that length costs energy like normal growth. The
+  player pulls it back or carries on from there (the user asked for this). A limb holding something (soil Wrap or
+  surface Wrap) does not lunge: its action runs where it is.
+- Wrap coils (`src/world/growth/wrapCoils.ts`): a wrapped soil creature or surface animal gets three loops of root
+  that wind on in 0.25 s and follow it until it is released or dies. Numbers are in `webTuning.ts` `WrapCoilLook`;
+  lunge numbers are in growthTuning.json `Lunge`.
+- Wiring is in `limbControl.ts`: `runAction` → `lunge.start` → `doAction`. The lunging limb gets no steer while it
+  moves. `coilTargets()` runs in updateVisual. `window.__tree.limbs.lunge` and `.coils` are exposed for tests.
+- Tests: `tests/unit/limbLunge.test.ts` (4). rootSurface.mjs checks that the tip moves toward the hare, that there is
+  one coil while wrapping and none after release. Its crossing checks now test the shape, not a fixed count. In
+  capture.mjs the seed and pod deliveries pull back until delivered, and the cancel check removes the first pocket.
+- Found, not fixed (pre-existing): the control HUD reuses action buttons by position, so if the list changes between
+  finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
+  avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
+
+### Underground rework: placement, models, readability (user 2026-12-06, part 3 of 3)
+- **Placement** (`src/world/underground/undergroundPlacement.ts`, `BuriedPlacer`; the field calls it). The soil has
+  layers, set in growthTuning.json `Underground.Layers` with depths under the root ceiling:
+  - topsoil, 0–1.4 m: bones, buried seeds, and dead roots that run nearly level;
+  - clay subsoil, to 3.6 m: water pockets, each under the lowest of 8 random spots, so under low ground;
+  - deep stone, below that: rocks.
+  Mineral veins sit on a rock's side, partly sunk in (85%). Mana crystals grow on the deepest rocks' sides (90%).
+  Whatever has no room is placed loose in its band. The starter rock (cracked), water, seed and vein stay 1.9–3.4 m
+  from the trunk and ≤1.1 m deep; the starter vein is on the starter rock. A probe of the live layout found no
+  object inside an aquifer or tree-root clump.
+- **Saves:** `UndergroundSave.layout` = `Layers.LayoutVersion` (2). Saves from another layout, including all older
+  saves, which have none, are ignored, so the underground starts fresh rather than putting old amounts on new objects.
+  Bump LayoutVersion whenever the generated layout changes.
+- **Models** (`buriedModels.ts`; linked sources still come from `sourceModels.ts`):
+  - rock: a layered boulder with stones at its foot, and a pale split if cracked;
+  - water: a lumpy lens in a dark damp bowl;
+  - mineral vein: a grey seam with ochre ore nubs;
+  - mana crystal: a fan of six-sided glowing crystals on a dark stone;
+  - seed: an acorn with a cap and a sprout;
+  - bone: a long bone with a smaller one across it;
+  - dead root: gnarled and tapering, with knots and rootlets.
+  Shapes stay within the collision radius.
+- **Readability:**
+  - Rims (`buriedOutline.ts`, inverted hull in `BuriedOutlineLook`) mark usable things: blue for water and aquifers,
+    amber for Nutrients, violet for Mana, green for seeds and living roots, pale for cracked rocks. Plain rocks and
+    see-through water meshes get none.
+  - The fog colour follows the camera's soil layer: brown, reddish clay, then grey stone (`Atmosphere.FogColorSubsoil`,
+    `FogColorDeep`, `LayerBlend`).
+  - Pebbles are tinted by layer.
+  - The underground is brighter: AmbientIntensity 0.9 → 2.1, lighter ambient colours, fog 0.4–9 m → 1.2–13 m.
+- Tests: `tests/unit/undergroundPlacement.test.ts` (5). linkedSources, rootSurface and capture e2e pass. The capture
+  "too far" tap-to-act check now finds no water pocket beyond reach, so that step is skipped.
+
+### Tree menus on every limb, tappable sub-limbs, tab fit (user 2026-12-06: "use all tree menus from the branches and roots and vines", "click the sub branches and roots", "fix ... the Quest tab ... going off of the menu")
+- **One menu.** Tapping a root, branch, vine or sub-limb (or its row in Roots & Branches) opens the **Tree Status sheet**
+  with that limb's card as the **first tab**, named after the limb ("Branch 1a"), then Status / Upgrades / Skills /
+  Evolution / Quests as from the day clock. The limb card (`ui/limbCard.ts`) no longer floats beside the limb: app.ts
+  moves its element into the sheet (`StatusPanel.attachLimbPage`, `setLimbTab`). Its own close button is hidden there;
+  the sheet's close (or backdrop) lets the limb go. LimbControl calls `d.openMenu(label)` / `d.closeMenu()`; the
+  sheet's `closed` calls `limbs.menuClosed()`. The card refreshes from `card.limb` (not `selected`).
+- **Control mode:** a menu button (`#ctl-menu`, leaf icon, between Roots & Branches and Exit) opens the same sheet on
+  the steered limb. The control HUD is hidden while a sheet / the evolution screen / settings is over it
+  (`LimbControl.coverHud`). Control on the card closes the sheet; Split on the steered limb moves control to the first
+  new tip, like the HUD's Split. The evolution screen can now open while steering (its guard was removed).
+- **Sub-limb taps** (`game/growth/limbPick.ts`, numbers in webTuning `LimbPick`): the pick pad grows with distance
+  (0.06 m, or 1.2 cm per metre away), and a live sub-limb hit within 0.5 m behind the nearest hit wins over a split
+  limb or its own parent.
+- **Roots & Branches list:** sub-limbs sit right under their parent, indented 44 units per level with "↳"
+  (`game/growth/limbTree.ts`, `treeOrder` / `limbDepth`).
+- **Tab fit:** a settings-panel rule (`.st-tabs { width: max-content }`) pushed the Tree Status tabs off the sheet.
+  `#status .st-tabs` is now a grid: five columns, or three columns × two rows with the limb tab. Long names end in "…".
+  A tall limb card scrolls (max 680 units).
+- Tests: `tests/unit/limbPick.test.ts` (6), `tests/e2e/limbMenu.mjs` (new). The capture / upgrades e2e close the card
+  with the sheet's close button.
+
+### Whole map, phase 1 of 5: ground cover, area light, see-through trees (user 2026-12-06: "make the whole map with everything looking good and based off the manga/novel")
+Approved plan (user answered: all 8 areas, research online, balanced detail, full reset OK; then "Go"). Novel places mapped to our areas with **original names**: clearing ← canyon/garden, Mistveil Ridge ← misty mountains, Old Jaw Mire ← deadwood wetlands + giant crocodile, Glowdeep ← spirit-stone mine + underground spirit river, Monkey Crown ← ape tribe, Hawk Cliffs ← falcons/eagle, Silkhollow ← insects/snake, Elder Grove ← tree-monster kingdom.
+Phases: **1 base layer (done)** · **2 Mire + Mistveil landmarks (done)** (snags, mud flats, lily pads, bleached jawbone, low green fog, fireflies; valley mist banks, crags, wind-bent pines — `world/terrain/mistBanks.ts`) · **3 Glowdeep spirit-stone seams + spirit river (done)** · **4 Monkey Crown (crown-tree platforms, vines, rocky throne) + Hawk Cliffs (rim nests, wind-bent trees, spires) (done)** · **5 Silkhollow (silk shrouds, cocoons, pale dead trees), Elder Grove (root arches, glowing mushrooms, mossy stones), clearing (canyon walls, gardens; no brook) (done)** — the whole-map plan is complete. One file per area under `world/terrain/landmarks/<area>.ts`; numbers in worldTuning.json + validation in worldTypes.ts; check each phase with `node tests/e2e/mapTour.mjs [area,…]` (mt*.png contact sheet).
+Phase 1 built:
+- `world/terrain/groundCover.ts` + `groundCoverModels.ts`: grass tufts, flower clusters (stem mesh + head mesh, heads take the flower colour), fern-like plants, near the camera only (GroundCover.*.Cull per quality, × Trees.Density), seeded per 24 m cover chunk (cache dropped out of reach), regathered every GroundCover.RebuildStep m. Per-area rules/colours in `Areas[].Cover` and `Greenwood.Cover`; more flowers in glades (GladeFlowers); none inside GroundCover.Inner (the clearing keeps its own core grass), on steep ground (MinNy) or in water. **Quirk:** the cover material is foliage with `side = FrontSide` and the models carry every triangle twice (both windings) with up normals — a DoubleSide material flips back-face normals and drew blades black. Don't "simplify" to shared foliage.
+- `world/areaSky.ts`: per-area `Light.Sun` / `Light.Sky` multipliers on the sun / hemisphere colour by area weight, after day-night lighting and AreaFog each frame, fading out underground.
+- `render/occluder.ts` + `materials.ts sceneryTreeMaterial()`: scenery trees (worldDecor trees, Elder Grove giants) drop dithered pixels within Render.occludeRadiusM of the follow-camera → body line (not the last occludeFocusGapM) and within occludeNearM of the camera, at most occludeMaxHidden. Set every frame by PossessionCamera (behind view only), cleared at the start of PossessionMode.updateCamera, so tree view never fades. Program key `tree-foliage-occ`. The player's own tree / limbs / terrain never fade.
+- No save reset was needed for phase 1 (nothing saved changed); do the planned one when a later phase moves saved things (bump `layoutSignature` in forestDirector).
+- Tests: `tests/unit/groundCover.test.ts` (7). e2e: mapTour, areaBanner pass, no console warnings.
+
+### Whole map, phase 2 of 5: Old Jaw Mire and Mistveil Ridge landmarks (user "Go", 2026-12-06)
+- `world/terrain/landmarks/mire.ts` (MireLandmarks): a giant bleached crocodile skull with the mouth open (lower jaw low with teeth up, upper jaw swung up Jaw.Gape° about the buried hinge, teeth down), broken snags in the shallows (water ≤ Snags.MaxDepth) and now and then on the shore, lily pads (some in flower) where the lake is ≥ Lilies.MinDepth deep, low green fog sheets and fireflies. Keeps clear of the jaw.
+- `world/terrain/landmarks/mistveil.ts` (MistveilLandmarks): pale faceted rock crags (three flat-shaded jittered columns per crag, taller than the pines), pines all sheared toward Landmarks.Mistveil.BentPines.WindDeg (instance matrix = translate · bend(shear in the wind's frame) · local), mist banks and a pale shimmer inside them.
+- `world/terrain/mistBanks.ts`: valley search for the mist (spots ValleyBelow m under the ring ValleyRing m around them, deepest first, spread ≥ 0.7 × smallest size; the rest wraps the ridge's foot).
+- Shared: `world/terrain/softMist.ts` (stacked flat sheets, drifting noise, faded near the camera, scene fog, dimmed by the fog colour at night), `world/terrain/glowMotes.ts` (additive drifting / blinking points, brighter when the fog colour is dark; size kept in metres via Forest.setViewport), `world/terrain/landmarks/place.ts` (area-local fractions → world, seeded ring scatter).
+- Numbers: worldTuning.json `Landmarks` (Seed, Mire.*, Mistveil.*), validated in worldTypes.ts. Built once in Forest (forestDirector.ts) as `forest.mire` / `forest.mistveil`.
+- **Quirk:** the Mistveil area fog is very short (FogFar 0.18), so its mist banks are deliberately whiter and more opaque (0.6) than the Mire fog, or they vanish into the area fog.
+- Tests: `tests/unit/landmarks.test.ts` (7). New e2e `tests/e2e/landmarkShots.mjs [view,…]`: puts her near each landmark, pauses the camera rigs (rig.update / limbs.updateCamera / possession.updateCamera → no-op) and holds a free camera; writes lm*.png. Add each phase's views to its list.
+
+### Whole map, phase 3 of 5: Glowdeep spirit stones and the spirit river (hourly session 2026-12-06 11:09)
+- `world/terrain/landmarks/glowdeep.ts` (GlowdeepLandmarks, `forest.glowdeep`): spirit-stone outcrops (dark squashed boulders, `boulderGeometry`) with glowing shards (`crystalGeometry`) on their upper face (leaning out toward the edge) and round their foot; one colour family per outcrop. Kept on flat-enough ground, KeepOff m + the biggest rock clear of the stream, and outside the cave mouth's KeepClear. Wisps (glowMotes) drift over the river.
+- `world/water/spiritRiver.ts`: the spirit river is a glowing additive ribbon laid over the Glowdeep Stream (2.2 m on the 3.2 m water). It starts River.Back m behind the stream's first point, so it begins inside the cave rock and seems to pour out of the mouth. It is resampled every River.Step m along the ground, so it does not sink into bumps between the stream's 3 m steps. Bands flow down it (Flow m/s, BandLength m), it fades over the last FadeEnd m, is faded by fog, and is brighter when the fog colour is dark.
+- **Quirk:** the shards use their own unlit material (`fogShareGlowMaterial`, now in `landmarks/glowMaterial.ts`, shared with Elder Grove's mushroom caps) that takes only Seams.FogShare (0.4) of the fog. Glowdeep's thick lilac fog washed the shared emissive material out to pale lilac; glowing stone is meant to show through fog. The older area-decor crystals still use the shared emissive material (unchanged).
+- glowMotes.ts now sets `fog: true` on its material, so three.js keeps its fog uniforms current. Before this the motes were never faded by fog.
+- Numbers: worldTuning.json `Landmarks.Glowdeep` (Seams, River, Wisps), validated in worldTypes.ts. In `tests/unit/areas.test.ts`, the duplicate-id case now adds a copy of an area instead of renaming one, because renaming would first trip the landmark area-id check.
+- Tests: landmarks.test.ts now has 11 tests (4 new for Glowdeep). landmarkShots adds `glowdeep-seam`, `glowdeep-river` and `glowdeep-cave`.
+
+### Whole map, phase 4 of 5: Monkey Crown and Hawk Cliffs (user "Go", 2026-12-06)
+- Terrain: a peak `Shape` can now have `Top` (0 ≤ Top < 0.6, peak only): inside that fraction of the radius the peak is a flat crown, with a soft lip (PEAK_LIP) and only PEAK_TOP_NOISE of the ridged noise on top (`world/terrain/areas.ts`). Monkey Crown is Height 168, Top 0.18, so it is still the highest peak in the world (Mistveil reaches about 169 m with noise; a test checks this). Saves keep only x/z, so this needed no `layoutSignature` bump and no save reset.
+- `world/terrain/landmarks/monkeycrown.ts` (MonkeyCrownLandmarks, `forest.monkeyCrown`): a rocky throne on the crown (dais steps, seat, tilted back, arms, standing stones, three crown spikes), facing the world origin; a ring of broadleaf crown trees (InstancedMesh, scaled out by Spread) with a gap of ThroneGap in front of the throne; plank platforms on posts in each tree at At of its height; hanging vines.
+- `world/terrain/landmarks/hawkcliffs.ts` (HawkCliffsLandmarks, `forest.hawkCliffs`): giant stick nests with eggs round the mesa rim (rays from area fraction 0.5 out to 1.3; a nest sits Inset m back from where the top has dropped RimDrop m); conifers on the top all bent one way (WindDeg, Lean); sandstone spires (Mistveil's `cragGeometry`) at the cliff foot, only where the ground is below the top.
+- `landmarks/place.ts` gains `windBend(windDeg, lean)` and `flatEnough(height, x, z, minNy, step)`, and Mistveil now uses them (its output is unchanged).
+- Numbers: worldTuning.json `Landmarks.MonkeyCrown` (Throne, CrownTrees, Platforms, Vines), `Landmarks.HawkCliffs` (Nests, BentTrees, Spires), Monkey Crown `Shape.Top` / `Rock`; all validated in worldTypes.ts.
+- **Known issue (not fixed):** faces out of direct sun (tree shadows, cliff sides turned from the sun) render dark navy everywhere in the world. Raising the area's Sky multiplier and a ground-bounce multiplier on the hemisphere light (tried here) made no visible difference, so both were dropped; the cause is still open (shadow darkness, the sky colour, or fog).
+- Tests: landmarks.test.ts now has 17 tests (Monkey Crown: flat top, throne and trees, Top refused on a non-peak; Hawk Cliffs: nests on the rim, trees and spires, deterministic). landmarkShots adds `monkeycrown-throne`, `monkeycrown-trees`, `monkeycrown-peak`, `hawkcliffs-nest` (camera on the top behind the nest) and `hawkcliffs-cliffs`.
+
+### Whole map, phase 5 of 5: Silkhollow, Elder Grove and the clearing (user "Go", built in the 12:09–14:09 hourly sessions, 2026-12-06)
+- `world/terrain/landmarks/silkhollow.ts` (SilkhollowLandmarks, `forest.silkhollow`): bleached dead trees (the dead tree model with PaleTrees.Color as its DeadColor) on the ravine floor. The first Shrouds.Share of them wear a sagging silk tent: see-through Lambert, DoubleSide, no depth write, Glow of its colour as emissive so its shaded side is not navy. Cocoons (a banded spindle) hang on silk threads (strandGeometry) from each tent's hem, always clear of the ground. The webs and strands across the ravine were already area decor and are unchanged.
+- `world/terrain/landmarks/eldergrove.ts` (ElderGroveLandmarks, `forest.elderGrove`):
+  - Root arches: Strands roots winding round each other, bark below and moss on top, feet sunk into the ground.
+  - Glowing mushroom clusters: stems use the surface material; caps use `fogShareGlowMaterial`. Glowing spores (glowMotes) drift over them; `setViewport` scales them.
+  - Mossy stones: a ring of Circle standing stones round the grove's middle, plus scattered boulders. Moss goes on faces whose normal y is above MossFromNy (`mossy()` recolours the flat-shaded rock).
+- `world/terrain/landmarks/clearing.ts` (ClearingLandmarks, `forest.clearing`):
+  - Canyon walls: stretched crags along the bowl's wall, Ring m out from the middle, only where |cos bearing| ≥ Sides (east / west, where `landExtra` already raises the wall most), KeepOff m off the Glowdeep Stream.
+  - Gardens just outside the core: soil draped on the ground, a stone border, herbs and flowers.
+  - **No brook:** the clearing's water is gameplay (`src/data/tuning.json` core), and a brook you could not drink from would mislead.
+- **Trees keep off landmarks:** ClearingLandmarks and ElderGroveLandmarks are built before WorldTrees in forestDirector, and their `clearSpots` (walls, gardens, arches, the stone ring) join the cave mouth's keep-clear spots. Ground cover also skips the gardens (`clearing.inGarden`, ORed into GroundCover's wet test). The Glowdeep stream is now planned before the trees (it was planned just after them; nothing else changed).
+- Shared: `rockBox` is now exported from monkeycrown.ts; the fog-share glow material moved from glowdeep.ts to `landmarks/glowMaterial.ts` (output unchanged, program key now `fog-share-glow-*`).
+- Numbers: worldTuning.json `Landmarks.Silkhollow` (PaleTrees, Shrouds, Cocoons), `Landmarks.ElderGrove` (RootArches, Mushrooms, Spores, Stones), `Landmarks.Clearing` (CanyonWalls, Gardens); all validated in worldTypes.ts. No save reset: nothing saved moved.
+- Tests: landmarks.test.ts now has 24 tests (+7). landmarkShots adds `silkhollow-shroud` (along the ravine; from the side the camera sat inside the ravine wall), `eldergrove-arch` (side-on to the span), `eldergrove-mushrooms`, `eldergrove-stones`, `clearing-walls`, `clearing-garden`.
+- Known: the navy-shade issue (phase 4) also darkens the cocoons' and arches' shaded sides; the moss on stone tops shows only in sun.
+
+### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
+- A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
+- **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
+  instead of the "grill me" questions, then verify, commit, push and republish the game artifact. All other rules
+  (REJECTED.md, quirks below, tuning files, one system per file, screenshots + zero console errors) still apply.
+- **Backups first, every session:** before any change, write a line below with the UTC time, the current HEAD commit
+  SHA and the live artifact version, and commit + push it. (Tag and extra-branch pushes are refused by the git proxy;
+  the branch is never force-pushed, so each SHA stays a restore point.)
+- **Restore:** code — `git revert --no-edit <sha>..HEAD` and push (keeps history); game page — pick the listed
+  version in the artifact's version history, or rebuild from that SHA and republish.
+- Publishing tools are listed as allowed in `.claude/settings.json`, but this session still shows an approval prompt
+  for `publish_files`; unattended publishes stall until the user approves.
+
+Backup log (UTC · commit SHA before the session · artifact version live before the session):
+- 2026-12-05 setup · 14fcdfc · 1796468937-fd1b
+- 2026-12-05 12:09 · c9396e0 · 1796468937-fd1b (finished at 13:09 after a worker restart)
+- 2026-12-05 14:09 · 9d350e0 · 1796479228-ac8c
+- 2026-12-05 19:09 · a09c013 · 1796479228-ac8c (session ran inside the live "rest of the map" work; logged at 19:50)
+- 2026-12-05 16:09 · 32797c1 · 1796479228-ac8c (the 14:09 height-bar build is pushed but was never published: the
+  publish call still waits for the user's approval, so it was interrupted at 14:09 and 15:09)
+- 2026-12-05 17:09 · 3d18c9b · 1796479228-ac8c (the 16:09 publish was interrupted as well; height bar + full
+  storage mark are pushed but not live)
+- 2026-12-05 18:09 · 165e522 · 1796479228-ac8c (the 17:09 publish was interrupted too; three builds wait to go live)
+- 2026-12-05 20:41 · published 1796503319-fa69 from 564e156 (all pending builds plus area bosses part 4c: menu,
+  spare/trust, growth, raids, gifts, war)
+- 2026-12-05 20:49 · published 1796503790-7d93 from 23647fd (gift chain, area monsters 2x, rounded legs)
+- 2026-12-05 20:50 · c8751df · 1796503790-7d93 (the 20:09 session, run late after the live boss work)
+- 2026-12-05 23:07 · 1a97aef · 1796503790-7d93 (the 21:09 and 22:09 sessions, run late together: boss monster spawning)
+- 2026-12-05 23:17 · published 1796512618-a729 from 24eaeca (spirit "arriving N%", boss follower spawning)
+- 2026-12-05 23:18 · 629b445 · 1796512618-a729 (the 23:09 session)
+- 2026-12-06 00:17 · published 1796516255-3813 from dd4b3ba (spirit model preload at 3.5 Evolution)
+- 2026-12-06 00:53 · published 1796518414-36e5 from 7dbaf94 (tamed monster management screen, phase 1)
+- 2026-12-06 00:57 · 146a17a · 1796518414-36e5 (the 00:09 session: fired during the live monster-screen work, which it covers)
+- 2026-12-06 01:09 · 0a00cf2 · 1796518414-36e5 (the 01:09 session: publishes the spirit dash, then taps on her as the tree)
+- 2026-12-06 02:09 · 5bef70c · 1796518414-36e5 (the 02:09 session; the dash publish waits for approval again)
+- 2026-12-06 02:17 · published 1796523425-476a from f3bc48b (spirit dash + tap her as the tree)
+- 2026-12-06 02:33 · a4a991c · 1796523425-476a (spirit menu built; its publish waits for approval: retry next session)
+- 2026-12-06 02:36 · published 1796524586-0761 from a4a991c (spirit menu)
+- 2026-12-06 02:56 · 8766a24 · 1796524586-0761 (Bosses tab built: tamed bosses rule areas)
+- 2026-12-06 02:58 · published 1796525876-5fcc from 85b8f1c (Bosses tab)
+- 2026-12-06 03:02 · 0de6ae9 · 1796525876-5fcc (user request: tree waypoint + Spirit Eyes)
+- 2026-12-06 04:10 · 022378a · 1796525876-5fcc (hourly run; user request: camera zoom for big bodies + waypoint + Spirit Eyes)
+- 2026-12-06 04:36 · published 1796531778-1471 from 0a8208e (possession camera pulls back for big bodies)
+- 2026-12-06 04:54 · published 1796532837-d1bf from 7c48aa8 (tree waypoint + Spirit Eyes)
+- 2026-12-06 05:11 · published 1796533906-fc30 from 6a3ad95 (no progression caps, phase 1 of 4)
+- 2026-12-06 05:33 · published 1796535197-b269 from d1571b2 (Mana Sense, phase 2 of 4)
+- 2026-12-06 05:50 · published 1796536215-f2a9 from c3fd179 (tree picture Upgrades tab + 3 upgrades, phase 3 of 4)
+- 2026-12-06 06:05 · published 1796537136-274e from 4e9719b (vines limb + Creeping / Long Vines, phase 4 of 4)
+- 2026-12-06 06:31 · published 1796538678-942f from e316cb0 (Fast Roots/Boughs/Vines, roots above ground + dirt mounds, root skills on surface things)
+- 2026-12-06 07:03 · published 1796540585-3723 from 675d7a3 (aquifers under ponds, map tree roots, plant roots)
+- 2026-12-06 09:37 · published 1796549856-c7da from e3a4dd3 (action motion: lunge + wrap coils)
+- 2026-12-06 10:06 · published 1796551595-a27b from b74a580 (underground rework: layers, models, rims, layer fog)
+- 2026-12-06 10:33 · published 1796553190-146d from 1a54a03 (limb menus in Tree Status, control menu button, sub-limb taps, tab fit)
+- 2026-12-06 10:57 · published 1796554657-1eac from 87574b3 (map phase 1: ground cover, area light, see-through trees)
+- 2026-12-06 11:14 · published 1796555677-66b0 from 2453743 (map phase 2: Mire + Mistveil landmarks)
+- 2026-12-06 11:15 · d31c2f2 · 1796555677-66b0 (hourly session: map phase 3, Glowdeep)
+- 2026-12-06 11:25 · published 1796556309-de36 from 5716d94 (map phase 3: Glowdeep spirit stones + spirit river)
+- 2026-12-06 11:43 · published 1796557376-e6a8 from 1e5eb3c (map phase 4: Monkey Crown throne + crown trees, Hawk Cliffs nests + spires)
+- 2026-12-06 14:10 · fc21d4f · 1796557376-e6a8 (the 12:09, 13:09 and 14:09 sessions, delivered late after a worker restart: they finish map phase 5)
+- 2026-12-06 15:10 · bcc7c12 · 1796557376-e6a8 (the 15:09 session: publishes map phase 5, whose publish was cut off by a worker restart)
+- 2026-12-06 16:10 · ad35057 · 1796557376-e6a8 (the 16:09 session: the 15:09 publish was cut off by a restart too while it waited for approval; retried)
+
+- **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
+  you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
+  Evolution points reach `Spirit Body.PreloadAtEvolution` (3.5; she costs 5.0), whether or not she is bought. Her group
+  stays hidden until the summon, so she then appears at once. It is one-way: points spent below 3.5 later keep the
+  download. New getter `SpiritBody.loadStarted`. e2e: second half of `tests/e2e/spiritLoading.mjs` (fresh context:
+  3.4 → not started, 3.5 → started, loaded before the summon, the row shows "Lv · HP" at once; shot sl3).
+
+Built by the sessions:
+- 2026-12-05 **Spirit "Drop off" button** (`src/game/spiritControl.ts`, wired in `src/app.ts`): while her storage holds
+  anything, a Drop off button (own body and in a body) shows `<total> carried · <m> to the tree` and starts the same
+  carry-back trip the tap card uses (verb `DROP_OFF_VERB`). A far trip in her own body takes off first. While the trip
+  runs, the button is greyed with "· on the way". It is hidden when she carries nothing. The joystick cancels the trip
+  as with any tap trip. Defaults chosen: no new tuning; NatureEnergy icon. Tests: `tests/unit/spirit.test.ts`,
+  `tests/e2e/spiritHud.mjs` (sh4b-dropping-off, sh4c-dropped-off).
+  Note: with 6 buttons in her own body (3 skills + Drop off + Fly + Possess), the row wraps upward. This is the HUD's
+  existing wrap-reverse layout, the same as a body with many abilities.
+
+- 2026-12-05 **Spirit height bar** (`src/app.ts` spiritHudModel, colour in `src/ui/spiritHud.ts` HUD_COLORS.height):
+  in her own body, while she flies (or is still above the ground), her HUD shows `ALT <m> / <Fly.MaxHeight> m` under
+  HP / XP. It is hidden on the ground and in a creature body. Defaults chosen: View icon, light-blue fill, no new
+  tuning (it reads Fly.MaxHeight). Test: `tests/e2e/spiritHud.mjs` (sh1 none, sh2-high matches flight height, sh4 none).
+
+- 2026-12-05 **Full storage mark** (`src/ui/spiritHud.ts` HudBar.full + `.sh-cell.full` in `src/ui/style.css`, set in
+  `src/app.ts` spiritHudModel): a storage bar at its cap shows its number in the warning amber (`--warning`) with a
+  2 px amber outline round its track, so a full load is seen at a glance (the Drop off button is the fix). Defaults
+  chosen: storage bars only, no new tuning, numbers unchanged. Test: `tests/e2e/spiritHud.mjs` (sh1b-storage-full).
+- 2026-12-05 **Low Health mark** (`src/ui/spiritHud.ts` HudBar.low, `.sh-cell.low` in `src/ui/style.css`, set in
+  `src/app.ts` spiritHudModel; threshold `Hud.LowHealthFraction` = 0.25 in `src/data/spiritTuning.json`, validated in
+  `src/data/spiritTypes.ts`): her HP number, and the body's HP while she is in one, turn amber at or below 25 % of max.
+  No track outline (that stays the "full storage" signal). Test: `tests/e2e/spiritHud.mjs` (sh1c-low-health).
+- 2026-12-05 **Low Stamina / Mana mark** (same files; `Hud.LowEnergyFraction` = 0.2 in `src/data/spiritTuning.json`):
+  in a body, its ST and MP numbers turn amber at or below 20 % of max (abilities stop working there). Test:
+  `tests/e2e/spiritHud.mjs` (sh4a-low-stamina). Note: a test hare already sits at low HP when she enters it, so its
+  HP shows amber too; that is correct.
+
+- 2026-12-05 **Spirit "arriving N%" while her model loads** (user noticed she "takes a while to load in"; only her glow
+  shows until the 10.8 MB model is in). `concept/anime/characters.js` `loadCharacter(url, look, onProgress?)` streams
+  the download when given a callback (the concept viewer passes none and is unchanged; typed in `characters.d.ts`).
+  `SpiritBody.received / total / loadedFraction / loadingText` ("arriving…" before the first bytes, then "arriving N%"
+  capped at 99 while the model is set up, or "arriving X.X MB" if the size is unknown; '' once loaded or on failure).
+  `SpiritCard` handler `arriving()` (wired in `app.ts`): the left HUD's Spirit row shows that text instead of
+  "Lv · HP" (short, so the row's "Spirit" label is not cut) and its bar fills with the download. Not done: downloading
+  her before the first summon (offered to the user, waiting on their choice). Test: `tests/e2e/spiritLoading.mjs`
+  (serves the .vrm in 40 chunks; shots sl1-arriving, sl2-arrived). `spiritHud.mjs`'s XP check now allows decimals.
+
+Ideas queue (the sessions may build these):
+- Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
+
+### Queued work (user-approved order, 2026-12-04)
+1. ~~Fruit~~ — done (section above).
+2. ~~**Unlimited upgrades + new upgrades**~~ — done (section above) (user, after tap-to-act; source = the novel *Evolution Begins
+   With a Big Tree*: Regeneration talent, Mutated Branches / Roots levelled with points, deep main root,
+   Seeds of Life, crystallised bark, spirit field — mechanics only, original names):
+   - No level cap on any upgrade. Scaling chosen: **steep cost (×1.6 per level), full effect every level**.
+   - New upgrades (all chosen): **Mutated Branches** (+1 branch tip cap, faster growth, strikes paralyse
+     briefly), **Mutated Roots** (stronger Wrap / Impale drain, Mana from touched creatures, +1 root tip
+     cap), **Taproot** (one main root: deeper = absorbs more, tougher), **Regrowth** (limbs / tree heal
+     faster, withered limbs recover in place), **Ironbark** (less damage to tree and limbs), **Spirit
+     Field** (aura: faster Mana / Energy regen inside, hostiles slowed), **Seed Nurture** (planted seeds
+     grow into helper trees over days, each adds regen).
+3. ~~Step 6b Possession / Shared Sight~~ — done (section above). 3b. ~~Mortal friends + Auto Hunt~~ — done. 4. ~~Step 6c creature abilities~~ — done. 5. ~~Friend skill tree~~ — done. 6. ~~Visuals pass~~ — done (batches 1–3, sections above).
+7. **Advanced Tree Evolution** (user, 2026-12-04): Parts 1–5 done; next Part 6 integration tests.
+8. **Open world step C** — paused by the user for evolution: mire lake, Glowdeep stream + underground spirit river,
+   props / creatures spread through the areas (one-time save reset), "Entering <Area>" banners.
+
+### Intentional quirks — do not "fix"
+- Tree form: the transformation cinematic never plays on load and waits while any panel is open or a limb / creature
+  is steered (user wants it seen, not hidden behind the Evolution tab). The world keeps running during it.
+- Evolution screen: tapping a row only tries it on (never buys); Evolve closes the screen, Take does not (so several
+  mutations can be taken in one visit). The preview renderer exists only while the screen is open — do not make it
+  persistent. The preview uses the current Tier (a try-on never shows a future Tier).
+- Tree form: the size storage (+10 / +20) stacks with the Tier's own CapacityBonus (+25 / …); both are intended.
+- Tree form: trunk limbs are re-fitted from their current base every load (`fitTrunk` is idempotent); there is no saved
+  "fit" value. Do not add one.
+- Tree form: the C++ generator tapers the trunk to 0.55 cm at the crown whatever the base radius, so a big trunk still
+  looks slender up high. Unreal is not updated (web only).
+- Open world: the web world diverges from Unreal (Unreal still has only the 120 m core square). Inside the
+  core square the ground is exactly the core's ground. World numbers live in `worldTuning.json`, never in
+  `tuning.json` (parity file).
+- Open world: fog uses a split curve (haze to `Render.fogHaze` by `fogHazeFraction` of the way, then solid at
+  the draw distance, 700 / 560 / 420 m by quality) so the clearing keeps its haze with a far draw distance.
+- Open world: the sun's shadow box follows the camera only beyond 16 m from the centre (snapped to 4 m);
+  Greenwood trees cast shadows only then (on the clearing the low sun would shade it all).
+- Open world: the frame runs `forest.update` -> `possession.updateCamera` -> `forest.updateView(camera)`;
+  view work (terrain LOD, trees, culling) must use the final camera, not the crown.
+- Open world: area fog runs after the lighting and the underground fog each frame and scales `fog.near/far`
+  (both reset every frame by the underground atmosphere); it dims with the day light and fades out below
+  the soil. Areas never touch the hollow (validated, ragged outline included).
+- Evolution: a species pick that cannot be afforded still blocks the next breakthrough (by design: gather the
+  materials). Hidden paths can be bought at ×2 price. The advanced form of your own path is never "hidden".
+  The hybrid takes the place of the advanced form; it does not add both paths' advanced bonuses.
+- Evolution: species skills are blocked (not wasted) when they would do nothing. Life Blossom heals withered limbs but
+  they only recover once back at full health. Species skill cooldowns are not saved (same as Tier skills).
+- Evolution: mutations of a path the tree does not have stay listed (locked, with the reason). Requirements are not
+  re-checked on load. A negative perk (Hungry Heart's −1 trust) can cancel a species bonus; the trust bonus is floored at 0.
+- Open world: tree / decor scatter is deterministic per chunk; changing area tuning moves trees and rocks but
+  never props or saves.
+- Open world: possession Mana drain still grows per metre (`DrainPerMetre`), so far exploration is drain-limited.
+- Visuals: particles, numbers and flashes run on real time (they do not slow while a creature is selected);
+  body motions run on world time. Particles past the pool size are dropped, never grown. Recipe colours are
+  0..1 and brightness comes from `Intensity` (keep it ≤ ~1.4 or additive glow washes out to white).
+- Visuals: a creature's body pose (lunge, pop…) moves only its mesh, never its game position or hitbox.
+- Visuals: tree effects are cosmetic only — Razor Leaves damage still lands instantly; the leaves and impact
+  are timed to `FlightSeconds` after it. Morning Mist fog uses the zone's own radius from `fxTuning.json`
+  (`Zones.morning_mist.Radius`), not a game value. Particles near the camera fade out on purpose (`NearFade`).
+- Visuals: the Brew swirl plays in front of the *camera* (`Brew.Ahead` / `Lift`), not at the tree: the
+  camera sits ~0.6 m from the crown, so anything at the crown is too close to see.
+- Skill tree: an early-unlock spend stays spent after the creature reaches that level (it bought the ability
+  sooner, not for free); ranks / nodes of an ability that a level loss locks again stay in the log until the
+  LIFO refund reaches them (they do nothing while locked). Wild creatures never buy early unlocks.
+- Skill tree: friends do not spend on their own unless Auto is on (unspent points wait for the player).
+- Tap-to-act runs limb actions through the normal in-reach action (nearest valid thing in reach of the
+  tip): almost always the tapped target, not guaranteed when two things touch. Auto-grow steers in a
+  straight line (slides around rocks like manual growth, gives up when stuck).
+- Skill reveal: a revealed skill stays revealed even if its rule is no longer met (Tier back to 0 after a
+  rebirth); quest rewards may still grant a power that is not revealed yet (`BeastPowers.grant`).
+- Same time rules as the Unreal build: camera / UI / wisps / highlight on real time, creatures /
+  regen / respawn / protection on world time (0.25x while selected, 0.05x in settings).
+- Unreal FOVs are horizontal at 16:9; they are converted once to three's vertical FOV
+  (`Render.referenceAspect`), so wider phones see more to the sides, like UE's MaintainYFOV.
+- The Unreal -> three axis swap (x, z, y) mirrors handedness; UE's clockwise triangles therefore
+  come out counter-clockwise and indices are used unchanged (tested). Prop yaw = `-ueYaw`.
+- Save objects are keyed by layout index. Decor is generated after props, so changing grass density
+  (quality preset) never moves props or breaks a save. A save from a different seed / prop count is ignored.
+- Changing graphics quality saves and reloads the page (antialiasing and grass density are fixed when the world is built).
+- The quality step-down runs before the frame is drawn (it resizes and clears the canvas).
+- "Reset save" needs two taps within 3 s; it keeps settings.
+- A harvest into a nearly full resource wastes the remainder (same as the Unreal executor).
+- Level data lives on the creature's *original* definition; remains keep the level (for rewards) but
+  have no stats. `Interactable.originalId` is what a creature respawns as.
+- Sun and moon share one directional light; its intensity is 0 at dawn and dusk so the swap never pops.
+- The e2e `debugAdvanceDay` jumps only the day clock (not world time), so remains don't time out in that test.
+- Upgrade names / effects are original to this game (the user's reference comic is inspiration only).
+- Upgrades have no level cap on purpose (user choice: steep ×1.6 cost, full effect each level). Do not add
+  MaxLevel back to `upgradeTuning.json`.
+- Taproot health: a reload keeps a hurt Taproot's health as a fraction of the base max (the save clamps to the
+  base max, then the Taproot factor scales it), so it may come back slightly healthier.
+- Step 2: the sapling's own static roots / branches (from the C++ core mesh) stay as decoration; the
+  controllable limbs are separate meshes. Root flares sit right under the eye-view camera, so roots are
+  normally picked from Roots & Branches (tapping one still works when it is on screen).
+- Step 2: growth, soil creatures and branch effects run on world time (they slow with a card open);
+  the control camera, glides and HUD on real time. Controlling a limb does not slow the world.
+- Step 2: a split tip pulled fully back merges into its parent (the parent can grow again); held items
+  pass to the parent.
+- Step 2: `debugBringNear` (e2e only) moves an object next to the controlled tip; it is not reachable in play.
+- Step 4: rebirth works by writing the new save and reloading the page. `saveDisabled` is set first, so the
+  pagehide save cannot overwrite the new life. The `pending` flag is cleared by the first save after
+  `start()`, so a reload never counts a rebirth twice.
+- Step 5: levels rise from essence only once a creature is friendly, so essence cannot fatten prey for the kill.
+- Step 5: a friendly creature is not "protected" (no protection timer); it is guarded via `Interactable.guard`
+  against the TREE's attacks only. Since mortal friends, creature hits (`applyDamage(.., true)`) do hurt and can kill it.
+  Remains of a creature are not guarded (guard checks `isCreatureForm()`).
+- Step 5: the old lure still pulls every creature (friendly too) toward ripe fruit; only wild ones eat it.
+- Fruit: a glowmoth reaches fruit at any height, so it usually beats a hare to a high fruit; hares only
+  reach fruit hanging within 0.5 m of the ground. Branch fruit picked by a creature resets the branch's
+  fruit to 0 (it regrows); a spirit fruit on a Fruit branch goes back to normal, like eating it.
+- Fruit: a tap on a fruit opens the fruit card even when the branch it hangs on is closer to the camera
+  (tap the branch elsewhere for its card). A creature in front of the fruit still takes the tap.
+- Step 5: hares stop 0.6 m from a lure and can't come within 1.5 m of the trunk, so spirit fruit close to the
+  trunk is hard to steal. This is intended (a positioning choice for the player).
+- Step 5b: levels have no cap anywhere (feeding, ponds, spirit fruit theft); stats keep scaling (speed too),
+  and kill / remains Evolution grows with level, so a pond can be farmed. The user chose this.
+- Step 5b: drinking only drains the pond; ponds never lose essence on their own.
+- Step 5b: a commanded drinker keeps drinking until told to stop, but stops when the pond is dry (no essence).
+- Step 6a: beast powers and orders carry over a rebirth (they belong with the friendships, which carry over too).
+- Step 6a: orders beat drinking; giving an order cancels a Drink command and Drink cancels an order. Self-drink stays
+  set but only acts while the creature has no order.
+- Step 6a: an adventuring creature is `Interactable.away` (hidden, not pickable, not targetable); Free brings it back
+  at once without loot.
+- Step 6a: main quests are saved by id; never reorder `LegacyMainOrder` (it is how pre-Step-6 saves are read).
+- Step 6b: a possessed creature is NOT guarded (it can be hurt) but never dies: `Interactable.floor` holds a hit at the
+  snap-back health. Do not restore the friend guard during possession.
+- Step 6b: you must Return before possessing / watching another creature (no direct switching; user choice).
+- Step 6b: the Mana drain grows with distance from the trunk with no hard range limit (user: "the farther and the
+  stronger the more mana it uses").
+- Step 4: quest progress counts only what actually happens after the quest is active. There is no backfill
+  (for example, water already stored does not count). Growth that was restored from the save is not new growth.
+- Step 4: rolling dailies at sunrise replaces unfinished ones (no carry-over), by design.
+- Step 4: e2e parks the main quests (`restore({ mainIndex: 999 })`) during Steps 1–3 so their rewards don't
+  shift the exact Evolution checks. Step 4's own e2e section restores them.
+- Mortal friends: wild creatures only attack friends of a LOWER level (equal level is left alone). Auto Hunt only
+  targets prey at or BELOW the hunter's level. Revive loses round(25%) of levels with JS rounding (Lv 6 → 4).
+- Mortal friends: a friend with an order (other than attack / guard / hunt) does not fight back when attacked; it
+  flees as before. Wild creatures never chase a friend resting at the trunk (the tree shelters it).
+- Step 6c: Burrow and Soar make a creature untouchable but still `isAvailable()` — that keeps a possession running
+  (possession ends when its creature is not available). Do not swap it for `away` / `isAvailable`.
+- Step 6c: only a FRIEND's Burrow pays Nutrients / seeds; a wild hare's Burrow is only an escape. Glow Dust does
+  not mark the moth "active" (its Seconds is how long the foes stay drowsy), so its button shows the cooldown.
+- Step 6c: a creature's Mana does not jump to a new maximum when it levels up; it fills up over time.
+- Step 6c: ability cooldowns / active effects are not saved (a reload ends them); Stamina / Mana are saved.
+- Dev tab spawn does not create objects: it takes an existing one of that kind (a gone / dead one first, else the one
+  farthest from the spot; never a friend, the spirit's body, the possessed creature or the selection), revives it
+  fresh and moves it. A moved creature's new home and a moved plant / rock's spot are NOT saved (after a reload they
+  are back where the world placed them). Dev numbers are not limited by Evolution costs on purpose.
+- Spirit animator never writes the axes concept/anime/characters.js animates each frame (chest / upper chest x,
+  shoulders z, neck y, head z) and must run BEFORE the character's update (that copies bones to the mesh).
+- Spirit flight is only faster: ground creatures still reach her in the air, she can possess and cast from any
+  height (the dive animation covers the drop). Possessing, fading and entering a body reset her to the ground.
+- When the player stops controlling her while flying, the brain lands her after Fly.AutoLandSeconds unless it
+  sends her somewhere far / in an auto-fly mode.
+- Known issue (not fixed on purpose): the possession follow camera has no collision with forest canopies, so flying
+  her through trees can put the camera inside foliage. The core does not export tree positions and raycasting the
+  ~470k-triangle static forest every frame is too slow for phones; a fix needs tree positions from the C++ core.
+- Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
+  not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.

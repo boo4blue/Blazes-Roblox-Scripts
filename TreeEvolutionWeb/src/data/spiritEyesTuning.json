@@ -1,0 +1,24 @@
+{
+  "BaseRange": 40,
+  "RangePerLevel": 15,
+  "StrongerBy": 5,
+  "WeakerBy": 5,
+  "MaxCreatureLabels": 24,
+  "MaxResourceLabels": 8,
+  "RefreshSeconds": 0.25,
+  "Colors": {
+    "Stronger": "#ff5a4f",
+    "Even": "#ffd34d",
+    "Weaker": "#6fe07a",
+    "Resource": "#9fd8ff"
+  },
+  "Waypoint": {
+    "EdgeMargin": 95,
+    "MarkerHeight": 3,
+    "Color": "#ffe6a8",
+    "BottomReserve": 230,
+    "TopReserve": 120
+  },
+  "LabelCharWidth": 10.5,
+  "LabelHeight": 30
+}

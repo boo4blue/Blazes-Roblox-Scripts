@@ -1,0 +1,536 @@
+{
+	"Powers": [
+		{
+			"Id": "beast_command",
+			"Name": "Beast Command",
+			"Description": "Give your friendly creatures orders: stay, go somewhere, go to something, gather, attack, guard a spot or go adventuring.",
+			"Icon": "Influence",
+			"EvolutionCost": 1.0
+		},
+		{
+			"Id": "possession",
+			"Name": "Possession",
+			"Description": "Take over a friendly creature: walk or fly it with the joystick, eat fruit, drink at ponds and attack. Costs Mana every second, more for stronger creatures and the farther they are from the trunk.",
+			"Icon": "Animal",
+			"EvolutionCost": 2.0
+		},
+		{
+			"Id": "shared_sight",
+			"Name": "Shared Sight",
+			"Description": "See through a friendly creature's eyes while it goes about its business. Costs a little Mana every second, more the farther it is from the trunk.",
+			"Icon": "View",
+			"EvolutionCost": 1.0
+		},
+		{
+			"Id": "spirit_servant",
+			"Name": "Spirit Servant",
+			"Description": "Summon a spirit girl who serves the tree: she fights, hunts and gathers on her own, and can possess weakened, lower-level or tamed creatures and become them. A body she stays in for 3 days becomes her servant. Take control of her any time: no Mana cost, no distance limit.",
+			"Icon": "Mana",
+			"EvolutionCost": 5.0,
+			"AlwaysOffered": true
+		}
+	],
+	"Orders": {
+		"ArriveReach": 0.5,
+		"TargetReachExtra": 0.6,
+		"CarryAmount": 3,
+		"TrunkReach": 2.2,
+		"SpotPondGap": 0.6,
+		"SpotTrunkGap": 2.0,
+		"AttackBase": 0.5,
+		"AttackPerLevel": 0.15,
+		"AttackIntervalSeconds": 1.2,
+		"KillXpPerLevel": 15,
+		"GuardRadius": 8,
+		"GuardLeaveFactor": 1.5,
+		"FollowDistance": 2.5,
+		"AutoFightRadius": 6,
+		"AssistMemorySeconds": 8,
+		"AdventureSeconds": 180,
+		"AdventureEdgeFraction": 0.9,
+		"AdventureLoot": {
+			"Resources": [
+				"Nutrients",
+				"Water",
+				"NatureEnergy",
+				"Mana"
+			],
+			"AmountMin": 4,
+			"AmountMax": 10,
+			"AmountPerLevel": 1.5,
+			"EvolutionChance": 0.35,
+			"EvolutionMin": 0.05,
+			"EvolutionMax": 0.2,
+			"XpBase": 30,
+			"XpPerLevel": 8
+		}
+	},
+	"Possession": {
+		"DrainBase": 0.5,
+		"DrainPerLevel": 0.1,
+		"SightDrainBase": 0.2,
+		"SightDrainPerLevel": 0.05,
+		"DrainPerMetre": 0.05,
+		"StartSeconds": 3,
+		"SnapHealthFraction": 0.2,
+		"HareSpeed": 2.2,
+		"MothSpeed": 2.6,
+		"MothHoverHeight": 1.2,
+		"HopHz": 2.4,
+		"ActionReach": 1.3,
+		"SightRadius": 14,
+		"SightConeDeg": 70,
+		"Camera": {
+			"BehindDistance": 2.0,
+			"BehindHeight": 0.9,
+			"LookHeight": 0.35,
+			"EyeHeight": 0.22,
+			"EyeForward": 0.1,
+			"FieldOfView": 70,
+			"PitchRangeDeg": 60,
+			"TurnRateDeg": 120,
+			"LookSmoothing": 0.06,
+			"FollowSmoothing": 0.08,
+			"GlideSeconds": 0.6,
+			"AboveGround": 0.15,
+			"SizeReference": 0.45,
+			"MaxSizeScale": 10
+		}
+	},
+	"Combat": {
+		"AggroRadius": 6,
+		"ChaseRadius": 12,
+		"WildGiveUpFraction": 0.25,
+		"RetreatFraction": 0.3,
+		"ResumeFraction": 0.7,
+		"RestHealFractionPerSecond": 0.02
+	},
+	"Fallen": {
+		"BodyDays": 3,
+		"ReviveEssence": 2,
+		"LevelLossFraction": 0.25,
+		"WeakDays": 2,
+		"WeakFactor": 0.8
+	},
+	"Energy": {
+		"StaminaBase": 5,
+		"StaminaPerLevel": 0.5,
+		"ManaBase": 2,
+		"ManaPerLevel": 0.4,
+		"StaminaRegenPerSecond": 0.4,
+		"ManaRegenPerSecond": 0.03,
+		"PondManaRegenFactor": 5
+	},
+	"Abilities": {
+		"ThinkSeconds": 0.5,
+		"DashTrunkDistance": 4,
+		"DashChaseDistance": 3,
+		"EscapeHealthFraction": 0.35,
+		"SoarHealthFraction": 0.5,
+		"DangerRadius": 4,
+		"IdleClearRadius": 8,
+		"LureReach": 1.2,
+		"List": [
+			{
+				"Id": "kick",
+				"Species": "animal_hare",
+				"UnlockLevel": 1,
+				"DisplayName": "Kick",
+				"Description": "A hit for double damage that knocks the foe back",
+				"Icon": "Attack",
+				"Stamina": 2,
+				"Mana": 0,
+				"CooldownSeconds": 4,
+				"Range": 1.5,
+				"Seconds": 0,
+				"Power": 2,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 1.0,
+				"Color": [
+					0.85,
+					0.75,
+					0.55
+				],
+				"FxRadius": 0.6,
+				"FxSeconds": 0.8
+			},
+			{
+				"Id": "dash",
+				"Species": "animal_hare",
+				"UnlockLevel": 5,
+				"DisplayName": "Dash",
+				"Description": "Twice as fast for a moment",
+				"Icon": "Seed",
+				"Stamina": 3,
+				"Mana": 0,
+				"CooldownSeconds": 12,
+				"Range": 0,
+				"Seconds": 3,
+				"Power": 2,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.9,
+					0.9,
+					0.8
+				],
+				"FxRadius": 0.5,
+				"FxSeconds": 0.6
+			},
+			{
+				"Id": "burrow",
+				"Species": "animal_hare",
+				"UnlockLevel": 10,
+				"DisplayName": "Burrow",
+				"Description": "Digs in: nothing can hit it, and it brings up Nutrients",
+				"Icon": "Nutrients",
+				"Stamina": 3,
+				"Mana": 2,
+				"CooldownSeconds": 60,
+				"Range": 0,
+				"Seconds": 4,
+				"Power": 4,
+				"PerLevel": 0.5,
+				"Chance": 0.1,
+				"Knockback": 0,
+				"Color": [
+					0.25,
+					0.18,
+					0.1
+				],
+				"FxRadius": 0.45,
+				"FxSeconds": 4
+			},
+			{
+				"Id": "glow_dust",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 1,
+				"DisplayName": "Glow Dust",
+				"Description": "Foes close by grow drowsy and slow",
+				"Icon": "Mana",
+				"Stamina": 0,
+				"Mana": 1.5,
+				"CooldownSeconds": 8,
+				"Range": 2.5,
+				"Seconds": 4,
+				"Power": 0.5,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					1.0,
+					0.9,
+					0.45
+				],
+				"FxRadius": 2.5,
+				"FxSeconds": 1.2
+			},
+			{
+				"Id": "soar",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 5,
+				"DisplayName": "Soar",
+				"Description": "Flies high out of reach for a while",
+				"Icon": "View",
+				"Stamina": 3,
+				"Mana": 0,
+				"CooldownSeconds": 15,
+				"Range": 0,
+				"Seconds": 6,
+				"Power": 3,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.7,
+					0.9,
+					1.0
+				],
+				"FxRadius": 0.8,
+				"FxSeconds": 0.8
+			},
+			{
+				"Id": "lure_light",
+				"Species": "animal_glowmoth",
+				"UnlockLevel": 10,
+				"DisplayName": "Lure Light",
+				"Description": "Draws creatures of the other side to it",
+				"Icon": "Influence",
+				"Stamina": 2,
+				"Mana": 3,
+				"CooldownSeconds": 40,
+				"Range": 10,
+				"Seconds": 8,
+				"Power": 0,
+				"PerLevel": 0,
+				"Chance": 0,
+				"Knockback": 0,
+				"Color": [
+					0.6,
+					1.0,
+					0.7
+				],
+				"FxRadius": 10,
+				"FxSeconds": 8
+			}
+		]
+	},
+	"SkillTree": {
+		"PointsPerLevel": 1,
+		"RankSecondsStep": 0.06,
+		"RankCostStep": 0.04,
+		"MinCostFraction": 0.5,
+		"EarlyUnlockPoints": {
+			"5": 3,
+			"10": 6
+		},
+		"ResetEssence": 1,
+		"AutoSeconds": 1,
+		"Stats": [
+			{
+				"Id": "health",
+				"DisplayName": "Health",
+				"Description": "More max health",
+				"Icon": "Protect",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "attack",
+				"DisplayName": "Attack",
+				"Description": "Hits harder",
+				"Icon": "Attack",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "defense",
+				"DisplayName": "Defense",
+				"Description": "Takes less damage",
+				"Icon": "Rock",
+				"PerPoint": 0.05,
+				"Percent": true
+			},
+			{
+				"Id": "speed",
+				"DisplayName": "Speed",
+				"Description": "Moves faster",
+				"Icon": "Seed",
+				"PerPoint": 0.03,
+				"Percent": true
+			},
+			{
+				"Id": "stamina",
+				"DisplayName": "Stamina",
+				"Description": "More Stamina for abilities",
+				"Icon": "NatureEnergy",
+				"PerPoint": 0.5,
+				"Percent": false
+			},
+			{
+				"Id": "mana",
+				"DisplayName": "Mana",
+				"Description": "More Mana for abilities",
+				"Icon": "Mana",
+				"PerPoint": 0.5,
+				"Percent": false
+			}
+		],
+		"RankPower": {
+			"kick": 0.12,
+			"dash": 0.06,
+			"burrow": 0.6,
+			"glow_dust": -0.03,
+			"soar": 0.25,
+			"lure_light": 0
+		},
+		"Nodes": [
+			{
+				"Id": "stunning_kick",
+				"Ability": "kick",
+				"DisplayName": "Stunning Kick",
+				"Description": "The target is frozen for a moment",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 1,
+				"Value2": 0,
+				"ValueText": "Stun {v} s"
+			},
+			{
+				"Id": "double_kick",
+				"Ability": "kick",
+				"DisplayName": "Double Kick",
+				"Description": "A second hit at half strength",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 0,
+				"ValueText": "2nd hit {p}%"
+			},
+			{
+				"Id": "long_dash",
+				"Ability": "dash",
+				"DisplayName": "Long Dash",
+				"Description": "Dash lasts longer",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 2,
+				"Value2": 0,
+				"ValueText": "+{v} s"
+			},
+			{
+				"Id": "second_wind",
+				"Ability": "dash",
+				"DisplayName": "Second Wind",
+				"Description": "Dashing heals some health",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.1,
+				"Value2": 0,
+				"ValueText": "Heals {p}% health"
+			},
+			{
+				"Id": "deep_dig",
+				"Ability": "burrow",
+				"DisplayName": "Deep Dig",
+				"Description": "More Nutrients, twice the seed chance",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 2,
+				"ValueText": "+{p}% Nutrients · seed ×{v2}"
+			},
+			{
+				"Id": "ambush",
+				"Ability": "burrow",
+				"DisplayName": "Ambush",
+				"Description": "Coming up hits the nearest foe",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 1.5,
+				"Value2": 1.5,
+				"ValueText": "Hit ×{v} within {v2} m"
+			},
+			{
+				"Id": "heavy_dust",
+				"Ability": "glow_dust",
+				"DisplayName": "Heavy Dust",
+				"Description": "Foes are slowed even more",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.7,
+				"Value2": 0,
+				"ValueText": "Slow ×{v}"
+			},
+			{
+				"Id": "sleep_dust",
+				"Ability": "glow_dust",
+				"DisplayName": "Sleep Dust",
+				"Description": "Foes fall asleep for a moment",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 1.5,
+				"Value2": 0,
+				"ValueText": "Sleep {v} s"
+			},
+			{
+				"Id": "long_soar",
+				"Ability": "soar",
+				"DisplayName": "Long Soar",
+				"Description": "Soar lasts longer",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 3,
+				"Value2": 0,
+				"ValueText": "+{v} s"
+			},
+			{
+				"Id": "healing_wind",
+				"Ability": "soar",
+				"DisplayName": "Healing Wind",
+				"Description": "Heals while high up",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.03,
+				"Value2": 0,
+				"ValueText": "Heals {p}%/s"
+			},
+			{
+				"Id": "wide_lure",
+				"Ability": "lure_light",
+				"DisplayName": "Wide Lure",
+				"Description": "Lure Light reaches farther",
+				"NeedRank": 3,
+				"Cost": 2,
+				"Value": 0.5,
+				"Value2": 0,
+				"ValueText": "+{p}% reach"
+			},
+			{
+				"Id": "bright_lure",
+				"Ability": "lure_light",
+				"DisplayName": "Bright Lure",
+				"Description": "Friends near the light heal",
+				"NeedRank": 6,
+				"Cost": 2,
+				"Value": 0.02,
+				"Value2": 0,
+				"ValueText": "Heals {p}%/s"
+			}
+		],
+		"Auto": {
+			"animal_hare": [
+				"attack",
+				"kick",
+				"speed",
+				"kick",
+				"health",
+				"dash",
+				"stunning_kick",
+				"attack",
+				"burrow",
+				"double_kick",
+				"defense",
+				"long_dash",
+				"stamina",
+				"second_wind",
+				"deep_dig",
+				"ambush"
+			],
+			"animal_glowmoth": [
+				"mana",
+				"glow_dust",
+				"soar",
+				"mana",
+				"heavy_dust",
+				"health",
+				"lure_light",
+				"sleep_dust",
+				"speed",
+				"long_soar",
+				"wide_lure",
+				"defense",
+				"healing_wind",
+				"bright_lure",
+				"stamina"
+			]
+		},
+		"PowerText": {
+			"kick": "Hit ×{v}",
+			"dash": "Speed ×{v}",
+			"burrow": "{v} Nutrients",
+			"glow_dust": "Slow ×{v}",
+			"soar": "Height {v} m",
+			"lure_light": ""
+		}
+	},
+	"MonsterScreen": {
+		"PortraitPx": 160,
+		"PortraitYawDeg": 35,
+		"PortraitPitchDeg": 30,
+		"PortraitFovDeg": 30,
+		"RefreshSeconds": 0.5
+	}
+}

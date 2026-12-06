@@ -1,0 +1,323 @@
+// Step 2 tuning (web only): physical roots and branches, the underground under the clearing, soil
+// creatures, branch types and the control camera. Distances are metres, times seconds. The
+// numbers live in growthTuning.json; the shared tuning.json / Unreal data are untouched.
+import raw from './growthTuning.json';
+
+export type Rgb = [number, number, number];
+
+export interface LimbKindTuning {
+  StartCount: number;
+  StartLength: number;
+  StartRadius: number;
+  MinRadius: number;
+  TipTaper: number; // radius at the tip = base * (1 - TipTaper)
+  MinLength: number; // cannot retract below this
+  SegmentLength: number; // a path point is added every this many metres
+  MaxPoints: number;
+  GrowSpeed: number; // m/s at full joystick
+  RetractSpeed: number;
+  TurnRateDeg: number; // deg/s
+  PitchRateDeg: number;
+  MaxPitchDeg: number;
+  EnergyPerMetre: number; // Nature Energy per metre at StartRadius
+  ThicknessCostExponent: number;
+  MaxLength: number;
+  MaxTips: number;
+  MaxHealth: number;
+  HealthRegenPerSecond: number;
+  HealPerRetractMetre: number;
+  DamagedSpeedFactor: number; // speed at 0 health (relative)
+  SplitCount: number;
+  SplitRadiusFactor: number;
+  SplitAngleDeg: number;
+  MinSplitLength: number;
+  MinSplitRadius: number;
+  SplitEnergy: number;
+  ChildStartLength: number;
+  AbsorbEfficiency: number;
+  ReachRadius: number; // tip reach for actions
+  DeliverRadius: number; // a held object is collected within this of the trunk
+}
+
+export interface RootTuning extends LimbKindTuning {
+  StartDepth: number;
+  StartPitchDeg: number;
+  FlareHeight: number;
+  /** Roots may break out of the soil and grow up to this many metres above the ground (user 2026-12-06). */
+  SurfaceMaxHeight: number;
+}
+
+export interface BranchTuning extends LimbKindTuning {
+  AttachHeights: number[];
+  StartPitchDeg: number;
+  MinGroundClearance: number;
+  MaxHeight: number; // above the ground
+  LeafSpacing: number;
+  LeafRegenPerLeaf: number;
+  LeafSize: number;
+  ThornSpacing: number;
+  ThornLength: number;
+}
+
+/** Vines (user 2026-12-06): thin creeping limbs from the trunk base; how many is the Creeping Vines upgrade. */
+export interface VineTuning extends LimbKindTuning {
+  StartPitchDeg: number; // a new vine heads this far down, so it creeps along the ground
+  BaseHeight: number; // above the ground at the trunk
+  MinGroundClearance: number;
+  MaxHeight: number; // above the ground
+  LeafSpacing: number; // drawn leaves only (vine leaves give no Nature Energy)
+}
+
+export interface UndergroundLayerTuning {
+  /** Bumped whenever the generated layout changes (older saves then start the underground fresh). */
+  LayoutVersion: number;
+  TopsoilDepth: number;
+  SubsoilDepth: number;
+  WaterTop: number;
+  BoneTop: number;
+  WaterLowGroundSamples: number;
+  MineralOnRockChance: number;
+  CrystalOnRockChance: number;
+  /** Share of a vein / crystal sunk into its host rock. */
+  EmbedFraction: number;
+  DeadRootPitchMax: number;
+}
+
+export interface UndergroundTuning {
+  Seed: number;
+  AreaHalfExtent: number; // where buried objects are generated (the clearing)
+  /** Where roots may grow: wider than the clearing so they reach the map's trees (user 2026-12-06). */
+  RootAreaHalfExtent: number;
+  MinDepth: number;
+  MaxDepth: number;
+  TrunkKeepOut: number;
+  GridCellSize: number;
+  Rocks: number;
+  RockRadiusMin: number;
+  RockRadiusMax: number;
+  CrackedFraction: number;
+  WaterPockets: number;
+  WaterRadiusMin: number;
+  WaterRadiusMax: number;
+  WaterAmount: number;
+  Minerals: number;
+  MineralRadius: number;
+  MineralAmount: number;
+  ManaCrystals: number;
+  CrystalRadius: number;
+  CrystalAmount: number;
+  DeadRoots: number;
+  DeadRootLength: number;
+  DeadRootRadius: number;
+  DeadRootNutrients: number;
+  BuriedSeeds: number;
+  SeedRadius: number;
+  SeedEvolution: number;
+  Bones: number;
+  BoneRadius: number;
+  BoneNutrients: number;
+  AbsorbChunk: number;
+  ConnectRatePerSecond: number;
+  BreakMinRadius: number;
+  BreakEnergy: number;
+  BreakNutrients: number;
+  SenseRadius: number;
+  SenseSeconds: number;
+  SenseManaCost: number;
+  /** Soil layers and where each kind lies (world/underground/undergroundPlacement.ts). Depths: m under the root ceiling. */
+  Layers: UndergroundLayerTuning;
+  DecorStones: number;
+  DustParticles: number;
+}
+
+export interface SoilCreatureTuning {
+  Grubs: number;
+  Beetles: number;
+  GrubHealth: number;
+  BeetleHealth: number;
+  GrubSpeed: number;
+  BeetleSpeed: number;
+  SenseRootRadius: number;
+  BiteRange: number;
+  BiteDamage: number;
+  BiteInterval: number;
+  RespawnSeconds: number;
+  ImpaleDamage: number;
+  ImpaleEnergy: number;
+  WrapDrainPerSecond: number;
+  WrapEnergy: number;
+  NutrientsPerHealth: number;
+  GrubEvolution: number;
+  BeetleEvolution: number;
+  CheckInterval: number;
+}
+
+export interface BranchTypeTuning {
+  Thorn: { UnlockUpgrade: string; StrikeRange: number; BarrierRadius: number; BarrierDamagePerSecond: number; BarrierEnergy: number; BarrierSeconds: number };
+  Fruit: { GrowSeconds: number; LureRadius: number; FruitNutrients: number; FruitEnergy: number; FruitRadius: number };
+  Mana: { MoteRadius: number; BaseManaPerSecond: number; ManaPerMote: number; TransferManaCost: number; TransferBoostSeconds: number; TransferSpeedFactor: number };
+  Sensory: { Range: number; NoticeCooldownSeconds: number };
+  GrabRange: number;
+}
+
+export interface ControlCameraTuning {
+  GlideSeconds: number;
+  FollowDistance: number;
+  FollowHeight: number;
+  BranchFollowDistance: number;
+  BranchFollowHeight: number;
+  LookPitchRangeDeg: number;
+  LookSmoothing: number;
+  FollowSmoothing: number;
+  ControlFieldOfView: number; // vertical, degrees
+  DiveFadePeak: number;
+  RootCameraBelowSurface: number; // root camera never rises above ground - this
+  BranchCameraAboveGround: number;
+  LookAhead: number; // m ahead of the tip the camera looks at
+}
+
+export interface UndergroundAtmosphereTuning {
+  FogColor: Rgb; // topsoil
+  /** The fog turns to these in the clay subsoil and the deep stony layer (Underground.Layers depths). */
+  FogColorSubsoil: Rgb;
+  FogColorDeep: Rgb;
+  /** Metres over which one layer's fog colour turns into the next. */
+  LayerBlend: number;
+  FogNear: number;
+  FogFar: number;
+  AmbientSky: Rgb;
+  AmbientGround: Rgb;
+  AmbientIntensity: number;
+  TipLightColor: Rgb;
+  TipLightIntensity: number;
+  TipLightDistance: number;
+  BlendDepth: number; // metres below the surface where the underground look is complete
+}
+
+export interface GrowthTuning {
+  Roots: RootTuning;
+  Branches: BranchTuning;
+  Vines: VineTuning;
+  Underground: UndergroundTuning;
+  SoilCreatures: SoilCreatureTuning;
+  BranchTypes: BranchTypeTuning;
+  Camera: ControlCameraTuning;
+  Atmosphere: UndergroundAtmosphereTuning;
+  Input: { JoystickDeadzone: number; JoystickRadius: number };
+  AutoGrow: AutoGrowTuning;
+  RootSurface: RootSurfaceTuning;
+  LinkedSources: LinkedSourceTuning;
+  Lunge: LungeTuning;
+}
+
+/** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
+/**
+ * Underground sources tied to things on the surface (user 2026-12-06): an aquifer under each pond (unlimited water;
+ * under an essence pond it gives Life Essence instead, one per EssenceSecondsPerUnit, taken from the pond), the roots of
+ * every map tree (an unlimited slow mix through Connect) and the roots of plants and mushrooms (the plant's own stock).
+ */
+/**
+ * Action motion (user 2026-12-06, game/growth/limbLunge.ts): before an action on a thing runs, the tip snaps toward it
+ * and grows SpeedFactor times faster until it stabs into it (Impale / Strike / Break: StabInto of its radius) or
+ * touches it (TouchGap), or MaxSeconds pass, or growth is blocked. The limb keeps the length.
+ */
+export interface LungeTuning {
+  SpeedFactor: number;
+  MaxSeconds: number;
+  StabInto: number;
+  TouchGap: number;
+  ExtraRange: number; // m past the limb's reach a target may be looked for
+  /** A surface thing's body: min(select radius, SurfaceBodyMax) * SurfaceBodyFit (select radii are generous). */
+  SurfaceBodyMax: number;
+  SurfaceBodyFit: number;
+}
+
+export interface LinkedSourceTuning {
+  AquiferDepth: number; // m of soil between the pond floor and the aquifer's top
+  AquiferRadiusScale: number; // of the pond's radius
+  AquiferMaxRadius: number;
+  AquiferThickness: number; // m, vertical half size of the water lens
+  AquiferAbsorbChunk: number;
+  AquiferConnectPerSecond: number;
+  EssenceSecondsPerUnit: number;
+  TreeRootDepth: number;
+  TreeRootSpread: number; // m the root clump spreads out from under the trunk
+  TreeRootRadius: number; // reach sphere of the clump
+  TreeWaterPerSecond: number;
+  TreeNutrientsPerSecond: number;
+  TreeEnergyPerSecond: number;
+  PlantRootDepth: number;
+  PlantRootRadius: number;
+  PlantConnectPerSecond: number;
+}
+
+export interface RootSurfaceTuning {
+  /** m added to the root's reach for surface things (measured to their select radius). */
+  ExtraReach: number;
+  /** m past reach before a wrapped creature / tapped source is let go. */
+  HoldSlack: number;
+  WrapEnergy: number;
+  WrapHitSeconds: number;
+  /** Damage per squeeze, before the Attack bonus / tier factor of a normal hit. */
+  WrapDamage: number;
+  NutrientsPerHit: number; // Nutrients per point of squeeze damage
+  ConnectRatePerSecond: number; // of each resource the source holds
+}
+
+/** Tap-to-act in control mode: picking what was tapped and growing the tip to it. */
+export interface AutoGrowTuning {
+  /** Stops this fraction of the action's reach away from the target (so it is surely in reach). */
+  ArriveFraction: number;
+  /** Cap on reach * (1 - ArriveFraction), so long reaches (skills) do not over-grow. */
+  ArriveMarginMaxMetres: number;
+  /** The stuck timer only runs while the tip heads within this angle of the target (not while turning). */
+  AlignDegrees: number;
+  /** Gives up when the tip has not got closer for this long, even while still turning. */
+  TurnGraceSeconds: number;
+  /** Gives up when the tip got less than StuckProgressMetres closer in this many world seconds. */
+  StuckSeconds: number;
+  StuckProgressMetres: number;
+  /** Tap hit sphere: max(PickRadiusMin, object radius x PickRadiusScale). */
+  PickRadiusMin: number;
+  PickRadiusScale: number;
+  /** m from the camera: underground (fog) / above ground. */
+  PickMaxDistance: number;
+  SurfacePickMaxDistance: number;
+}
+
+/** Throws with the offending key if a number is missing or not finite / not positive where needed. */
+export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
+  const check = (section: string, obj: object, positive: string[]) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`growthTuning ${section}.${k} is not a number`);
+    }
+    for (const k of positive) {
+      const v = (obj as Record<string, unknown>)[k];
+      if (typeof v !== 'number' || !(v > 0)) throw new Error(`growthTuning ${section}.${k} must be > 0`);
+    }
+  };
+  const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
+  check('Roots', g.Roots, limbPositive);
+  check('Branches', g.Branches, limbPositive);
+  check('Vines', g.Vines, [...limbPositive, 'MaxHeight', 'LeafSpacing']);
+  for (const kind of [g.Roots, g.Branches, g.Vines]) {
+    if (kind.MinLength > kind.StartLength) throw new Error('growthTuning MinLength must be <= StartLength');
+    if (kind.MaxLength / kind.SegmentLength + 4 > kind.MaxPoints) throw new Error('growthTuning MaxPoints too small for MaxLength');
+  }
+  if (g.Branches.AttachHeights.length < g.Branches.StartCount) throw new Error('growthTuning Branches.AttachHeights needs one height per branch');
+  check('Underground', g.Underground, ['AreaHalfExtent', 'MaxDepth', 'GridCellSize', 'AbsorbChunk']);
+  if (g.Underground.MinDepth >= g.Underground.MaxDepth) throw new Error('growthTuning Underground.MinDepth must be < MaxDepth');
+  const ly = g.Underground.Layers;
+  if (!ly || !(ly.TopsoilDepth > 0 && ly.SubsoilDepth > ly.TopsoilDepth && ly.SubsoilDepth < g.Underground.MaxDepth)) throw new Error('growthTuning Underground.Layers: need 0 < TopsoilDepth < SubsoilDepth < MaxDepth');
+  check('SoilCreatures', g.SoilCreatures, ['GrubHealth', 'BeetleHealth', 'BiteInterval', 'CheckInterval']);
+  check('Camera', g.Camera, ['GlideSeconds', 'ControlFieldOfView']);
+  check('Atmosphere', g.Atmosphere, ['FogFar', 'BlendDepth']);
+  check('AutoGrow', g.AutoGrow, ['ArriveFraction', 'ArriveMarginMaxMetres', 'AlignDegrees', 'TurnGraceSeconds', 'StuckSeconds', 'StuckProgressMetres', 'PickRadiusMin', 'PickRadiusScale', 'PickMaxDistance', 'SurfacePickMaxDistance']);
+  check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
+  check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
+  check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
+  if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');
+  return g;
+}
+
+export const GROWTH: GrowthTuning = validateGrowthTuning(raw as GrowthTuning);

@@ -1,0 +1,11 @@
+{
+	"_comment": "Tree Status > Upgrades: the drawn tree's parts and the upgrades each one opens (every upgrade in upgradeTuning.json belongs to exactly one part).",
+	"Parts": [
+		{ "Id": "roots", "Name": "Roots", "Description": "Reach, speed, root attacks, draining and the Taproot.", "Upgrades": ["deep_roots", "fast_roots", "thorned_roots", "hungry_roots", "taproot"] },
+		{ "Id": "trunk", "Name": "Trunk", "Description": "Storage, toughness, healing, the aura and helper trees.", "Upgrades": ["heartwood", "ironbark", "regrowth", "verdant_aura", "seed_nurture"] },
+		{ "Id": "branches", "Name": "Branches", "Description": "How many branches, how fast and how far they grow.", "Upgrades": ["wild_boughs", "long_boughs", "fast_boughs"] },
+		{ "Id": "subbranches", "Name": "Sub-branches", "Description": "How many tips a branch splits into.", "Upgrades": ["forked_growth"] },
+		{ "Id": "leaves", "Name": "Leaves", "Description": "Sunlight into Nature Energy.", "Upgrades": ["broad_leaves", "lush_canopy"] },
+		{ "Id": "vines", "Name": "Vines", "Description": "Creeping vines from the trunk base: how many, how far and how fast they grow.", "Upgrades": ["creeping_vines", "long_vines", "fast_vines"] }
+	]
+}
