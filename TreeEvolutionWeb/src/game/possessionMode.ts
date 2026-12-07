@@ -10,7 +10,7 @@ import type { Creature } from '../world/creature';
 import type { Interactable } from './interactable';
 import { LimbInput } from './limbInput';
 import { Possession, creatureName, type EndReason, type LinkKind, type PossessActionId, type PossessionHost } from './possession';
-import { PossessionCamera, type ViewMode } from './possessionCamera';
+import { PossessionCamera, type CameraSpace, type ViewMode } from './possessionCamera';
 import { clearOccluder } from '../render/occluder';
 import type { SpiritLink } from './spiritControl';
 
@@ -21,6 +21,8 @@ export interface SpiritFocus {
   heading: number;
   /** Select radius of the body she holds (m): the camera pulls back for big ones. Omitted for her own body. */
   radius?: number;
+  /** × her size from Shrink (connected underground phase 2): the camera comes in closer. Omitted = 1. */
+  shrink?: number;
   setHidden(on: boolean): void;
 }
 
@@ -56,6 +58,11 @@ export class PossessionMode {
   private spiritOn = false;
   /** Tapping the status panel while steering her (app: opens her menu). */
   onSpiritStatus: (() => void) | null = null;
+
+  /** The walk space for the camera underground (connected underground phase 2). */
+  setSpace(space: CameraSpace | null): void {
+    this.cam.space = space;
+  }
 
   constructor(private d: PossessionModeDeps) {
     this.link = new Possession(d.tuning, d.host);
@@ -229,7 +236,7 @@ export class PossessionMode {
       const f = this.spiritFocus();
       if (f) {
         this.cam.turn(this.turn, realDt);
-        this.cam.update(realDt, f.pos, this.view, f.radius ?? 0);
+        this.cam.update(realDt, f.pos, this.view, f.radius ?? 0, f.shrink ?? 1);
         f.setHidden(this.view === 'eye');
       }
       return;

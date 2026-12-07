@@ -94,7 +94,9 @@
 			"GlideSeconds": 0.6,
 			"AboveGround": 0.15,
 			"SizeReference": 0.45,
-			"MaxSizeScale": 10
+			"MaxSizeScale": 10,
+			"UnderSteps": 16,
+			"UnderMargin": 0.1
 		}
 	},
 	"Combat": {

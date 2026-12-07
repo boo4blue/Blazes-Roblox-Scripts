@@ -821,10 +821,13 @@ export class LimbControl {
     return out;
   }
 
+  /** Another light under the ground when no root is steered (the spirit down in a tunnel, connected underground phase 2). */
+  underLight: (() => THREE.Vector3 | null) | null = null;
+
   /** Real time, after lighting: visuals, underground atmosphere, HUD. */
   updateVisual(realDt: number, realTime: number, viewportHeightPx: number): void {
     const cam = this.d.camera;
-    const tip = this.controlled && this.controlled.kind === 'root' ? this.controlled.tip() : null;
+    const tip = this.controlled && this.controlled.kind === 'root' ? this.controlled.tip() : (this.underLight?.() ?? null);
     this.visuals.update(realTime, this.controlled, this.mode === 'tree' ? this.selected : null, this.branchTypes.barriers);
     this.coils.update(this.coilTargets(), realTime);
     this.sceneryView.update(realTime);

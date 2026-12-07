@@ -1572,8 +1572,14 @@ export class TreeGame {
         return { pos: b.root.position, heading: -b.root.rotation.y, radius: h.selectRadius, setHidden: (on) => (b.bodyHidden = on) };
       }
       if (!this.spirit.summoned || this.spirit.faded) return null;
-      return { pos: this.spiritBody.focus(focus), heading: this.spirit.heading, setHidden: (on) => (this.spiritEye = on) };
+      return { pos: this.spiritBody.focus(focus), heading: this.spirit.heading, shrink: this.spirit.under.scale, setHidden: (on) => (this.spiritEye = on) };
     });
+    // Connected underground phase 2: she walks the walk space; the control camera follows her down.
+    const walk = this.limbs.walk;
+    this.spirit.under.walk = walk;
+    this.possession.setSpace({ air: (x, y, z) => walk.air(x, y, z), isUnder: (x, y, z) => (this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z) });
+    const lightAt = new THREE.Vector3();
+    this.limbs.underLight = () => (this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under ? this.spiritBody.focus(lightAt) : null);
     const sp = this.spirit;
     this.spiritCare = new SpiritCare(SPIRIT.Care, {
       present: () => sp.summoned && !sp.faded,
@@ -2021,7 +2027,7 @@ export class TreeGame {
     const s = this.spirit;
     const h = s.hostIt();
     const p = h ? (this.forest.props.find((_, i) => this.forest.interactables[i] === h) as Creature | undefined)?.root.position : null;
-    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit, lift: s.liftHeight(), flying: s.host >= 0 ? 0 : s.flight.lift(), crouch: s.host >= 0 ? 0 : s.flight.crouch(), maxSpeed: s.stats().speed * s.flight.speedScale(s.progress.flyScale()), timeScale, look: this.spiritLook() };
+    return { summoned: s.summoned, faded: s.faded, x: s.x, z: s.z, heading: s.heading, host: p ? { x: p.x, y: p.y, z: p.z } : null, eyeView: this.spiritEye && this.possession.steeringSpirit, lift: s.liftHeight(), flying: s.host >= 0 ? 0 : s.flight.lift(), crouch: s.host >= 0 ? 0 : s.flight.crouch(), maxSpeed: s.stats().speed * s.flight.speedScale(s.progress.flyScale()) * s.under.speedScale, timeScale, look: this.spiritLook(), floorY: s.under.under ? s.under.y : undefined, shrink: s.under.scale };
   }
 
   /** Her form's look for the 3D body (spiritForms.ts). */

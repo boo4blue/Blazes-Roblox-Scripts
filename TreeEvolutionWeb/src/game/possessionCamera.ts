@@ -19,6 +19,14 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+const sp = (s: CameraSpace, p: THREE.Vector3) => s.air(p.x, p.y, p.z);
+
+/** Open-space test of the walk space (game/underground/walkSpace.ts). */
+export interface CameraSpace {
+  air(x: number, y: number, z: number): boolean;
+  isUnder(x: number, y: number, z: number): boolean;
+}
+
 export class PossessionCamera {
   private glide: { fromPos: THREE.Vector3; fromQuat: THREE.Quaternion; fromFov: number; elapsed: number } | null = null;
   private yaw = 0; // degrees, same convention as creature headings: atan2(z, x)
@@ -32,6 +40,10 @@ export class PossessionCamera {
   private scale = 1; // smoothed body-size scale of the follow distances
   private readonly m = new THREE.Matrix4();
   private readonly dir = new THREE.Vector3();
+  private readonly probe = new THREE.Vector3();
+  /** The walk space (connected underground phase 2): with a body down in the dug spaces the camera is not
+   *  held above the ground but pulled in toward it until it is in open space. Null = always over the ground. */
+  space: CameraSpace | null = null;
 
   constructor(
     private camera: THREE.PerspectiveCamera,
@@ -93,18 +105,35 @@ export class PossessionCamera {
       const pivot = new THREE.Vector3(target.x, target.y + t.LookHeight * k, target.z);
       outPos.copy(pivot).addScaledVector(dir, -t.BehindDistance * k);
       outPos.y += (t.BehindHeight - t.LookHeight) * k;
+      if (this.space?.isUnder(target.x, target.y, target.z)) this.pullIn(sp(this.space, pivot) ? pivot : target, outPos);
       look = pivot.addScaledVector(dir, LOOK_AHEAD * k);
     }
-    outPos.y = Math.max(outPos.y, this.ground(outPos.x, outPos.z) + t.AboveGround);
+    if (!this.space?.isUnder(target.x, target.y, target.z)) outPos.y = Math.max(outPos.y, this.ground(outPos.x, outPos.z) + t.AboveGround);
     this.m.lookAt(outPos, look, UP);
     outQuat.setFromRotationMatrix(this.m);
+  }
+
+  /** Underground: from the pivot (or the body itself when the pivot is in the dirt) out toward pos, the farthest point still in open space, UnderMargin nearer. */
+  private pullIn(pivot: THREE.Vector3, pos: THREE.Vector3): void {
+    const space = this.space!;
+    const t = this.t;
+    const len = pivot.distanceTo(pos);
+    let free = 0;
+    for (let i = 1; i <= t.UnderSteps; i++) {
+      const d = (len * i) / t.UnderSteps;
+      this.probe.copy(pivot).lerp(pos, d / Math.max(len, 1e-6));
+      if (!space.air(this.probe.x, this.probe.y, this.probe.z)) break;
+      free = d;
+    }
+    const keep = Math.max(0, free - t.UnderMargin);
+    pos.lerpVectors(pivot, pos, len > 1e-6 ? keep / len : 0);
   }
 
   /**
    * Real time. target: the creature's position, or null when returning to the tree view (the camera
    * then already holds the tree-view pose CameraRig wrote this frame). True while a glide runs.
    */
-  update(rawDt: number, target: THREE.Vector3 | null, view: ViewMode, selectRadius = 0): boolean {
+  update(rawDt: number, target: THREE.Vector3 | null, view: ViewMode, selectRadius = 0, shrink = 1): boolean {
     const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
     const t = this.t;
     const c = this.camera;
@@ -115,7 +144,7 @@ export class PossessionCamera {
     const toQuat = new THREE.Quaternion();
     let toFov: number;
     if (target) {
-      const want = sizeScale(selectRadius, t.SizeReference, t.MaxSizeScale);
+      const want = sizeScale(selectRadius, t.SizeReference, t.MaxSizeScale) * shrink;
       this.scale = !this.hasPose || this.glide ? want : this.scale + (want - this.scale) * smoothingAlpha(dt, t.FollowSmoothing);
       this.followPose(target, view, toPos, toQuat);
       toFov = t.FieldOfView;

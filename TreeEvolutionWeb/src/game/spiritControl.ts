@@ -38,6 +38,8 @@ const DROP_OFF = 'spirit:dropoff';
 const FILL = 'spirit:fill';
 const DASH = 'spirit:dash';
 const EYES = 'spirit:eyes';
+const SHRINK = 'spirit:shrink';
+const CLIMB = 'spirit:climb';
 
 /** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
 export const DROP_OFF_VERB = 'Bring it to the tree';
@@ -165,13 +167,26 @@ export class SpiritLink {
         icon: 'View',
         enabled: !dashWhy,
       });
+      const u = s.under;
       out.push({
         id: FLY,
         label: f.airborne ? 'Land' : 'Fly',
-        detail: f.airborne ? `${f.height.toFixed(1)}\u00a0m up · look up / down to climb / dive` : `Take off to ${F.CruiseHeight}\u00a0m · ×${F.SpeedMultiplier}\u00a0speed`,
+        detail: f.airborne ? `${f.height.toFixed(1)}\u00a0m up · look up / down to climb / dive` : u.under ? 'Not underground: climb out first' : `Take off to ${F.CruiseHeight}\u00a0m · ×${F.SpeedMultiplier}\u00a0speed`,
         icon: 'Mana',
+        enabled: !s.faded && !u.under,
+      });
+      const U = s.t.Under;
+      out.push({
+        id: SHRINK,
+        label: u.shrunk ? 'Grow' : 'Shrink',
+        detail: u.shrunk ? `Back to full size · ${(u.height(s.bodyScale(), false)).toFixed(2)}\u00a0m tall` : `×${U.ShrinkScale}\u00a0size (${u.height(s.bodyScale(), true).toFixed(2)}\u00a0m) · ×${U.ShrinkSpeedScale}\u00a0speed · fits thin tunnels`,
+        icon: 'View',
         enabled: !s.faded,
       });
+      if (u.under) {
+        const spot = u.climbSpot(s.x, s.z, s.bodyScale());
+        out.push({ id: CLIMB, label: 'Climb out', detail: spot ? 'Up onto the rim of the opening' : `No opening over her · ${u.depth(s.x, s.z).toFixed(1)}\u00a0m down`, icon: 'Close', enabled: !!spot });
+      }
       const n = this.nearestBody();
       out.push({ id: POSSESS, label: 'Possess', detail: n.it ? nameOf(n.it) : n.why, icon: 'Animal', enabled: !!n.it });
     }
@@ -190,6 +205,8 @@ export class SpiritLink {
       return n.it ? s.possess(n.it) : n.why;
     }
     if (id === FLY) return s.fly(!s.flight.airborne);
+    if (id === SHRINK) return s.shrink();
+    if (id === CLIMB) return s.climbOut();
     if (id === EYES) return this.h.eyes?.toggle() ?? '';
     if (id === DASH) {
       this.auto?.cancel(); // a dash is the player steering
@@ -225,8 +242,10 @@ export class SpiritLink {
       const servant = s.servants.has(h.index) ? 'her servant' : `servant in ${formatWorld(left, s.daySeconds())}`;
       line = `${servant} · ${shareText(s.share)}`;
     } else {
-      const air = s.flight.airborne || s.flight.height > 0 ? `Flying · ${s.flight.height.toFixed(1)} m up` : 'On the ground';
-      line = `${air} · no Mana cost · any distance`;
+      const u = s.under;
+      const air = s.flight.airborne || s.flight.height > 0 ? `Flying · ${s.flight.height.toFixed(1)} m up` : u.under ? `Underground · ${u.depth(s.x, s.z).toFixed(1)} m down` : 'On the ground';
+      const small = u.shrunk ? ` · shrunk ×${s.t.Under.ShrinkScale}` : '';
+      line = `${air}${small} · no Mana cost · any distance`;
     }
     let warn = '';
     if (s.faded) warn = `Faded · re-forms in ${s.reformIn().toFixed(0)} s`;

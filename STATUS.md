@@ -1644,6 +1644,32 @@ Phases (each built, tested, screenshot-checked, published):
   - `climbOut(feet, radius, height)`: explicit (a climb button / an animal leaving): from within ClimbOut m under an
     opening with open air straight up, onto the ground.
 - Tuning: growthTuning WalkSpace. Tests: `tests/unit/walkSpace.test.ts` (4).
+#### Phase 2 done: the spirit underground + Shrink (2026-12-07)
+- `game/spiritUnder.ts` `SpiritUnder` (`SpiritServant.under`; the app sets `under.walk = limbs.walk`): feet height `y`,
+  `under`, `shrunk`. While the player steers her own body ON FOOT, every move in `SpiritServant.moveBody` goes through
+  `WalkSpace.step` with her body (spiritTuning `Under`: Radius 0.22, Height 1.35, × form BodyScale, × ShrinkScale
+  0.35 shrunk): over a hole / trench / cave mouth she fits, she drops in; then she walks the tunnels, nests and caves
+  she fits; a wall or a too-tight spot stops her.
+  - Shrink / Grow button (`spirit:shrink`): ×0.35 size, ×ShrinkSpeedScale 0.6 speed; Grow is refused ("No room to
+    grow back here") where full size does not fit. Shrink is the spirit's only (user default).
+  - Climb out button (`spirit:climb`, shown underground): enabled within WalkSpace.ClimbOut under an opening; puts her
+    on the rim. Fly is greyed underground ("Not underground: climb out first"); `fly(true)` refuses there too.
+  - Status line: "Underground · X m down" and "· shrunk ×0.35".
+  - QUIRKS (on purpose, phase 2): the brain never walks the underground — when the player lets go (Return), or she
+    flies, possesses, fades or re-forms, `under.reset()` puts her back on the surface at her x/z. Her depth and shrink
+    are not saved (a reload: on the ground; shrink is kept in the session only). A full-size spirit DOES fit a 1 m
+    wide shaft (it is wider than her) but not a root tunnel (1.1 m tall < 1.35 m).
+- 3D: `SpiritView.floorY` (feet height underground) and `shrink` (× model, float height and the camera target).
+- Camera (`possessionCamera.ts`): `space` (= the walk space, `PossessionMode.setSpace`): with the body under the
+  ground (her `under`, or the target point below the surface) the behind camera is not held over the ground but
+  pulled in from the pivot toward its spot until it is in open space (beastTuning Possession.Camera UnderSteps 16,
+  UnderMargin 0.1). `SpiritFocus.shrink` scales the follow distances for a shrunk spirit (camera.update's 5th arg).
+- Light: `LimbControl.underLight` — underground with no root steered, the tip light sits at her (app).
+- Tests: `tests/unit/spiritUnder.test.ts` (4: full size drops into the shaft but not the tunnel + climbs out; shrunk
+  walks the tunnel, no room to grow, walls; grows on the surface; camera pull-in keeps back from the body along a
+  tunnel, collapses only where the dirt is close). e2e `tests/e2e/spiritUnderShots.mjs` (su1-rim, su2-shaft,
+  su3-tunnel, su4-room, su5-under-shaft, su6-out; it picks a spot clear of nests/caves — a nest chamber's wall is
+  other dirt and plugs a hand-dug tunnel, which is right).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels
@@ -2047,6 +2073,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-07 00:49 · 1f0988a · 1796604532-a9d1 (ground damage, phase D)
 - 2026-12-07 01:06 · 3f2bbc4 · 1796605599-b632 (breakable trees and rocks, phase E)
 - 2026-12-07 01:12 · b15e98a · 1796605599-b632 (the 01:09 session: backup before connected underground phase 1)
+- 2026-12-07 01:20 · c4c1a67 · 1796606168-bd6c (connected underground phase 1: walk space)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the

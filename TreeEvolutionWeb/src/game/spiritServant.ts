@@ -16,6 +16,7 @@ import type { CreatureLevelDef } from '../data/types';
 import type { Interactable } from './interactable';
 import { SpiritFlight, type FlightSave } from './spiritFlight';
 import { SpiritDash } from './spiritDash';
+import { SpiritUnder } from './spiritUnder';
 import { SpiritCarry, type StoreSave } from './spiritCarry';
 import { hostScale, possessBlock, servantSeconds } from './spiritHost';
 import { addLevels, clampShare, spiritStats, splitHostXp, type SpiritStats } from './spiritXp';
@@ -132,6 +133,8 @@ export class SpiritServant {
   readonly flight: SpiritFlight;
   /** Her dash in her own body (spiritDash.ts). */
   readonly dash: SpiritDash;
+  /** Walking the dug spaces under the ground, and Shrink (spiritUnder.ts). */
+  readonly under: SpiritUnder;
   /** Her own progression: Spirit Essence, skill points, forms, quests, upgrades (her menu). */
   readonly progress: SpiritProgress;
   /** Called on level ups, fades, re-forms, possess / release, servants (for saving). */
@@ -156,6 +159,7 @@ export class SpiritServant {
     this.share = t.Xp.DefaultSpiritShare;
     this.flight = new SpiritFlight(t.Fly);
     this.dash = new SpiritDash(t.Dash);
+    this.under = new SpiritUnder(t.Under);
     this.store = new SpiritCarry(t.Storage.Caps);
   }
 
@@ -164,7 +168,31 @@ export class SpiritServant {
     if (!this.summoned) return 'Summon the Spirit Servant first';
     if (this.faded) return 'She is re-forming';
     if (this.host >= 0) return 'Only in her own body';
+    if (air && this.under.under) return 'Not underground: climb out first';
     this.flight.set(air);
+    return '';
+  }
+
+  /** × her body size from her form (spiritForms.ts). */
+  bodyScale(): number {
+    return this.progress.forms.current.BodyScale;
+  }
+
+  /** Shrink / grow back (her own body only). */
+  shrink(): string {
+    if (!this.summoned) return 'Summon the Spirit Servant first';
+    if (this.faded) return 'She is re-forming';
+    if (this.host >= 0) return 'Only in her own body';
+    return this.under.toggleShrink(this.x, this.z, this.bodyScale());
+  }
+
+  /** Climb out of the dug space onto the rim of the opening over her. */
+  climbOut(): string {
+    const spot = this.host < 0 && !this.faded ? this.under.climbSpot(this.x, this.z, this.bodyScale()) : null;
+    if (!spot) return this.under.under ? 'No opening over her to climb out of' : 'She is not underground';
+    this.x = spot.x;
+    this.z = spot.z;
+    this.under.reset();
     return '';
   }
 
@@ -262,6 +290,7 @@ export class SpiritServant {
     const tr = this.api.trunk();
     this.x = tr.x + this.t.Brain.FollowDistance;
     this.z = tr.z;
+    this.under.reset();
     this.heading = Math.PI;
     this.health = this.maxHealth();
     this.api.notify('The Spirit Servant answers your call');
@@ -353,6 +382,7 @@ export class SpiritServant {
       const a = this.heading + Math.PI / 2;
       this.x = p.x + Math.cos(a) * this.t.Possess.ExitGap;
       this.z = p.z + Math.sin(a) * this.t.Possess.ExitGap;
+      this.under.reset();
     }
     this.host = -1;
     this.held = 0;
@@ -592,6 +622,7 @@ export class SpiritServant {
         const tr = this.api.trunk();
         this.x = tr.x + this.t.Brain.FollowDistance;
         this.z = tr.z;
+        this.under.reset();
         this.health = this.maxHealth();
         this.api.fx?.('reform', this.x, 0, this.z);
         this.api.notify('The Spirit Servant re-forms at the tree');
@@ -658,20 +689,26 @@ export class SpiritServant {
     }
     const len = Math.hypot(dx, dz, dy);
     this.flight.dive(dy < -1e-3, dt);
+    // On foot under the player's hand she walks the walk space (into holes, tunnels, caves); else the surface.
+    const onFoot = this.controlled && !this.flight.airborne && this.flight.height <= 0;
+    if (!onFoot) this.under.reset();
     if (len < 1e-3) return;
-    const step = this.stats().speed * this.flight.speedScale(this.progress.flyScale()) * (dashing ? this.dash.scale(now) * this.progress.dashScale() : 1) * Math.min(1, len) * dt;
+    const step = this.stats().speed * this.flight.speedScale(this.progress.flyScale()) * this.under.speedScale * (dashing ? this.dash.scale(now) * this.progress.dashScale() : 1) * Math.min(1, len) * dt;
     if (dy !== 0) this.flight.climbBy((dy / len) * step);
     const flat = Math.hypot(dx, dz);
     if (flat < 1e-3) return;
-    this.x += (dx / len) * step;
-    this.z += (dz / len) * step;
+    let nx = this.x + (dx / len) * step;
+    let nz = this.z + (dz / len) * step;
     if (this.flight.airborne) this.progress.onFly((flat / len) * step);
     const r = this.api.worldRadius();
-    const rr = Math.hypot(this.x, this.z);
+    const rr = Math.hypot(nx, nz);
     if (r > 0 && rr > r) {
-      this.x *= r / rr;
-      this.z *= r / rr;
+      nx *= r / rr;
+      nz *= r / rr;
     }
+    if (onFoot) ({ x: nx, z: nz } = this.under.move(this.x, this.z, nx, nz, this.bodyScale()));
+    this.x = nx;
+    this.z = nz;
     const want = Math.atan2(dz, dx);
     let diff = want - this.heading;
     while (diff > Math.PI) diff -= 2 * Math.PI;

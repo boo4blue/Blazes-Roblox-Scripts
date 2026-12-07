@@ -26,6 +26,12 @@
     "RoamRadius": 0,
     "CameraTargetHeight": 0.9
   },
+  "Under": {
+    "Radius": 0.22,
+    "Height": 1.35,
+    "ShrinkScale": 0.35,
+    "ShrinkSpeedScale": 0.6
+  },
   "Possess": {
     "Reach": 2.0,
     "WeakFraction": 0.3,

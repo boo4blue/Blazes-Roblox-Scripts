@@ -37,6 +37,14 @@ export interface SpiritBodyTuning {
   CameraTargetHeight: number; // m: where the control camera looks on her body
 }
 
+/** Connected underground phase 2 (game/spiritUnder.ts): her body in the walk space, and Shrink. */
+export interface SpiritUnderTuning {
+  Radius: number; // m: her body's radius at full size (form BodyScale 1)
+  Height: number; // m: her body's height at full size
+  ShrinkScale: number; // × her size while shrunk
+  ShrinkSpeedScale: number; // × her speed while shrunk
+}
+
 export interface SpiritPossessTuning {
   Reach: number; // m: she must be this close to take a body
   WeakFraction: number; // a body at or below this fraction of its max health can be taken
@@ -201,6 +209,7 @@ export interface SpiritTuning {
   Anim: SpiritAnimTuning;
   Level: SpiritLevelTuning;
   Body: SpiritBodyTuning;
+  Under: SpiritUnderTuning;
   Possess: SpiritPossessTuning;
   Xp: SpiritXpTuning;
   Skills: SpiritSkillDef[];
@@ -248,6 +257,9 @@ export function validateSpiritTuning(s: SpiritTuning): SpiritTuning {
   for (const k of ['AttackReach', 'SocialReach', 'CollectReach', 'EatReach', 'DrinkReach', 'DepositReach', 'StuckSeconds', 'MaxSeconds'] as const)
     if (!(T[k] > 0)) fail(`Tap.${k} must be > 0`);
   if (!(T.ArriveMargin >= 0 && T.StuckProgress >= 0 && T.WaitMaxSeconds >= 0 && T.CancelInput >= 0)) fail('Tap margins must be >= 0');
+  const U = s.Under;
+  if (!(U.Radius > 0 && U.Height > 2 * U.Radius)) fail('Under: Radius must be > 0 and Height > 2 × Radius');
+  if (!(U.ShrinkScale > 0 && U.ShrinkScale < 1 && U.ShrinkSpeedScale > 0)) fail('Under: ShrinkScale must be in (0, 1), ShrinkSpeedScale > 0');
   const A = s.Anim;
   for (const k of ['MoveBlendSeconds', 'FlyBlendSeconds', 'FullSpeedFraction', 'CastSeconds', 'HauntSeconds', 'WardSeconds', 'DiveSeconds', 'EmergeSeconds', 'FadeSeconds', 'ReformGrowSeconds'] as const)
     if (!(A[k] > 0)) fail(`Anim.${k} must be > 0`);

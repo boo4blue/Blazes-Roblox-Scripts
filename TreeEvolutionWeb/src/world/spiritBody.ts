@@ -34,6 +34,10 @@ export interface SpiritView {
   timeScale: number;
   /** Her form's look (spiritForms.ts): aura colour and size, body size; omitted = her starting look. */
   look?: SpiritLook;
+  /** Feet height while she is down in the dug spaces (connected underground phase 2); omitted = the ground. */
+  floorY?: number;
+  /** × size from Shrink (game/spiritUnder.ts); omitted = 1. */
+  shrink?: number;
 }
 
 export interface SpiritLook {
@@ -110,6 +114,8 @@ export class SpiritBody {
   private last = new THREE.Vector3();
   private lastHeading = 0;
   private hasLast = false;
+  /** × size from Shrink now (the camera target height). */
+  private sizeNow = 1;
   private lastHost: THREE.Vector3 | null = null;
   /** Set when the model failed to load (the glow stays). */
   failed = false;
@@ -144,8 +150,9 @@ export class SpiritBody {
   }
 
   /** Her form's aura and body size. */
-  private applyLook(look: SpiritLook | undefined, time: number, hidden: boolean): void {
-    const scale = look?.scale ?? 1;
+  private applyLook(look: SpiritLook | undefined, time: number, hidden: boolean, shrink = 1): void {
+    const scale = (look?.scale ?? 1) * shrink;
+    this.sizeNow = shrink; // the camera target follows Shrink only (form sizes keep the old target)
     this.model.scale.setScalar(this.t.ModelScale * scale);
     this.standIn.scale.set(GLOW_SIZE * this.t.ModelScale * scale, MODEL_HEIGHT * this.t.ModelScale * scale, 1);
     const on = !!look && look.aura > 0 && !hidden;
@@ -275,12 +282,13 @@ export class SpiritBody {
       return;
     }
     const bob = this.t.BobHeight * Math.sin(time * Math.PI * 2 * this.t.BobHz);
-    this.group.position.set(v.x, this.ground(v.x, v.z) + this.t.FloatHeight + v.lift + bob, v.z);
+    const k = v.shrink ?? 1;
+    this.group.position.set(v.x, (v.floorY ?? this.ground(v.x, v.z)) + (this.t.FloatHeight + bob) * k + v.lift, v.z);
     // The model faces +Z; heading h points along (cos h, sin h).
     this.group.rotation.y = Math.PI / 2 - v.heading;
     this.model.visible = !v.eyeView;
     this.standIn.visible = !this.char && !v.eyeView;
-    this.applyLook(v.look, time, v.eyeView);
+    this.applyLook(v.look, time, v.eyeView, k);
     // Measured speed (world m/s) and turn rate drive the stride and the bank.
     let speed = 0;
     let turn = 0;
@@ -333,6 +341,6 @@ export class SpiritBody {
 
   /** Where the control camera looks. */
   focus(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.group.position).setY(this.group.position.y + this.t.CameraTargetHeight * this.t.ModelScale);
+    return out.copy(this.group.position).setY(this.group.position.y + this.t.CameraTargetHeight * this.t.ModelScale * this.sizeNow);
   }
 }
