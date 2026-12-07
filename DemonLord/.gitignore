@@ -1,0 +1,6 @@
+.godot/
+build/
+art/blender/__pycache__/
+previews/
+art/models/*.png
+art/models/*.png.import
