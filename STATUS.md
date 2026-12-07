@@ -2042,6 +2042,18 @@ Phase 1 built:
 - Tests: landmarks.test.ts now has 24 tests (+7). landmarkShots adds `silkhollow-shroud` (along the ravine; from the side the camera sat inside the ravine wall), `eldergrove-arch` (side-on to the span), `eldergrove-mushrooms`, `eldergrove-stones`, `clearing-walls`, `clearing-garden`.
 - Known: the navy-shade issue (phase 4) also darkens the cocoons' and arches' shaded sides; the moss on stone tops shows only in sun.
 
+### Public website (user 2026-12-07: "make it into a website with a link")
+- `docs/` (repo root) = a copy of `TreeEvolutionWeb/dist` (game + the 10.8 MB spirit model, served from the site
+  itself, no `spirit-model` meta) plus `.nojekyll`, `CREDITS.md` (the model's VRM Public License 1.0 credit) and a
+  README. GitHub Pages serves it from branch `claude/tree-evolution-mobile-3d-slxpo5`, folder `/docs`, at
+  https://boo4blue.github.io/Blazes-Roblox-Scripts/ (the repo is public).
+- ONE-TIME USER STEP (the session's GitHub proxy refuses the Pages settings API): repo Settings -> Pages -> Source
+  "Deploy from a branch" -> branch `claude/tree-evolution-mobile-3d-slxpo5`, folder `/docs` -> Save.
+- Every publish also refreshes the site: after `npm run build`, `rm -rf docs/assets docs/index.html && cp -r
+  TreeEvolutionWeb/dist/. docs/` (keeps `.nojekyll`, CREDITS.md, README.md), commit, push. Checked with a static
+  server over `docs/`: starts, spirit model loads, zero console errors.
+- If the branch is ever merged, point Pages at `main` /docs instead.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
