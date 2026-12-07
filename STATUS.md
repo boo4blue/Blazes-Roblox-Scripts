@@ -2015,6 +2015,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-07 00:29 · 2a864eb · 1796603395-dddc (dirt collapse, phase C)
 - 2026-12-07 00:49 · 1f0988a · 1796604532-a9d1 (ground damage, phase D)
 - 2026-12-07 01:06 · 3f2bbc4 · 1796605599-b632 (breakable trees and rocks, phase E)
+- 2026-12-07 01:12 · b15e98a · 1796605599-b632 (the 01:09 session: backup before connected underground phase 1)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
