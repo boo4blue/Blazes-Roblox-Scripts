@@ -1,5 +1,7 @@
 # STATUS
 
+> **Demon Lord: The Living World** (Godot game) has its own status file: `DemonLord/STATUS.md` (+ `DemonLord/REJECTED.md`).
+
 ## OnionTools.lua
 
 Single-file executor script (WindUI) — loaded with `loadstring(game:HttpGet(...))()`, so it stays one
