@@ -89,6 +89,8 @@ export class WorldTrees {
   private cull: number;
   private density: number;
   private last: { x: number; z: number } | null = null;
+  /** Trees left out of the drawing (broken ones, game/surface/sceneryBreaks.ts). */
+  hidden: ((x: number, z: number) => boolean) | null = null;
 
   constructor(
     private t: WorldTreeTuning,
@@ -157,22 +159,71 @@ export class WorldTrees {
   }
 
   /** Every tree standing inside the rectangle (x, ground y, z, height, kind 0 conifer / 1 broadleaf / 2 dead). */
-  treesIn(minX: number, maxX: number, minZ: number, maxZ: number): { x: number; z: number; height: number; kind: number }[] {
+  treesIn(minX: number, maxX: number, minZ: number, maxZ: number): { x: number; y: number; z: number; height: number; kind: number }[] {
     const c = this.grid.chunk;
     const h = this.grid.coreHalf;
     const first = (v: number) => Math.floor((v + h) / c) * c - h;
-    const out: { x: number; z: number; height: number; kind: number }[] = [];
+    const out: { x: number; y: number; z: number; height: number; kind: number }[] = [];
     for (let z0 = first(minZ); z0 <= maxZ; z0 += c) {
       for (let x0 = first(minX); x0 <= maxX; x0 += c) {
         const list = this.chunkTrees(x0, z0);
         for (let k = 0; k < list.length; k += TREE_STRIDE) {
           const x = list[k];
           const z = list[k + 2];
-          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) out.push({ x, z, height: list[k + 3], kind: list[k + 5] });
+          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) out.push({ x, y: list[k + 1], z, height: list[k + 3], kind: list[k + 5] });
         }
       }
     }
     return out;
+  }
+
+  /** Regather on the next update (the hidden set changed). */
+  refresh(): void {
+    this.last = null;
+  }
+
+  /** A stand-alone copy of the tree at (x, z) (near model, leaf cards too), in a group whose origin is the tree's
+   *  foot (it can be tipped over about it). Null if no tree stands there. Shares geometry and materials: remove it,
+   *  never dispose it. */
+  model(x: number, z: number): THREE.Group | null {
+    // A tree belongs to the chunk its jittered cell starts in: up to one Spacing before its spot.
+    const s = this.t.Spacing;
+    const keys = new Set([this.chunkOf(x, z), this.chunkOf(x - s, z), this.chunkOf(x, z - s), this.chunkOf(x - s, z - s)].map((c) => c.join(':')));
+    for (const key of keys) {
+      const [x0, z0] = key.split(':').map(Number);
+      const found = this.modelIn(this.chunkTrees(x0, z0), x, z);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private modelIn(list: Float32Array, x: number, z: number): THREE.Group | null {
+    for (let k = 0; k < list.length; k += TREE_STRIDE) {
+      if (Math.abs(list[k] - x) > 0.01 || Math.abs(list[k + 2] - z) > 0.01) continue;
+      const kind = list[k + 5];
+      const variant = treeVariant(list[k], list[k + 2], this.meshes[kind].length);
+      const group = new THREE.Group();
+      group.position.set(list[k], list[k + 1], list[k + 2]);
+      const h = list[k + 3];
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), list[k + 4]), new THREE.Vector3(h, h, h));
+      const tint = new THREE.Color().setScalar(list[k + 6]);
+      for (const src of [this.meshes[kind][variant][0], this.cards[kind][variant]]) {
+        if (!src) continue;
+        const one = new THREE.InstancedMesh(src.geometry, src.material, 1);
+        one.setMatrixAt(0, m);
+        one.setColorAt(0, tint);
+        one.frustumCulled = false;
+        group.add(one);
+      }
+      return group;
+    }
+    return null;
+  }
+
+  private chunkOf(x: number, z: number): [number, number] {
+    const c = this.grid.chunk;
+    const h = this.grid.coreHalf;
+    return [Math.floor((x + h) / c) * c - h, Math.floor((z + h) / c) * c - h];
   }
 
   /** Call every frame with the camera's position; regathers after RebuildStep m (or when forced). */
@@ -196,6 +247,7 @@ export class WorldTrees {
         for (let k = 0; k < list.length; k += TREE_STRIDE) {
           const d = Math.hypot(list[k] - camX, list[k + 2] - camZ);
           if (d > this.cull) continue;
+          if (this.hidden?.(list[k], list[k + 2])) continue;
           const kind = list[k + 5];
           const variant = treeVariant(list[k], list[k + 2], this.meshes[kind].length);
           const near = d < this.near;

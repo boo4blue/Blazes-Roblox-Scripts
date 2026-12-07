@@ -336,6 +336,20 @@
 		"TrunkKeepOut": 2.5,
 		"SkillScarRadius": 0.6
 	},
+	"SceneryBreak": {
+		"ScanStep": 0.1,
+		"TipReach": 0.25,
+		"TrunkShare": 0.035,
+		"TrunkMin": 0.4,
+		"TrunkTop": 0.6,
+		"UndermineDepth": 1.2,
+		"GiantTrunkShare": 0.06,
+		"GiantTrunkTop": 0.62,
+		"RockCentre": 0.25,
+		"RockShare": 0.45,
+		"StrikeRadius": 2.5,
+		"QueryPad": 8
+	},
 	"Nests": {
 		"Seed": 4242,
 		"DistanceMin": 8,

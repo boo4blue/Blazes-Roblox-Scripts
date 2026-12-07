@@ -175,6 +175,8 @@ export class AreaDecor {
   private cull: number[];
   private density: number;
   private last: { x: number; z: number } | null = null;
+  /** Items left out of the drawing (broken boulders and giants, game/surface/sceneryBreaks.ts). */
+  hidden: ((kind: DecorKind, x: number, z: number) => boolean) | null = null;
 
   constructor(
     private t: WorldTuning,
@@ -239,6 +241,65 @@ export class AreaDecor {
     return lists;
   }
 
+  /** Regather on the next update (the hidden set changed). */
+  refresh(): void {
+    this.last = null;
+  }
+
+  /** Items of one kind standing in the rectangle: foot (x, y, z), scale, colour. */
+  itemsIn(kind: DecorKind, minX: number, maxX: number, minZ: number, maxZ: number): { x: number; y: number; z: number; size: number; color: [number, number, number] }[] {
+    const n = DECOR_KINDS.indexOf(kind);
+    const s = this.t.Decor[kind].Spacing;
+    const c = this.grid.chunk;
+    const h = this.grid.coreHalf;
+    // An item belongs to the chunk its jittered cell starts in: up to one Spacing before its spot.
+    const first = (v: number) => Math.floor((v - s + h) / c) * c - h;
+    const out: { x: number; y: number; z: number; size: number; color: [number, number, number] }[] = [];
+    for (let z0 = first(minZ); z0 <= maxZ; z0 += c) {
+      for (let x0 = first(minX); x0 <= maxX; x0 += c) {
+        const list = this.chunkItems(x0, z0)[n];
+        for (let k = 0; k < list.length; k += DECOR_STRIDE) {
+          const x = list[k];
+          const z = list[k + 2];
+          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) out.push({ x, y: list[k + 1], z, size: list[k + 3], color: [list[k + 5], list[k + 6], list[k + 7]] });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** A stand-alone copy of the item at (x, z), in a group whose origin is its foot (it can be tipped over about
+   *  it). Null if none stands there. Shares geometry and material: remove it, never dispose it. */
+  model(kind: DecorKind, x: number, z: number): THREE.Group | null {
+    const n = DECOR_KINDS.indexOf(kind);
+    const s = this.t.Decor[kind].Spacing;
+    const c = this.grid.chunk;
+    const h = this.grid.coreHalf;
+    const first = (v: number) => Math.floor((v - s + h) / c) * c - h;
+    for (let z0 = first(z); z0 <= z; z0 += c) {
+      for (let x0 = first(x); x0 <= x; x0 += c) {
+        const list = this.chunkItems(x0, z0)[n];
+        for (let k = 0; k < list.length; k += DECOR_STRIDE) {
+          if (Math.abs(list[k] - x) > 0.01 || Math.abs(list[k + 2] - z) > 0.01) continue;
+          const src = this.meshes[n];
+          const sz = list[k + 3];
+          const rot = list[k + 4];
+          const squash = this.t.Decor.Boulders.Squash;
+          const sy = n === 0 ? sz * (squash[0] + (squash[1] - squash[0]) * ((rot / (Math.PI * 2)) % 1)) : sz;
+          const one = new THREE.InstancedMesh(src.geometry, src.material, 1);
+          one.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(UP, rot), new THREE.Vector3(sz, sy, sz)));
+          one.setColorAt(0, new THREE.Color(list[k + 5], list[k + 6], list[k + 7]));
+          one.frustumCulled = false;
+          const group = new THREE.Group();
+          group.position.set(list[k], list[k + 1], list[k + 2]);
+          group.add(one);
+          return group;
+        }
+      }
+    }
+    return null;
+  }
+
   update(camX: number, camZ: number, force = false): void {
     if (!force && this.last && Math.hypot(camX - this.last.x, camZ - this.last.z) < this.t.Trees.RebuildStep) return;
     this.last = { x: camX, z: camZ };
@@ -265,6 +326,7 @@ export class AreaDecor {
           for (let k = 0; k < list.length; k += DECOR_STRIDE) {
             if (Math.hypot(list[k] - camX, list[k + 2] - camZ) > cull) continue;
             if (mesh.count >= mesh.instanceMatrix.count) break;
+            if (this.hidden?.(DECOR_KINDS[n], list[k], list[k + 2])) continue;
             const sz = list[k + 3];
             const rot = list[k + 4];
             // Boulders get a flatter or rounder shape per rock (from the rotation's hash).

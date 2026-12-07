@@ -2513,7 +2513,10 @@ export class TreeGame {
       for (const it of r.hit) {
         const p = it.focusPoint();
         this.treeFx.skill(id, { x: p[0], y: p[1], z: p[2] }, null);
-        if (d.Damage > 0) this.limbs.groundDamage.strike(p[0], p[2]); // the hit tears up the ground (phase D)
+        if (d.Damage > 0) {
+          this.limbs.groundDamage.strike(p[0], p[2]); // the hit tears up the ground (phase D)
+          this.limbs.scenery.strike(p[0], p[1], p[2]); // and breaks trees and rocks there (phase E)
+        }
       }
       if (this.interaction.selection && !this.interaction.selection.isAvailable()) this.interaction.deselect();
       return;
@@ -2550,7 +2553,10 @@ export class TreeGame {
       const from = tip ?? this.forest.sapling.crownWorld();
       const p = target?.focusPoint();
       this.treeFx.skill(id, from, p ? { x: p[0], y: p[1], z: p[2] } : null);
-      if (p && id === 'razor_leaves') this.limbs.groundDamage.strike(p[0], p[2]); // the slash tears up the ground (phase D)
+      if (p && id === 'razor_leaves') {
+        this.limbs.groundDamage.strike(p[0], p[2]); // the slash tears up the ground (phase D)
+        this.limbs.scenery.strike(p[0], p[1], p[2]); // and breaks trees and rocks there (phase E)
+      }
     }
     if (!r.ok || !target || origin) return;
     if (!target.isAvailable()) this.interaction.deselect();

@@ -569,6 +569,49 @@ export const CollapseLook = {
   glow: 0.6, // emissive, times DirtLook.light
 };
 
+/** Broken trees and rocks (world/fx/sceneryBreakView.ts, digging overhaul phase E): a tree tips over away from the
+ *  blow and bursts into wood chunks and leaves when it lands; a rock shatters into chunks and dust at once. One
+ *  pooled InstancedMesh; pieces bounce on the ground. Sizes in m (rock pieces: share of the rock's scale). */
+export const SceneryBreakLook = {
+  pool: 320, // pieces at once at most (the oldest is reused)
+  seed: 9137,
+  fallSeconds: 1.3, // a tree's topple (speeds up like a real fall)
+  fallAngleDeg: 86,
+  giantHeight: 1.0, // a giant tree's height, share of its scale
+  woodChunks: 26,
+  leafBits: 34,
+  rockChunks: 22,
+  rockDust: 16,
+  woodSize: [0.1, 0.28] as const,
+  leafSize: [0.06, 0.14] as const,
+  rockSize: [0.04, 0.11] as const, // share of the rock's scale
+  rockShade: [1.0, 1.35] as const, // chunk colour × this (fresh broken faces are paler)
+  dustSize: [0.04, 0.1] as const,
+  woodShape: [0.45, 1.9, 0.45] as const, // splinters: long and thin (× size)
+  leafShape: [1, 0.2, 1] as const, // leaves: flat
+  sizeGrow: 0.08, // pieces of big things are bigger: × (1 + size × sizeGrow), size a tree's height in m
+  chunkSpeed: 3.0, // m/s
+  leafSpeed: 1.6,
+  dustSpeed: 1.2,
+  pop: 1.4, // upward kick (times speed)
+  spin: 7, // rad/s
+  gravity: 9, // m/s²
+  leafGravity: 2.2,
+  drag: 0.6, // per second
+  leafDrag: 2.2,
+  bounce: 0.3, // vertical speed kept after hitting the ground
+  slide: 0.55, // sideways speed kept after hitting the ground
+  chunkLife: 2.2, // s
+  leafLife: 2.8,
+  dustLife: 1.6,
+  shrinkFrom: 0.6, // 0..1 of its life before it starts shrinking away
+  wood: 0x6b4a2f,
+  woodDark: 0x3a2717,
+  leaf: 0x4f7d2a,
+  leafDry: 0x8a7a40,
+  dustBright: 1.35, // rock dust is paler than the chunks
+};
+
 /** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
  *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
 export const RootHairLook = {

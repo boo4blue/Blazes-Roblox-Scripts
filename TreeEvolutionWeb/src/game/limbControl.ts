@@ -28,6 +28,8 @@ import { SoilCreatures } from '../world/underground/soilCreatures';
 import { UndergroundField, type UndergroundSave } from '../world/underground/undergroundField';
 import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
 import { GroundDamage, type GroundDamageSave } from './surface/groundDamage';
+import { SceneryBreaks, type SceneryItem } from './surface/sceneryBreaks';
+import { SceneryBreakView } from '../world/fx/sceneryBreakView';
 import { DirtVolume, type DirtSave } from './underground/dirtVolume';
 import { NestSystem, type NestSave } from './underground/nests';
 import { CaveSystem, type CaveSave } from './underground/caves';
@@ -96,6 +98,8 @@ export interface GrowthSaveData {
   tunnels?: TunnelSave;
   dirt?: DirtSave;
   ground?: GroundDamageSave;
+  /** Broken scenery trees and rocks (phase E). */
+  scenery?: string[];
   nests?: NestSave;
   /** Natural caves (phase 4). Absent in older saves: placed on the first update. */
   caves?: CaveSave;
@@ -134,6 +138,8 @@ export class LimbControl {
   readonly dirt: DirtVolume;
   /** Torn-up ground and holes in it (digging overhaul phase D). */
   readonly groundDamage: GroundDamage;
+  readonly scenery: SceneryBreaks;
+  readonly sceneryView: SceneryBreakView;
   /** Bug nests (underground system phase 3). */
   readonly nests: NestSystem;
   /** Natural caves with surface mouths (underground system phase 4). */
@@ -178,6 +184,15 @@ export class LimbControl {
     this.tunnels = new TunnelNetwork(g.Tunnels, ground);
     this.dirt = new DirtVolume(g.Dirt, ground, this.field.areaFloorY);
     this.groundDamage = new GroundDamage(g.GroundDamage, origin, g.Underground.RootAreaHalfExtent, ground);
+    // The world's trees, giant trees and boulders can be broken (phase E).
+    this.scenery = new SceneryBreaks(g.SceneryBreak, (x0, x1, z0, z1) => {
+      const out: SceneryItem[] = forest.trees.treesIn(x0, x1, z0, z1).map((t) => ({ kind: 'tree', x: t.x, y: t.y, z: t.z, size: t.height, leafy: t.kind !== 2 }));
+      for (const r of forest.decor.itemsIn('Boulders', x0, x1, z0, z1)) out.push({ kind: 'rock', x: r.x, y: r.y, z: r.z, size: r.size, color: r.color });
+      for (const r of forest.decor.itemsIn('Giants', x0, x1, z0, z1)) out.push({ kind: 'giant', x: r.x, y: r.y, z: r.z, size: r.size, leafy: true });
+      return out;
+    });
+    this.sceneryView = new SceneryBreakView(this.scenery, forest.trees, forest.decor, ground);
+    forest.root.add(this.sceneryView.group);
     const daySeconds = () => worldTuning.DayNight.DaySeconds + worldTuning.DayNight.NightSeconds;
     // Caves: placed after the nests, clear of them; mouths away from props and ponds.
     this.caves = new CaveSystem(g.Caves, this.field, this.dirt, ground, () => [
@@ -750,6 +765,7 @@ export class LimbControl {
     this.tunnels.update(this.network.limbs);
     this.dirt.update(this.network.limbs);
     this.groundDamage.update(this.network.limbs);
+    this.scenery.update(this.network.limbs);
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
     tickLinkedSources(this.world, dt);
@@ -803,6 +819,7 @@ export class LimbControl {
     const tip = this.controlled && this.controlled.kind === 'root' ? this.controlled.tip() : null;
     this.visuals.update(realTime, this.controlled, this.mode === 'tree' ? this.selected : null, this.branchTypes.barriers);
     this.coils.update(this.coilTargets(), realTime);
+    this.sceneryView.update(realTime);
     const depth = this.d.forest.ground(cam.position.x, cam.position.z) - cam.position.y;
     this.visuals.atmosphere.setViewport(viewportHeightPx, cam.fov);
     this.visuals.atmosphere.inCave = depth > 0 && !!this.caves.caveAt(cam.position) && this.dirt.isAir(cam.position);
@@ -926,11 +943,12 @@ export class LimbControl {
 
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave(), caves: this.caves.toSave(), ground: this.groundDamage.toSave() };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave(), caves: this.caves.toSave(), ground: this.groundDamage.toSave(), scenery: this.scenery.toSave() };
   }
 
   restore(s: GrowthSaveData | undefined): void {
     if (!s) return;
+    this.scenery.restore(s.scenery);
     this.field.restore(s.underground);
     if (!this.network.restore(s.limbs)) return;
     this.network.taprootId = typeof s.taproot === 'number' ? s.taproot : null;

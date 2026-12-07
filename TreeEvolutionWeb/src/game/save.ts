@@ -59,7 +59,7 @@ export interface GameSave {
   evolution?: number; // Evolution points
   daySeconds?: number; // in-game seconds since dawn of day 1
   upgrades?: Record<string, number>; // upgrade id -> level
-  growth?: { limbs: LimbSave[]; underground: UndergroundSave; taproot?: number | null; tunnels?: TunnelSave; dirt?: DirtSave; nests?: NestSave; caves?: CaveSave; ground?: GroundDamageSave }; // Step 2: roots / branches + buried world
+  growth?: { limbs: LimbSave[]; underground: UndergroundSave; taproot?: number | null; tunnels?: TunnelSave; dirt?: DirtSave; nests?: NestSave; caves?: CaveSave; ground?: GroundDamageSave; scenery?: string[] }; // Step 2: roots / branches + buried world
   rank?: RankSave; // Step 3: Tier, learned skills, open skill choice
   quests?: QuestSave; // Step 4: main quest index / progress, today's dailies
   rebirth?: RebirthSave; // Step 4: rebirth count, Legacy level, when this life began

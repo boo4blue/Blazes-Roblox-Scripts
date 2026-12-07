@@ -212,6 +212,7 @@ export interface GrowthTuning {
   Tunnels: TunnelTuning;
   Dirt: DirtTuning;
   GroundDamage: GroundDamageTuning;
+  SceneryBreak: SceneryBreakTuning;
   Nests: NestTuning;
   Caves: CaveTuning;
 }
@@ -353,6 +354,31 @@ export interface GroundDamageTuning {
   SkillScarRadius: number;
 }
 
+/** Breaking the world's trees and rocks (game/surface/sceneryBreaks.ts, digging overhaul phase E). Shares are of the
+ *  item's size: a tree's height, a giant's or rock's scale. */
+export interface SceneryBreakTuning {
+  /** A tip checks again after moving this far, m. */
+  ScanStep: number;
+  /** A tip this close to a trunk or rock's surface hits it, m. */
+  TipReach: number;
+  /** Tree trunk radius, share of its height (at least TrunkMin m). */
+  TrunkShare: number;
+  TrunkMin: number;
+  /** Trunk hit up to this share of the height (the crown above does not count). */
+  TrunkTop: number;
+  /** A root tip this far under a tree's foot undermines it, m. */
+  UndermineDepth: number;
+  GiantTrunkShare: number;
+  GiantTrunkTop: number;
+  /** Rock centre height and radius, shares of its scale. */
+  RockCentre: number;
+  RockShare: number;
+  /** A skill hit breaks every trunk / rock within this, m. */
+  StrikeRadius: number;
+  /** Search box margin round a tip (at least the biggest item's radius), m. */
+  QueryPad: number;
+}
+
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
 /**
  * Underground sources tied to things on the surface (user 2026-12-06): an aquifer under each pond (unlimited water;
@@ -460,6 +486,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
   check('GroundDamage', g.GroundDamage, ['Cell', 'ScarStep', 'ScarHeight', 'ScarRadius', 'HoleDepth', 'HoleRadius', 'HoleRimRadius', 'TrunkKeepOut', 'SkillScarRadius']);
+  check('SceneryBreak', g.SceneryBreak, ['ScanStep', 'TipReach', 'TrunkShare', 'TrunkMin', 'TrunkTop', 'UndermineDepth', 'GiantTrunkShare', 'GiantTrunkTop', 'RockCentre', 'RockShare', 'StrikeRadius', 'QueryPad']);
   check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilSkySink']);
   check('Caves', g.Caves, ['Count', 'DistanceMax', 'MouthRadius', 'HallDepth', 'HallRadius', 'RampSlopeDeg']);
   check('Nests', g.Nests, ['DistanceMax', 'SpawnSeconds', 'ClearDigM3', 'QueenHealth', 'AntHealth', 'AntSpeed', 'WanderMax']);

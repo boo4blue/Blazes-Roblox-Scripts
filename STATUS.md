@@ -1530,7 +1530,7 @@ Phases (each built, tested, screenshot-checked, published):
      animation and dirt particles;
   D. (done, below) surface damage: digging that reaches the ground (a root along / through the ground, branch strikes and skills
      that hit the ground) cuts holes and trenches in the terrain and destroys grass / ground cover there;
-  E. trees and rocks: scenery trees and rocks can be broken the same way (break apart with particles).
+  E. (done, below) trees and rocks: scenery trees and rocks can be broken the same way (break apart with particles).
 #### Phase B done: plain soil blocks (2026-12-07)
 - `game/underground/dirtVolume.ts`: `ChamberSpec.soil`. Soil blocks are `soil:ix:iy:iz` on a SoilChunk (4 m) grid,
   each SoilChunk + one CellSize big, so neighbours overlap by one sample layer. Same samples in both means the same
@@ -1591,6 +1591,28 @@ Phases (each built, tested, screenshot-checked, published):
 - Known: a few blades of a grass system not made with `holes` stay standing on scars.
 - Tuning: growthTuning GroundDamage.
 - Tests: `tests/unit/groundDamage.test.ts` (3) and `tests/e2e/groundShots.mjs` (ground1-trench, ground2-strike).
+#### Phase E done: breakable trees and rocks (2026-12-07)
+- `game/surface/sceneryBreaks.ts` `SceneryBreaks` (owned by LimbControl as `scenery`): the set of broken scenery,
+  keyed `kind:round(x·100):round(z·100)` (kinds `tree` = Greenwood trees, `giant` = AreaDecor Giants, `rock` =
+  AreaDecor Boulders). What breaks:
+  - any limb tip within TipReach of a trunk (radius max(TrunkMin, height × TrunkShare); giants scale × GiantTrunkShare),
+    from UndermineDepth under the foot up to TrunkTop × height (tips in the crown do nothing). A root just under a
+    tree's foot undermines it. A rock: within its radius (scale × RockShare, centre at scale × RockCentre) + TipReach;
+  - `strike(x, y, z)`: skill hits break every trunk / rock within StrikeRadius (2.5 m). Hooked next to the phase D
+    ground strikes in app.ts (`useSkill` damage hits, Razor Leaves target).
+  - Breaks are queued with the blow's origin (`takeBreaks`); trees fall away from it.
+  - Saved: `GrowthSaveData.scenery` (key list). Restored before the limbs (restored ones stay down, no fall).
+  - Items come from `WorldTrees.treesIn` (now also returns y) and the new `AreaDecor.itemsIn(kind, rect)`.
+- `world/fx/sceneryBreakView.ts` `SceneryBreakView` (LimbControl `sceneryView`, in forest.root, updated in
+  `updateVisual`): sets `WorldTrees.hidden` / `AreaDecor.hidden` predicates and calls their new `refresh()` when the set
+  changes. A broken tree: a stand-alone copy (`WorldTrees.model` / `AreaDecor.model`, shared geometry: never dispose)
+  tips over about its foot for fallSeconds (ease-in), then bursts into wood chunks along its length and leaves round
+  the crown (none for dead trees). A rock shatters at once into chunks (its own colour) and paler dust. Pooled
+  InstancedMesh, pieces bounce on the ground. Numbers: SceneryBreakLook (webTuning.ts).
+- Not breakable (on purpose for now): the clearing's own merged core decor (forest wall, stone ring, landmarks) and
+  crystals / reeds.
+- Tuning: growthTuning SceneryBreak.
+- Tests: `tests/unit/sceneryBreaks.test.ts` (4) and `tests/e2e/sceneryShots.mjs` (scenery1-standing … scenery6-shatter).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels
@@ -1991,6 +2013,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-06 22:33 · 3ac6aed · 1796596381-b3ab (limb steering: vertical drag flipped)
 - 2026-12-07 00:18 · f80ea92 · 1796602714-66e5 (caves, look drags flipped + no auto-rotate, soil digging phase B)
 - 2026-12-07 00:29 · 2a864eb · 1796603395-dddc (dirt collapse, phase C)
+- 2026-12-07 00:49 · 1f0988a · 1796604532-a9d1 (ground damage, phase D)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
