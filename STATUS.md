@@ -2108,6 +2108,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-07 01:12 · b15e98a · 1796605599-b632 (the 01:09 session: backup before connected underground phase 1)
 - 2026-12-07 01:20 · c4c1a67 · 1796606168-bd6c (connected underground phase 1: walk space)
 - 2026-12-07 01:41 · cddda61 · 1796607662-48ae (connected underground phase 2: spirit underground + Shrink)
+- 2026-12-07 02:26 · b445fbb · 1796610370-37ca (connected underground phase 3: creatures underground)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
