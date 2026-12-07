@@ -336,6 +336,15 @@
 		"TrunkKeepOut": 2.5,
 		"SkillScarRadius": 0.6
 	},
+	"WalkSpace": {
+		"Lid": 0.2,
+		"SurfaceSlack": 0.3,
+		"StepUp": 0.4,
+		"ClimbOut": 2.5,
+		"ScanStep": 0.05,
+		"MaxDrop": 30,
+		"SideSamples": 6
+	},
 	"SceneryBreak": {
 		"ScanStep": 0.1,
 		"TipReach": 0.25,

@@ -213,6 +213,7 @@ export interface GrowthTuning {
   Dirt: DirtTuning;
   GroundDamage: GroundDamageTuning;
   SceneryBreak: SceneryBreakTuning;
+  WalkSpace: WalkSpaceTuning;
   Nests: NestTuning;
   Caves: CaveTuning;
 }
@@ -354,6 +355,25 @@ export interface GroundDamageTuning {
   SkillScarRadius: number;
 }
 
+/** Where bodies (the spirit, creatures) can stand and move, over the ground and down in the dug spaces under it
+ *  (game/underground/walkSpace.ts, connected underground phase 1). Distances in m. */
+export interface WalkSpaceTuning {
+  /** The terrain is a solid lid this thick, except at openings (holes, trenches, cave mouths). */
+  Lid: number;
+  /** Feet this far under the ground still count as on the surface. */
+  SurfaceSlack: number;
+  /** Highest step a body climbs at once (more is a wall). */
+  StepUp: number;
+  /** Under an opening, a body climbs out from this deep at most. */
+  ClimbOut: number;
+  /** Floor search step. */
+  ScanStep: number;
+  /** Deepest a floor is searched for under a body. */
+  MaxDrop: number;
+  /** Points round a body's middle checked for room. */
+  SideSamples: number;
+}
+
 /** Breaking the world's trees and rocks (game/surface/sceneryBreaks.ts, digging overhaul phase E). Shares are of the
  *  item's size: a tree's height, a giant's or rock's scale. */
 export interface SceneryBreakTuning {
@@ -486,6 +506,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
   check('GroundDamage', g.GroundDamage, ['Cell', 'ScarStep', 'ScarHeight', 'ScarRadius', 'HoleDepth', 'HoleRadius', 'HoleRimRadius', 'TrunkKeepOut', 'SkillScarRadius']);
+  check('WalkSpace', g.WalkSpace, ['Lid', 'SurfaceSlack', 'StepUp', 'ClimbOut', 'ScanStep', 'MaxDrop', 'SideSamples']);
   check('SceneryBreak', g.SceneryBreak, ['ScanStep', 'TipReach', 'TrunkShare', 'TrunkMin', 'TrunkTop', 'UndermineDepth', 'GiantTrunkShare', 'GiantTrunkTop', 'RockCentre', 'RockShare', 'StrikeRadius', 'QueryPad']);
   check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilSkySink']);
   check('Caves', g.Caves, ['Count', 'DistanceMax', 'MouthRadius', 'HallDepth', 'HallRadius', 'RampSlopeDeg']);

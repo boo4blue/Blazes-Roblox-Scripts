@@ -29,6 +29,7 @@ import { UndergroundField, type UndergroundSave } from '../world/underground/und
 import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
 import { GroundDamage, type GroundDamageSave } from './surface/groundDamage';
 import { SceneryBreaks, type SceneryItem } from './surface/sceneryBreaks';
+import { WalkSpace } from './underground/walkSpace';
 import { SceneryBreakView } from '../world/fx/sceneryBreakView';
 import { DirtVolume, type DirtSave } from './underground/dirtVolume';
 import { NestSystem, type NestSave } from './underground/nests';
@@ -139,6 +140,8 @@ export class LimbControl {
   /** Torn-up ground and holes in it (digging overhaul phase D). */
   readonly groundDamage: GroundDamage;
   readonly scenery: SceneryBreaks;
+  /** Where bodies stand: on the ground and down in the dug spaces (connected underground). */
+  readonly walk: WalkSpace;
   readonly sceneryView: SceneryBreakView;
   /** Bug nests (underground system phase 3). */
   readonly nests: NestSystem;
@@ -190,6 +193,11 @@ export class LimbControl {
       for (const r of forest.decor.itemsIn('Boulders', x0, x1, z0, z1)) out.push({ kind: 'rock', x: r.x, y: r.y, z: r.z, size: r.size, color: r.color });
       for (const r of forest.decor.itemsIn('Giants', x0, x1, z0, z1)) out.push({ kind: 'giant', x: r.x, y: r.y, z: r.z, size: r.size, leafy: true });
       return out;
+    });
+    this.walk = new WalkSpace(g.WalkSpace, {
+      ground,
+      dugAir: (p) => this.dirt.isAir(p) || this.tunnels.openAt(p),
+      opening: (x, z) => this.groundDamage.isHole(x, z) || this.caves.mouths().some((m) => Math.hypot(x - m.x, z - m.z) < m.r),
     });
     this.sceneryView = new SceneryBreakView(this.scenery, forest.trees, forest.decor, ground);
     forest.root.add(this.sceneryView.group);

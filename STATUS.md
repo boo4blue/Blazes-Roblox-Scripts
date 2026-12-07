@@ -1613,6 +1613,37 @@ Phases (each built, tested, screenshot-checked, published):
   crystals / reeds.
 - Tuning: growthTuning SceneryBreak.
 - Tests: `tests/unit/sceneryBreaks.test.ts` (4) and `tests/e2e/sceneryShots.mjs` (scenery1-standing … scenery6-shatter).
+### Connected underground (user 2026-12-07: "anything underground and above is connected so you can see underground and go in the tunnels and stuff if its big enough or your small enough and you can see all the dug out parts")
+- **User picks:** every body can go in (spirit, possessed creatures, wild animals and monsters); a **fit check** by body
+  size plus a **spirit Shrink** toggle; from the surface **real openings + an X-ray toggle**; from below, **sky and
+  world through openings**.
+- **Plan (phases, each built, tested, screenshot-checked, published):**
+  1. (done, below) walk space: `game/underground/walkSpace.ts`;
+  2. spirit underground + Shrink (spiritBody / movement use the walk space; spirit + possession cameras follow her
+     under, no clamp above the terrain);
+  3. creatures (possessed, wild, monsters) use the walk space with their size; wild ones enter spaces they fit;
+     flyers into caves;
+  4. seeing below: tunnels / nests / caves through every opening, and an X-ray toggle (`world/underground/xrayView.ts`)
+     showing every dug part faintly through the ground nearby;
+  5. seeing up: underground keeps the surface + sky drawn, the terrain's underside drawn as dark soil so only real
+     openings show the sky; daylight into shafts.
+  - Defaults chosen: bigger wild bodies simply do not fit thin root tunnels; Shrink is the spirit's only. Phase 1 was
+    built by the 01:09 hourly session while the plan waited for the user's go (it changes nothing on screen).
+#### Phase 1 done: walk space (2026-12-07)
+- `game/underground/walkSpace.ts` `WalkSpace` (LimbControl `walk`), pure over a `WalkWorld` (ground, `dugAir` =
+  `DirtVolume.isAir || TunnelNetwork.openAt`, `opening` = a ground-damage hole cell or inside a cave mouth):
+  - `air(x, y, z)`: above the ground is open; the terrain is a solid lid `Lid` (0.2 m, > the soil's 0.15 m sky sink)
+    thick except at openings; below it, dug air.
+  - `floor(x, z, fromY)`: on the surface away from openings, the ground; over an opening or underground, the first
+    solid floor below (searched in ScanStep, at most MaxDrop). Underground the search never starts inside the lid
+    (no popping up through it). A floor within SurfaceSlack of the ground counts as the surface.
+  - `fits(x, feetY, z, radius, height)`: a column of points up the body + SideSamples round its middle all open.
+  - `step(feet, x, z, radius, height)`: blocked by a rise > StepUp underground, by solid dirt, or by no room;
+    QUIRK (on purpose): from the surface, an opening too small for the body is walked across on the ground.
+    Walking under an opening never pops a body out.
+  - `climbOut(feet, radius, height)`: explicit (a climb button / an animal leaving): from within ClimbOut m under an
+    opening with open air straight up, onto the ground.
+- Tuning: growthTuning WalkSpace. Tests: `tests/unit/walkSpace.test.ts` (4).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels
