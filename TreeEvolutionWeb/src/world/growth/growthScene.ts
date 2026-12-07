@@ -29,6 +29,8 @@ import { NestView } from '../underground/nestView';
 import type { CaveSystem } from '../../game/underground/caves';
 import { CaveView } from '../underground/caveView';
 import { CollapseView } from '../underground/collapseView';
+import { GroundDamageMask } from '../../render/groundDamageMask';
+import type { GroundDamage } from '../../game/surface/groundDamage';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -61,6 +63,7 @@ export class GrowthScene {
   /** Cave mouths: terrain holes + rock rings (phase 4). */
   readonly caveView: CaveView;
   readonly collapseView: CollapseView;
+  readonly damageMask: GroundDamageMask;
   private lastTime = -1;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
@@ -88,12 +91,14 @@ export class GrowthScene {
     dirt: DirtVolume,
     nests: NestSystem,
     caves: CaveSystem,
+    groundDamage: GroundDamage,
   ) {
     this.nestView = new NestView(nests);
     this.caveView = new CaveView(caves, ground);
     this.tunnelView = new TunnelView(tunnels);
     this.dirtView = new DirtView(dirt, ground);
     this.collapseView = new CollapseView(dirt);
+    this.damageMask = new GroundDamageMask(groundDamage, ground);
     this.highlightColor = highlight.clone();
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
@@ -162,7 +167,9 @@ export class GrowthScene {
     this.nestView.under.visible = under;
     this.nestView.update();
     this.caveView.update();
-    this.collapseView.update(this.lastTime < 0 ? 0 : realTime - this.lastTime);
+    const dt = this.lastTime < 0 ? 0 : realTime - this.lastTime;
+    this.collapseView.update(dt);
+    this.damageMask.update(dt);
     this.lastTime = realTime;
     this.hairs.lines.visible = under;
     this.hairs.update(this.network.limbs, realTime);

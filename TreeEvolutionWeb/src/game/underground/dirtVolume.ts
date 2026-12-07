@@ -445,20 +445,24 @@ export class DirtVolume {
   }
 
   /** Spec of the soil block at grid cell (ix, iy, iz), or null where it would be above the ground / under bedrock.
-   *  Its top is SoilTopGap under the lowest ground over it (the terrain stays the roof until phase D). */
+   *  Phase D: open to the sky like a cave. Its top is above the highest ground over it and its dirt starts SoilSkySink
+   *  under the ground, so its dirt surface sits just under the terrain (hidden by it) and a tunnel dug up through it
+   *  opens a real hole (game/surface/groundDamage.ts cuts the terrain over it). */
   soilSpec(ix: number, iy: number, iz: number): ChamberSpec | null {
     const S = this.t.SoilChunk;
     const c = this.t.CellSize;
     const x0 = ix * S;
     const y0 = iy * S;
     const z0 = iz * S;
-    let top = Infinity;
-    if (this.ground) for (let x = 0; x <= S + c + 1e-6; x += S / 4) for (let z = 0; z <= S + c + 1e-6; z += S / 4) top = Math.min(top, this.ground(x0 + x, z0 + z));
-    top -= this.t.SoilTopGap;
+    let top = -Infinity;
+    if (this.ground) for (let x = 0; x <= S + c + 1e-6; x += S / 8) for (let z = 0; z <= S + c + 1e-6; z += S / 8) top = Math.max(top, this.ground(x0 + x, z0 + z));
+    else top = Infinity;
+    top += 2 * c;
+    if (y0 > top - 2 * c) return null; // all above the ground
     const lo = Math.max(y0, Math.floor((this.floorY - c) / c) * c);
-    const hi = Math.min(y0 + S + c, lo + Math.floor((top - lo) / c) * c);
+    const hi = Math.min(y0 + S + c, lo + Math.ceil((top - lo) / c) * c);
     if (hi - lo < 2 * c) return null;
-    return { id: soilId(ix, iy, iz), min: [x0, lo, z0], size: [S + c, hi - lo, S + c], halls: [], seed: this.t.SoilSeed, soil: true };
+    return { id: soilId(ix, iy, iz), min: [x0, lo, z0], size: [S + c, hi - lo, S + c], halls: [], seed: this.t.SoilSeed, soil: true, openToSky: true, skySink: this.t.SoilSkySink };
   }
 
   /** Makes the soil blocks a ball at p with radius r reaches (nest / cave air copied in). */
@@ -685,7 +689,7 @@ export class DirtVolume {
       const tip = l.tip();
       const inSpecial = !!this.specialAt(tip);
       // Outside the nests and caves: plain soil, dug wherever the tip is under the ground (phase B).
-      if (!inSpecial && !(this.ground && tip.y < this.ground(tip.x, tip.z) - this.t.SoilTopGap)) continue;
+      if (!inSpecial && !(this.ground && tip.y < this.ground(tip.x, tip.z) - this.t.SoilSkySink)) continue;
       const last = this.lastDig.get(l.id);
       if (last && last.distanceTo(tip) < this.t.DigStep) continue;
       const r = inSpecial ? this.t.DigRadius : this.t.SoilDigRadius;

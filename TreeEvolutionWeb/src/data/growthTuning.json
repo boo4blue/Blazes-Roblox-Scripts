@@ -321,9 +321,20 @@
 		"ChunkCells": 16,
 		"SoilChunk": 4,
 		"SoilDigRadius": 0.35,
-		"SoilTopGap": 0.25,
+		"SoilSkySink": 0.15,
 		"SoilSeed": 6011,
 		"CollapseMaxPoints": 2500
+	},
+	"GroundDamage": {
+		"Cell": 0.25,
+		"ScarStep": 0.15,
+		"ScarHeight": 0.25,
+		"ScarRadius": 0.3,
+		"HoleDepth": 0.45,
+		"HoleRadius": 0.3,
+		"HoleRimRadius": 0.25,
+		"TrunkKeepOut": 2.5,
+		"SkillScarRadius": 0.6
 	},
 	"Nests": {
 		"Seed": 4242,

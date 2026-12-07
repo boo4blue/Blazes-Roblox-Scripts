@@ -528,6 +528,20 @@ export const DirtLook = {
   bumpScale: 7, // per m
 };
 
+/** Ground damage drawn in the terrain / grass shaders (render/groundDamageMask.ts, digging overhaul phase D). */
+export const GroundDamageLook = {
+  dirt: 0x86603c, // bare torn-up dirt
+  scarStrength: 0.9, // 0..1 how fully a scar paints the ground dirt
+  scarDark: 0.2, // 0..1 darker at a scar's middle
+  edgeNoise: 0.45, // ragged edges: ± this much noise on the mask
+  edgeNoiseScale: 3.5, // per m
+  scarTop: 0.5, // m above the ground: surface pixels higher than this keep their colour (rocks, trunks)
+  grassTop: 0.8, // m: ground cover lower than this is torn away on a scar
+  holeTop: 0.6, // m: everything lower than this is cut away over a hole
+  heightCell: 2, // m between samples of the coarse ground height
+  uploadSeconds: 0.25, // the damage texture is uploaded at most this often
+};
+
 /** Falling dirt when a cut-off lump collapses (world/underground/collapseView.ts, digging overhaul phase C). */
 export const CollapseLook = {
   pool: 240, // pieces flying at once at most (the oldest is reused)

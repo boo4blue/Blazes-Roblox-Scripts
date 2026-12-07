@@ -211,6 +211,7 @@ export interface GrowthTuning {
   Lunge: LungeTuning;
   Tunnels: TunnelTuning;
   Dirt: DirtTuning;
+  GroundDamage: GroundDamageTuning;
   Nests: NestTuning;
   Caves: CaveTuning;
 }
@@ -325,11 +326,31 @@ export interface DirtTuning {
   SoilChunk: number;
   /** A root tip digs this big a ball in plain soil, m. */
   SoilDigRadius: number;
-  /** Soil blocks stop this far under the lowest ground over them, m. */
-  SoilTopGap: number;
+  /** Soil dirt starts this far under the ground (its surface hides just under the terrain); tips dig below it, m. */
+  SoilSkySink: number;
   SoilSeed: number;
   /** Phase C: a cut-off lump bigger than this many sample points stays (counts as held). */
   CollapseMaxPoints: number;
+}
+
+/** Damage to the ground's surface (game/surface/groundDamage.ts, digging overhaul phase D). */
+export interface GroundDamageTuning {
+  /** Grid cell, m. */
+  Cell: number;
+  /** A tip marks again after moving this far, m. */
+  ScarStep: number;
+  /** Tips within this of the ground (above or below) scar it, m. */
+  ScarHeight: number;
+  ScarRadius: number;
+  /** A root tip shallower than this breaks through (its soil tunnel reaches the surface), m. */
+  HoleDepth: number;
+  HoleRadius: number;
+  /** Torn ring round a hole, m beyond its edge. */
+  HoleRimRadius: number;
+  /** No holes this close to the trunk, m. */
+  TrunkKeepOut: number;
+  /** Scar where a skill hit lands, m. */
+  SkillScarRadius: number;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
@@ -438,7 +459,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
-  check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilTopGap']);
+  check('GroundDamage', g.GroundDamage, ['Cell', 'ScarStep', 'ScarHeight', 'ScarRadius', 'HoleDepth', 'HoleRadius', 'HoleRimRadius', 'TrunkKeepOut', 'SkillScarRadius']);
+  check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilSkySink']);
   check('Caves', g.Caves, ['Count', 'DistanceMax', 'MouthRadius', 'HallDepth', 'HallRadius', 'RampSlopeDeg']);
   check('Nests', g.Nests, ['DistanceMax', 'SpawnSeconds', 'ClearDigM3', 'QueenHealth', 'AntHealth', 'AntSpeed', 'WanderMax']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);

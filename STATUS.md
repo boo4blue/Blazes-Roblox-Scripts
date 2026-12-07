@@ -1528,7 +1528,7 @@ Phases (each built, tested, screenshot-checked, published):
      digs; chambers / caves stay as they are) — roots carve real cavities everywhere;
   C. (done, below) collapse: dirt cut off from all other dirt (a floating lump) falls apart: removed, with a falling-chunk
      animation and dirt particles;
-  D. surface damage: digging that reaches the ground (a root along / through the ground, branch strikes and skills
+  D. (done, below) surface damage: digging that reaches the ground (a root along / through the ground, branch strikes and skills
      that hit the ground) cuts holes and trenches in the terrain and destroys grass / ground cover there;
   E. trees and rocks: scenery trees and rocks can be broken the same way (break apart with particles).
 #### Phase B done: plain soil blocks (2026-12-07)
@@ -1537,15 +1537,16 @@ Phases (each built, tested, screenshot-checked, published):
   mesh in both, with no seam (the overlap draws twice, identically).
   - `ensureSoil(p, r)` makes every block a dig ball reaches. It copies nest / cave air into a new block
     (`mergeSpecial`) and marks it modified.
-  - `soilSpec`: the top is SoilTopGap under the lowest ground over the block (the terrain stays the roof until
-    phase D), and the bottom is at bedrock (`DirtVolume(t, ground, floorY)`).
+  - `soilSpec`: since phase D, open to the sky. The top is above the highest ground over the block, and dirt starts
+    Dirt.SoilSkySink (0.15) under the ground, so the soil's dirt surface hides just under the terrain. The bottom is
+    at bedrock (`DirtVolume(t, ground, floorY)`).
   - A soil block's edge points can be dug (nests / caves keep their solid outer layer).
   - `chamberAt` checks nests / caves (`special`) first, then the soil grid by key. `specialAt` returns nest / cave only.
 - `update`: a root tip in a nest / cave digs DigRadius as before. A tip anywhere else under the ground digs
   SoilDigRadius (0.35) in soil. Bugs (`isAir`) can use the tunnels.
 - Nests / caves placement ignores soil blocks. `dirtView` colours soil without per-block floor darkening (overlaps
   must match).
-- Tuning: growthTuning Dirt.SoilChunk / SoilDigRadius / SoilTopGap / SoilSeed.
+- Tuning: growthTuning Dirt.SoilChunk / SoilDigRadius / SoilSkySink / SoilSeed.
 - Tests: `tests/unit/soil.test.ts` (4) and `tests/e2e/soilShots.mjs` (soil1-root-view, soil2-tunnel).
 #### Phase C done: cut-off dirt collapses (2026-12-07)
 - `DirtVolume.dig` digs first, then checks whether any solid points near the ball are cut off from the rest
@@ -1565,6 +1566,31 @@ Phases (each built, tested, screenshot-checked, published):
 - Cost: about 0.55 ms per soil dig, block creation included.
 - Tests: `tests/unit/collapse.test.ts` (4, including a lump across two blocks) and `soilShots` soil3-collapse /
   soil4-after (the pieces are gone after 2.8 s).
+#### Phase D done: torn ground and holes (2026-12-07)
+- `game/surface/groundDamage.ts` (`LimbControl.groundDamage`): a 0.25 m grid over the root area with two layers.
+  - Scar: grass torn away, bare dirt.
+  - Hole: the terrain is open.
+  - What makes them:
+    - any living limb tip within ScarHeight (0.25) of the ground scars a 0.3 m disc, every ScarStep (0.15 m);
+    - a root tip under the ground but shallower than HoleDepth (0.45 m) opens a 0.3 m hole with a 0.25 m torn rim
+      (its soil tunnel breaks through there), except within TrunkKeepOut (2.5 m) of the trunk;
+    - skill hits: species skills with damage, at each creature hit, and Razor Leaves at its target
+      (`strike()`, 0.6 m; hooks in app.ts `useSkill` / `fireSkill`).
+  - Saved (`GrowthSaveData.ground`, run-length coded).
+- `render/groundDamageMask.ts`:
+  - A mask texture (RG8 linear: scar, hole) and a coarse half-float ground height (2 m), uploaded at most every
+    0.25 s.
+  - `addGroundDamage` runs in every `holes` material:
+    - holes drop pixels lower than ground + 0.6;
+    - `surface` pixels lower than ground + 0.5 are painted dirt (darker in the middle);
+    - foliage lower than ground + 0.8 is dropped on scars (grass, tufts, low bushes);
+    - edges are made ragged with value noise.
+  - Numbers: GroundDamageLook.
+- Soil blocks are now open to the sky (see phase B), and soil chunk meshes go in `dirtView.above` (always drawn;
+  the terrain hides them except through holes). A trench torn by a shallow root shows the real dug channel.
+- Known: a few blades of a grass system not made with `holes` stay standing on scars.
+- Tuning: growthTuning GroundDamage.
+- Tests: `tests/unit/groundDamage.test.ts` (3) and `tests/e2e/groundShots.mjs` (ground1-trench, ground2-strike).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels

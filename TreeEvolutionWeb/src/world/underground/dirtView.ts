@@ -135,7 +135,8 @@ export class DirtView {
         g.setIndex(new THREE.BufferAttribute(m.indices, 1));
         g.computeBoundingSphere();
         const mesh = new THREE.Mesh(g, ch.spec.surface ? this.caveMaterial : this.material);
-        (ch.spec.surface ? this.above : this.group).add(mesh);
+        // Soil blocks too (phase D): seen through holes torn in the terrain; the terrain hides them elsewhere.
+        (ch.spec.surface || ch.spec.soil ? this.above : this.group).add(mesh);
         chunks.set(key, mesh);
       }
     }

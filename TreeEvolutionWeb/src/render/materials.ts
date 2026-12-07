@@ -6,6 +6,7 @@ import { FoliageLook, Render } from '../config/webTuning';
 import { applyFoliageLook } from './foliageShader';
 import { occluderUniforms } from './occluder';
 import { addGroundHoles } from './groundHoles';
+import { addGroundDamage } from './groundDamageMask';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
 
@@ -43,7 +44,10 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     shader.uniforms.uTime = sharedUniforms.uTime;
     shader.fragmentShader = HEADER + shader.fragmentShader;
     if (occlude) addOccluder(shader);
-    if (holes) addGroundHoles(shader);
+    if (holes) {
+      addGroundHoles(shader);
+      addGroundDamage(shader, kind === 'surface' ? 'surface' : kind === 'foliage' ? 'grass' : 'other'); // phase D: low foliage (grass, tufts) is torn away too
+    }
     if (stylised) {
       applyFoliageLook(shader, windScale);
     } else if (kind === 'foliage') {
@@ -118,7 +122,7 @@ function addOccluder(shader: THREE.WebGLProgramParametersWithUniforms): void {
 }
 
 /** `stylised`: the foliage look (render/foliageShader.ts) with its wind × `windScale`. `holes`: cut by the cave
- *  mouths (render/groundHoles.ts). */
+ *  mouths (render/groundHoles.ts) and ground damage (render/groundDamageMask.ts; low foliage is torn away by scars). */
 export function createMaterial(kind: MaterialKind, occlude = false, stylised = false, windScale = 1, holes = false): TreeMaterial {
   const params = makeParams();
   let material: THREE.Material;

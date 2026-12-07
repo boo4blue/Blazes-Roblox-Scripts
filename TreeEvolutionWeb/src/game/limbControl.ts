@@ -27,6 +27,7 @@ import { GrowthScene } from '../world/growth/growthScene';
 import { SoilCreatures } from '../world/underground/soilCreatures';
 import { UndergroundField, type UndergroundSave } from '../world/underground/undergroundField';
 import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
+import { GroundDamage, type GroundDamageSave } from './surface/groundDamage';
 import { DirtVolume, type DirtSave } from './underground/dirtVolume';
 import { NestSystem, type NestSave } from './underground/nests';
 import { CaveSystem, type CaveSave } from './underground/caves';
@@ -94,6 +95,7 @@ export interface GrowthSaveData {
   /** Tunnels roots left in the soil (underground system phase 1). Absent in older saves: rebuilt from the roots. */
   tunnels?: TunnelSave;
   dirt?: DirtSave;
+  ground?: GroundDamageSave;
   nests?: NestSave;
   /** Natural caves (phase 4). Absent in older saves: placed on the first update. */
   caves?: CaveSave;
@@ -130,6 +132,8 @@ export class LimbControl {
   readonly tunnels: TunnelNetwork;
   /** Diggable dirt inside nest / cave chambers (underground system phase 2). */
   readonly dirt: DirtVolume;
+  /** Torn-up ground and holes in it (digging overhaul phase D). */
+  readonly groundDamage: GroundDamage;
   /** Bug nests (underground system phase 3). */
   readonly nests: NestSystem;
   /** Natural caves with surface mouths (underground system phase 4). */
@@ -173,6 +177,7 @@ export class LimbControl {
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
     this.tunnels = new TunnelNetwork(g.Tunnels, ground);
     this.dirt = new DirtVolume(g.Dirt, ground, this.field.areaFloorY);
+    this.groundDamage = new GroundDamage(g.GroundDamage, origin, g.Underground.RootAreaHalfExtent, ground);
     const daySeconds = () => worldTuning.DayNight.DaySeconds + worldTuning.DayNight.NightSeconds;
     // Caves: placed after the nests, clear of them; mouths away from props and ponds.
     this.caves = new CaveSystem(g.Caves, this.field, this.dirt, ground, () => [
@@ -226,7 +231,7 @@ export class LimbControl {
     placeLinkedSources(this.field, g.LinkedSources, ground, ponds, surfaceItems, trees);
 
     const hl = d.data.tuning.Interaction.HighlightColor;
-    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt, this.nests, this.caves);
+    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt, this.nests, this.caves, this.groundDamage);
     this.controlCamera = new ControlCamera(d.camera, g.Camera, ground);
     this.input = new LimbInput(g.Input.JoystickDeadzone);
 
@@ -744,6 +749,7 @@ export class LimbControl {
     }
     this.tunnels.update(this.network.limbs);
     this.dirt.update(this.network.limbs);
+    this.groundDamage.update(this.network.limbs);
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
     tickLinkedSources(this.world, dt);
@@ -920,7 +926,7 @@ export class LimbControl {
 
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave(), caves: this.caves.toSave() };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave(), caves: this.caves.toSave(), ground: this.groundDamage.toSave() };
   }
 
   restore(s: GrowthSaveData | undefined): void {
@@ -932,6 +938,7 @@ export class LimbControl {
     this.dirt.restore(s.dirt);
     this.nests.restore(s.nests);
     this.caves.restore(s.caves);
+    this.groundDamage.restore(s.ground);
     // Held / connected things that no longer exist are let go.
     for (const l of this.network.limbs) {
       if (l.connection !== null && !this.field.byId(l.connection)) l.connection = null;

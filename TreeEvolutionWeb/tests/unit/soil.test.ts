@@ -39,9 +39,12 @@ describe('plain soil (digging overhaul phase B)', () => {
 
   it('no soil above the ground or under bedrock', () => {
     const v = new DirtVolume(T, ground, -6);
-    expect(v.soilSpec(0, 0, 0)).toBeNull(); // 0..4 m: above the ground
+    expect(v.soilSpec(0, 1, 0)).toBeNull(); // 4..8 m: above the ground
     const top = v.soilSpec(0, -1, 0)!;
-    expect(top.min[1] + top.size[1]).toBeLessThanOrEqual(-T.SoilTopGap + 1e-6);
+    expect(top.min[1] + top.size[1]).toBeGreaterThan(0); // reaches over the ground: open to the sky
+    v.ensureSoil(new THREE.Vector3(1, -1, 1), 0.3);
+    expect(v.isAir(new THREE.Vector3(2, -T.SoilSkySink / 2, 2))).toBe(true); // just under the ground: air
+    expect(v.isAir(new THREE.Vector3(2, -T.SoilSkySink - 0.3, 2))).toBe(false);
     expect(v.soilSpec(0, -3, 0)).toBeNull(); // -12..-8: under bedrock
   });
 
