@@ -7,7 +7,7 @@
 // reach. Exit glides back to the tree view. All rules live in game/growth; this file only connects
 // them to the camera, input and HUD.
 import * as THREE from 'three';
-import { LimbLook, Ui, WrapCoilLook } from '../config/webTuning';
+import { lookInvertY, Ui, WrapCoilLook } from '../config/webTuning';
 import { HudMetrics } from '../core/hudLayout';
 import type { DataStore } from '../data/dataStore';
 import { GROWTH, type GrowthTuning } from '../data/growthTypes';
@@ -29,6 +29,7 @@ import { UndergroundField, type UndergroundSave } from '../world/underground/und
 import { TunnelNetwork, type TunnelSave } from './underground/tunnelNetwork';
 import { DirtVolume, type DirtSave } from './underground/dirtVolume';
 import { NestSystem, type NestSave } from './underground/nests';
+import { CaveSystem, type CaveSave } from './underground/caves';
 import worldTuning from '../data/tuning.json';
 import type { TreeContext } from './actionEvaluator';
 import type { CameraRig } from './cameraRig';
@@ -94,6 +95,8 @@ export interface GrowthSaveData {
   tunnels?: TunnelSave;
   dirt?: DirtSave;
   nests?: NestSave;
+  /** Natural caves (phase 4). Absent in older saves: placed on the first update. */
+  caves?: CaveSave;
 }
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -129,6 +132,8 @@ export class LimbControl {
   readonly dirt: DirtVolume;
   /** Bug nests (underground system phase 3). */
   readonly nests: NestSystem;
+  /** Natural caves with surface mouths (underground system phase 4). */
+  readonly caves: CaveSystem;
   readonly branchTypes: BranchTypeSystem;
   readonly visuals: GrowthScene;
   private readonly world: BranchWorld;
@@ -167,8 +172,13 @@ export class LimbControl {
     const trunkRadius = d.data.tuning.World.SaplingTrunkRadius * UE_TO_M;
     this.network = new LimbNetwork(g, origin, trunkRadius, ground);
     this.tunnels = new TunnelNetwork(g.Tunnels, ground);
-    this.dirt = new DirtVolume(g.Dirt, ground);
+    this.dirt = new DirtVolume(g.Dirt, ground, this.field.areaFloorY);
     const daySeconds = () => worldTuning.DayNight.DaySeconds + worldTuning.DayNight.NightSeconds;
+    // Caves: placed after the nests, clear of them; mouths away from props and ponds.
+    this.caves = new CaveSystem(g.Caves, this.field, this.dirt, ground, () => [
+      ...forest.props.map((p) => ({ x: p.root.position.x, z: p.root.position.z, r: 0.6 })),
+      ...forest.creatureWorld.ponds.map((p) => ({ x: p.x, z: p.z, r: p.radius + g.Caves.PondClearance - g.Caves.PropClearance })),
+    ]);
     this.nests = new NestSystem(g.Nests, g.SoilCreatures, this.field, this.soil, this.dirt, this.tunnels, ground, daySeconds, (text) => d.toast(text));
     const rootSpace = this.field.rootSpace(g.Roots.SurfaceMaxHeight);
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
@@ -216,7 +226,7 @@ export class LimbControl {
     placeLinkedSources(this.field, g.LinkedSources, ground, ponds, surfaceItems, trees);
 
     const hl = d.data.tuning.Interaction.HighlightColor;
-    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt, this.nests);
+    this.visuals = new GrowthScene(d.scene, d.sceneAtmosphere, forest.root, this.network, this.field, this.soil, g, ground, new THREE.Color(hl.R, hl.G, hl.B), this.tunnels, this.dirt, this.nests, this.caves);
     this.controlCamera = new ControlCamera(d.camera, g.Camera, ground);
     this.input = new LimbInput(g.Input.JoystickDeadzone);
 
@@ -628,7 +638,8 @@ export class LimbControl {
     const auto = this.tapAct.status();
     this.controlHud.setStatus(`${this.fullName(l)} · ${auto || tips}`, line, warn, !splitWhy, splitWhy);
     const nest = l.kind === 'root' ? this.nests.nestAt(l.tip()) : null;
-    this.controlHud.setNest(nest ? this.nests.describe(nest) : null);
+    const cave = l.kind === 'root' && !nest ? this.caves.caveAt(l.tip()) : null;
+    this.controlHud.setNest(nest ? this.nests.describe(nest) : cave ? this.caves.describe(cave, l.tip()) : null);
     this.tapAct.refresh();
     const views =
       l.kind === 'root'
@@ -691,7 +702,7 @@ export class LimbControl {
   look(dx: number, dy: number, h: number): boolean {
     if (this.mode !== 'control') return false;
     const rig = this.d.rig;
-    const invertY = LimbLook.flipVerticalDrag ? !rig.invertY : rig.invertY; // drag up = look down here (LimbLook)
+    const invertY = lookInvertY(rig.invertY); // drag up = look down (DragLook)
     this.controlCamera.addLookDrag(dx, dy, h, this.d.data.tuning.Camera.DegreesPerScreenHeight, rig.sensitivity, invertY);
     return true;
   }
@@ -737,6 +748,7 @@ export class LimbControl {
     tickRootSurface(this.world, dt);
     tickLinkedSources(this.world, dt);
     this.nests.update(dt, this.network);
+    this.caves.update(); // after the nests' first placement
     this.soil.update(dt, this.network, (c, limb) => {
       const now = this.d.clock.realTime;
       if (now - (this.biteNoticeAt.get(limb.id) ?? -Infinity) < BITE_NOTICE_SECONDS) return;
@@ -787,6 +799,7 @@ export class LimbControl {
     this.coils.update(this.coilTargets(), realTime);
     const depth = this.d.forest.ground(cam.position.x, cam.position.z) - cam.position.y;
     this.visuals.atmosphere.setViewport(viewportHeightPx, cam.fov);
+    this.visuals.atmosphere.inCave = depth > 0 && !!this.caves.caveAt(cam.position) && this.dirt.isAir(cam.position);
     this.visuals.atmosphere.apply(cam, depth, tip, realTime);
 
     if (this.selected && !this.alive(this.selected)) this.deselect();
@@ -907,7 +920,7 @@ export class LimbControl {
 
   // ---------------------------------------------------------------- save
   toSave(): GrowthSaveData {
-    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave() };
+    return { limbs: this.network.toSave(), underground: this.field.toSave(), taproot: this.network.taprootId, tunnels: this.tunnels.toSave(), dirt: this.dirt.toSave(), nests: this.nests.toSave(), caves: this.caves.toSave() };
   }
 
   restore(s: GrowthSaveData | undefined): void {
@@ -918,6 +931,7 @@ export class LimbControl {
     this.tunnels.restore(s.tunnels);
     this.dirt.restore(s.dirt);
     this.nests.restore(s.nests);
+    this.caves.restore(s.caves);
     // Held / connected things that no longer exist are let go.
     for (const l of this.network.limbs) {
       if (l.connection !== null && !this.field.byId(l.connection)) l.connection = null;

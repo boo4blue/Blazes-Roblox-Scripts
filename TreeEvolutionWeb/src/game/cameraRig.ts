@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angleDeltaDeg, dragToLookDegrees, normalizeAngleDeg, smoothingAlpha } from '../core/lookMath';
 import type { CameraTuning } from '../data/types';
-import { Render } from '../config/webTuning';
+import { lookInvertY, Render } from '../config/webTuning';
 import { UE_TO_M } from '../wasm/coreBridge';
 
 export type CameraMode = 'eye' | 'canopy';
@@ -90,7 +90,7 @@ export class CameraRig {
     const [dYaw, dPitch] = dragToLookDegrees(dx, dy, viewportHeight, {
       degreesPerScreenHeight: this.t.DegreesPerScreenHeight,
       sensitivity: this.sensitivity,
-      invertY: this.invertY,
+      invertY: lookInvertY(this.invertY), // drag up = look down (DragLook)
     });
     this.hasFocus = false; // the player looked around: stop steering toward the selection
     this.targetYaw = normalizeAngleDeg(this.targetYaw + dYaw);

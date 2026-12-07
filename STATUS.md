@@ -1503,14 +1503,50 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
   finger-down and finger-up, the tap can run the new button's action. The e2e tests press buttons in one tick to
   avoid this. A soil "Wrap Grub" is also still offered while a root holds a surface animal.
 
-### Limb steering look flipped (user 2026-12-06: "fix the inverted cameras up and down for the tree branches and roots and vines")
-- While steering a root / branch / vine (`game/limbControl.ts` `look`), a vertical drag is flipped: **drag up looks
-  down, drag down looks up** (the view is dragged like the world). `LimbLook.flipVerticalDrag` (webTuning.ts, true).
-  The Settings "Invert vertical look" toggle still flips it on top. INTENTIONAL QUIRK: the tree view (cameraRig) and
-  the spirit / possessed-creature cameras keep "drag up = look up" (the request named the limbs); the R/F (E/Q)
-  desktop tilt keys keep up = up. Test: `tests/e2e/limbLook.mjs` (real touch drags: tree view up = up; branch and
-  root control up = down).
+### Look drags flipped everywhere + no auto-rotating (user 2026-12-06/07)
+- 2026-12-06 "fix the inverted cameras up and down for the tree branches and roots and vines"; 2026-12-07 "the tree
+  camera is still inverted … the spirit has a inverted camera up and down too … the camera doesnt auto rotate while
+  you control anything at all".
+- **Every look drag: drag up looks down, drag down looks up** — tree view (`cameraRig.addLookDrag`), limb steering
+  (`limbControl.look`), spirit / possessed creatures (`possessionMode.look`). `DragLook.dragUpLooksDown` +
+  `lookInvertY(setting)` (webTuning.ts); the Settings "Invert vertical look" toggle flips it back. INTENTIONAL: do
+  not "fix" back to drag up = look up. The R/F (E/Q) desktop tilt keys keep up = up.
+- **No auto-rotating while controlling:** auto-grow / tap-to-act no longer turns the limb camera toward its target
+  (`tapToAct.ts`; the limb still steers itself there). Joystick turning stays (player input). The tree view's tap
+  focus (it turns to a tapped prop) is unchanged (not controlling).
+- Test: `tests/e2e/limbLook.mjs` (real touch drags: tree view, branch and root control: drag up = look down);
+  `capture.mjs` drags up to look down while steering.
 
+### Digging overhaul plan (user 2026-12-07, "Go")
+User: "Make the whole underground work like the nest digging … if you dig around a whole patch of dirt it makes it
+collapse and disappear … shows collapse animations and particles … the ground above gets holes and tunnels and dirt
+dug if your root goes along the ground or if a branch or skill messes up or scratches the ground the dirt and grass
+and everything can be destroyed … make the trees and rocks the same".
+Phases (each built, tested, screenshot-checked, published):
+  A. cameras (done above);
+  B. (done, below) world soil: the whole root area is diggable voxel dirt like the nests (sparse chunks made where something
+     digs; chambers / caves stay as they are) — roots carve real cavities everywhere;
+  C. collapse: dirt cut off from all other dirt (a floating lump) falls apart: removed, with a falling-chunk
+     animation and dirt particles;
+  D. surface damage: digging that reaches the ground (a root along / through the ground, branch strikes and skills
+     that hit the ground) cuts holes and trenches in the terrain and destroys grass / ground cover there;
+  E. trees and rocks: scenery trees and rocks can be broken the same way (break apart with particles).
+#### Phase B done: plain soil blocks (2026-12-07)
+- `game/underground/dirtVolume.ts`: `ChamberSpec.soil`. Soil blocks are `soil:ix:iy:iz` on a SoilChunk (4 m) grid,
+  each SoilChunk + one CellSize big, so neighbours overlap by one sample layer. Same samples in both means the same
+  mesh in both, with no seam (the overlap draws twice, identically).
+  - `ensureSoil(p, r)` makes every block a dig ball reaches. It copies nest / cave air into a new block
+    (`mergeSpecial`) and marks it modified.
+  - `soilSpec`: the top is SoilTopGap under the lowest ground over the block (the terrain stays the roof until
+    phase D), and the bottom is at bedrock (`DirtVolume(t, ground, floorY)`).
+  - A soil block's edge points can be dug (nests / caves keep their solid outer layer).
+  - `chamberAt` checks nests / caves (`special`) first, then the soil grid by key. `specialAt` returns nest / cave only.
+- `update`: a root tip in a nest / cave digs DigRadius as before. A tip anywhere else under the ground digs
+  SoilDigRadius (0.35) in soil. Bugs (`isAir`) can use the tunnels.
+- Nests / caves placement ignores soil blocks. `dirtView` colours soil without per-block floor darkening (overlaps
+  must match).
+- Tuning: growthTuning Dirt.SoilChunk / SoilDigRadius / SoilTopGap / SoilSeed.
+- Tests: `tests/unit/soil.test.ts` (4) and `tests/e2e/soilShots.mjs` (soil1-root-view, soil2-tunnel).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels
@@ -1525,7 +1561,7 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
   3. (done) bug nests (`game/underground/nests.ts`, `bugTravel.ts`, `world/underground/nestView.ts`, nest card): ant nest
      with anthill + exit shaft, beetle burrow, grub warren; the free-roaming grubs / beetles go (bugs only come from
      nests);
-  4. 2 natural caves in root range with surface mouths (`game/underground/caves.ts`, terrain hole at each mouth);
+  4. (done) 2 natural caves in root range with surface mouths (`game/underground/caves.ts`, terrain hole at each mouth);
   5. walking / flying in for the spirit and possessed creatures (`undergroundBody.ts`, camera in tight spaces).
   Defaults: everything inside the root area (±75 m), nests / caves get a deeper limit (~14 m); root tunnels are
   bug-sized, only caves and nest halls fit the spirit / bodies; a one-time underground save reset when nests arrive;
@@ -1617,6 +1653,38 @@ to reach the roots, and stop spawning once the base is dug out and all its bugs 
     digs vs follows an L-shaped tunnel); `tests/e2e/nestShots.mjs` (new: 3 nests with bugs, no free bugs, root 2 into
     the beetle burrow → HUD line regex + beetles hunting + eggs, `nest1-burrow`; anthill from the surface
     `nest2-anthill`; grub warren dug out + killed → destroyed, stays dead, toast).
+
+- **Phase 4 — natural caves (done, user "Do phase 4"):**
+  - `game/underground/caves.ts` (new, `CaveSystem`, saved in `GrowthSaveData.caves`): `Caves.Count` (2) caves, each a
+    dirt chamber (`ChamberSpec.openToSky` + new `skySink` + new `surface` flag) with a round mouth on the ground
+    `DistanceMin..Max` (18–30 m) from the trunk: an entry shaft straight down `EntryDepth` (1.2 m, radius
+    `MouthRadius` 1.1, poking out above the ground for a clean round opening), a ramp at `RampSlopeDeg` (28°) heading
+    away from the trunk (± `OutwardSpreadDeg`) down to a main hall (`HallRadius` 2.3) `HallDepth` (4.6 m) under the
+    mouth, and a side hall (`SideHallRadius` 1.6) off it through a tunnel. `layoutCave` is pure. Halls stay above
+    bedrock with soil over them, clear of the trunk, rocks / dead roots / water pockets, other chambers (`Spacing`)
+    and the root area edge; mouths need flat ground (`MouthMaxRise`) and keep clear of props (`PropClearance`) and
+    ponds (`PondClearance`). Placed on the first update **after the nests** (DEVIATION: the plan placed caves first;
+    the nests then sometimes found no room, so caves now go further out round them). Old saves get caves on load.
+  - Roots dig into caves like any chamber; bugs and roots use cave air as open space. Control HUD line (the nest
+    line slot) for a root tip in a cave: "Cave 1 · 4.6 m under its mouth · mouth 6.4 m away".
+  - **Terrain hole:** `render/groundHoles.ts` (new): materials made with `holes` (materials.ts `createMaterial(...,
+    holes)`: the shared surface + foliage (terrain, boulders, clearing decor), the ground cover, the underground soil
+    ceiling) discard pixels inside a mouth circle below the mouth's ground + `CaveLook.holeTopAbove`. Up to 4 holes.
+    QUIRK: anything else made with the shared surface material standing low inside a mouth would be cut too (mouths
+    keep clear of props).
+  - `world/underground/caveView.ts` (new): sets the holes (radius × `holeShrink`) and rings each mouth with
+    half-buried flat-shaded rocks (`CaveLook`). `dirtView.ts`: cave chambers go in a new `above` group (shown from
+    the surface too), with polygon offset (their dirt ceiling sits `SkySink` under the terrain), darker with depth
+    (`deepDark` / `fadeDepth`) and a **daylight glow** falling in from the entry shaft (`daylight` / `daylightReach`,
+    a `caveGlow` vertex attribute added as emissive).
+  - `undergroundAtmosphere.ts`: `inCave` (set by limbControl when the camera is in a cave's open air) eases the
+    underground fog out `CaveLook.fogScale` times (else a 7 m cave is black past 3 m).
+  - NOT DONE (phase 5): the spirit / creatures still walk over a mouth as if it were solid; the sky is not seen
+    looking up out of a cave (underground the surface is hidden).
+  - Tests: `tests/unit/caves.test.ts` (4: placement / range / mouths, open shaft → ramp → halls above bedrock with a
+    soil roof, clear of props + every nest and cave fits with nests first, HUD text + save / restore);
+    `tests/e2e/caveShots.mjs` (new: 2 caves + 3 nests, rocks, cave meshes; `cave1-mouth`, `cave2-mouth-far` from the
+    surface, `cave3-inside` from the main hall up the ramp).
 
 ### Underground "dirty water" overhaul (user 2026-12-06, pasted critique: murky brown fog + smooth floating blobs)
 - User picks: **dark fog, keep the ambient** (objects stay readable away from the tip); strata as **banded backdrop +

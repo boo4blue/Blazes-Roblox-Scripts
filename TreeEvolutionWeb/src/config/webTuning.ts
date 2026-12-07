@@ -240,12 +240,15 @@ export const Ui = {
   maxAnchorEdgeOffset: 320,
 };
 
-/** Steering a root / branch / vine (game/limbControl.ts). User 2026-12-06: up / down drag felt inverted while
- *  steering limbs, so there a drag up looks down (the view is dragged like the world); the tree view and the
- *  spirit / creature cameras keep "drag up = look up". The Settings "Invert vertical look" toggle flips both. */
-export const LimbLook = {
-  flipVerticalDrag: true,
+/** Vertical look drags, every camera (tree view cameraRig, limb steering limbControl, spirit / possessed creatures
+ *  possessionMode). User 2026-12-06/07: up / down felt inverted everywhere, so a drag up looks down (the view is
+ *  dragged like the world). The Settings "Invert vertical look" toggle flips it back. */
+export const DragLook = {
+  dragUpLooksDown: true,
 };
+
+/** Effective invert flag for dragToLookDegrees: the Settings toggle, flipped when DragLook.dragUpLooksDown. */
+export const lookInvertY = (settingInvert: boolean): boolean => (DragLook.dragUpLooksDown ? !settingInvert : settingInvert);
 
 /** Tapping a root / branch / vine in the tree view (game/growth/limbPick.ts). */
 export const LimbPick = {
@@ -459,6 +462,26 @@ export const TunnelLook = {
 
 /** Bug nest details (world/underground/nestView.ts, underground system phase 3). The anthill profile is
  *  [radius, height] as fractions of anthillRadius / anthillHeight, from the hole down inside to the outer foot. */
+/** Cave mouths (underground system phase 4; world/underground/caveView.ts, render/groundHoles.ts, dirtView.ts). */
+export const CaveLook = {
+  holeShrink: 0.94, // terrain hole radius × the mouth radius (the rim of rocks hides the edge)
+  holeTopAbove: 0.6, // m above the mouth's ground still cut out (grass, lumpy terrain triangles)
+  rocks: 11, // per mouth
+  rockSizeMin: 0.18, // m
+  rockSizeMax: 0.42,
+  rockRing: 1.02, // × mouth radius
+  rockSink: 0.35, // × rock size pushed into the ground
+  rock: 0x6b6358,
+  rockDark: 0x3d3830,
+  deepDark: 0.7, // cave dirt brightness at fadeDepth and deeper (seen from the surface it fades into the dark)
+  fadeDepth: 3.2, // m under the ground
+  polygonOffset: 4, // the cave's dirt ceiling (just under the terrain) loses depth ties to the terrain
+  daylight: 1.2, // light falling in at the mouth: dirt within daylightReach of the entry shaft glows its own colour × this
+  daylightReach: 7, // m from the entry shaft where it has faded out
+  fogScale: 3, // with the camera in a cave's open air the underground fog starts / ends this many times further out
+  fogEaseSeconds: 0.6, // time constant of that change
+};
+
 export const NestLook = {
   anthill: 0x5e4630,
   hole: 0x080503,

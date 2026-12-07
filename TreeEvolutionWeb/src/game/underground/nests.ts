@@ -243,6 +243,7 @@ export class NestSystem implements SoilBrain {
     }
     const gap = this.t.Spacing;
     for (const ch of this.dirt.chambers.values()) {
+      if (ch.spec.soil) continue; // plain soil (phase B) is dug into, not kept clear of
       const a = ch.origin;
       const b = a.clone().add(v3(ch.spec.size));
       if (lo.x < b.x + gap && hi.x > a.x - gap && lo.z < b.z + gap && hi.z > a.z - gap && lo.y < b.y + gap && hi.y > a.y - gap) return false;

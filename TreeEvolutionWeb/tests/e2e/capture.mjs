@@ -275,7 +275,7 @@ try {
   if (await page.locator('#ctl-up, #ctl-down').count()) problems.push('the ▲ / ▼ buttons are still there');
   const y0 = limb(await G(), root0.id).tip[1];
   const aim0 = await page.evaluate(() => window.__tree.limbs.controlCamera.aim);
-  await dragLook(0, 140); // finger down = look down
+  await dragLook(0, -140); // finger up = look down while steering a limb (DragLook, user 2026-12-06)
   await wait(300);
   const aim1 = await page.evaluate(() => window.__tree.limbs.controlCamera.aim);
   if (!(aim1.pitch < aim0.pitch - 10)) problems.push(`look drag did not tilt the view down: ${aim0.pitch.toFixed(1)} -> ${aim1.pitch.toFixed(1)}`);

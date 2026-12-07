@@ -318,7 +318,11 @@
 		"NoiseAmp": 0.22,
 		"NoiseScale": 1.1,
 		"Range": 0.75,
-		"ChunkCells": 16
+		"ChunkCells": 16,
+		"SoilChunk": 4,
+		"SoilDigRadius": 0.35,
+		"SoilTopGap": 0.25,
+		"SoilSeed": 6011
 	},
 	"Nests": {
 		"Seed": 4242,
@@ -346,5 +350,28 @@
 		"AntBite": 0.5,
 		"WanderMin": 2,
 		"WanderMax": 5
+	},
+	"Caves": {
+		"Count": 2,
+		"Seed": 9173,
+		"DistanceMin": 18,
+		"DistanceMax": 30,
+		"OutwardSpreadDeg": 60,
+		"Spacing": 4,
+		"MouthRadius": 1.1,
+		"MouthMaxRise": 0.7,
+		"EntryDepth": 1.2,
+		"RampSlopeDeg": 28,
+		"RampRadius": 1.0,
+		"HallDepth": 4.6,
+		"HallRadius": 2.3,
+		"SideHallRadius": 1.6,
+		"SideHallOffset": 3.4,
+		"SideTurnDeg": 70,
+		"TunnelRadius": 0.85,
+		"Pad": 0.7,
+		"SkySink": 0.1,
+		"PropClearance": 1.5,
+		"PondClearance": 2.5
 	}
 }

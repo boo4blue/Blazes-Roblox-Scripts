@@ -212,6 +212,7 @@ export interface GrowthTuning {
   Tunnels: TunnelTuning;
   Dirt: DirtTuning;
   Nests: NestTuning;
+  Caves: CaveTuning;
 }
 
 /**
@@ -226,6 +227,42 @@ export interface GrowthTuning {
  * nest of that kind starts somewhere else (if there is no room, it tries again every SpawnSeconds).
  * Ants: AntHealth, AntSpeed, AntEvolution, bites at AntBite × BiteDamage.
  */
+/** Natural caves with surface mouths (underground system phase 4, game/underground/caves.ts). Distances in m. */
+export interface CaveTuning {
+  Count: number;
+  Seed: number;
+  /** Mouth distance from the trunk. */
+  DistanceMin: number;
+  DistanceMax: number;
+  /** The ramp heads away from the trunk, turned at most this much either way. */
+  OutwardSpreadDeg: number;
+  /** Gap kept to other chambers (nests, caves) and their boxes. */
+  Spacing: number;
+  /** Radius of the round mouth / entry shaft. */
+  MouthRadius: number;
+  /** Most the ground may rise or fall across the mouth. */
+  MouthMaxRise: number;
+  /** The entry shaft goes straight down this far, then a ramp slopes down to the main hall. */
+  EntryDepth: number;
+  RampSlopeDeg: number;
+  RampRadius: number;
+  /** Main hall centre this far under the mouth (kept above bedrock). */
+  HallDepth: number;
+  HallRadius: number;
+  /** A smaller side hall off the main one, joined by a tunnel. */
+  SideHallRadius: number;
+  SideHallOffset: number;
+  SideTurnDeg: number;
+  TunnelRadius: number;
+  /** Dirt kept round the air shapes inside the chamber box. */
+  Pad: number;
+  /** The chamber's air starts this far under the ground (its dirt ceiling hides under the terrain, no flicker). */
+  SkySink: number;
+  /** Mouth kept this far from props and ponds (plus their own radius). */
+  PropClearance: number;
+  PondClearance: number;
+}
+
 export interface NestTuning {
   Seed: number;
   DistanceMin: number;
@@ -284,6 +321,13 @@ export interface DirtTuning {
   NoiseScale: number;
   Range: number;
   ChunkCells: number;
+  /** Plain soil blocks (digging overhaul phase B): grid size, m. */
+  SoilChunk: number;
+  /** A root tip digs this big a ball in plain soil, m. */
+  SoilDigRadius: number;
+  /** Soil blocks stop this far under the lowest ground over them, m. */
+  SoilTopGap: number;
+  SoilSeed: number;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */
@@ -392,7 +436,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('RootSurface', g.RootSurface, ['WrapHitSeconds', 'ConnectRatePerSecond']);
   check('Lunge', g.Lunge, ['SpeedFactor', 'MaxSeconds']);
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
-  check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells']);
+  check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilTopGap']);
+  check('Caves', g.Caves, ['Count', 'DistanceMax', 'MouthRadius', 'HallDepth', 'HallRadius', 'RampSlopeDeg']);
   check('Nests', g.Nests, ['DistanceMax', 'SpawnSeconds', 'ClearDigM3', 'QueenHealth', 'AntHealth', 'AntSpeed', 'WanderMax']);
   check('LinkedSources', g.LinkedSources, ['EssenceSecondsPerUnit', 'TreeRootRadius', 'PlantRootRadius', 'AquiferMaxRadius']);
   if (g.AutoGrow.ArriveFraction > 1) throw new Error('growthTuning AutoGrow.ArriveFraction must be <= 1');

@@ -144,7 +144,7 @@ export class TapToAct {
     }
     const r = this.autoGrow.tick(dt);
     if (r.kind === 'steer') {
-      if (r.steer.aim) this.h.setView(r.steer.aim.yaw, r.steer.aim.pitch);
+      // The camera is left where the player put it (user 2026-12-07: no auto-rotating while controlling anything).
       return r.steer;
     }
     if (r.kind === 'arrived') this.execute(job.plan, job.target, job.limb);

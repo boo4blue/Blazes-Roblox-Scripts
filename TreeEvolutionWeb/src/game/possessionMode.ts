@@ -3,6 +3,7 @@
 // app.ts starts it from a friendly creature's card and calls the update functions each frame.
 import * as THREE from 'three';
 import type { PossessionTuning } from '../data/beastTypes';
+import { lookInvertY } from '../config/webTuning';
 import type { HudRoot } from '../ui/hud';
 import { PossessionHud } from '../ui/possessionHud';
 import type { Creature } from '../world/creature';
@@ -192,7 +193,7 @@ export class PossessionMode {
   look(dx: number, dy: number, h: number): boolean {
     if (!this.active) return false;
     const l = this.d.look();
-    this.cam.addLookDrag(dx, dy, h, l.degreesPerScreenHeight, l.sensitivity, l.invertY);
+    this.cam.addLookDrag(dx, dy, h, l.degreesPerScreenHeight, l.sensitivity, lookInvertY(l.invertY)); // drag up = look down (DragLook)
     return true;
   }
 

@@ -95,7 +95,7 @@ export class GroundCover {
     this.density = t.Trees.Density[quality];
     this.cull = COVER_KINDS.map((k) => gc[k].Cull[quality]);
     // Foliage lighting and wind, front side only: the models carry both faces (groundCoverModels.ts).
-    const foliage = createMaterial('foliage').material;
+    const foliage = createMaterial('foliage', false, false, 1, true).material; // cut by cave mouths
     foliage.side = THREE.FrontSide;
     const maxRule = (k: CoverKind) => Math.max(t.Greenwood.Cover[k], ...t.Areas.map((a) => a.Cover[k])) * (k === 'Flowers' ? Math.max(1, gc.GladeFlowers) : 1);
     const make = (geometry: THREE.BufferGeometry, n: number, tinted: boolean) => {

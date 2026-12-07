@@ -1,5 +1,5 @@
-// Limb steering look (user 2026-12-06): a vertical drag is flipped for roots / branches / vines (drag up looks
-// down); the tree view keeps drag up = look up. npm run build first. Writes tests/e2e/shots/ll-*.png; exits 1 on any problem.
+// Look drags (user 2026-12-06/07, DragLook): a drag up looks down in every camera — the tree view and roots /
+// branches / vines (the spirit / creature camera uses the same rule, possessionMode). npm run build first. Writes tests/e2e/shots/ll-*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -74,12 +74,12 @@ try {
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
   await page.touchscreen.tap(400, 300);
   await wait(6000);
-  // Tree view: a drag up still looks up (unchanged).
+  // Tree view: a drag up looks down.
   const rig0 = await page.evaluate(() => window.__tree.rig.state.pitch);
   await swipe(650, 260, 160);
   const rig1 = await page.evaluate(() => window.__tree.rig.state.pitch);
   console.log(`tree view pitch ${rig0.toFixed(1)} -> ${rig1.toFixed(1)}`);
-  if (!(rig1 > rig0)) problems.push(`tree view: drag up should look up (${rig0} -> ${rig1})`);
+  if (!(rig1 < rig0)) problems.push(`tree view: drag up should look down (${rig0} -> ${rig1})`);
   for (const kind of ['branch', 'root']) {
     await page.evaluate((k) => window.__tree.limbs.control(window.__tree.limbs.network.ofKind(k)[0]), kind);
     await wait(1500);

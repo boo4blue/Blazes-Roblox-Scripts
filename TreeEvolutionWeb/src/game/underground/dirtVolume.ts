@@ -25,6 +25,13 @@ export interface ChamberSpec {
   seed: number;
   /** Everything above the ground inside the box is air (a nest's exit shaft reaches the surface). */
   openToSky?: boolean;
+  /** With openToSky: the air starts this far under the ground (a cave keeps its dirt ceiling under the terrain). */
+  skySink?: number;
+  /** Drawn from above the ground too (a cave seen through its mouth). */
+  surface?: boolean;
+  /** A block of plain soil (digging overhaul phase B): made where a root first digs outside the nests and caves,
+   *  on a SoilChunk grid, overlapping its neighbours by one cell. Its edge can be dug (the neighbour carries on). */
+  soil?: boolean;
 }
 
 export interface DirtSave {
@@ -124,7 +131,7 @@ export class Chamber {
             const s = 1 / t.NoiseScale;
             v += t.NoiseAmp * valueNoise3(px * s, py * s, pz * s, spec.seed);
           }
-          if (spec.openToSky && ground) v = Math.min(v, ground(px, pz) - py); // air above the ground, border too
+          if (spec.openToSky && ground) v = Math.min(v, ground(px, pz) - (spec.skySink ?? 0) - py); // air above the ground, border too
           v = Math.max(-R, Math.min(R, v));
           this.d[i] = v;
           if (v >= 0) {
@@ -185,8 +192,9 @@ export class Chamber {
   /** Hollows a ball (never the outer layer). Returns how many points turned from dirt to air. */
   dig(center: THREE.Vector3, radius: number): number {
     const c = this.t.CellSize;
-    const lo = (v: number, o: number) => Math.max(1, Math.floor((v - radius - o) / c));
-    const hi = (v: number, o: number, n: number) => Math.min(n - 2, Math.ceil((v + radius - o) / c));
+    const edge = this.spec.soil ? 0 : 1; // soil: the edge too (its neighbour overlaps it)
+    const lo = (v: number, o: number) => Math.max(edge, Math.floor((v - radius - o) / c));
+    const hi = (v: number, o: number, n: number) => Math.min(n - 1 - edge, Math.ceil((v + radius - o) / c));
     const x0 = lo(center.x, this.origin.x);
     const y0 = lo(center.y, this.origin.y);
     const z0 = lo(center.z, this.origin.z);
@@ -279,15 +287,21 @@ export class Chamber {
   }
 }
 
+const soilId = (ix: number, iy: number, iz: number) => `soil:${ix}:${iy}:${iz}`;
+
 export class DirtVolume {
   readonly chambers = new Map<string, Chamber>();
   /** Bumped when chambers are added / removed or dug. */
   version = 0;
   private readonly lastDig = new Map<number, THREE.Vector3>(); // limb id -> tip when it last dug
+  /** Nest and cave chambers (not soil). */
+  private readonly special: Chamber[] = [];
 
   constructor(
     private readonly t: DirtTuning,
     private readonly ground?: (x: number, z: number) => number,
+    /** Bedrock: no soil is made below it. */
+    private readonly floorY = -Infinity,
   ) {}
 
   /** Adds a chamber (no-op if the id exists). */
@@ -296,17 +310,91 @@ export class DirtVolume {
     if (had) return had;
     const ch = new Chamber(spec, this.t, this.ground);
     this.chambers.set(spec.id, ch);
+    if (!spec.soil) this.special.push(ch);
     this.version++;
     return ch;
   }
 
   remove(id: string): void {
-    if (this.chambers.delete(id)) this.version++;
+    const ch = this.chambers.get(id);
+    if (!ch) return;
+    this.chambers.delete(id);
+    const k = this.special.indexOf(ch);
+    if (k >= 0) this.special.splice(k, 1);
+    this.version++;
   }
 
+  /** Nests and caves first, then the soil block whose grid cell holds p. */
   chamberAt(p: THREE.Vector3): Chamber | null {
-    for (const ch of this.chambers.values()) if (ch.contains(p)) return ch;
+    for (const ch of this.special) if (ch.contains(p)) return ch;
+    const S = this.t.SoilChunk;
+    const ch = this.chambers.get(soilId(Math.floor(p.x / S), Math.floor(p.y / S), Math.floor(p.z / S)));
+    return ch && ch.contains(p) ? ch : null;
+  }
+
+  /** The nest or cave chamber holding p (not soil). */
+  specialAt(p: THREE.Vector3): Chamber | null {
+    for (const ch of this.special) if (ch.contains(p)) return ch;
     return null;
+  }
+
+  /** Spec of the soil block at grid cell (ix, iy, iz), or null where it would be above the ground / under bedrock.
+   *  Its top is SoilTopGap under the lowest ground over it (the terrain stays the roof until phase D). */
+  soilSpec(ix: number, iy: number, iz: number): ChamberSpec | null {
+    const S = this.t.SoilChunk;
+    const c = this.t.CellSize;
+    const x0 = ix * S;
+    const y0 = iy * S;
+    const z0 = iz * S;
+    let top = Infinity;
+    if (this.ground) for (let x = 0; x <= S + c + 1e-6; x += S / 4) for (let z = 0; z <= S + c + 1e-6; z += S / 4) top = Math.min(top, this.ground(x0 + x, z0 + z));
+    top -= this.t.SoilTopGap;
+    const lo = Math.max(y0, Math.floor((this.floorY - c) / c) * c);
+    const hi = Math.min(y0 + S + c, lo + Math.floor((top - lo) / c) * c);
+    if (hi - lo < 2 * c) return null;
+    return { id: soilId(ix, iy, iz), min: [x0, lo, z0], size: [S + c, hi - lo, S + c], halls: [], seed: this.t.SoilSeed, soil: true };
+  }
+
+  /** Makes the soil blocks a ball at p with radius r reaches (nest / cave air copied in). */
+  ensureSoil(p: THREE.Vector3, r: number): void {
+    const S = this.t.SoilChunk;
+    const c = this.t.CellSize;
+    const f = (v: number) => Math.floor(v / S);
+    // A point on a block's low edge also lies in the block below (one-cell overlap).
+    const g = (v: number) => Math.floor((v - c) / S);
+    for (let ix = g(p.x - r); ix <= f(p.x + r); ix++)
+      for (let iy = g(p.y - r); iy <= f(p.y + r); iy++)
+        for (let iz = g(p.z - r); iz <= f(p.z + r); iz++) {
+          if (this.chambers.has(soilId(ix, iy, iz))) continue;
+          const spec = this.soilSpec(ix, iy, iz);
+          if (!spec) continue;
+          const ch = this.add(spec);
+          this.mergeSpecial(ch);
+        }
+  }
+
+  /** Copies the nests' / caves' air into a new soil block where they overlap. */
+  private mergeSpecial(ch: Chamber): void {
+    const c = this.t.CellSize;
+    const p = new THREE.Vector3();
+    for (const o of this.special) {
+      const a = o.origin;
+      const b = a.clone().add(new THREE.Vector3(...o.spec.size));
+      const hi = ch.origin.clone().add(new THREE.Vector3(...ch.spec.size));
+      if (b.x < ch.origin.x || b.y < ch.origin.y || b.z < ch.origin.z || a.x > hi.x || a.y > hi.y || a.z > hi.z) continue;
+      for (let z = 0; z < ch.nz; z++)
+        for (let y = 0; y < ch.ny; y++)
+          for (let x = 0; x < ch.nx; x++) {
+            p.set(ch.origin.x + x * c, ch.origin.y + y * c, ch.origin.z + z * c);
+            if (!o.contains(p)) continue;
+            const i = ch.index(x, y, z);
+            const v = o.sample(p);
+            if (v < ch.d[i]) {
+              ch.d[i] = v;
+              ch.modified = true; // saved with its samples
+            }
+          }
+    }
   }
 
   /** True inside a chamber's air (outside chambers: false — the tunnels answer there). */
@@ -336,10 +424,14 @@ export class DirtVolume {
       if (l.kind !== 'root' || l.withered) continue;
       alive.add(l.id);
       const tip = l.tip();
-      if (!this.chamberAt(tip)) continue;
+      const inSpecial = !!this.specialAt(tip);
+      // Outside the nests and caves: plain soil, dug wherever the tip is under the ground (phase B).
+      if (!inSpecial && !(this.ground && tip.y < this.ground(tip.x, tip.z) - this.t.SoilTopGap)) continue;
       const last = this.lastDig.get(l.id);
       if (last && last.distanceTo(tip) < this.t.DigStep) continue;
-      this.dig(tip, this.t.DigRadius);
+      const r = inSpecial ? this.t.DigRadius : this.t.SoilDigRadius;
+      this.ensureSoil(tip, r);
+      this.dig(tip, r);
       if (last) last.copy(tip);
       else this.lastDig.set(l.id, tip.clone());
     }

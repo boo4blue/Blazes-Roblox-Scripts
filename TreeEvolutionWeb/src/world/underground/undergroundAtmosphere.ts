@@ -9,12 +9,18 @@
 import * as THREE from 'three';
 import type { UndergroundAtmosphereTuning } from '../../data/growthTypes';
 import type { Atmosphere } from '../../render/atmosphere';
+import { CaveLook } from '../../config/webTuning';
+import { smoothingAlpha } from '../../core/lookMath';
 import { SoilMotes } from './soilMotes';
 import { StrataShell } from './strataShell';
 
 export class UndergroundAtmosphere {
   /** 0 above ground .. 1 fully underground. */
   blend = 0;
+  /** Set each frame: the camera is in a cave's open air (phase 4), so the fog opens up (CaveLook.fogScale). */
+  inCave = false;
+  private open = 0;
+  private lastTime = -1;
   readonly tipLight: THREE.PointLight;
   private readonly motes: SoilMotes;
   private readonly strata: StrataShell;
@@ -89,8 +95,12 @@ export class UndergroundAtmosphere {
     this.fogColor.copy(this.fogTop).lerp(this.fogSub, step(this.layers.subsoil)).lerp(this.fogDeep, step(this.layers.deep));
     fog.color.lerp(this.fogColor, b);
     this.atmosphere.sky.fogColor.value.copy(fog.color); // background
-    fog.near = this.baseNear + (t.FogNear - this.baseNear) * b;
-    fog.far = this.baseFar + (t.FogFar - this.baseFar) * b;
+    const dt = this.lastTime < 0 ? 0 : Math.max(0, realTime - this.lastTime);
+    this.lastTime = realTime;
+    this.open += ((this.inCave ? 1 : 0) - this.open) * smoothingAlpha(dt, CaveLook.fogEaseSeconds);
+    const wide = 1 + (CaveLook.fogScale - 1) * this.open;
+    fog.near = this.baseNear + (t.FogNear * wide - this.baseNear) * b;
+    fog.far = this.baseFar + (t.FogFar * wide - this.baseFar) * b;
     const hemi = this.atmosphere.hemi;
     hemi.color.lerp(this.skyColor, b);
     hemi.groundColor.lerp(this.groundColor, b);

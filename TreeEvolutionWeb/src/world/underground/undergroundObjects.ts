@@ -188,7 +188,7 @@ export class UndergroundObjects {
     }
     ceil.setAttribute('color', new THREE.BufferAttribute(col, 3));
     ceil.computeVertexNormals();
-    const ceiling = new THREE.Mesh(ceil, createMaterial('surface').material);
+    const ceiling = new THREE.Mesh(ceil, createMaterial('surface', false, false, 1, true).material); // cut by cave mouths
     ceiling.position.copy(o);
     this.group.add(ceiling);
 

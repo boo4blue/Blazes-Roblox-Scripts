@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FoliageLook, Render } from '../config/webTuning';
 import { applyFoliageLook } from './foliageShader';
 import { occluderUniforms } from './occluder';
+import { addGroundHoles } from './groundHoles';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
 
@@ -32,7 +33,7 @@ uniform vec3 uHighlightColor;
 uniform float uDepletion;
 `;
 
-function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false, stylised = false, windScale = 1): void {
+function patch(material: THREE.Material, kind: MaterialKind, params: HighlightParams, occlude = false, stylised = false, windScale = 1, holes = false): void {
   const [tr, tg, tb] = Render.depletedTint;
   const [ax, ay, az] = Render.windAmplitudeM;
   material.onBeforeCompile = (shader) => {
@@ -42,6 +43,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     shader.uniforms.uTime = sharedUniforms.uTime;
     shader.fragmentShader = HEADER + shader.fragmentShader;
     if (occlude) addOccluder(shader);
+    if (holes) addGroundHoles(shader);
     if (stylised) {
       applyFoliageLook(shader, windScale);
     } else if (kind === 'foliage') {
@@ -75,7 +77,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
     }
   };
   // All instances of a kind share one compiled program.
-  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}${stylised ? `-sty${windScale}` : ''}${(material as THREE.MeshLambertMaterial).map ? '-map' : ''}`;
+  material.customProgramCacheKey = () => `tree-${kind}${occlude ? '-occ' : ''}${holes ? '-holes' : ''}${stylised ? `-sty${windScale}` : ''}${(material as THREE.MeshLambertMaterial).map ? '-map' : ''}`;
 }
 
 /** World position to the fragment shader; drop dithered pixels near the camera -> focus line. */
@@ -115,8 +117,9 @@ function addOccluder(shader: THREE.WebGLProgramParametersWithUniforms): void {
   );
 }
 
-/** `stylised`: the foliage look (render/foliageShader.ts) with its wind × `windScale`. */
-export function createMaterial(kind: MaterialKind, occlude = false, stylised = false, windScale = 1): TreeMaterial {
+/** `stylised`: the foliage look (render/foliageShader.ts) with its wind × `windScale`. `holes`: cut by the cave
+ *  mouths (render/groundHoles.ts). */
+export function createMaterial(kind: MaterialKind, occlude = false, stylised = false, windScale = 1, holes = false): TreeMaterial {
   const params = makeParams();
   let material: THREE.Material;
   switch (kind) {
@@ -140,16 +143,17 @@ export function createMaterial(kind: MaterialKind, occlude = false, stylised = f
       });
       break;
   }
-  patch(material, kind, params, occlude, stylised, windScale);
+  patch(material, kind, params, occlude, stylised, windScale, holes);
   return { material, params };
 }
 
-/** One shared instance per kind for static scenery (terrain, decor). */
+/** One shared instance per kind for static scenery (terrain, decor). Surface and foliage are cut by the cave
+ *  mouths (render/groundHoles.ts). */
 const sharedCache = new Map<MaterialKind, TreeMaterial>();
 export function sharedMaterial(kind: MaterialKind): THREE.Material {
   let m = sharedCache.get(kind);
   if (!m) {
-    m = createMaterial(kind);
+    m = createMaterial(kind, false, false, 1, kind === 'surface' || kind === 'foliage');
     sharedCache.set(kind, m);
   }
   return m.material;
