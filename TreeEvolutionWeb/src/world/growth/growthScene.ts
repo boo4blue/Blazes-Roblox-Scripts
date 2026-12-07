@@ -26,6 +26,7 @@ import type { DirtVolume } from '../../game/underground/dirtVolume';
 import { DirtView } from '../underground/dirtView';
 import type { NestSystem } from '../../game/underground/nests';
 import { NestView } from '../underground/nestView';
+import { XrayView } from '../underground/xrayView';
 import type { CaveSystem } from '../../game/underground/caves';
 import { CaveView } from '../underground/caveView';
 import { CollapseView } from '../underground/collapseView';
@@ -60,6 +61,8 @@ export class GrowthScene {
   readonly tunnelView: TunnelView;
   readonly dirtView: DirtView;
   readonly nestView: NestView;
+  /** Every dug part seen faintly through the ground (connected underground phase 4). */
+  readonly xray: XrayView;
   /** Cave mouths: terrain holes + rock rings (phase 4). */
   readonly caveView: CaveView;
   readonly collapseView: CollapseView;
@@ -108,6 +111,8 @@ export class GrowthScene {
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
+    this.xray = new XrayView([this.dirtView.group, this.dirtView.above, this.tunnelView.group, this.trailGroup], ground);
+    scene.add(this.xray.group);
     this.atmosphere = new UndergroundAtmosphere(scene, sceneAtmosphere, g.Atmosphere, this.objects.group, surfaceGroup, g.Underground.DustParticles, {
       subsoil: g.Underground.MinDepth + g.Underground.Layers.TopsoilDepth,
       deep: g.Underground.MinDepth + g.Underground.Layers.SubsoilDepth,

@@ -40,6 +40,8 @@ html, body {
   transition: background 0.08s, border-color 0.08s; }
 .round:active, .round.pressed { background: var(--cell-pressed); border-color: var(--accent); }
 .round.on { color: var(--accent); }
+.round.xray { font-size: 30px; font-weight: 700; letter-spacing: 0.5px; }
+.round.xray.on { border-color: var(--accent); }
 
 /* Resource panel: name and value on one line, bar below, "+6" floats just outside the panel */
 #resources { padding: 18px; }

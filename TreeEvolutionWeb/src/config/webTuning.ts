@@ -448,6 +448,21 @@ export const TunnelTrailLook = {
   minWidth: 0.004,
 };
 
+/** X-ray (connected underground phase 4, world/underground/xrayView.ts): every dug part near the camera seen faintly
+ *  through the ground while the toggle is on. */
+export const XrayLook = {
+  color: 0xffb35c, // warm glow, added on top of the picture
+  fill: 0.05, // brightness of a wall seen face-on
+  rim: 0.55, // + this × (1 − facing)²: walls seen edge-on (the outlines of tunnels and chambers)
+  radius: 30, // m from the camera (horizontal) where it has faded out
+  fadeStart: 0.6, // × radius: full brightness inside this
+  deepDim: 0.35, // brightness at dimDepth under the ground and deeper
+  dimDepth: 12, // m
+  renderOrder: 10, // after the scene, over the ground
+  lidDepth: 0.45, // m: dirt faces this close under the terrain and facing up (normal.y > lidFacing) are the soil's lid, left out
+  lidFacing: 0.5,
+};
+
 /** Open tunnels roots leave in the soil (underground system phase 1, world/underground/tunnelView.ts): the inside of
  *  each tunnel is drawn (its far wall), dark in the middle and lighter / crumbly towards the rim, so it reads as a
  *  hollow in the dirt. Gameplay sizes: growthTuning.json Tunnels. */

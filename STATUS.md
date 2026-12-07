@@ -1703,6 +1703,31 @@ Phases (each built, tested, screenshot-checked, published):
   mouth; no walk space = as before). e2e `tests/e2e/creatureUnderShots.mjs` (cu1 a spirit-hosted hare walks down
   and along the tunnel, then climbs out; cu2 a wild hare goes in and comes back out; cu3 the glowmoth hovers down a
   cave mouth; it prints every kind's body size).
+#### Phase 4 done: X-ray (2026-12-07)
+- `world/underground/xrayView.ts` `XrayView` (`GrowthScene.xray`, updated in `LimbControl.updateVisual` after the
+  atmosphere): while ON and the camera is above the soil, every dug part near the camera shows faintly through the
+  ground — dirt chambers (caves, nests, hand-dug holes / trenches: `dirtView.group` + `above`), bug tunnels
+  (`tunnelView.group`) and the roots' tunnels (`trailGroup`, the root tubes). Each source mesh gets a ghost twin that
+  SHARES its geometry (follows digs, remeshes and growth); one see-through material: no depth test, additive warm
+  glow, brighter where a wall is seen edge-on (outlines), dimmer with depth, faded out towards 30 m from the camera.
+  Instanced meshes (cave rocks, nest eggs) are not dug parts and are skipped.
+  - The soil's lid (dirt faces within lidDepth 0.45 m under the terrain, facing up — where a soil block meets the
+    open air) is not a dug part: those vertices get `xrayLid` 1 and are discarded (marked once per geometry; root
+    tubes, with `aRadius`, are never marked).
+  - Underground the real walls are drawn: the ghosts fade with the atmosphere blend and are hidden at blend 1.
+- Toggle: a third top-right HUD button "X-ray" (word, the shared line-icon set has no X-ray icon; accent border +
+  colour when on, aria-pressed) and the X key; toast "X-ray on · dug spaces within 30 m show through the ground" /
+  "X-ray off". Session only (QUIRK: not saved; off on every load). The top-right row is hidden while steering a
+  root / possessing (as before), but X-ray stays in whatever state it was (the X key works there too).
+- `core/hudLayout.ts`: `HudMetrics.topButtonCount` 3 (was 2 fixed): the web layout now differs from the C++
+  Core/HudLayout.cpp it was ported from.
+- Not done in this phase (left for phase 5 / later): nest chambers and bug tunnels are still drawn only with the
+  camera underground, so through a real opening from the surface you see caves and hand-dug holes, not into a nest.
+- Tuning: webTuning.ts `XrayLook` (color, fill, rim, radius 30, fadeStart, deepDim, dimDepth, renderOrder, lidDepth,
+  lidFacing).
+- Tests: `tests/unit/xrayView.test.ts` (2: ghosts follow / drop / skip instanced / hidden underground; lid left
+  out). e2e `tests/e2e/xrayShots.mjs` (xr1-off, xr2-on-dig, xr3-nest, xr4-cave, xr5-under, xr6-off-again; button +
+  X key + aria-pressed checked).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels

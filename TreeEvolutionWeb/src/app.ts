@@ -55,7 +55,7 @@ import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
 import { Toast } from './ui/toast';
-import { Ui } from './config/webTuning';
+import { Ui, XrayLook } from './config/webTuning';
 import type { TreeCoreWasm } from './wasm/coreBridge';
 import { Creature } from './world/creature';
 import { Forest } from './world/forestDirector';
@@ -409,7 +409,13 @@ export class TreeGame {
     this.wisps = new WispSystem(this.scene, () => sapling.crownWorld());
 
     // ---- HUD
-    this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings());
+    this.hud = new HudRoot(uiParent, () => this.toggleView(), () => this.openSettings(), () => this.toggleXray());
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyX' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      this.toggleXray();
+    });
     this.resourcePanel = new ResourcePanel(this.hud.element, data, this.resources);
     this.spiritHud = new SpiritHud(this.hud.element);
     this.clockPanel = new ClockPanel(this.hud.element, this.dayClock, this.evolution, () => this.openStatus());
@@ -2701,6 +2707,15 @@ export class TreeGame {
     const d = ray.ray.distanceToPoint(c);
     const along = c.clone().sub(ray.ray.origin).dot(ray.ray.direction);
     return d <= SPIRIT.Care.TapRadius && along > 0 ? along : Infinity;
+  }
+
+  /** Connected underground phase 4: every dug part near the camera seen through the ground (HUD button / X key). */
+  private toggleXray(): void {
+    const x = this.limbs.visuals.xray;
+    x.on = !x.on;
+    this.hud.xrayButton.classList.toggle('on', x.on);
+    this.hud.xrayButton.setAttribute('aria-pressed', String(x.on));
+    this.toast.show(x.on ? `X-ray on · dug spaces within ${XrayLook.radius} m show through the ground` : 'X-ray off', this.data.tuning.Interaction.ToastSeconds);
   }
 
   private toggleView(): void {

@@ -24,6 +24,7 @@ export const HudMetrics = {
   resourceRowHeight: 66,
   resourcePanelPadding: 18,
   topButtonSize: 116,
+  topButtonCount: 3, // X-ray, View, Settings (web: X-ray added by connected underground phase 4)
   toastHeight: 92,
   toastMaxWidth: 760,
   panelWidth: 860,
@@ -67,7 +68,7 @@ export function computeHudLayout(viewportW: number, viewportH: number, insets: S
   };
   const resourceH = m.resourcePanelPadding * 2 + m.resourceRowHeight * 4;
   const resourcePanel: Rect = { x: safe.x + m.margin, y: safe.y + m.margin, w: m.resourcePanelWidth, h: resourceH };
-  const buttonsW = m.topButtonSize * 2 + m.gap;
+  const buttonsW = m.topButtonSize * m.topButtonCount + m.gap * (m.topButtonCount - 1);
   const topButtons: Rect = { x: right(safe) - m.margin - buttonsW, y: safe.y + m.margin, w: buttonsW, h: m.topButtonSize };
   const toastLeft = right(resourcePanel) + m.gap;
   const toastRight = topButtons.x - m.gap;

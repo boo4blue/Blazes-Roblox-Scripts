@@ -12,6 +12,7 @@ const PANEL_OPEN_SCALE = 0.94; // the panel grows from this scale when opening
 export class HudRoot {
   readonly element: HTMLElement;
   readonly topButtons: HTMLElement;
+  readonly xrayButton: HTMLButtonElement;
   readonly viewButton: HTMLButtonElement;
   readonly settingsButton: HTMLButtonElement;
   scale = 1;
@@ -20,7 +21,7 @@ export class HudRoot {
   layout!: HudLayout;
   private probe: HTMLElement;
 
-  constructor(parent: HTMLElement, onView: () => void, onSettings: () => void) {
+  constructor(parent: HTMLElement, onView: () => void, onSettings: () => void, onXray: () => void) {
     this.element = el('div', '', parent);
     this.element.id = 'hud';
     this.probe = el('div', '', parent);
@@ -37,6 +38,13 @@ export class HudRoot {
       onTap(b, handler);
       return b;
     };
+    // X-ray (connected underground phase 4): no line icon for it in the shared set, so a word.
+    this.xrayButton = el('button', 'round xray', this.topButtons);
+    this.xrayButton.style.width = this.xrayButton.style.height = `${HudMetrics.topButtonSize}px`;
+    this.xrayButton.setAttribute('aria-label', 'X-ray: see the dug spaces through the ground');
+    this.xrayButton.setAttribute('aria-pressed', 'false');
+    this.xrayButton.textContent = 'X-ray';
+    onTap(this.xrayButton, onXray);
     this.viewButton = make('View', 'Toggle canopy view', onView);
     this.settingsButton = make('Settings', 'Settings', onSettings);
   }

@@ -835,6 +835,7 @@ export class LimbControl {
     this.visuals.atmosphere.setViewport(viewportHeightPx, cam.fov);
     this.visuals.atmosphere.inCave = depth > 0 && !!this.caves.caveAt(cam.position) && this.dirt.isAir(cam.position);
     this.visuals.atmosphere.apply(cam, depth, tip, realTime);
+    this.visuals.xray.update(cam, cam.position.y + depth, this.visuals.atmosphere.blend);
 
     if (this.selected && !this.alive(this.selected)) this.deselect();
     if (this.card.limb && !this.alive(this.card.limb)) this.deselect();
