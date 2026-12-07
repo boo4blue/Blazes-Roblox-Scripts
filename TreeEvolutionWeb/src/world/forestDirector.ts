@@ -122,7 +122,7 @@ export class Forest {
     this.silkhollow = new SilkhollowLandmarks(WORLD, land);
     this.root.add(this.mire.group, this.mistveil.group, this.glowdeep.group, this.monkeyCrown.group, this.hawkCliffs.group);
     this.root.add(this.silkhollow.group, this.elderGrove.group, this.clearing.group);
-    this.root.add(buildWaterView(WORLD.Water, lake, stream));
+    this.root.add(buildWaterView(WORLD.Water, lake, stream, ground));
 
     // Terrain (receives shadows, casts none).
     const terrainMesh = core.buildTerrain();

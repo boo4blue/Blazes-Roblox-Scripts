@@ -704,6 +704,46 @@ export const GroundFruitLook = {
   pulseDepth: 0.15,
 };
 
+/** Rippling, reflective water with shoreline foam (visual upgrade 7, render/waterLook.ts): the Mire lake, the Glowdeep
+ *  stream (world/water/waterView.ts) and the core's ponds (the 'water' material). Every quality. */
+export const WaterLook = {
+  /** Ripples: [wavelength m, height, direction deg, speed m/s]; the gradients tilt the surface normal. */
+  waves: [
+    [2.6, 0.05, 20, 0.55],
+    [1.5, 0.035, 115, 0.4],
+    [0.9, 0.022, 250, 0.32],
+    [0.55, 0.012, 330, 0.25],
+  ] as const,
+  normalStrength: 1.0, // × the wave gradients
+  waveFadeNear: 6, // × a wave's length: it starts to flatten this far from the camera ...
+  waveFadeFar: 18, // ... and is gone here (far ripples would shimmer into stripes)
+  fresnelF0: 0.04, // reflection seen straight down ...
+  reflect: 0.7, // ... up to this much of the sky colour at a grazing angle
+  skyBrightness: 0.95, // × the sky's horizon / top colour in the reflection
+  edgeAlpha: 0.25, // extra opacity at a grazing angle (reflections hide the bed)
+  foamColor: 0xf2f6f0,
+  foamStart: 0.62, // waterEdge (0 open water .. 1 the shore) where foam begins ...
+  foamFull: 0.93, // ... and is solid
+  foamBreakup: 0.45, // how much moving noise breaks the foam band into patches
+  foamScale: 0.9, // per m: noise frequency of the foam patches
+  foamSpeed: 0.12, // m/s the foam pattern drifts
+  foamAlpha: 0.85,
+  foamLightFloor: 0.18, // foam brightness never drops below this × at night
+  pondShininess: 600, // the core ponds' (Phong) sun glints: sharp, small sparkles on the ripples ...
+  pondSpecular: 0.35, // ... this bright (was 90 / 0.5: each ripple crest became a white blob)
+  glintMax: 0.7, // the sun's specular on water is capped at this (a bright sun saturated whole ripple patches) ...
+  glintBase: 0.2, // ... and kept only this much outside the sparkles ...
+  glintScale: 3.2, // ... a moving noise of this frequency (per m) ...
+  glintSpeed: 0.8, // ... drifting this fast (m/s) ...
+  glintThreshold: [0.55, 0.85] as const, // ... where the noise is above this range (twinkling points of sun)
+  pondFoamInner: 0.7, // a pond's foam scale starts this fraction of the way out from its centre (waterDisc)
+  lakeCell: 2, // m between lake grid points (foam follows the real shore at this detail)
+  lakeFoamDepth: 0.6, // m of water depth over which the lake's foam fades out from the shore
+  streamFlow: 0.9, // m/s the stream's ripples move downstream
+  streamBankBand: 0.2, // fraction of the stream's half width next to each bank ...
+  streamBankEdge: 0.35, // ... over which waterEdge falls from 1 (the bank) to this (then to 0 at the middle)
+};
+
 export const PondGlowLook = {
   color: 0xffd36b,
   discOpacity: 0.42, // at full glow

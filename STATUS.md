@@ -2239,7 +2239,28 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    layers, under canopies and at trunk bases. Known: the pass draws the scene again with a normal material, so wind
    sway is not in it (AO can lag swaying foliage slightly), and transparent things (water, silk) write into it. The auto
    step-down drops it with bloom. Verified with `HIGH=1 node tests/e2e/dayNightShots.mjs` + visuals.mjs.
-7. Better water: rippling, reflective stream and pools with shoreline foam.
+7. ~~Better water~~ — done 2026-12-07 (hourly session 06:09, every quality). `render/waterLook.ts` (new):
+   `applyWaterLook(shader, time)` patches a lit material (Phong or Standard): 4 moving sine waves in world space tilt
+   the normal (each fades out with distance, WaveFadeNear..Far × its length, so far water is a calm mirror, not
+   stripes); Schlick fresnel mixes in the sky's horizon → top colour along the reflected ray (`followSkyForWater`,
+   called from the sky dome's onBeforeRender in atmosphere.ts, so dusk / night reflect too) and adds opacity at a
+   grazing angle; the sun's specular is capped (`glintMax`) and kept mostly where a drifting noise peaks (twinkling
+   points instead of saturated patches); foam from `waterEdge` (0 open .. 1 shore) or a pond's `waterDisc` (centre +
+   per-vertex radius, measured per pixel), broken into drifting patches. Ripples drift with `waterFlow` (m/s).
+   - `world/water/waterView.ts`: the Mire lake is now a 2 m grid at its level over only the wet cells, `waterEdge` from
+     the water depth (foam fades out over lakeFoamDepth 0.6 m), so foam follows the real shoreline; the Glowdeep stream
+     ribbon has 5 points across (thin foam band at each bank) and `waterFlow` downstream at 0.9 m/s.
+     `buildWaterView` now takes `ground` (forestDirector).
+   - The core's water material (`materials.ts` 'water': the clearing's pond and spring) gets the same look;
+     `meshAdapter.ts` gives each water mesh its `waterDisc` (`markPondEdges`: bounds centre; a rim vertex its own
+     distance, others the rim's mean, so an uneven fan rim reads 1 all round). Its Phong glints: shininess 90 → 600,
+     specular × 0.7 (WaterLook.pondShininess / pondSpecular).
+   - Numbers: `WaterLook` in webTuning.ts. Tests: `tests/unit/waterLook.test.ts` (7), e2e `tests/e2e/waterShots.mjs`
+     (ws1 lake shore, ws2 low over the lake, ws3 lake wide, ws4 stream, ws5 clearing pond, ws6 lake at dusk; checks the
+     attributes are on every water mesh). `water.mjs` (gameplay) still passes.
+   - QUIRK (do not "fix"): every water mesh must carry all three attributes (`ensureWaterAttributes` fills unused ones
+     with 0). WebGL reads a MISSING attribute as whatever constant another material last left at that location, not
+     0; that drew foam blotches over the ponds. The spirit river underground (water/spiritRiver.ts) is unchanged.
 8. Falling leaves and petals per area (spores, ash and so on, themed per area).
 9. Bigger, mossier, properly lit root arches in Elder Grove.
 10. Tree bark and leaf detail — **covered by the tree / foliage overhaul (Phase A, 2026-12-06)**, built on the user's

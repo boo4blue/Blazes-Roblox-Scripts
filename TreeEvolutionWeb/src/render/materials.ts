@@ -2,11 +2,12 @@
 // sided, wind sway weighted by vertex alpha), Emissive (unlit glow) and Water (translucent).
 // Every material supports the shared parameters HighlightAmount / HighlightColor / Depletion.
 import * as THREE from 'three';
-import { FoliageLook, Render } from '../config/webTuning';
+import { FoliageLook, Render, WaterLook } from '../config/webTuning';
 import { applyFoliageLook } from './foliageShader';
 import { occluderUniforms } from './occluder';
 import { addGroundHoles } from './groundHoles';
 import { addGroundDamage } from './groundDamageMask';
+import { applyWaterLook } from './waterLook';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
 
@@ -48,6 +49,7 @@ function patch(material: THREE.Material, kind: MaterialKind, params: HighlightPa
       addGroundHoles(shader);
       addGroundDamage(shader, kind === 'surface' ? 'surface' : kind === 'foliage' ? 'grass' : 'other'); // phase D: low foliage (grass, tufts) is torn away too
     }
+    if (kind === 'water') applyWaterLook(shader, sharedUniforms.uTime); // ripples, sky reflection, pond-edge foam
     if (stylised) {
       applyFoliageLook(shader, windScale);
     } else if (kind === 'foliage') {
@@ -141,8 +143,8 @@ export function createMaterial(kind: MaterialKind, occlude = false, stylised = f
         vertexColors: true,
         transparent: true,
         opacity: Render.waterOpacity,
-        shininess: 90,
-        specular: new THREE.Color(0.5, 0.55, 0.6),
+        shininess: WaterLook.pondShininess,
+        specular: new THREE.Color(0.5, 0.55, 0.6).multiplyScalar(WaterLook.pondSpecular / 0.5),
         depthWrite: false,
       });
       break;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { MeshArrays } from '../wasm/coreBridge';
 import { SLOT } from '../wasm/coreBridge';
 import { createMaterial, sharedMaterial, type MaterialKind, type TreeMaterial } from './materials';
+import { markPondEdges } from './waterLook';
 
 export function toGeometry(m: MeshArrays, withWind: boolean): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -26,7 +27,7 @@ export const SLOT_MATERIAL: Record<number, MaterialKind> = {
 
 /** Static scenery: shared materials. */
 export function staticMesh(m: MeshArrays, kind: MaterialKind): THREE.Mesh {
-  return new THREE.Mesh(toGeometry(m, kind === 'foliage'), sharedMaterial(kind));
+  return new THREE.Mesh(waterEdges(toGeometry(m, kind === 'foliage'), kind), sharedMaterial(kind));
 }
 
 /** Interactive objects: own material instances so highlight / depletion are per object. `stylisedWind`: use
@@ -34,5 +35,11 @@ export function staticMesh(m: MeshArrays, kind: MaterialKind): THREE.Mesh {
 export function dynamicMesh(m: MeshArrays, kind: MaterialKind, out: TreeMaterial[], stylisedWind?: number): THREE.Mesh {
   const mat = stylisedWind === undefined ? createMaterial(kind) : createMaterial(kind, false, true, stylisedWind);
   out.push(mat);
-  return new THREE.Mesh(toGeometry(m, kind === 'foliage'), mat.material);
+  return new THREE.Mesh(waterEdges(toGeometry(m, kind === 'foliage'), kind), mat.material);
+}
+
+/** Water meshes from the core (ponds) foam round their rim (render/waterLook.ts). */
+function waterEdges(g: THREE.BufferGeometry, kind: MaterialKind): THREE.BufferGeometry {
+  if (kind === 'water') markPondEdges(g);
+  return g;
 }
