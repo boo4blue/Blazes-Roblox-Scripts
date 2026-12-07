@@ -328,6 +328,8 @@ export interface DirtTuning {
   /** Soil blocks stop this far under the lowest ground over them, m. */
   SoilTopGap: number;
   SoilSeed: number;
+  /** Phase C: a cut-off lump bigger than this many sample points stays (counts as held). */
+  CollapseMaxPoints: number;
 }
 
 /** Root skills on surface things (user 2026-12-06, game/growth/rootSurfaceActions.ts). */

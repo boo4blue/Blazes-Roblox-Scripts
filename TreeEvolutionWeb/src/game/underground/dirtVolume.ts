@@ -34,6 +34,12 @@ export interface ChamberSpec {
   soil?: boolean;
 }
 
+/** Dirt that fell apart (phase C): world positions of the sample points that turned to air. */
+export interface Collapse {
+  points: THREE.Vector3[];
+  center: THREE.Vector3;
+}
+
 export interface DirtSave {
   chambers: { spec: ChamberSpec; data?: string }[];
 }
@@ -228,6 +234,96 @@ export class Chamber {
     return opened;
   }
 
+  /** Digging overhaul phase C: solid points near a dig that no longer reach the box edge through other solid points
+   *  (6-neighbour) are a lump hanging in the air: they turn to air. A lump that comes within one point of the edge
+   *  counts as held (soil blocks carry on into the neighbour, which shares those two layers), and so does one bigger
+   *  than CollapseMaxPoints. Returns the world positions that fell (empty if none). */
+  collapseNear(center: THREE.Vector3, radius: number): THREE.Vector3[] {
+    const c = this.t.CellSize;
+    const reach = radius + 2 * c;
+    const cl = (v: number, o: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor((v - o) / c)));
+    const ch = (v: number, o: number, n: number) => Math.max(0, Math.min(n - 1, Math.ceil((v - o) / c)));
+    const x0 = cl(center.x - reach, this.origin.x, this.nx);
+    const y0 = cl(center.y - reach, this.origin.y, this.ny);
+    const z0 = cl(center.z - reach, this.origin.z, this.nz);
+    const x1 = ch(center.x + reach, this.origin.x, this.nx);
+    const y1 = ch(center.y + reach, this.origin.y, this.ny);
+    const z1 = ch(center.z + reach, this.origin.z, this.nz);
+    const max = this.t.CollapseMaxPoints;
+    // 1 = in the lump being flooded, 2 = held (its flood reached the edge or grew too big).
+    const state = new Uint8Array(this.d.length);
+    const out: THREE.Vector3[] = [];
+    const nxy = this.nx * this.ny;
+    const nearEdge = (x: number, y: number, z: number) => x <= 1 || y <= 1 || z <= 1 || x >= this.nx - 2 || y >= this.ny - 2 || z >= this.nz - 2;
+    for (let z = z0; z <= z1; z++)
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const s = this.index(x, y, z);
+          if (this.d[s] < 0 || state[s]) continue;
+          // Flood the solid part this point belongs to, until it proves held.
+          const lump = [s];
+          state[s] = 1;
+          let held = false;
+          for (let k = 0; k < lump.length && !held; k++) {
+            const i = lump[k];
+            const px = i % this.nx;
+            const py = Math.floor(i / this.nx) % this.ny;
+            const pz = Math.floor(i / nxy);
+            if (nearEdge(px, py, pz) || lump.length > max) {
+              held = true;
+              break;
+            }
+            for (const j of [i - 1, i + 1, i - this.nx, i + this.nx, i - nxy, i + nxy]) {
+              if (this.d[j] < 0 || state[j] === 1) continue;
+              if (state[j] === 2) {
+                held = true; // touches dirt already shown to be held
+                break;
+              }
+              state[j] = 1;
+              lump.push(j);
+            }
+          }
+          if (held) {
+            for (const i of lump) state[i] = 2;
+            continue;
+          }
+          let opened = 0;
+          for (const i of lump) {
+            if (this.solidAtStart[i]) opened++;
+            this.d[i] = -c * 0.5;
+            const px = i % this.nx;
+            const py = Math.floor(i / this.nx) % this.ny;
+            const pz = Math.floor(i / nxy);
+            out.push(new THREE.Vector3(this.origin.x + px * c, this.origin.y + py * c, this.origin.z + pz * c));
+            this.markPoint(px, py, pz);
+          }
+          this.dug += opened;
+          this.version++;
+          this.modified = true;
+        }
+    return out;
+  }
+
+  /** Sets one sample (marks its chunks stale). */
+  setSample(i: number, v: number): void {
+    if (this.solidAtStart[i] && this.d[i] >= 0 && v < 0) this.dug++;
+    this.d[i] = v;
+    this.version++;
+    this.modified = true;
+    this.markPoint(i % this.nx, Math.floor(i / this.nx) % this.ny, Math.floor(i / (this.nx * this.ny)));
+  }
+
+  /** Marks the chunks whose cubes use point (px, py, pz) stale. */
+  private markPoint(px: number, py: number, pz: number): void {
+    const C = this.t.ChunkCells;
+    for (const dx of [-1, 0]) for (const dy of [-1, 0]) for (const dz of [-1, 0]) {
+      const kx = Math.floor((px + dx) / C);
+      const ky = Math.floor((py + dy) / C);
+      const kz = Math.floor((pz + dz) / C);
+      if (kx >= 0 && ky >= 0 && kz >= 0 && kx < this.chunksX && ky < this.chunksY && kz < this.chunksZ) this.dirty.add(this.chunkKey(kx, ky, kz));
+    }
+  }
+
   chunkKey(x: number, y: number, z: number): number {
     return x + this.chunksX * (y + this.chunksY * z);
   }
@@ -288,6 +384,8 @@ export class Chamber {
 }
 
 const soilId = (ix: number, iy: number, iz: number) => `soil:${ix}:${iy}:${iz}`;
+/** Numeric key of a soil block's grid cell (fast lookups during a collapse flood). */
+const soilKey = (ix: number, iy: number, iz: number) => ((ix + 512) * 1024 + (iy + 512)) * 1024 + (iz + 512);
 
 export class DirtVolume {
   readonly chambers = new Map<string, Chamber>();
@@ -296,6 +394,9 @@ export class DirtVolume {
   private readonly lastDig = new Map<number, THREE.Vector3>(); // limb id -> tip when it last dug
   /** Nest and cave chambers (not soil). */
   private readonly special: Chamber[] = [];
+  private readonly collapses: Collapse[] = [];
+  /** Soil blocks by soilKey. */
+  private readonly soil = new Map<number, Chamber>();
 
   constructor(
     private readonly t: DirtTuning,
@@ -311,6 +412,10 @@ export class DirtVolume {
     const ch = new Chamber(spec, this.t, this.ground);
     this.chambers.set(spec.id, ch);
     if (!spec.soil) this.special.push(ch);
+    else {
+      const S = this.t.SoilChunk;
+      this.soil.set(soilKey(Math.round(spec.min[0] / S), Math.floor(spec.min[1] / S + 1e-6), Math.round(spec.min[2] / S)), ch);
+    }
     this.version++;
     return ch;
   }
@@ -319,6 +424,7 @@ export class DirtVolume {
     const ch = this.chambers.get(id);
     if (!ch) return;
     this.chambers.delete(id);
+    for (const [k, v] of this.soil) if (v === ch) this.soil.delete(k);
     const k = this.special.indexOf(ch);
     if (k >= 0) this.special.splice(k, 1);
     this.version++;
@@ -403,17 +509,170 @@ export class DirtVolume {
     return ch ? ch.sample(p) < 0 : false;
   }
 
-  /** Digs a ball in every chamber it reaches. Returns points opened. */
+  /** Digs a ball in every chamber it reaches, then lets any dirt it cut loose fall (phase C). Returns points opened. */
   dig(center: THREE.Vector3, radius: number): number {
     let opened = 0;
-    let changed = false;
+    const touched: Chamber[] = [];
     for (const ch of this.chambers.values()) {
       const v = ch.version;
       opened += ch.dig(center, radius);
-      if (ch.version !== v) changed = true;
+      if (ch.version !== v) touched.push(ch);
     }
-    if (changed) this.version++;
+    if (touched.length === 0) return opened;
+    this.version++;
+    for (const ch of touched) {
+      if (ch.spec.soil) continue;
+      const fell = ch.collapseNear(center, radius);
+      if (fell.length === 0) continue;
+      this.copyAir(ch, fell);
+      this.report(fell);
+    }
+    if (touched.some((ch) => ch.spec.soil)) {
+      const fell = this.collapseSoil(center, radius);
+      if (fell.length) this.report(fell);
+    }
     return opened;
+  }
+
+  private report(fell: THREE.Vector3[]): void {
+    const mid = new THREE.Vector3();
+    for (const p of fell) mid.add(p);
+    this.collapses.push({ points: fell, center: mid.divideScalar(fell.length) });
+  }
+
+  /** Phase C in plain soil: like Chamber.collapseNear, but flooded on the world sample grid across soil blocks (they
+   *  share one CellSize grid). A lump is held if its flood reaches a point no soil block holds (unmade soil is solid,
+   *  the dirt above a block's top and the bedrock under it hold too) or grows past CollapseMaxPoints. A fallen point
+   *  turns to air in every block that holds it (the overlaps). Returns the world positions that fell. */
+  private collapseSoil(center: THREE.Vector3, radius: number): THREE.Vector3[] {
+    const c = this.t.CellSize;
+    const K = Math.round(this.t.SoilChunk / c); // grid points per block step
+    const max = this.t.CollapseMaxPoints;
+    /** The block holding grid point g (lowest block index whose range covers it), and the local index. */
+    const look = (gx: number, gy: number, gz: number): { ch: Chamber; i: number } | null => {
+      const bx = Math.floor(gx / K);
+      const bz = Math.floor(gz / K);
+      const by = Math.floor(gy / K);
+      for (const dy of [0, -1]) {
+        const ch = this.soil.get(soilKey(bx, by + dy, bz));
+        if (!ch) continue;
+        const lx = gx - bx * K;
+        const lz = gz - bz * K;
+        const ly = gy - Math.round(ch.origin.y / c);
+        if (ly < 0 || ly >= ch.ny) continue;
+        return { ch, i: ch.index(lx, ly, lz) };
+      }
+      return null;
+    };
+    const key = (gx: number, gy: number, gz: number) => ((gx + 20000) * 40000 + (gy + 20000)) * 40000 + (gz + 20000);
+    const state = new Map<number, number>(); // 1 = in the lump being flooded, 2 = held
+    const out: THREE.Vector3[] = [];
+    const reach = radius + 2 * c;
+    const g0 = (v: number) => Math.floor((v - reach) / c);
+    const g1 = (v: number) => Math.ceil((v + reach) / c);
+    const N: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (let gz = g0(center.z); gz <= g1(center.z); gz++)
+      for (let gy = g0(center.y); gy <= g1(center.y); gy++)
+        for (let gx = g0(center.x); gx <= g1(center.x); gx++) {
+          const s0 = look(gx, gy, gz);
+          if (!s0 || s0.ch.d[s0.i] < 0 || state.has(key(gx, gy, gz))) continue;
+          const lump: [number, number, number][] = [[gx, gy, gz]];
+          state.set(key(gx, gy, gz), 1);
+          let held = false;
+          for (let k = 0; k < lump.length && !held; k++) {
+            if (lump.length > max) {
+              held = true;
+              break;
+            }
+            const [x, y, z] = lump[k];
+            for (const [dx, dy, dz] of N) {
+              const nx = x + dx;
+              const ny = y + dy;
+              const nz = z + dz;
+              const st = state.get(key(nx, ny, nz));
+              if (st === 1) continue;
+              if (st === 2) {
+                held = true;
+                break;
+              }
+              const n = look(nx, ny, nz);
+              if (!n) {
+                held = true; // unmade soil, the dirt over the top, or bedrock
+                break;
+              }
+              if (n.ch.d[n.i] < 0) continue;
+              state.set(key(nx, ny, nz), 1);
+              lump.push([nx, ny, nz]);
+            }
+          }
+          if (held) {
+            for (const [x, y, z] of lump) state.set(key(x, y, z), 2);
+            continue;
+          }
+          for (const [x, y, z] of lump) {
+            this.setSoilAir(x, y, z, K, -c * 0.5);
+            out.push(new THREE.Vector3(x * c, y * c, z * c));
+          }
+        }
+    return out;
+  }
+
+  /** Turns grid point g to air in every soil block that holds it. */
+  private setSoilAir(gx: number, gy: number, gz: number, K: number, v: number): void {
+    const c = this.t.CellSize;
+    const opts = (g: number) => {
+      const b = Math.floor(g / K);
+      return g - b * K <= 1 ? [b, b - 1] : [b];
+    };
+    for (const bx of opts(gx))
+      for (const by of opts(gy))
+        for (const bz of opts(gz)) {
+          const ch = this.soil.get(soilKey(bx, by, bz));
+          if (!ch) continue;
+          const lx = gx - bx * K;
+          const lz = gz - bz * K;
+          const ly = gy - Math.round(ch.origin.y / c);
+          if (lx < 0 || lz < 0 || ly < 0 || lx >= ch.nx || ly >= ch.ny || lz >= ch.nz) continue;
+          const i = ch.index(lx, ly, lz);
+          if (ch.d[i] >= 0) ch.setSample(i, v);
+        }
+  }
+
+  /** Lumps that fell since the last call (for the view). */
+  takeCollapses(): Collapse[] {
+    return this.collapses.splice(0);
+  }
+
+  /** After a collapse in `from`: other chambers over the fallen points take its air (soil copies of a nest, etc.). */
+  private copyAir(from: Chamber, fell: THREE.Vector3[]): void {
+    const c = this.t.CellSize;
+    const lo = fell[0].clone();
+    const hi = fell[0].clone();
+    for (const p of fell) {
+      lo.min(p);
+      hi.max(p);
+    }
+    const q = new THREE.Vector3();
+    for (const o of this.chambers.values()) {
+      if (o === from) continue;
+      const a = o.origin;
+      const x0 = Math.max(0, Math.floor((lo.x - a.x) / c));
+      const y0 = Math.max(0, Math.floor((lo.y - a.y) / c));
+      const z0 = Math.max(0, Math.floor((lo.z - a.z) / c));
+      const x1 = Math.min(o.nx - 1, Math.ceil((hi.x - a.x) / c));
+      const y1 = Math.min(o.ny - 1, Math.ceil((hi.y - a.y) / c));
+      const z1 = Math.min(o.nz - 1, Math.ceil((hi.z - a.z) / c));
+      if (x0 > x1 || y0 > y1 || z0 > z1) continue;
+      for (let z = z0; z <= z1; z++)
+        for (let y = y0; y <= y1; y++)
+          for (let x = x0; x <= x1; x++) {
+            q.set(a.x + x * c, a.y + y * c, a.z + z * c);
+            if (!from.contains(q)) continue;
+            const v = from.sample(q);
+            const i = o.index(x, y, z);
+            if (v < 0 && o.d[i] >= 0) o.setSample(i, v);
+          }
+    }
   }
 
   /** Root tips inside chambers dig as they move. */

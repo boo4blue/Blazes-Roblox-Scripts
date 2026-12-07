@@ -322,7 +322,8 @@
 		"SoilChunk": 4,
 		"SoilDigRadius": 0.35,
 		"SoilTopGap": 0.25,
-		"SoilSeed": 6011
+		"SoilSeed": 6011,
+		"CollapseMaxPoints": 2500
 	},
 	"Nests": {
 		"Seed": 4242,

@@ -528,6 +528,33 @@ export const DirtLook = {
   bumpScale: 7, // per m
 };
 
+/** Falling dirt when a cut-off lump collapses (world/underground/collapseView.ts, digging overhaul phase C). */
+export const CollapseLook = {
+  pool: 240, // pieces flying at once at most (the oldest is reused)
+  seed: 8821,
+  chunksPerPoint: 0.25, // chunks per fallen sample point (0.25 m apart)
+  chunksMin: 4,
+  chunksMax: 40,
+  dustPerPoint: 0.35,
+  dustMin: 6,
+  dustMax: 50,
+  chunkSizeMin: 0.05, // m
+  chunkSizeMax: 0.14,
+  dustSizeMin: 0.012,
+  dustSizeMax: 0.03,
+  chunkSpeed: 0.9, // m/s outwards from the lump's middle
+  dustSpeed: 0.6,
+  pop: 1.2, // upward kick (times speed)
+  spin: 6, // rad/s
+  gravity: 7, // m/s²
+  drag: 0.8, // per second
+  chunkLife: 1.4, // s
+  dustLife: 1.9,
+  shrinkFrom: 0.55, // 0..1 of its life before it starts shrinking away
+  dustBright: 1.5, // dust is paler than the chunks
+  glow: 0.6, // emissive, times DirtLook.light
+};
+
 /** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
  *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
 export const RootHairLook = {

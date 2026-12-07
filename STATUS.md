@@ -1526,7 +1526,7 @@ Phases (each built, tested, screenshot-checked, published):
   A. cameras (done above);
   B. (done, below) world soil: the whole root area is diggable voxel dirt like the nests (sparse chunks made where something
      digs; chambers / caves stay as they are) — roots carve real cavities everywhere;
-  C. collapse: dirt cut off from all other dirt (a floating lump) falls apart: removed, with a falling-chunk
+  C. (done, below) collapse: dirt cut off from all other dirt (a floating lump) falls apart: removed, with a falling-chunk
      animation and dirt particles;
   D. surface damage: digging that reaches the ground (a root along / through the ground, branch strikes and skills
      that hit the ground) cuts holes and trenches in the terrain and destroys grass / ground cover there;
@@ -1547,6 +1547,24 @@ Phases (each built, tested, screenshot-checked, published):
   must match).
 - Tuning: growthTuning Dirt.SoilChunk / SoilDigRadius / SoilTopGap / SoilSeed.
 - Tests: `tests/unit/soil.test.ts` (4) and `tests/e2e/soilShots.mjs` (soil1-root-view, soil2-tunnel).
+#### Phase C done: cut-off dirt collapses (2026-12-07)
+- `DirtVolume.dig` digs first, then checks whether any solid points near the ball are cut off from the rest
+  (6-neighbour flood fill). Points cut off turn to air (d = −CellSize/2) and a `Collapse {points, center}` is queued.
+  The view takes it with `takeCollapses()`. A lump counts as held up when either:
+  - its flood reaches dirt already shown to be held, or
+  - it grows past Dirt.CollapseMaxPoints (2500).
+- Nests and caves use `Chamber.collapseNear`: held means within one point of the box edge. `copyAir` gives the fallen
+  air to the soil copies of that dirt. Fallen nest dirt counts as dug, so it helps destroy bases.
+- Plain soil uses `DirtVolume.collapseSoil`: one flood over the shared world grid across soil blocks (a lump can sit
+  on a block edge). It counts as held when it reaches a point no block holds: soil not made yet, the dirt above a
+  block's top, or bedrock. `setSoilAir` clears a fallen point in every block that holds it (the overlaps).
+- `world/underground/collapseView.ts`: a pooled InstancedMesh (CollapseLook.pool 240) of tumbling dirt chunks and
+  paler dust. The pieces fly out from the lump's middle with an upward kick, fall under gravity with drag, spin,
+  shrink after 55 % of their life (about 1.4 s for chunks, 1.9 s for dust) and vanish. A faint emissive glow keeps
+  them visible at the edge of the tip light. Always shown (not only underground).
+- Cost: about 0.55 ms per soil dig, block creation included.
+- Tests: `tests/unit/collapse.test.ts` (4, including a lump across two blocks) and `soilShots` soil3-collapse /
+  soil4-after (the pieces are gone after 2.8 s).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels

@@ -28,6 +28,7 @@ import type { NestSystem } from '../../game/underground/nests';
 import { NestView } from '../underground/nestView';
 import type { CaveSystem } from '../../game/underground/caves';
 import { CaveView } from '../underground/caveView';
+import { CollapseView } from '../underground/collapseView';
 
 function look(base: number, tip: number): LimbLook {
   return {
@@ -59,6 +60,8 @@ export class GrowthScene {
   readonly nestView: NestView;
   /** Cave mouths: terrain holes + rock rings (phase 4). */
   readonly caveView: CaveView;
+  readonly collapseView: CollapseView;
+  private lastTime = -1;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
   /** Where roots cross the ground this frame (one dirt mound each). */
@@ -90,12 +93,13 @@ export class GrowthScene {
     this.caveView = new CaveView(caves, ground);
     this.tunnelView = new TunnelView(tunnels);
     this.dirtView = new DirtView(dirt, ground);
+    this.collapseView = new CollapseView(dirt);
     this.highlightColor = highlight.clone();
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
     this.group.add(this.mounds.mesh);
-    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group, this.dirtView.above, this.nestView.group, this.caveView.group);
+    this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group, this.dirtView.above, this.nestView.group, this.caveView.group, this.collapseView.group);
     this.ground = ground;
     scene.add(this.group);
     scene.add(this.objects.group);
@@ -158,6 +162,8 @@ export class GrowthScene {
     this.nestView.under.visible = under;
     this.nestView.update();
     this.caveView.update();
+    this.collapseView.update(this.lastTime < 0 ? 0 : realTime - this.lastTime);
+    this.lastTime = realTime;
     this.hairs.lines.visible = under;
     this.hairs.update(this.network.limbs, realTime);
     const root = controlled && controlled.kind === 'root' && !controlled.withered ? controlled : null;

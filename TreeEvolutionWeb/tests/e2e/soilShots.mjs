@@ -123,6 +123,50 @@ try {
   });
   await wait(1500);
   await shot('soil2-tunnel');
+
+  // Phase C: a shell dug round a lump beside the root tip; when the last of it is cut, the lump falls apart.
+  const fall = await page.evaluate(() => {
+    const t = window.__tree;
+    const r = t.limbs.network.ofKind('root')[0];
+    const tip = r.tip();
+    const V = tip.constructor;
+    const yaw = (r.yaw * Math.PI) / 180;
+    const x = tip.x - Math.sin(yaw) * 1.9;
+    const z = tip.z + Math.cos(yaw) * 1.9;
+    const c = new V(x, tip.y, z); // beside the tip, in its light
+    const dirt = t.limbs.dirt;
+    const shown0 = t.limbs.visuals.collapseView.shown;
+    let fellAt = -1;
+    let k = 0;
+    for (let a = 0; a <= 180; a += 9) {
+      const ring = Math.max(1, Math.round(44 * Math.sin((a * Math.PI) / 180)));
+      for (let b = 0; b < ring; b++) {
+        const th = (a * Math.PI) / 180;
+        const f = (b / ring) * Math.PI * 2;
+        const p = new V(c.x + Math.sin(th) * Math.cos(f) * 1.25, c.y + Math.cos(th) * 1.25, c.z + Math.sin(th) * Math.sin(f) * 1.25);
+        dirt.ensureSoil(p, 0.32);
+        dirt.dig(p, 0.32);
+        k++;
+      }
+    }
+    const pending = dirt.collapses?.length;
+    // From the tip's side of the hollow, looking across it.
+    t.camera.position.set(tip.x + (c.x - tip.x) * 0.25, tip.y + 0.35, tip.z + (c.z - tip.z) * 0.25);
+    t.camera.lookAt(c.x, c.y - 0.3, c.z);
+    window.__fallC = c;
+    return { digs: k, centreAir: dirt.isAir(c), shown0, pending };
+  });
+  await wait(350);
+  const fx = await page.evaluate(() => ({ shown: window.__tree.limbs.visuals.collapseView.shown, live: window.__tree.limbs.visuals.collapseView.live }));
+  await shot('soil3-collapse');
+  console.log(`fall: ${JSON.stringify({ ...fall, ...fx })}`);
+  if (!fall.centreAir) problems.push('the cut-off lump did not fall (centre still dirt)');
+  if (!(fx.shown > fall.shown0)) problems.push('no collapse shown');
+  if (!(fx.live > 0)) problems.push('no falling dirt pieces in the air');
+  await wait(2500);
+  const after = await page.evaluate(() => window.__tree.limbs.visuals.collapseView.live);
+  if (after !== 0) problems.push(`falling dirt still flying after 2.8 s: ${after}`);
+  await shot('soil4-after');
 } catch (e) {
   problems.push(`exception: ${e.message}`);
   await shot('soil-fail').catch(() => {});
