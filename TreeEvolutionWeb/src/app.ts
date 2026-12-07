@@ -708,6 +708,9 @@ export class TreeGame {
     this.forest.creatureWorld.drink = this.drinking;
     // ---- Step 6a: orders for friendly creatures
     const cw = this.forest.creatureWorld;
+    // Connected underground phase 3: creatures walk (and fly) down the openings and dug spaces they fit.
+    cw.under = { t: GROWTH.CreatureUnder, walk: this.limbs.walk, mouths: () => this.limbs.caves.mouths() };
+    this.limbs.visuals.atmosphere.hideSurface = (hidden) => this.forest.hideSurface(hidden);
     const all = this.forest.interactables;
     this.orders = new MonsterOrders(BEAST, {
       byIndex: (i) => all.find((x) => x.index === i),
@@ -1579,7 +1582,13 @@ export class TreeGame {
     this.spirit.under.walk = walk;
     this.possession.setSpace({ air: (x, y, z) => walk.air(x, y, z), isUnder: (x, y, z) => (this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z) });
     const lightAt = new THREE.Vector3();
-    this.limbs.underLight = () => (this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under ? this.spiritBody.focus(lightAt) : null);
+    this.limbs.underLight = () => {
+      if (this.possession.steeringSpirit && this.spirit.host < 0) return this.spirit.under.under ? this.spiritBody.focus(lightAt) : null;
+      // A body the player drives (the tree's link, or the spirit in it) down in the dug spaces (phase 3).
+      const it = this.possession.link.active?.it ?? (this.possession.steeringSpirit ? this.spirit.hostIt() : null);
+      const b = it ? bodyOf(it) : null;
+      return b && b.under.under ? lightAt.copy(b.root.position).setY(b.under.y + b.under.body().h * 0.8) : null;
+    };
     const sp = this.spirit;
     this.spiritCare = new SpiritCare(SPIRIT.Care, {
       present: () => sp.summoned && !sp.faded,

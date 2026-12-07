@@ -214,6 +214,7 @@ export interface GrowthTuning {
   GroundDamage: GroundDamageTuning;
   SceneryBreak: SceneryBreakTuning;
   WalkSpace: WalkSpaceTuning;
+  CreatureUnder: CreatureUnderTuning;
   Nests: NestTuning;
   Caves: CaveTuning;
 }
@@ -374,6 +375,27 @@ export interface WalkSpaceTuning {
   SideSamples: number;
 }
 
+/** Creatures underground (connected underground phase 3; world/creatureUnder.ts). Seconds are world seconds. */
+export interface CreatureUnderTuning {
+  /** Body radius = this × half its model's narrower footprint side; height = HeightShare × its model's height. */
+  RadiusShare: number;
+  HeightShare: number;
+  /** A wild walker's wander picks a nearby opening it fits with this chance (it is curious about holes and caves). */
+  EnterChance: number;
+  /** m: how far it looks for an opening. */
+  SeekRadius: number;
+  /** Underground this long, a wild walker heads back out (climbing out where it can, else toward where it came in). */
+  StaySeconds: number;
+  /** Underground this long, it scrambles out where it came in (QUIRK: a hop up to that spot). */
+  MaxSeconds: number;
+  /** Wild flyers: every VisitCheckSeconds, VisitChance to visit a cave mouth within SeekRadius of home, for VisitSeconds,
+   *  hovering inside it on an orbit of VisitOrbit m. */
+  VisitCheckSeconds: number;
+  VisitChance: number;
+  VisitSeconds: number;
+  VisitOrbit: number;
+}
+
 /** Breaking the world's trees and rocks (game/surface/sceneryBreaks.ts, digging overhaul phase E). Shares are of the
  *  item's size: a tree's height, a giant's or rock's scale. */
 export interface SceneryBreakTuning {
@@ -507,6 +529,9 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Tunnels', g.Tunnels, ['Widen', 'MinRadius', 'MatchDistance', 'MaxNodes']);
   check('GroundDamage', g.GroundDamage, ['Cell', 'ScarStep', 'ScarHeight', 'ScarRadius', 'HoleDepth', 'HoleRadius', 'HoleRimRadius', 'TrunkKeepOut', 'SkillScarRadius']);
   check('WalkSpace', g.WalkSpace, ['Lid', 'SurfaceSlack', 'StepUp', 'ClimbOut', 'ScanStep', 'MaxDrop', 'SideSamples']);
+  check('CreatureUnder', g.CreatureUnder, ['RadiusShare', 'HeightShare', 'SeekRadius', 'StaySeconds', 'MaxSeconds', 'VisitCheckSeconds', 'VisitSeconds', 'VisitOrbit']);
+  if (!(g.CreatureUnder.EnterChance >= 0 && g.CreatureUnder.EnterChance <= 1 && g.CreatureUnder.VisitChance >= 0 && g.CreatureUnder.VisitChance <= 1 && g.CreatureUnder.MaxSeconds > g.CreatureUnder.StaySeconds))
+    throw new Error('growthTuning CreatureUnder: chances in [0, 1], MaxSeconds > StaySeconds');
   check('SceneryBreak', g.SceneryBreak, ['ScanStep', 'TipReach', 'TrunkShare', 'TrunkMin', 'TrunkTop', 'UndermineDepth', 'GiantTrunkShare', 'GiantTrunkTop', 'RockCentre', 'RockShare', 'StrikeRadius', 'QueryPad']);
   check('Dirt', g.Dirt, ['CellSize', 'DigRadius', 'DigStep', 'Range', 'ChunkCells', 'SoilChunk', 'SoilDigRadius', 'SoilSkySink']);
   check('Caves', g.Caves, ['Count', 'DistanceMax', 'MouthRadius', 'HallDepth', 'HallRadius', 'RampSlopeDeg']);

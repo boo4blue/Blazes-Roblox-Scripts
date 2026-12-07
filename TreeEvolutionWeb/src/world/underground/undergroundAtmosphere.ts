@@ -33,6 +33,10 @@ export class UndergroundAtmosphere {
   private readonly baseNear: number;
   private readonly baseFar: number;
 
+  /** Set by the app: hides the surface piece by piece instead of the whole group (keeps the creatures that are
+   *  down in the dug spaces drawn; connected underground phase 3). */
+  hideSurface: ((hidden: boolean) => void) | null = null;
+
   constructor(
     private scene: THREE.Scene,
     private atmosphere: Atmosphere,
@@ -78,7 +82,10 @@ export class UndergroundAtmosphere {
     this.blend = b;
     const under = b > 0;
     this.undergroundGroup.visible = under;
-    this.surfaceGroup.visible = b < 1;
+    if (this.hideSurface) {
+      this.surfaceGroup.visible = true;
+      this.hideSurface(b >= 1);
+    } else this.surfaceGroup.visible = b < 1;
     this.atmosphere.skyDome.visible = b < 0.5;
     this.tipLight.intensity = under && tip ? t.TipLightIntensity * b : 0;
     if (tip) this.tipLight.position.copy(tip);

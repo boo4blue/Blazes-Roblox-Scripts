@@ -1670,6 +1670,39 @@ Phases (each built, tested, screenshot-checked, published):
   tunnel, collapses only where the dirt is close). e2e `tests/e2e/spiritUnderShots.mjs` (su1-rim, su2-shaft,
   su3-tunnel, su4-room, su5-under-shaft, su6-out; it picks a spot clear of nests/caves — a nest chamber's wall is
   other dirt and plugs a hand-dug tunnel, which is right).
+
+#### Phase 3 done: creatures underground (2026-12-07)
+- `world/creatureUnder.ts` `CreatureUnder` (`Creature.under`, one per creature; the app sets
+  `forest.creatureWorld.under = { t: GROWTH.CreatureUnder, walk: limbs.walk, mouths: caves.mouths }`). Its body comes
+  from its model's bounds at rotation 0 (radius RadiusShare 0.9 × half the narrower side, height HeightShare 0.9 ×
+  model height; measured again when its scale changes). Hare r 0.10 h 0.35, glowmoth r 0.06 h 0.10, wolf r 0.22
+  h 1.16, area toad r 0.40 h 0.50, bosses r 0.9–2.2 (too big for any root tunnel).
+  - Every walk goes through `WalkSpace.step` (`Creature.reachable` = walkable && `under.step`): wild hops, a possessed
+    or spirit-hosted body (`tickDriven`, a flyer's hover height added to its body), shoves. A body that does not fit
+    walks over the hole. A hop between two underground points goes straight between the two feet heights.
+  - Wild walkers: on a wander pick, EnterChance 0.2 of heading for an opening within SeekRadius 6 m they fit (cave
+    mouths wider than their body, or a 0.5 m grid of `WalkSpace.opening` points); after StaySeconds 40 they head out:
+    climb out where an opening is over them (straight up counts: a hop with the same x/z), else back toward where they
+    went in. QUIRK: after MaxSeconds 120 under, they scramble out at their entry point (no path finding).
+  - A driven body pushed against a wall under an opening climbs out onto the rim (`climbSpot`).
+  - Wild flyers (moths, hawks): every VisitCheckSeconds 20, VisitChance 0.25 of a visit to a cave mouth within
+    SeekRadius of home that their body fits (mouth radius > body radius, cave tall enough at the spot); they orbit
+    (≤ VisitOrbit 0.6 m, ≤ 0.6 × mouth radius) halfway down for VisitSeconds 30; each step stays in open air.
+  - QUIRKS: underground state is not saved; a body restored below the ground (SYNC_DEPTH 0.5 m) is picked up as
+    underground on its next update (`under.sync`). Respawn / move home resets it.
+- Drawing: `UndergroundAtmosphere.hideSurface` (set by the app → `Forest.hideSurface`): with the camera deep
+  underground the surface is hidden piece by piece (each child of `forest.root`) instead of the whole group, and the
+  creatures down in the dug spaces (`under.under`, or 0.05 m below the ground — a visiting flyer) stay drawn. The
+  hidden pieces are shown again at the start of `Forest.update`, so culling and the props' update cadence read the
+  same as before.
+- Light: `LimbControl.underLight` also lights a driven body that is underground.
+- Tuning: growthTuning.json `CreatureUnder` (RadiusShare, HeightShare, EnterChance, SeekRadius, StaySeconds,
+  MaxSeconds, VisitCheckSeconds, VisitChance, VisitSeconds, VisitOrbit). `WalkSpace.opening` is a passthrough.
+- Tests: `tests/unit/creatureUnder.test.ts` (6: body from the model; a hare drops down, walks the tunnel, climbs out
+  under the opening; a monster does not fit; a flyer's hover counts; flyer visits + a boss never visits a small
+  mouth; no walk space = as before). e2e `tests/e2e/creatureUnderShots.mjs` (cu1 a spirit-hosted hare walks down
+  and along the tunnel, then climbs out; cu2 a wild hare goes in and comes back out; cu3 the glowmoth hovers down a
+  cave mouth; it prints every kind's body size).
 ### Underground system: tunnels, nests, caves (user 2026-12-06)
 User request: caves that connect the surface and the underground; dirt like real dirt where roots leave tunnels;
 bugs with their own dug-out bases (ant nest + anthill exit) that spawn and gather there, use the player's tunnels

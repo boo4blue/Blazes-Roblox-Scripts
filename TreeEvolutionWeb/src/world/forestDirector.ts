@@ -13,6 +13,7 @@ import { Interactable } from '../game/interactable';
 import { staticMesh } from '../render/meshAdapter';
 import { isCreature, PROP_DEFINITION_IDS, UE_TO_M, type LayoutKey, type Placement, type TreeCoreWasm } from '../wasm/coreBridge';
 import { Creature, type CreatureWorld } from './creature';
+
 import { AREA_LIFE } from '../data/areaLifeTypes';
 import { AreaPopulation } from './areaLife/areaPopulation';
 import { InteractableProp } from './interactableProp';
@@ -44,11 +45,16 @@ interface CulledChunk {
   cull: number; // m
 }
 
+const UNDER_DRAW_DEPTH = 0.05; // m under the ground at which a creature counts as down in a dug space (drawn underground)
+
 export class Forest {
   readonly root = new THREE.Group();
   readonly sapling: Sapling;
   readonly props: InteractableProp[] = [];
   readonly interactables: Interactable[] = [];
+  /** Surface objects hideSurface hid this frame. */
+  private readonly hiddenUnder: THREE.Object3D[] = [];
+  private readonly keepUnder = new Set<THREE.Object3D>();
   readonly layoutSignature: string;
   /** Ground height (m) at x, z. */
   readonly ground: (x: number, z: number) => number;
@@ -232,7 +238,38 @@ export class Forest {
     this.elderGrove.glow.setScale(focalPx);
   }
 
+  /** The camera is deep underground (UndergroundAtmosphere): everything on the surface is hidden for this frame,
+   *  except the creatures down in the dug spaces (connected underground phase 3), which stay drawn. Shown again at
+   *  the start of the next update, so the culling and the props' update cadence read the same as before. */
+  hideSurface(hidden: boolean): void {
+    this.showSurface();
+    if (!hidden) return;
+    for (const c of this.root.children) {
+      if (!c.visible || this.underRoots().has(c)) continue;
+      c.visible = false;
+      this.hiddenUnder.push(c);
+    }
+  }
+
+  private showSurface(): void {
+    for (const o of this.hiddenUnder) o.visible = true;
+    this.hiddenUnder.length = 0;
+  }
+
+  private underRoots(): Set<THREE.Object3D> {
+    const s = this.keepUnder;
+    s.clear();
+    for (const p of this.props) {
+      if (!(p instanceof Creature)) continue;
+      const r = p.root.position;
+      // Walking the dug spaces, or a wild flyer hovering down a cave mouth (it does not take the walk steps).
+      if (p.under.under || r.y < this.ground(r.x, r.z) - UNDER_DRAW_DEPTH) s.add(p.root);
+    }
+    return s;
+  }
+
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
+    this.showSurface();
     const every = Math.max(1, Render.culledPropUpdateEvery);
     this.frame++;
     for (let i = 0; i < this.props.length; i++) {

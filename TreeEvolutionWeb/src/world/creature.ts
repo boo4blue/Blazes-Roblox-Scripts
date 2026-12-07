@@ -10,6 +10,8 @@ import { SeededRandom } from './random';
 import type { Interactable } from '../game/interactable';
 import type { MotionDef } from '../data/fxTypes';
 import { CreatureMotion } from './fx/creatureMotion';
+import { CreatureUnder, type UnderWorld } from './creatureUnder';
+import type { WalkStep } from '../game/underground/walkSpace';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const POSE_DIR = new THREE.Vector3();
@@ -33,6 +35,7 @@ const LURE_STOP_DISTANCE = 0.6; // m: hares stop wandering toward a lure this cl
 const TASK_HOP_PAUSE = 0.25; // s between hops while heading for a pond or following an order
 const MOTH_DRINK_HEIGHT = 0.35; // m above the water's edge
 const MOTH_DRINK_ORBIT = 0.4; // fraction of the normal orbit radius while drinking
+const SYNC_DEPTH = 0.5; // m: feet this far under the ground are taken as underground (a restored save)
 
 /** Something a creature walks to and then does where it stands (an order, or drinking). */
 export interface CreatureTask {
@@ -95,6 +98,8 @@ export interface CreatureWorld {
   orders?: OrderHook;
   /** Fruit wild creatures can reach (game/fruit/fruitFeeding.ts); beats drinking, not orders. */
   food?: { task(it: Interactable, x: number, z: number): CreatureTask | null };
+  /** Connected underground phase 3: the walk space, so bodies go down holes, tunnels and caves they fit. */
+  under?: UnderWorld;
   /** Step 6b: player input for a possessed creature (game/possession.ts), or null to let its AI run. */
   drive?: (it: Interactable) => DriveInput | null;
   /** Step 6c: creature abilities (game/creatureAbilities.ts). */
@@ -143,6 +148,11 @@ export class Creature extends InteractableProp {
   private driven = false; // Step 6b: moved by the player last update
   private hopPhase = 0; // possessed hare: 0..1 through the current hop
   private motion = new CreatureMotion(); // ability / hit body motion (world/fx/creatureMotion.ts)
+  /** Underground (world/creatureUnder.ts): where its feet are in the dug spaces. */
+  readonly under: CreatureUnder;
+  private hopFromY = NaN; // feet height at the hop's start / end when underground (NaN = the ground)
+  private hopToY = NaN;
+  private climbTo: WalkStep | null = null; // the next hop goes straight here (climbing out)
   /** Step 6b: hidden while the camera looks out of its eyes. */
   bodyHidden = false;
 
@@ -155,6 +165,7 @@ export class Creature extends InteractableProp {
     this.orbitAngle = this.rng.range(0, Math.PI * 2);
     this.timer = this.rng.range(t.HareRestMin, t.HareRestMax);
     this.root.rotation.order = 'YXZ'; // yaw, then roll (dead hare lies on its side)
+    this.under = new CreatureUnder(this.root, () => this.world.under);
     for (const slot of [SLOT.wingLeft, SLOT.wingRight]) {
       const wing = this.slotMeshes[slot];
       if (wing) wing.castShadow = false;
@@ -209,6 +220,7 @@ export class Creature extends InteractableProp {
     if (![s.x, s.y, s.z, s.heading].every(Number.isFinite)) return;
     this.heading = s.heading;
     this.root.position.set(s.x, s.y, s.z);
+    this.under.sync(s.x, s.y, s.z);
     if (this.state === 'dead') this.die();
     else this.applyTransform();
   }
@@ -237,6 +249,7 @@ export class Creature extends InteractableProp {
     this.fleeHopsLeft = 0;
     this.heading = -this.placement.rotationY;
     this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
+    this.under.reset();
     this.root.position.copy(this.home);
     this.applyTransform();
   }
@@ -251,7 +264,7 @@ export class Creature extends InteractableProp {
     this.state = 'dead';
     this.fleeHopsLeft = 0;
     const p = this.root.position;
-    p.y = this.world.ground(p.x, p.z);
+    p.y = this.under.feet(p.x, p.z, this.world.ground(p.x, p.z));
     this.root.rotation.set(Math.PI / 2, -this.heading, 0); // lies on its side where it fell
     this.root.updateMatrixWorld(true);
   }
@@ -291,8 +304,38 @@ export class Creature extends InteractableProp {
     return this.world.ponds.every((p) => Math.hypot(x - p.x, z - p.z) >= p.radius + POND_KEEP_OUT);
   }
 
+  /** Walkable, and its body can get there from here (the walk space: no wall, room for it). */
+  private reachable(x: number, z: number): boolean {
+    const p = this.root.position;
+    return this.walkable(x, z) && !!this.under.step(p.x, p.z, x, z);
+  }
+
+  /** Underground long enough: climb out where it can, else back toward where it came in (scrambling out there
+   *  after MaxSeconds). */
+  private pickOut(): THREE.Vector2 {
+    const u = this.under;
+    const p = this.root.position;
+    const c = u.climbSpot(p.x, p.z);
+    if (c) {
+      this.climbTo = c;
+      return new THREE.Vector2(c.x, c.z);
+    }
+    const e = u.entry;
+    if (e && u.time > u.space!.t.MaxSeconds) {
+      this.climbTo = { x: e.x, y: this.world.ground(e.x, e.z), z: e.z, under: false, blocked: false };
+      return new THREE.Vector2(e.x, e.z);
+    }
+    return e ? this.pickToward(e) : this.pickWander();
+  }
+
   private pickWander(): THREE.Vector2 {
     const cur = new THREE.Vector2(this.root.position.x, this.root.position.z);
+    // Curious about holes and cave mouths near it (connected underground phase 3).
+    const U = this.world.under;
+    if (U && !this.under.under && this.rng.next() < U.t.EnterChance) {
+      const o = this.under.openingNear(cur.x, cur.y, () => this.rng.next());
+      if (o) return this.pickToward(o);
+    }
     const lure = this.world.lure?.(cur.x, cur.y);
     const goal = lure ?? this.home;
     const toHome = new THREE.Vector2(goal.x - cur.x, goal.z - cur.y);
@@ -301,7 +344,7 @@ export class Creature extends InteractableProp {
     for (let i = 0; i < WANDER_ATTEMPTS; i++) {
       const angle = far ? Math.atan2(toHome.y, toHome.x) + this.rng.range(-1, 1) : this.rng.range(-Math.PI, Math.PI);
       const c = new THREE.Vector2(cur.x + Math.cos(angle) * hop, cur.y + Math.sin(angle) * hop);
-      if (this.walkable(c.x, c.y)) return c;
+      if (this.reachable(c.x, c.y)) return c;
     }
     return cur;
   }
@@ -312,7 +355,7 @@ export class Creature extends InteractableProp {
     const hop = this.t.HareHopDistance * UE_TO_M * FLEE_HOP_SCALE;
     for (const off of FLEE_FAN) {
       const c = new THREE.Vector2(cur.x + Math.cos(base + off) * hop, cur.y + Math.sin(base + off) * hop);
-      if (this.walkable(c.x, c.y)) return c;
+      if (this.reachable(c.x, c.y)) return c;
     }
     return cur;
   }
@@ -338,12 +381,12 @@ export class Creature extends InteractableProp {
     const to = new THREE.Vector2(goal.x - cur.x, goal.z - cur.y);
     const dist = to.length();
     const hop = this.t.HareHopDistance * UE_TO_M;
-    if (dist <= hop && this.walkable(goal.x, goal.z)) return new THREE.Vector2(goal.x, goal.z);
+    if (dist <= hop && this.reachable(goal.x, goal.z)) return new THREE.Vector2(goal.x, goal.z);
     const step = Math.min(hop, dist);
     for (let i = 0; i < WANDER_ATTEMPTS; i++) {
       const angle = Math.atan2(to.y, to.x) + (i === 0 ? 0 : this.rng.range(-1, 1));
       const c = new THREE.Vector2(cur.x + Math.cos(angle) * step, cur.y + Math.sin(angle) * step);
-      if (this.walkable(c.x, c.y)) return c;
+      if (this.reachable(c.x, c.y)) return c;
     }
     return cur;
   }
@@ -355,17 +398,27 @@ export class Creature extends InteractableProp {
     const step = Math.min(this.t.HareHopDistance * UE_TO_M, dist - SHELTER_DISTANCE);
     if (step <= 0.01) return cur;
     const c = cur.clone().add(to.normalize().multiplyScalar(step));
-    return this.walkable(c.x, c.y) ? c : cur;
+    return this.reachable(c.x, c.y) ? c : cur;
   }
 
-  private startHop(target: THREE.Vector2, seconds: number): void {
-    this.hopFrom.set(this.root.position.x, this.root.position.z);
-    this.hopTo.copy(target);
+  /** Starts a hop to target through the walk space; false when its body can't get there. */
+  private startHop(target: THREE.Vector2, seconds: number): boolean {
+    const p = this.root.position;
+    const forced = this.climbTo;
+    this.climbTo = null;
+    const s = forced ?? this.under.step(p.x, p.z, target.x, target.y);
+    if (!s) return false;
+    this.hopFromY = this.under.under ? this.under.y : NaN;
+    this.under.apply(s, p.x, p.z);
+    this.hopToY = s.under ? s.y : NaN;
+    this.hopFrom.set(p.x, p.z);
+    this.hopTo.set(s.x, s.z);
     this.hopDuration = Math.max(seconds, 0.05);
     this.timer = 0;
     this.state = 'hop';
     const d = this.hopTo.clone().sub(this.hopFrom);
     if (d.lengthSq() > 1e-8) this.heading = Math.atan2(d.y, d.x);
+    return true;
   }
 
   private tickHare(dt: number): void {
@@ -395,21 +448,27 @@ export class Creature extends InteractableProp {
         }
         target = this.pickToward(task);
         this.toTask = true;
-      } else if (it.isProtected()) target = this.pickShelter();
+      } else if (this.under.under && this.under.time > (this.world.under?.t.StaySeconds ?? Infinity)) target = this.pickOut();
+      else if (it.isProtected()) target = this.pickShelter();
       else target = this.pickWander();
-      if (target.distanceTo(cur) < 0.01) {
+      // A climb out can be straight up (the opening right over it): that hop goes even though x, z stay.
+      if (target.distanceTo(cur) < 0.01 && !this.climbTo) {
         this.fleeHopsLeft = 0;
         this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
         return;
       }
-      this.startHop(target, seconds);
+      if (!this.startHop(target, seconds)) this.timer = this.rng.range(this.t.HareRestMin, this.t.HareRestMax);
       return;
     }
     this.timer += dt;
     const k = Math.min(Math.max(this.timer / this.hopDuration, 0), 1);
     const x = this.hopFrom.x + (this.hopTo.x - this.hopFrom.x) * k;
     const z = this.hopFrom.y + (this.hopTo.y - this.hopFrom.y) * k;
-    this.root.position.set(x, this.world.ground(x, z) + this.t.HareHopHeight * UE_TO_M * Math.sin(Math.PI * k), z);
+    // Underground (either end): straight between the two feet heights; else over the ground as before.
+    const fy = this.hopFromY;
+    const ty = this.hopToY;
+    const base = Number.isNaN(fy) && Number.isNaN(ty) ? this.world.ground(x, z) : (Number.isNaN(fy) ? this.world.ground(this.hopFrom.x, this.hopFrom.y) : fy) * (1 - k) + (Number.isNaN(ty) ? this.world.ground(this.hopTo.x, this.hopTo.y) : ty) * k;
+    this.root.position.set(x, base + this.t.HareHopHeight * UE_TO_M * Math.sin(Math.PI * k), z);
     this.applyTransform();
     if (k >= 1) {
       this.state = 'rest';
@@ -433,10 +492,14 @@ export class Creature extends InteractableProp {
     if (shelter) centre = this.world.tree.clone().add(new THREE.Vector3(0, MOTH_SHELTER_HEIGHT, 0));
     else if (goal) centre = new THREE.Vector3(goal.x, this.world.ground(goal.x, goal.z) + MOTH_DRINK_HEIGHT, goal.z);
     else centre = (lure ?? this.home).clone();
+    // Connected underground phase 3: now and then it visits a cave mouth near home and hovers down inside.
+    if (!shelter && !goal && !lure) this.under.tickVisit(dt, this.home, this.home.y - this.world.ground(this.home.x, this.home.z), () => this.rng.next());
+    const visit = !shelter && !goal && !lure ? this.under.visit : null;
+    if (visit) centre = visit.spot.clone();
     centre.y += this.world.abilities?.lift(it) ?? 0; // Soar
     this.orbitAngle += this.t.MothOrbitSpeed * this.speed * dt;
     this.flapTime += dt;
-    const r = this.t.MothOrbitRadius * UE_TO_M * (goal ? MOTH_DRINK_ORBIT : 1);
+    const r = visit ? visit.orbit : this.t.MothOrbitRadius * UE_TO_M * (goal ? MOTH_DRINK_ORBIT : 1);
     if (goal && Math.hypot(pos.x - centre.x, pos.z - centre.z) <= r + Math.min(goal.reach, r + 1)) goal.act(dt, pos.x, pos.z);
     const desired = new THREE.Vector3(
       centre.x + Math.cos(this.orbitAngle) * r,
@@ -445,6 +508,14 @@ export class Creature extends InteractableProp {
     );
     const cur = this.root.position;
     const next = cur.clone().lerp(desired, smoothingAlpha(dt, MOTH_FOLLOW));
+    // Never into the dirt: the whole step, else only up / down, else only sideways (into and out of a mouth).
+    if (!this.under.air(next)) {
+      const up = new THREE.Vector3(cur.x, next.y, cur.z);
+      const side = new THREE.Vector3(next.x, cur.y, next.z);
+      if (this.under.air(up)) next.copy(up);
+      else if (this.under.air(side)) next.copy(side);
+      else next.copy(cur);
+    }
     const vx = next.x - cur.x;
     const vz = next.z - cur.z;
     if (vx * vx + vz * vz > 1e-8) this.heading = Math.atan2(vz, vx);
@@ -476,12 +547,29 @@ export class Creature extends InteractableProp {
       const ok = (x: number, z: number) => (this.isMoth ? this.flyable(x, z) : this.walkable(x, z) && this.climbable(p.x, p.z, x, z));
       const nx = p.x + d.x * step;
       const nz = p.z + d.z * step;
-      // Slide along whatever is in the way (the shore, the trunk, the clearing's edge).
-      if (ok(nx, nz)) p.set(nx, p.y, nz);
-      else if (ok(nx, p.z)) p.x = nx;
-      else if (ok(p.x, nz)) p.z = nz;
+      // Through the walk space (phase 3): down openings it fits, along the dug spaces, a flyer with its hover on top.
+      const hover = this.isMoth ? d.hover : 0;
+      const go = (x: number, z: number): boolean => {
+        if (!ok(x, z)) return false;
+        const s = this.under.step(p.x, p.z, x, z, hover);
+        if (!s) return false;
+        this.under.apply(s, p.x, p.z);
+        p.x = s.x;
+        p.z = s.z;
+        return true;
+      };
+      // Slide along whatever is in the way (the shore, the trunk, the clearing's edge, a tunnel wall).
+      if (!go(nx, nz) && !go(nx, p.z) && !go(p.x, nz)) {
+        // Pushing against a wall under an opening: it climbs out.
+        const c = this.under.climbSpot(p.x, p.z, hover);
+        if (c) {
+          this.under.apply(c, p.x, p.z);
+          p.x = c.x;
+          p.z = c.z;
+        }
+      }
     }
-    const g = this.world.ground(p.x, p.z);
+    const g = this.under.feet(p.x, p.z, this.world.ground(p.x, p.z));
     if (this.isMoth) {
       this.flapTime += dt;
       const bob = this.t.MothBobHeight * UE_TO_M * Math.sin(this.flapTime * MOTH_BOB_FREQ);
@@ -511,6 +599,9 @@ export class Creature extends InteractableProp {
     const ok = this.isMoth ? this.flyable(tx, tz) : this.walkable(tx, tz);
     if (!ok) return;
     if (this.isMoth || this.driven) {
+      const s = this.under.step(p.x, p.z, tx, tz); // never knocked into the dirt
+      if (!s) return;
+      this.under.apply(s, p.x, p.z);
       p.x = tx;
       p.z = tz;
       this.applyTransform();
@@ -529,7 +620,7 @@ export class Creature extends InteractableProp {
     this.timer = TASK_HOP_PAUSE;
     if (!this.isMoth) {
       const p = this.root.position;
-      p.y = this.world.ground(p.x, p.z);
+      p.y = this.under.feet(p.x, p.z, this.world.ground(p.x, p.z));
       this.applyTransform();
     }
   }
@@ -580,6 +671,12 @@ export class Creature extends InteractableProp {
     if (it && this.world.abilities?.busy(it)) return; // underground: it waits
     if (this.interactable && this.world.aura) this.world.aura(this.interactable, this.root.position.x, this.root.position.z, worldDt);
     if (this.interactable && paralysis.isStunned(this.interactable)) return; // Wild Boughs: frozen
+    this.under.tick(worldDt);
+    // A body restored (or placed) below the surface before the walk space existed: pick it up now.
+    if (!this.under.under && !this.isMoth && this.world.under && this.state !== 'hop') {
+      const p = this.root.position;
+      if (p.y < this.world.ground(p.x, p.z) - SYNC_DEPTH) this.under.sync(p.x, p.y, p.z);
+    }
     const drive = this.interactable ? (this.world.drive?.(this.interactable) ?? null) : null;
     if (drive) {
       this.tickDriven(worldDt, drive);

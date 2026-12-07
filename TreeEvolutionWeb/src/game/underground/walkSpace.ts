@@ -50,6 +50,11 @@ export class WalkSpace {
     return this.w.ground(x, z);
   }
 
+  /** The terrain is open at (x, z). */
+  opening(x: number, z: number): boolean {
+    return this.w.opening(x, z);
+  }
+
   /** Is the point open (sky above the ground, or dug space below it; the lid is solid except at openings)? */
   air(x: number, y: number, z: number): boolean {
     const g = this.w.ground(x, z);

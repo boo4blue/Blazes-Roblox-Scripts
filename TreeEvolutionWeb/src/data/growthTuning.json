@@ -345,6 +345,18 @@
 		"MaxDrop": 30,
 		"SideSamples": 6
 	},
+	"CreatureUnder": {
+		"RadiusShare": 0.9,
+		"HeightShare": 0.9,
+		"EnterChance": 0.2,
+		"SeekRadius": 6,
+		"StaySeconds": 40,
+		"MaxSeconds": 120,
+		"VisitCheckSeconds": 20,
+		"VisitChance": 0.25,
+		"VisitSeconds": 30,
+		"VisitOrbit": 0.6
+	},
 	"SceneryBreak": {
 		"ScanStep": 0.1,
 		"TipReach": 0.25,
