@@ -240,14 +240,13 @@ export const Ui = {
   maxAnchorEdgeOffset: 320,
 };
 
-/** Vertical look drags, every camera (tree view cameraRig, limb steering limbControl, spirit / possessed creatures
- *  possessionMode). User 2026-12-06/07: up / down felt inverted everywhere, so a drag up looks down (the view is
- *  dragged like the world). The Settings "Invert vertical look" toggle flips it back. */
+/** Vertical look direction shared by every player-controlled camera. A drag upward looks upward
+ *  by default; the Settings toggle reverses that behavior when explicitly enabled. */
 export const DragLook = {
-  dragUpLooksDown: true,
+  dragUpLooksDown: false,
 };
 
-/** Effective invert flag for dragToLookDegrees: the Settings toggle, flipped when DragLook.dragUpLooksDown. */
+/** Effective invert flag for dragToLookDegrees, shared by tree, limb, and possession cameras. */
 export const lookInvertY = (settingInvert: boolean): boolean => (DragLook.dragUpLooksDown ? !settingInvert : settingInvert);
 
 /** Tapping a root / branch / vine in the tree view (game/growth/limbPick.ts). */
