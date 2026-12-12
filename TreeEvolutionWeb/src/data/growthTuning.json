@@ -426,6 +426,11 @@
 		"ThicknessPerLimb": 0.2,
 		"MaxLimbs": 9,
 		"TaprootBonusPerLimb": 0.25,
-		"TaprootDepthScale": 2
+		"TaprootDepthScale": 2,
+		"FollowSpeedScale": 1.5,
+		"CoilTwistPerMetre": 3,
+		"CoilStep": 0.15,
+		"AttachDistance": 0.06,
+		"CoilGap": 0
 	}
 }

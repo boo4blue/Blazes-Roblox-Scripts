@@ -216,9 +216,10 @@ export class LimbNetwork {
     limb.blockReason = '';
     if (limb.boostSeconds > 0) limb.boostSeconds = Math.max(0, limb.boostSeconds - dt);
     if ((!limb.withered || this.mods.recoverInPlace) && limb.health < limb.maxHealth) limb.heal(t.HealthRegenPerSecond * (1 + this.mods.regen) * dt, WITHER_RECOVER_FRACTION);
-    const forward = limb.autoRetract ? -1 : input.forward;
+    const homing = limb.retractTo >= 0; // a combined limb going home (Uncombine)
+    const forward = limb.autoRetract || homing ? -1 : input.forward;
     if (dt <= 0) return out;
-    if (!limb.sealed && !limb.withered) {
+    if (!limb.sealed && !limb.withered && !input.toward) {
       if (input.aim && forward > DEADZONE) [limb.yaw, limb.pitch] = steerToward(limb.yaw, limb.pitch, input.aim.yaw, input.aim.pitch, dt, t);
       else [limb.yaw, limb.pitch] = steerHeading(limb.yaw, limb.pitch, input, dt, t);
     }
@@ -235,12 +236,14 @@ export class LimbNetwork {
         // Combined (limbGroup.ts): the members' Energy costs summed, and each metre uses 1 + lengthRate of the budget.
         const perMetre = g ? g.energyPerMetre : costPerMetre(t, limb.baseRadius);
         const budget = (max - limb.length - limb.bulkUsed()) / (1 + (g ? g.lengthRate : limb.bulkRate));
-        let dist = Math.min(growthSpeed(limb, ctx.boostFactor) * Math.min(forward, 1) * dt, budget);
+        let dist = Math.min(growthSpeed(limb, ctx.boostFactor) * (input.speedScale ?? 1) * Math.min(forward, 1) * dt, budget);
+        if (input.toward) dist = Math.min(dist, input.toward.distanceTo(limb.tip()));
         const energy = ctx.resources.get('NatureEnergy');
         if (perMetre > 0) dist = Math.min(dist, energy / perMetre);
         if (dist <= 1e-7) limb.blockReason = 'Not enough Nature Energy';
         else {
-          const m = resolveMove(limb.tip(), headingDirection(limb.yaw, limb.pitch), dist, limb.tipRadius(), ctx.space(limb.kind, limb));
+          const heading = input.toward ? input.toward.clone().sub(limb.tip()).normalize() : headingDirection(limb.yaw, limb.pitch);
+          const m = resolveMove(limb.tip(), heading, dist, limb.tipRadius(), ctx.space(limb.kind, limb));
           if (m.blocked) limb.blockReason = m.blocked;
           else {
             const moved = m.point.distanceTo(limb.tip());
@@ -251,7 +254,7 @@ export class LimbNetwork {
               limb.bulkStrands = Math.max(limb.bulkStrands, g.size);
             }
             limb.extend(m.dir, moved);
-            if (m.slid) {
+            if (m.slid || input.toward) {
               const d = m.dir;
               limb.yaw = (Math.atan2(d.z, d.x) * 180) / Math.PI;
               limb.pitch = Math.min(Math.max((Math.asin(Math.min(Math.max(d.y, -1), 1)) * 180) / Math.PI, -t.MaxPitchDeg), t.MaxPitchDeg);
@@ -266,8 +269,10 @@ export class LimbNetwork {
       if (block) {
         limb.blockReason = block;
         limb.autoRetract = false;
+        limb.retractTo = -1;
       } else {
-        const got = limb.retract(t.RetractSpeed * Math.min(-forward, 1) * dt, this.minLength(limb));
+        const floor = Math.max(this.minLength(limb), homing ? limb.retractTo : 0);
+        const got = limb.retract(t.RetractSpeed * Math.min(-forward, 1) * dt, floor);
         out.retracted = got;
         if (got > 1e-6) {
           limb.connection = null; // pulling back tears the root out of what it was tapped into
@@ -278,9 +283,11 @@ export class LimbNetwork {
           out.removed = true;
           return out;
         }
-        if (got <= 1e-6) {
+        if (homing && limb.length <= floor + 1e-4) limb.retractTo = -1; // home
+        else if (got <= 1e-6) {
           limb.blockReason = 'Fully pulled back';
           limb.autoRetract = false;
+          limb.retractTo = -1;
         }
       }
     }

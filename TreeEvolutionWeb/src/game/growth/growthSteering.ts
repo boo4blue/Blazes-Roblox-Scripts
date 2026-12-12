@@ -10,6 +10,10 @@ export interface SteerInput {
   vertical: number; // -1 down .. 1 up
   /** Where the player looks (yaw / pitch, degrees): while growing, the tip turns toward it instead. */
   aim?: { yaw: number; pitch: number };
+  /** Grow straight at this point, never past it (a combined limb following the one you steer, pileFollow.ts). */
+  toward?: THREE.Vector3;
+  /** Growth speed × this (default 1). */
+  speedScale?: number;
 }
 
 export const NO_STEER: SteerInput = { forward: 0, turn: 0, vertical: 0 };

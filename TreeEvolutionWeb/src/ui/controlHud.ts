@@ -21,7 +21,7 @@ export interface ControlHudHandlers {
   split(): void;
   /** Combined limbs: toggles tap-to-add (game/growth/limbGroup.ts). */
   combine(): void;
-  /** Ends the combined group. */
+  /** Uncombine: the limb you steer goes back home (the main: every member does). */
   uncombine(): void;
   stop(): void;
   exit(): void;
@@ -136,7 +136,7 @@ export class ControlHud {
     this.splitButton.id = 'ctl-split';
     this.combineButton = textButton(this.right, 'Combine', 'Combine limbs', () => this.h.combine(), 'ctl-pill ctl-combine');
     this.combineButton.id = 'ctl-combine';
-    this.uncombineButton = textButton(this.right, 'Split up', 'Uncombine', () => this.h.uncombine(), 'ctl-pill ctl-combine');
+    this.uncombineButton = textButton(this.right, 'Uncombine all', 'Uncombine', () => this.h.uncombine(), 'ctl-pill ctl-combine');
     this.uncombineButton.id = 'ctl-uncombine';
     this.uncombineButton.style.display = 'none';
     for (const b of [stop, this.splitButton, this.combineButton, this.uncombineButton]) b.style.width = b.style.height = `${SIDE_BUTTON}px`;
@@ -253,10 +253,13 @@ export class ControlHud {
   }
 
   /** Combine button: lit while tap-to-add is on; shows the group size; Uncombine only with 2+ limbs. */
-  setCombine(picking: boolean, size: number): void {
+  setCombine(picking: boolean, size: number, onMain = true): void {
     this.combineButton.classList.toggle('on', picking);
     setText(this.combineButton, picking ? 'Done' : size > 1 ? `+ ${size}` : 'Combine');
     this.uncombineButton.style.display = size > 1 ? '' : 'none';
+    // On the main limb it ends the whole pile; on any other member only that one goes back home.
+    setText(this.uncombineButton, onMain ? 'Uncombine all' : 'Uncombine');
+    this.uncombineButton.title = onMain ? 'Every combined limb goes back home' : 'This limb goes back home';
   }
 
   /** The nest line under the status (null hides it). */

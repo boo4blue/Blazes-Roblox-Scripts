@@ -2087,6 +2087,20 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   weaving in/out, slowly spinning, coming out of the core where combining started and meeting at the tip; darker on the side
   facing the core. LimbMesh draws only `BraidLook.coreShare` of the extra radius (its `aRadius` keeps the full one).
   QUIRK: gameplay radius (`radiusAt`) is the full thick radius; only the drawing is split. Numbers: `webTuning.BraidLook`.
+- **Pile v2 (user 2026-12-12, "Go"):** (1) Roots & Branches list: tapping a NAME always opens that limb's card (the
+  tree-view card, also while steering — `LimbControl.openCardFor`); the Control button stays. (2) The limb combining
+  started on is the MAIN (`LimbGroup.main`); Control on any member (card / list / world) steers the whole pile from it
+  (`LimbGroup.setSteer`; new thick growth on that one, the main's thick part stays). Uncombine (HUD `#ctl-uncombine`,
+  reads "Uncombine" on a member / "Uncombine all" on the main; also a card action on every member): a member leaves and
+  pulls back HOME to the length it joined at (`Limb.retractTo`), steering returns to the main; on the main every member
+  goes home (the main keeps what it grew). Leaving control also sends every member home. (3) REAL STRANDS
+  (`game/growth/pileFollow.ts`): every member not steered really grows from its own tip to the nearest point of the
+  steered limb, then coils up along it (helix, `Combine.CoilTwistPerMetre` 3 rad/m, touching: `CoilGap` 0) and follows
+  its tip, at `FollowSpeedScale` ×1.5 its speed, paying its OWN length + Energy (`SteerInput.toward/speedScale` in
+  `LimbNetwork.step`); out of length → it leaves and goes home. CHANGED: the steered limb's Energy/m is now only its own
+  (`groupBoost.energyPerMetre`); HP / damage still summed. While a pile is live (`Limb.inPile`) the drawn braid
+  (limbBraid.ts) is hidden — the real strands show; after the pile ends the braid shows again as the record of the
+  thick part. `retractTo` is not saved (a reload mid-homing just stops there).
 - **Taproot + combine (user 2026-12-12):** every Taproot bonus (health, deeper-absorb, Digging Roots depth) × 1 +
   `Combine.TaprootBonusPerLimb` 0.25 per extra root twisted into it (max of its combined part's strands and the live
   group) — `LimbNetwork.taprootCombo`. Shown on the limb info line ("combined ×1.50").

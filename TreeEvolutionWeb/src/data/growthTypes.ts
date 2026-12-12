@@ -232,6 +232,18 @@ export interface CombineTuning {
   TaprootBonusPerLimb: number;
   /** Digging Roots (RootDepth upgrade): the Taproot digs this many times the extra depth. */
   TaprootDepthScale: number;
+  /** Real strands (game/growth/pileFollow.ts, user 2026-12-12): every other member grows from its own tip over to the
+   *  limb you steer, then coils along it and follows its tip, paying its own length and Energy. It grows this many
+   *  times its normal speed (so it can catch up). */
+  FollowSpeedScale: number;
+  /** Radians the coil turns per metre along the steered limb. */
+  CoilTwistPerMetre: number;
+  /** m the coil target moves along the steered limb each time the member reaches it. */
+  CoilStep: number;
+  /** m: the member counts as at its target within this. */
+  AttachDistance: number;
+  /** The coil sits this many of the member's radius outside the steered limb's surface (0 = touching, < 0 sunk in). */
+  CoilGap: number;
 }
 
 /**
@@ -526,6 +538,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   check('Combine', g.Combine, ['MaxLimbs']);
   if (!(g.Combine.MaxLimbs >= 2)) throw new Error('growthTuning Combine.MaxLimbs must be ≥ 2');
   if (!(g.Combine.TaprootBonusPerLimb >= 0 && g.Combine.TaprootDepthScale >= 1)) throw new Error('growthTuning Combine: TaprootBonusPerLimb ≥ 0, TaprootDepthScale ≥ 1');
+  if (!(g.Combine.FollowSpeedScale >= 1 && g.Combine.CoilStep > 0 && g.Combine.AttachDistance > 0 && g.Combine.CoilTwistPerMetre >= 0)) throw new Error('growthTuning Combine: FollowSpeedScale ≥ 1, CoilStep > 0, AttachDistance > 0, CoilTwistPerMetre ≥ 0');
   check('Roots', g.Roots, limbPositive);
   check('Branches', g.Branches, limbPositive);
   check('Vines', g.Vines, [...limbPositive, 'MaxHeight', 'LeafSpacing']);

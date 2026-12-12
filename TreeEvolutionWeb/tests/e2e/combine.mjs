@@ -71,6 +71,7 @@ try {
   await shot('cb1-picking');
   // Tap the other branches where they are on screen (look around until visible).
   const others = await page.evaluate(() => window.__tree.limbs.network.ofKind('branch').slice(1).map((l) => l.id));
+  const startLens = await page.evaluate(() => window.__tree.limbs.network.ofKind('branch').slice(0, 3).map((l) => l.length));
   for (const id of others.slice(0, 2)) {
     let p = null;
     for (let k = 0; k < 12 && !p; k++) {
@@ -103,6 +104,15 @@ try {
   if (g.size !== 3) problems.push(`expected 3 combined, got ${g.size}`);
   await tapSel('#ctl-combine'); // Done
   await wait(300);
+  // Real strands: the other two grow over to the steered branch on their own (user 2026-12-12).
+  const lens0 = startLens;
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(() => window.__tree.resources.ledger.setValue('NatureEnergy', window.__tree.resources.capacity('NatureEnergy')));
+    await wait(800);
+  }
+  const lens1 = await page.evaluate(() => window.__tree.limbs.group.members().map((l) => l.length));
+  console.log(`member lengths ${lens0.map((x) => x.toFixed(2))} -> ${lens1.map((x) => x.toFixed(2))}`);
+  if (!(lens1[1] > lens0[1] + 0.2 && lens1[2] > lens0[2] + 0.2)) problems.push('the other members did not grow over to the steered branch');
   const r0 = (await G()).radius;
   const fill = () => page.evaluate(() => window.__tree.resources.ledger.setValue('NatureEnergy', window.__tree.resources.capacity('NatureEnergy')));
   const hold = (dx, dy, ms) =>
@@ -160,6 +170,42 @@ try {
     const r = window.__tree.gfx.renderer;
     r.render = r.__orig;
   });
+  await page.evaluate(() => document.querySelector('#hud, .hud')?.style.removeProperty('visibility'));
+  // Roots & Branches list: tapping a name opens that limb's card even while steering (Control button stays).
+  const ids = await page.evaluate(() => window.__tree.limbs.group.members().map((l) => l.id));
+  await page.evaluate(() => window.__tree.limbs.openOverview());
+  await wait(500);
+  await tapSel(`.net-row[data-limb="${ids[1]}"] .net-title`);
+  await wait(500);
+  const card = await page.evaluate(() => ({ open: window.__tree.limbs.card.isOpen, id: window.__tree.limbs.card.limb?.id, acts: [...document.querySelectorAll('.panel.open .p-grid *')].map((e) => e.textContent).join('|') }));
+  if (!card.open || card.id !== ids[1]) problems.push(`list name tap did not open the card: ${JSON.stringify(card)}`);
+  if (!/Uncombine/.test(card.acts)) problems.push('member card lacks Uncombine');
+  await shot('cb6-member-card');
+  // Card Control on a member: steer the whole pile from it.
+  await page.evaluate((id) => window.__tree.limbs.control(window.__tree.limbs.network.byId(id)), ids[1]);
+  await wait(800);
+  const sw = await page.evaluate(() => ({ steer: window.__tree.limbs.group.steer?.id, size: window.__tree.limbs.group.size, btn: document.querySelector('#ctl-uncombine')?.textContent }));
+  console.log(`switched: ${JSON.stringify(sw)}`);
+  if (sw.steer !== ids[1] || sw.size !== 3) problems.push(`switching did not keep the pile: ${JSON.stringify(sw)}`);
+  if (sw.btn !== 'Uncombine') problems.push(`member button should read Uncombine, got ${sw.btn}`);
+  await tapSel('#ctl-uncombine');
+  await wait(500);
+  const one = await page.evaluate((id) => ({ steer: window.__tree.limbs.controlled?.id, size: window.__tree.limbs.group.size, home: window.__tree.limbs.network.byId(id).retractTo, btn: document.querySelector('#ctl-uncombine')?.textContent }), ids[1]);
+  console.log(`uncombine one: ${JSON.stringify(one)}`);
+  if (one.steer !== ids[0] || one.size !== 2 || !(one.home >= 0)) problems.push(`uncombine on a member went wrong: ${JSON.stringify(one)}`);
+  await wait(400);
+  await tapSel('#ctl-uncombine'); // on the main: all of them
+  await wait(500);
+  const all = await page.evaluate((id) => ({ size: window.__tree.limbs.group.size, home: window.__tree.limbs.network.byId(id).retractTo }), ids[2]);
+  if (all.size !== 0 || !(all.home >= 0)) problems.push(`uncombine all went wrong: ${JSON.stringify(all)}`);
+  for (let i = 0; i < 20; i++) {
+    await wait(500);
+    if (await page.evaluate((ids) => ids.every((id) => window.__tree.limbs.network.byId(id).retractTo < 0), ids)) break;
+  }
+  const back = await page.evaluate((ids) => ids.map((id) => window.__tree.limbs.network.byId(id).length), ids);
+  console.log(`after going home ${back.map((x) => x.toFixed(2))} (joined at ${lens0.map((x) => x.toFixed(2))})`);
+  if (!(Math.abs(back[1] - lens0[1]) < 0.05 && Math.abs(back[2] - lens0[2]) < 0.05)) problems.push('members did not go back home');
+  await shot('cb7-home');
   await page.evaluate(() => window.__tree.limbs.exitControl());
   await wait(2500);
   await shot('cb3-tree-view');

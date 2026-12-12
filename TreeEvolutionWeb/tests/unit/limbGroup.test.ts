@@ -21,6 +21,7 @@ import { SoilCreatures } from '../../src/world/underground/soilCreatures';
 import { LimbGroup, groupBoost } from '../../src/game/growth/limbGroup';
 import { NO_MODS } from '../../src/game/growth/limbUpgrades';
 import { braidSamples, braidShape } from '../../src/world/growth/limbBraid';
+import { followTarget, pathAt } from '../../src/game/growth/pileFollow';
 import { BraidLook } from '../../src/config/webTuning';
 
 const data = new DataStore(tuningJson as unknown as Tuning);
@@ -79,7 +80,8 @@ describe('combined limbs', () => {
     expect(g.strength).toBe(3);
     expect(g.lengthRate).toBeCloseTo(2 * C.ExtraLengthPerLimb);
     expect(g.radiusAdd).toBeCloseTo((2 * C.ThicknessPerLimb) / 2);
-    expect(g.energyPerMetre).toBeCloseTo(costPerMetre(a.t, a.baseRadius) + costPerMetre(b.t, b.baseRadius) + costPerMetre(c.t, c.baseRadius));
+    // The steered limb pays its own; the others pay for their own real growth (pileFollow.ts).
+    expect(g.energyPerMetre).toBeCloseTo(costPerMetre(a.t, a.baseRadius));
     expect(g.health).toBeCloseTo(b.maxHealth + c.maxHealth);
   });
 
@@ -93,7 +95,7 @@ describe('combined limbs', () => {
     expect(grp.size).toBe(2);
     expect(a.group?.strength).toBe(2);
     expect(a.maxHealth).toBeCloseTo(a.t.MaxHealth * a.healthFactor + b.t.MaxHealth * b.healthFactor);
-    expect(grp.toggle(a, b)).toMatch(/leaves/);
+    expect(grp.toggle(a, b)).toMatch(/uncombine/);
     grp.apply();
     expect(a.group).toBeNull();
   });
@@ -169,5 +171,67 @@ describe('combined limbs', () => {
     expect(s.field.rootSpace(0, 24).clamp(below).point.y).toBeCloseTo(s.field.areaFloorY - 24, 5);
     const ok = new THREE.Vector3(1, s.field.areaFloorY - 10, 1);
     expect(s.field.rootSpace(0, 24).clamp(ok).normal).toBeNull();
+  });
+
+  it('real strands: members grow over to the steered limb, coil round it, and go home on Uncombine', () => {
+    const s = setup();
+    fill(s.resources);
+    const [a, b, c] = s.network.ofKind('branch');
+    const grp = new LimbGroup(C);
+    grp.toggle(a, b);
+    grp.toggle(a, c);
+    expect(grp.main).toBe(a);
+    const homeB = b.length;
+    const homeC = c.length;
+    const energy0 = s.resources.get('NatureEnergy');
+    const run = (frames: number, grow: boolean) => {
+      for (let i = 0; i < frames; i++) {
+        grp.apply();
+        const steer = grp.steer!;
+        if (grow) s.network.step(steer, { forward: 1, turn: 0, vertical: 0.3 }, 0.05, s.ctx);
+        for (const { limb, state } of grp.followers()) {
+          const t = followTarget(C, state, limb, 1);
+          s.network.step(limb, t ? { forward: 1, turn: 0, vertical: 0, toward: t, speedScale: C.FollowSpeedScale } : { forward: 0, turn: 0, vertical: 0 }, 0.05, s.ctx);
+        }
+      }
+    };
+    run(300, false); // bridging: the lead stays put
+    run(60, true); // then the pile grows
+    expect(b.length).toBeGreaterThan(homeB + 0.2);
+    expect(c.length).toBeGreaterThan(homeC + 0.2);
+    expect(b.inPile && c.inPile && a.inPile).toBe(true);
+    // Each follower's tip ends on its coil round a, close to a's surface near a's tip.
+    const p = new THREE.Vector3();
+    const d = new THREE.Vector3();
+    for (const m of [b, c]) {
+      const st = grp.followers().find((f) => f.limb === m)!.state;
+      expect(st.s).toBeGreaterThan(a.length - 1);
+      pathAt(a, st.s, p, d);
+      const off = m.tip().distanceTo(p);
+      expect(off).toBeGreaterThan(a.radiusAt(st.s / a.length) * 0.8);
+      expect(off).toBeLessThan(a.radiusAt(st.s / a.length) + m.tipRadius() * 2 + 0.15);
+    }
+    expect(s.resources.get('NatureEnergy')).toBeLessThan(energy0); // they paid for it
+    // Steer from c: c gets the boost, a follows.
+    expect(grp.setSteer(c)).toBe(true);
+    grp.apply();
+    expect(c.group?.size).toBe(3);
+    expect(a.group).toBeNull();
+    expect(grp.followers().map((f) => f.limb)).toEqual([a, b]);
+    // Uncombine on c (not the main): c goes home, the main steers again.
+    expect(grp.leave(c)).toMatch(/goes back home/);
+    expect(c.retractTo).toBeCloseTo(homeC, 3);
+    expect(grp.steer).toBe(a);
+    for (let i = 0; i < 400; i++) s.network.step(c, { forward: 0, turn: 0, vertical: 0 }, 0.05, s.ctx);
+    expect(c.length).toBeCloseTo(homeC, 2);
+    expect(c.retractTo).toBe(-1);
+    // Uncombine on the main: every member goes home, the main keeps what it grew.
+    const aLen = a.length;
+    expect(grp.leave(a)).toMatch(/uncombine/);
+    expect(grp.size).toBe(0);
+    expect(b.retractTo).toBeCloseTo(homeB, 3);
+    expect(a.retractTo).toBe(-1);
+    expect(a.length).toBeCloseTo(aLen, 5);
+    expect(a.inPile || b.inPile).toBe(false);
   });
 });

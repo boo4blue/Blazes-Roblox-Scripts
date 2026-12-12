@@ -133,6 +133,10 @@ export class Limb {
   bulkRate = 0;
   /** How many limbs were twisted together in the thick part (drawn as that many strands, limbBraid.ts). */
   bulkStrands = 0;
+  /** Pull back to this many m along, then stop (−1 = not pulling back): a combined limb going home on Uncombine. */
+  retractTo = -1;
+  /** In a live combined pile right now (limbGroup.ts): its real strands are drawn, so the braid drawing is hidden. */
+  inPile = false;
 
   get maxHealth(): number {
     return this.t.MaxHealth * this.healthFactor + (this.group?.health ?? 0);

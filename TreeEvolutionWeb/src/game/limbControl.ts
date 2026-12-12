@@ -8,7 +8,7 @@
 // them to the camera, input and HUD.
 import { LimbGroup } from './growth/limbGroup';
 import * as THREE from 'three';
-import { CombinePick, lookInvertY, Ui, WrapCoilLook } from '../config/webTuning';
+import { BraidLook, CombinePick, lookInvertY, Ui, WrapCoilLook } from '../config/webTuning';
 import { HudMetrics } from '../core/hudLayout';
 import type { DataStore } from '../data/dataStore';
 import { GROWTH, type GrowthTuning } from '../data/growthTypes';
@@ -46,7 +46,8 @@ import type { FruitActions } from './fruit/fruitActions';
 import type { EssenceTuning } from '../data/essenceTypes';
 import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, typeLockReason, type BranchWorld } from './growth/branchTypes';
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
-import { createSurfaceSpace, NO_STEER, type GrowthSpace } from './growth/growthSteering';
+import { createSurfaceSpace, NO_STEER, type GrowthSpace, type SteerInput } from './growth/growthSteering';
+import { followTarget } from './growth/pileFollow';
 import type { Limb, LimbKind, LimbSave } from './growth/limb';
 import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type LimbActionView, type SurfaceItem } from './growth/limbActions';
 import type { SeedNurture } from './seedNurture';
@@ -289,7 +290,8 @@ export class LimbControl {
     this.overview = new NetworkOverview(hudEl, {
       select: (limb) => {
         this.overview.close();
-        if (this.mode === 'control') this.control(limb);
+        // The same card as in the tree view, even while steering (user 2026-12-12); Control stays as a shortcut.
+        if (this.mode === 'control') this.openCardFor(limb);
         else this.select(limb);
       },
       control: (limb) => {
@@ -385,6 +387,12 @@ export class LimbControl {
   private openControlMenu(): void {
     const l = this.controlled;
     if (this.mode !== 'control' || !l) return;
+    this.openCardFor(l);
+  }
+
+  /** While steering: any limb's card in the sheet (from the menu button or the Roots & Branches list). */
+  private openCardFor(l: Limb): void {
+    if (this.mode !== 'control') return;
     this.releaseInput();
     this.card.open(l);
     this.cardRefresh = 0;
@@ -409,7 +417,8 @@ export class LimbControl {
     this.deselect();
     this.d.deselectObject();
     if (this.controlled !== limb) {
-      this.group.clear();
+      // Another member of the pile: steer the whole pile from it (user 2026-12-12); anything else ends the pile.
+      if (!this.group.setSteer(limb)) this.group.clear();
       this.tapAct.reset();
       this.controlCamera.beginGlide();
       this.controlCamera.resetLook(limb);
@@ -541,6 +550,10 @@ export class LimbControl {
       case 'control':
         this.control(l);
         return;
+      case 'uncombine':
+        this.uncombineLimb(l);
+        this.refreshCard();
+        return;
       case 'split': {
         if (l === this.controlled) {
           this.splitControlled(); // steering moves on to the first new tip (and the sheet closes)
@@ -646,7 +659,11 @@ export class LimbControl {
       actions.push({ id: 'back', label: 'Back', detail: 'Keep it as it is', icon: 'Close', enabled: true });
     } else {
       const sealedWhy = l.sealed ? `Split - control ${this.network.children(l).map((k) => k.name).join(' / ')}` : '';
-      actions.push({ id: 'control', label: 'Control', detail: sealedWhy || 'Steer the tip yourself', icon: 'View', enabled: true });
+      actions.push({ id: 'control', label: 'Control', detail: sealedWhy || (this.group.has(l) ? 'Steer the whole pile from this one' : 'Steer the tip yourself'), icon: 'View', enabled: true });
+      if (this.group.has(l)) {
+        const main = l === this.group.main;
+        actions.push({ id: 'uncombine', label: main ? 'Uncombine all' : 'Uncombine', detail: main ? `All ${this.group.size} go back home` : 'This one goes back home', icon: 'Close', enabled: true });
+      }
       const splitWhy = this.network.splitBlock(l, res);
       actions.push({ id: 'split', label: 'Split', detail: splitWhy || `Two thinner tips · ${t.SplitEnergy} Energy`, icon: 'ConnectRoot', enabled: !splitWhy });
       if (l.autoRetract) actions.push({ id: 'stop', label: 'Stop', detail: 'Stop pulling back', icon: 'Close', enabled: true });
@@ -681,7 +698,7 @@ export class LimbControl {
     const perM = g ? g.energyPerMetre : costPerMetre(t, l.baseRadius);
     const combo = g ? `Combined: ${g.size} limbs · ×${g.strength} damage · +${fmt1(g.lengthRate)} m per m · ` : '';
     const line = `${combo}${this.lengthText(l)} · ${fmt1(perM)} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
-    this.controlHud.setCombine(this.group.picking, this.group.size);
+    this.controlHud.setCombine(this.group.picking, this.group.size, !this.group.main || this.group.main === l);
     let warn = l.blockReason;
     if (!warn && l.withered) warn = 'Withered - pull it back to heal';
     if (!warn && res.get('NatureEnergy') < 0.05) warn = 'No Nature Energy - growth stopped';
@@ -788,11 +805,18 @@ export class LimbControl {
     this.hudRefresh = 0;
   }
 
-  /** Uncombine button: the group ends; the thick part grown stays. */
+  /** Uncombine button: the limb you steer goes back home (on the main limb: every member does). */
   private uncombine(): void {
-    const n = this.group.size;
-    this.group.clear();
-    if (n > 1) this.d.toast(`The ${n} limbs split up · the thick part stays`);
+    if (this.controlled) this.uncombineLimb(this.controlled);
+  }
+
+  /** `l` leaves the pile and pulls back to where it joined; on the main the whole pile ends. If it was the steered
+   *  limb (not the main), steering goes back to the main. */
+  private uncombineLimb(l: Limb): void {
+    if (!this.group.has(l)) return;
+    const main = this.group.main;
+    this.d.toast(this.group.leave(l));
+    if (l === this.controlled && main && main !== l && this.alive(main)) this.control(main);
     this.hudRefresh = 0;
   }
 
@@ -837,9 +861,14 @@ export class LimbControl {
     }
     const lunging = this.lunge.limb;
     this.lunge.step(dt, this.network, this.ctx);
+    const follow = this.followInputs();
     for (const l of [...this.network.limbs]) {
       if (!this.network.limbs.includes(l)) continue;
-      const r = this.network.step(l, l === lunging ? NO_STEER : l === this.controlled ? steer : NO_STEER, dt, this.ctx);
+      const r = this.network.step(l, l === lunging ? NO_STEER : l === this.controlled ? steer : (follow.get(l) ?? NO_STEER), dt, this.ctx);
+      if (follow.has(l) && /^Max length/.test(l.blockReason)) {
+        // Out of length on the way: it leaves the pile and goes back home.
+        this.d.toast(`${l.name} ran out of length · ${this.group.leave(l)}`);
+      }
       if (r.removed) this.limbRemoved(l);
       else if (l.autoRetract && l.length <= (l.parent ? 0 : l.t.MinLength) + 1e-3) {
         l.autoRetract = false;
@@ -862,6 +891,17 @@ export class LimbControl {
       this.d.toast(limb.withered ? `${limb.name} withered - pull it back to heal` : `A ${c.label} bites ${limb.name} (HP ${fmt1(limb.health)})`);
     });
     this.branchTypes.tick(dt);
+  }
+
+  /** The members not being steered grow for real toward their place on the coil round the steered limb (pileFollow.ts). */
+  private followInputs(): Map<Limb, SteerInput> {
+    const out = new Map<Limb, SteerInput>();
+    for (const { limb, state } of this.group.followers()) {
+      const share = state.host.bulkStrands > 1 ? BraidLook.coreShare : 1;
+      const target = followTarget(GROWTH.Combine, state, limb, share);
+      if (target) out.set(limb, { forward: 1, turn: 0, vertical: 0, toward: target, speedScale: GROWTH.Combine.FollowSpeedScale });
+    }
+    return out;
   }
 
   private limbRemoved(l: Limb): void {

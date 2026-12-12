@@ -143,8 +143,9 @@ export class GrowthScene {
       this.braids.set(l.id, b);
       this.group.add(b.mesh);
     }
-    b.mesh.visible = m.mesh.visible;
-    b.update(realTime);
+    // While the pile is live the members' real strands coil round it, so the drawn braid is hidden (user 2026-12-12).
+    b.mesh.visible = m.mesh.visible && !l.inPile;
+    if (b.mesh.visible) b.update(realTime);
     const from = m.material.params;
     const to = b.material.params;
     to.highlight.value = from.highlight.value;
