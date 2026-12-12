@@ -146,6 +146,11 @@ import { HUMAN } from './data/humanTypes';
 import { SpiritMenu } from './ui/spiritMenu';
 import { SpiritCard } from './ui/spiritCard';
 import { HumanCard } from './ui/humanCard';
+import { RoleState, type Role, type RoleSave } from './game/role';
+import { PLAYER, type Gender } from './data/playerTypes';
+import { PlayerLink } from './game/player/playerLink';
+import { HumanCharacter, type HumanApi } from './game/human/humanState';
+import { HumanBody } from './world/humanBody';
 import { HumanGifts } from './game/human/humanGifts';
 import { SpiritCare } from './game/spiritCare';
 import { MonsterScreen } from './ui/monsterScreen';
@@ -261,6 +266,12 @@ export class TreeGame {
   private humanCard!: HumanCard;
   private humanGifts!: HumanGifts;
   private humanSlow = -1;
+  /** Who the player is: the tree or their own human (main menu / Settings; GameSave.role). */
+  readonly role = new RoleState();
+  private player!: HumanCharacter;
+  private playerBody!: HumanBody;
+  private playerLink!: PlayerLink;
+  private playerEye: () => boolean = () => false;
   private spiritMenu!: SpiritMenu;
   private spiritMenuSlow = -1;
   spiritCare!: SpiritCare;
@@ -476,6 +487,11 @@ export class TreeGame {
     });
     this.panel = new InteractionPanel(this.hud.element, data, (id) => this.extraAction(id) || this.interaction.execute(id), () => this.interaction.deselect());
     this.settingsPanel = new SettingsPanel(this.hud.element, t.Camera, {
+      role: () => this.role.toSave(),
+      playAs: (role, gender) => {
+        const why = this.playAs(role, gender);
+        if (why) this.toast.show(why, t.Interaction.ToastSeconds);
+      },
       sensitivity: (v) => {
         this.rig.setSensitivity(v);
         this.settings.sensitivity = this.rig.sensitivity;
@@ -1602,13 +1618,7 @@ export class TreeGame {
     this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.spiritBody.addTo(this.scene);
     // The lost villager (human character, phase 1b): arrival, walk-in, body, save. Control + skills: phase 1c.
-    this.human = new HumanHost(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z), {
-      now: () => this.clock.worldTime,
-      daySeconds: day,
-      trunk: () => ({ x: trunk[0], z: trunk[2] }),
-      worldRadius: () => WORLD.Walk.Radius,
-      random: Math.random,
-    }, {
+    const humanApi: HumanApi = {
       now: () => this.clock.worldTime,
       worldRadius: () => WORLD.Walk.Radius,
       byIndex: (i) => all.find((x) => x.index === i),
@@ -1630,8 +1640,33 @@ export class TreeGame {
       },
       gather: () => '', // gathering is wired with player control (phase 1c)
       notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
-    });
+    };
+    this.human = new HumanHost(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z), {
+      now: () => this.clock.worldTime,
+      daySeconds: day,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      worldRadius: () => WORLD.Walk.Radius,
+      random: Math.random,
+    }, humanApi);
     this.human.addTo(this.scene);
+    // Playing as a human (main menu / Settings): the player's own human, same rules as the villager.
+    this.player = new HumanCharacter(HUMAN, humanApi);
+    this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
+    this.scene.add(this.playerBody.group);
+    this.playerLink = new PlayerLink(HUMAN, PLAYER, this.player);
+    const playerFocus = new THREE.Vector3();
+    let playerEye = false;
+    this.possession.attachHuman(this.playerLink, () =>
+      this.player.present
+        ? {
+            pos: playerFocus.set(this.player.x, this.forest.ground(this.player.x, this.player.z) + PLAYER.CameraTargetHeight, this.player.z),
+            heading: this.player.heading,
+            setHidden: (on) => (playerEye = on),
+          }
+        : null,
+    );
+    this.playerEye = () => playerEye;
+    this.possession.onHumanExit = () => this.playAs('tree');
     const focus = new THREE.Vector3();
     this.possession.attachSpirit(this.spiritLink, () => {
       const h = this.spirit.hostIt();
@@ -2997,6 +3032,8 @@ export class TreeGame {
       mutations: this.mutations.toSave(),
       spirit: this.spirit.toSave(),
       human: this.human.toSave(),
+      role: this.role.toSave(),
+      player: this.player.toSave(),
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
@@ -3063,6 +3100,8 @@ export class TreeGame {
     this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
     this.spirit.restore(s.spirit); // after the objects: the body she is in must be there
     this.human.restore(s.human);
+    this.role.restore(s.role);
+    this.player.restore(s.player);
     if (this.spirit.summoned) this.spiritBody.load();
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
@@ -3292,6 +3331,11 @@ export class TreeGame {
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
     this.human.tick(c.worldDt);
     this.human.updateBody(c.realDt, c.realTime, c.realDt > 0 ? c.worldDt / c.realDt : 1, this.camera);
+    this.player.tick(c.worldDt);
+    if (this.role.gender) {
+      const p = this.player;
+      this.playerBody.update(c.realDt, c.realTime, { present: p.present, x: p.x, z: p.z, heading: p.heading, maxSpeed: p.stats().speed, timeScale: c.realDt > 0 ? c.worldDt / c.realDt : 1, look: PLAYER.Looks[this.role.gender], eyeView: this.playerEye() }, this.camera);
+    }
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
@@ -3424,6 +3468,40 @@ export class TreeGame {
   }
 
   /** Test hook for the lost villager. */
+  /** The role saved last (main menu default). */
+  savedRole(): RoleSave {
+    return this.role.toSave();
+  }
+
+  /** Play as the tree or as a human (main menu, Settings, the Return button while human). '' or why not. */
+  playAs(role: Role, gender?: Gender): string {
+    const why = this.role.choose(role, gender);
+    if (why) return why;
+    if (role === 'tree') {
+      this.possession.stopHuman();
+      this.saveNow();
+      return '';
+    }
+    const g = this.role.gender!;
+    const p = this.player;
+    if (!p.present) {
+      const tr = this.forest.sapling.trunk;
+      const a = Math.random() * Math.PI * 2;
+      p.appear(PLAYER.Name[g], tr[0] + Math.cos(a) * PLAYER.SpawnDistance, tr[2] + Math.sin(a) * PLAYER.SpawnDistance);
+    }
+    p.name = PLAYER.Name[g];
+    if (this.possession.steeringHuman) return '';
+    if (this.possession.active) this.possession.exit(); // let go of a creature / the spirit first
+    const r = this.possession.startHuman();
+    this.saveNow();
+    return r;
+  }
+
+  debugPlayer(): object {
+    const p = this.player;
+    return { role: this.role.role, gender: this.role.gender, present: p.present, name: p.name, x: p.x, z: p.z, heading: p.heading, controlled: p.controlled, steering: this.possession.steeringHuman, loaded: this.playerBody.loaded, look: this.playerBody.look };
+  }
+
   debugHuman(): object {
     return this.human.debug();
   }

@@ -8,6 +8,7 @@ import type { Tuning } from './data/types';
 import { TreeCoreWasm } from './wasm/coreBridge';
 import { initIcons } from './ui/icons';
 import { Overlays } from './ui/overlays';
+import { MainMenu } from './ui/mainMenu';
 import { TreeGame } from './app';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -33,7 +34,15 @@ async function boot(): Promise<void> {
     await nextFrame();
     game.start();
     (window as unknown as { __tree?: TreeGame }).__tree = game;
-    overlays.ready(() => {});
+    // Main menu: the Tree or a Human (one save). "Tap to start" keeps the saved choice; a button starts at once.
+    let menu: MainMenu | null = null;
+    const start = overlays.ready(() => {
+      menu?.element.remove();
+      const c = menu?.choice;
+      if (c?.role === 'human' && c.gender) game.playAs('human', c.gender);
+      else if (c) game.playAs('tree');
+    });
+    menu = new MainMenu(overlays.element, game.savedRole(), start);
   } catch (e) {
     console.error(e);
     overlays.error(e instanceof Error ? e.message : String(e));

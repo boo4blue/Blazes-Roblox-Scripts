@@ -2224,7 +2224,7 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
   human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.
 
-### Main map, New Hope City, main menu, human gameplay (user 2026-12-12) — ANSWERS GATHERED, PLAN AWAITING "Go"
+### Main map, New Hope City, main menu, human gameplay (user 2026-12-12) — APPROVED ("Go"), Phase A done
 - **Main menu** at game start: play as the **tree** or as a **human** (pick male or female when you become one).
   **One save**; you switch between tree and human. A human starts in New Hope City.
 - **Main map** = the hub: leaving the forest takes you there. You move very fast. Style chosen: **mini world map**
@@ -2239,6 +2239,30 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
     opens at the side of that NPC / monster, usable live; it has a **minimize** button that collapses it to an arrow
     icon that pops it back out; it has **tabs** (Skills, Actions, Info, Quests, …).
 - Male villager model: user picked "reshape" the base (done, see the human section).
+- **Plan approved ("Go")**, built in order A → B → C → D:
+  A main menu + role + Switch in Settings · B human gameplay in the forest (items, 4 hand slots, 20-slot inventory,
+  HUD Vision + vision menu) · C scene manager + mini world map · D New Hope City (layout, enterable buildings,
+  NPCs, weekly calendar for main buildings). The tree keeps growing while you are human; your human is separate
+  from the villagers.
+
+#### Phase A — DONE (main menu, role, playable human)
+- Files: `src/data/playerTuning.json` + `playerTypes.ts` (names, looks per gender, spawn distance, camera height,
+  low-health warning fraction) · `src/game/role.ts` (RoleState: tree | human + gender, save/restore) ·
+  `src/game/player/playerLink.ts` (steers the player's HumanCharacter; Strike / Throw Stone; status line) ·
+  `src/ui/mainMenu.ts` (#main-menu: Tree / Man / Woman) · Settings "Play as" row (`#settings-role`) ·
+  `possessionMode.ts` generalised to **pawn slots** (`'spirit' | 'human'`; `attachSpirit`, `attachHuman`,
+  `startHuman`, `stopHuman`, `onHumanExit`) · save fields `role`, `player`.
+- Flow: the title screen shows the menu bar above "Tap to start"; the current role is pre-selected. A button picks and
+  starts at once; tapping anywhere else starts with the selection. Human → the player spawns 4 m from the trunk
+  (first time) and you steer them with the same HUD as the spirit (joystick, Eyes, Return, skill buttons).
+- QUIRKS (intentional): **Return while human = switch to the tree** (it calls `playAs('tree')`, not a plain exit).
+  The player's human **stays standing in the world** while you are the tree. The menu sits in a **top bar** so the
+  e2e start tap at (400,300) still hits "Tap to start". `start()` (possess a creature) is blocked while human with
+  "Switch to the tree first". Spirit status tap only applies to the spirit pawn.
+- Test: `tests/e2e/mainMenu.mjs` (mm1–mm6) + `tests/unit/playerRole.test.ts`.
+- Known, pre-existing (not caused by Phase A, same numbers on the old build): `spiritMenu.mjs` step 8 fails because
+  Spirit Essence grows ~1.2 during the 5 s after reload (tolerance 0.5).
+- Not yet: the human starts in the forest (New Hope City arrives in Phase D).
 
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.

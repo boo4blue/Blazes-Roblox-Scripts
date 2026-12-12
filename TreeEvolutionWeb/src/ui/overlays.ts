@@ -33,11 +33,20 @@ export class Overlays {
     this.status.className = 'err';
   }
 
-  /** Waits for a tap ("Tap to start"): browsers only allow fullscreen from a user gesture. */
-  ready(onStart: () => void): void {
+  /** The loading / start screen (the main menu adds its role buttons here). */
+  get element(): HTMLElement {
+    return this.loading;
+  }
+
+  /** Waits for a tap ("Tap to start"): browsers only allow fullscreen from a user gesture. Returns a function that
+   *  starts at once (a main-menu button's own tap). */
+  ready(onStart: () => void): () => void {
     this.progress(1, 'Ready');
     const prompt = el('p', 'big', this.loading, 'Tap to start');
+    let started = false;
     const start = () => {
+      if (started) return;
+      started = true;
       this.loading.removeEventListener('pointerup', start);
       prompt.remove();
       this.loading.classList.remove('show');
@@ -45,6 +54,7 @@ export class Overlays {
       onStart();
     };
     this.loading.addEventListener('pointerup', start);
+    return start;
   }
 
   private updateRotate(): void {

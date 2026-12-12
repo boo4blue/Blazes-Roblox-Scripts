@@ -604,3 +604,11 @@ html, body {
 .tp-partview .st-buy { min-width: 190px; }
 #bullet-time { position: absolute; z-index: 5; transform: translateX(-50%); padding: 8px 22px; font-size: 24px; font-weight: 700;
   white-space: nowrap; pointer-events: none; color: var(--accent); }
+
+/* Main menu on the start screen (ui/mainMenu.ts): role buttons in a bar at the top, clear of "Tap to start". */
+.main-menu { position: absolute; top: 5%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.4em; }
+.main-menu .mm-label { color: var(--text-dim); font-size: 0.95em; letter-spacing: 0.08em; text-transform: uppercase; }
+.main-menu .mm-row { display: flex; gap: 0.6em; }
+.main-menu .mm-btn { font: inherit; font-weight: 700; padding: 0.55em 1.1em; border-radius: 1em; background: var(--cell-fill); color: var(--text); border: 1.5px solid var(--panel-outline); cursor: pointer; }
+.main-menu .mm-btn.on { border-color: var(--accent); color: var(--accent); background: var(--cell-pressed); }
+.main-menu .mm-note { color: var(--text-dim); font-size: 0.85em; }

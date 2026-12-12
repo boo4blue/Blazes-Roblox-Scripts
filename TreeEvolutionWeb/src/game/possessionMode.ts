@@ -9,10 +9,9 @@ import { PossessionHud } from '../ui/possessionHud';
 import type { Creature } from '../world/creature';
 import type { Interactable } from './interactable';
 import { LimbInput } from './limbInput';
-import { Possession, creatureName, type EndReason, type LinkKind, type PossessActionId, type PossessionHost } from './possession';
+import { Possession, creatureName, type EndReason, type LinkKind, type PossessAction, type PossessActionId, type PossessionHost } from './possession';
 import { PossessionCamera, type CameraSpace, type ViewMode } from './possessionCamera';
 import { clearOccluder } from '../render/occluder';
-import type { SpiritLink } from './spiritControl';
 
 /** Spirit Servant: what the camera follows while the player steers her. */
 export interface SpiritFocus {
@@ -27,6 +26,27 @@ export interface SpiritFocus {
 }
 
 const HUD_REFRESH_SECONDS = 0.2;
+
+/** Something the player steers directly (no Mana link): the Spirit Servant (spiritControl.ts) or the player's own
+ *  human (player/playerLink.ts). */
+export interface ControlPawn {
+  /** '' when control started, otherwise why not. */
+  begin(): string;
+  end(): void;
+  /** World time: joystick direction in world space; input 0..1; camera pitch (deg, up +); stick forward part. */
+  steer(x: number, z: number, dt: number, input?: number, pitchDeg?: number, forward?: number): void;
+  actions(): PossessAction[];
+  act(id: string): string;
+  status(): { title: string; line: string; warn: string };
+}
+export type PawnKind = 'spirit' | 'human';
+interface PawnSlot {
+  link: ControlPawn;
+  focus: () => SpiritFocus | null;
+  /** Toasts on taking over / letting go. */
+  startText: string;
+  endText: string;
+}
 
 export interface PossessionModeDeps {
   camera: THREE.PerspectiveCamera;
@@ -53,11 +73,21 @@ export class PossessionMode {
   private returning = false;
   private refresh = 0;
   private turn = 0;
-  private spirit: SpiritLink | null = null;
-  private spiritFocus: () => SpiritFocus | null = () => null;
-  private spiritOn = false;
+  private pawns: Partial<Record<PawnKind, PawnSlot>> = {};
+  /** The pawn the player steers now (null = none, or a creature link). */
+  private on: PawnKind | null = null;
   /** Tapping the status panel while steering her (app: opens her menu). */
   onSpiritStatus: (() => void) | null = null;
+  /** The Return button while playing as the human (app: switch back to the tree). */
+  onHumanExit: (() => void) | null = null;
+
+  private get spiritOn(): boolean {
+    return this.on === 'spirit';
+  }
+
+  private get pawn(): PawnSlot | null {
+    return this.on ? (this.pawns[this.on] ?? null) : null;
+  }
 
   /** The walk space for the camera underground (connected underground phase 2). */
   setSpace(space: CameraSpace | null): void {
@@ -74,14 +104,14 @@ export class PossessionMode {
       toggleView: () => this.toggleView(),
       action: (id) => this.act(id as PossessActionId),
       statusTap: () => {
-        if (this.spiritOn) this.onSpiritStatus?.();
+        if (this.on === 'spirit') this.onSpiritStatus?.();
       },
     });
     this.link.onEnd = (reason, kind, it) => this.ended(reason, kind, it);
   }
 
   get active(): boolean {
-    return this.link.active !== null || this.spiritOn;
+    return this.link.active !== null || this.on !== null;
   }
 
   /** True while the player steers the Spirit Servant. */
@@ -89,22 +119,45 @@ export class PossessionMode {
     return this.spiritOn;
   }
 
-  attachSpirit(link: SpiritLink, focus: () => SpiritFocus | null): void {
-    this.spirit = link;
-    this.spiritFocus = focus;
+  /** True while the player plays as their own human. */
+  get steeringHuman(): boolean {
+    return this.on === 'human';
+  }
+
+  attachSpirit(link: ControlPawn, focus: () => SpiritFocus | null): void {
+    this.pawns.spirit = { link, focus, startText: 'You take over the Spirit Servant', endText: 'The spirit goes back to her own ways' };
+  }
+
+  attachHuman(link: ControlPawn, focus: () => SpiritFocus | null): void {
+    this.pawns.human = { link, focus, startText: '', endText: '' };
   }
 
   /** Take over the Spirit Servant (no Mana, any distance). '' when it started. */
   startSpirit(): string {
-    if (!this.spirit) return '';
-    const why = this.active ? 'Return to the tree first' : this.spirit.begin();
-    const f = why ? null : this.spiritFocus();
+    return this.startPawn('spirit', 'The spirit is not here');
+  }
+
+  /** Play as the human (role 'human'). '' when it started. */
+  startHuman(): string {
+    return this.startPawn('human', 'You have no body yet');
+  }
+
+  /** Leaves human control without the Return button's role switch (app: role changed elsewhere). */
+  stopHuman(): void {
+    if (this.on === 'human') this.endPawn();
+  }
+
+  private startPawn(kind: PawnKind, noBody: string): string {
+    const slot = this.pawns[kind];
+    if (!slot) return '';
+    const why = this.active ? 'Return to the tree first' : slot.link.begin();
+    const f = why ? null : slot.focus();
     if (why || !f) {
-      if (!why) this.spirit.end();
-      this.d.toast(why || 'The spirit is not here');
+      if (!why) slot.link.end();
+      this.d.toast(why || noBody);
       return why || 'no body';
     }
-    this.spiritOn = true;
+    this.on = kind;
     this.view = 'behind';
     this.returning = false;
     this.cam.beginGlide();
@@ -112,18 +165,19 @@ export class PossessionMode {
     this.input.enabled = true;
     this.input.reset();
     this.hudView.show(true, true);
-    this.hudView.setStatusTap(true);
+    this.hudView.setStatusTap(kind === 'spirit');
     this.d.modeChanged(true);
     this.refresh = HUD_REFRESH_SECONDS;
-    this.d.toast('You take over the Spirit Servant');
+    if (slot.startText) this.d.toast(slot.startText);
     return '';
   }
 
-  private endSpirit(): void {
-    if (!this.spiritOn) return;
-    this.spiritOn = false;
-    this.spirit?.end();
-    this.spiritFocus()?.setHidden(false);
+  private endPawn(): void {
+    const slot = this.pawn;
+    if (!slot) return;
+    this.on = null;
+    slot.link.end();
+    slot.focus()?.setHidden(false);
     this.input.enabled = false;
     this.input.reset();
     this.hudView.show(false, false);
@@ -131,7 +185,7 @@ export class PossessionMode {
     this.cam.beginGlide();
     this.returning = true;
     this.d.modeChanged(false);
-    this.d.toast('The spirit goes back to her own ways');
+    if (slot.endText) this.d.toast(slot.endText);
     this.d.save();
   }
 
@@ -141,7 +195,7 @@ export class PossessionMode {
 
   /** '' when it started, otherwise why not (also shown as a toast). */
   start(kind: LinkKind, it: Interactable): string {
-    const why = this.spiritOn ? 'Let go of the spirit first' : this.link.start(kind, it);
+    const why = this.on === 'spirit' ? 'Let go of the spirit first' : this.on === 'human' ? 'Switch to the tree first' : this.link.start(kind, it);
     if (why) {
       this.d.toast(why);
       return why;
@@ -162,7 +216,8 @@ export class PossessionMode {
 
   /** The Return button. */
   exit(): void {
-    if (this.spiritOn) this.endSpirit();
+    if (this.on === 'human' && this.onHumanExit) this.onHumanExit();
+    else if (this.on) this.endPawn();
     else this.link.end('return');
   }
 
@@ -191,7 +246,7 @@ export class PossessionMode {
   }
 
   private act(id: PossessActionId): void {
-    const msg = this.spiritOn ? (this.spirit?.act(id) ?? '') : this.link.act(id);
+    const msg = this.pawn ? this.pawn.link.act(id) : this.link.act(id);
     if (msg) this.d.toast(msg);
     this.refresh = HUD_REFRESH_SECONDS;
   }
@@ -211,11 +266,11 @@ export class PossessionMode {
 
   /** World time, before the creatures update: movement input, Mana drain, snap-back. */
   updateWorld(worldDt: number): void {
-    if (this.spiritOn) {
+    if (this.pawn) {
       const s = this.input.steer();
       this.turn = s.turn;
       const yaw = (this.cam.viewYaw * Math.PI) / 180;
-      this.spirit?.steer(Math.cos(yaw) * s.forward, Math.sin(yaw) * s.forward, worldDt, Math.max(Math.abs(s.forward), Math.abs(s.turn)), this.cam.viewPitch, s.forward);
+      this.pawn.link.steer(Math.cos(yaw) * s.forward, Math.sin(yaw) * s.forward, worldDt, Math.max(Math.abs(s.forward), Math.abs(s.turn)), this.cam.viewPitch, s.forward);
       return;
     }
     const l = this.link.active;
@@ -232,8 +287,8 @@ export class PossessionMode {
   /** Real time, after the tree-view rig and the limb camera wrote their poses. */
   updateCamera(realDt: number): void {
     clearOccluder(); // cam.update sets it again while it follows a body
-    if (this.spiritOn) {
-      const f = this.spiritFocus();
+    if (this.pawn) {
+      const f = this.pawn.focus();
       if (f) {
         this.cam.turn(this.turn, realDt);
         this.cam.update(realDt, f.pos, this.view, f.radius ?? 0, f.shrink ?? 1);
@@ -256,10 +311,10 @@ export class PossessionMode {
     this.refresh += realDt;
     if (this.refresh < HUD_REFRESH_SECONDS) return;
     this.refresh = 0;
-    if (this.spiritOn && this.spirit) {
-      const s = this.spirit.status();
+    if (this.pawn) {
+      const s = this.pawn.link.status();
       this.hudView.setStatus(s.title, s.line, s.warn, '', this.view);
-      this.hudView.setActions(this.spirit.actions());
+      this.hudView.setActions(this.pawn.link.actions());
       return;
     }
     const s = this.link.status();

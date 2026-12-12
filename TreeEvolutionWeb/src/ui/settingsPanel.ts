@@ -5,6 +5,8 @@ import type { QualityLevel } from '../config/webTuning';
 import { Ui } from '../config/webTuning';
 import type { CameraTuning } from '../data/types';
 import type { SettingsSave } from '../game/save';
+import type { Gender } from '../data/playerTypes';
+import type { Role, RoleSave } from '../game/role';
 import { el, onTap } from './dom';
 import { createIcon } from './icons';
 
@@ -17,6 +19,9 @@ export interface SettingsHandlers {
   quality(q: QualityLevel): void;
   resetSave(): void;
   closed(): void;
+  /** Who you play now (main menu choice) and switching it (one save; the panel closes after a switch). */
+  role?(): RoleSave;
+  playAs?(role: Role, gender: Gender): void;
 }
 
 type SettingsTab = 'settings' | 'dev';
@@ -29,6 +34,7 @@ export class SettingsPanel {
   private seg: HTMLButtonElement[] = [];
   private reset: HTMLButtonElement;
   private resetTimer = 0;
+  private roleBtns: HTMLButtonElement[] = [];
   private tabs = new Map<SettingsTab, { button: HTMLElement; body: HTMLElement }>();
   isOpen = false;
 
@@ -98,6 +104,26 @@ export class SettingsPanel {
       this.seg.push(b);
     }
 
+    if (h.role && h.playAs) {
+      const roleRow = el('div', 's-row', main);
+      const roleLabel = el('div', 's-label', roleRow);
+      el('div', '', roleLabel, 'Play as');
+      el('div', 's-note', roleLabel, 'The tree or a human of New Hope · one save');
+      const seg = el('div', 'seg', roleRow);
+      seg.id = 'settings-role';
+      const opts: [string, Role, Gender | null][] = [['Tree', 'tree', null], ['Man', 'human', 'male'], ['Woman', 'human', 'female']];
+      for (const [label, role, gender] of opts) {
+        const b = el('button', '', seg, label);
+        b.dataset.role = gender ?? role;
+        onTap(b, () => {
+          const cur = this.h.role?.();
+          this.h.playAs?.(role, gender ?? cur?.gender ?? 'male');
+          this.close();
+        });
+        this.roleBtns.push(b);
+      }
+    }
+
     const resetRow = el('div', 's-row', main);
     const resetLabel = el('div', 's-label', resetRow);
     el('div', '', resetLabel, 'Progress');
@@ -133,6 +159,8 @@ export class SettingsPanel {
     this.value.textContent = `${s.sensitivity.toFixed(2)}x`;
     this.toggle.classList.toggle('on', s.invertY);
     for (const b of this.seg) b.classList.toggle('on', b.dataset.q === s.quality);
+    const r = this.h.role?.();
+    for (const b of this.roleBtns) b.classList.toggle('on', !!r && b.dataset.role === (r.role === 'tree' ? 'tree' : r.gender));
     this.disarm();
     this.isOpen = true;
     this.element.classList.add('open');
