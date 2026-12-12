@@ -162,6 +162,10 @@ export interface AreaTuning {
    *  × Bounce, and the renderer's exposure × Exposure (1 = unchanged); the sky dome's top / horizon colours
    *  × SkyTop / SkyHorizon, and Clouds added to the cloud cover (0 = unchanged). */
   Grade: { Bounce: Rgb; Exposure: number; SkyTop: Rgb; SkyHorizon: Rgb; Clouds: number };
+  /** Falling leaves / petals / spores with the camera inside (world/areaFall.ts), by area weight: Amount 0..1 of the
+   *  particle pool shown, coloured between Colors[0] and Colors[1]; Speed m/s down (negative rises); Sway m side to
+   *  side; Size cm; Glow 0 lit like a leaf .. 1 self-lit (blooms); Round 0 leaf shape .. 1 round mote. */
+  Fall: { Amount: number; Colors: [Rgb, Rgb]; Speed: number; Sway: number; Size: number; Glow: number; Round: number };
 }
 
 /** Soft fog / mist sheets (terrain/softMist.ts): Sheets spots, each Layers sheets LayerGap m apart. */
@@ -646,6 +650,15 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
     if (!(a.Grade.Exposure >= 0.5 && a.Grade.Exposure <= 1.5)) fail(`${what}: Grade.Exposure is 0.5..1.5`);
     for (const k of ['SkyTop', 'SkyHorizon'] as const) if (a.Grade[k].length !== 3 || !a.Grade[k].every((v) => v >= 0 && v <= 2)) fail(`${what}: Grade.${k} is 0..2 per channel`);
     if (!(a.Grade.Clouds >= -1 && a.Grade.Clouds <= 1)) fail(`${what}: Grade.Clouds is -1..1`);
+    const f = a.Fall;
+    if (!f) fail(`${what}: Fall is missing`);
+    if (!(f.Amount >= 0 && f.Amount <= 1)) fail(`${what}: Fall.Amount is 0..1`);
+    if (f.Colors.length !== 2 || !f.Colors.every((c) => c.length === 3 && c.every((v) => v >= 0 && v <= 2))) fail(`${what}: Fall.Colors is two RGB 0..2`);
+    if (!(f.Speed >= -2 && f.Speed <= 4)) fail(`${what}: Fall.Speed is -2..4 m/s`);
+    if (!(f.Sway >= 0 && f.Sway <= 3)) fail(`${what}: Fall.Sway is 0..3 m`);
+    if (!(f.Size > 0 && f.Size <= 30)) fail(`${what}: Fall.Size is 0..30 cm`);
+    if (!(f.Glow >= 0 && f.Glow <= 1)) fail(`${what}: Fall.Glow is 0..1`);
+    if (!(f.Round >= 0 && f.Round <= 1)) fail(`${what}: Fall.Round is 0..1`);
   }
   const wt = t.Water;
   if (!ids.has(wt.Lake.Area) || !wt.Lake.Name || !(wt.Lake.LevelAboveFloor > 0 && wt.Lake.SearchStep > 0)) fail('Water.Lake');
