@@ -2230,6 +2230,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-12 12:15 · 64a275b · 1796625125-8fca (12:09 session; the queued Dec 7–12 runs were stale and skipped. The user pushed a camera look fix + Cloudflare deploy; APK workflow added)
 - 2026-12-12 13:10 · dcb3b61 · 1796625125-8fca (13:09 session; publishing still held on the camera question)
 - 2026-12-12 17:18 · 0888a1b · 1797095843-6fdc (14:09–17:09 firings handled as one session; camera kept as drag up = look up and published)
+- 2026-12-12 18:22 · 309b2e6 · 1797099669-6f25 (18:09 firing; combine braid / Digging Roots / hole collars already live)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
