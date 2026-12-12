@@ -269,6 +269,9 @@ export class Forest {
     return s;
   }
 
+  /** Fight slow-mo (game/bulletTime.ts): per-creature multiplier on the world dt (you at full speed, foes by speed). */
+  dtScale: ((it: Interactable) => number) | null = null;
+
   update(worldDt: number, worldTime: number, realDt: number, realTime: number): void {
     this.showSurface();
     const every = Math.max(1, Render.culledPropUpdateEvery);
@@ -295,6 +298,7 @@ export class Forest {
         this.owed[i].world = 0;
         this.owed[i].real = 0;
       }
+      if (this.dtScale) wdt *= this.dtScale(it);
       it.tick(wdt);
       prop.update(wdt, worldTime, rdt, realTime);
     }

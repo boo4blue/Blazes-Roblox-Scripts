@@ -14,8 +14,12 @@ export class PlayerFocus {
     private isFriendly: (it: Interactable) => boolean,
   ) {}
 
+  /** Called on every mark (fight slow-mo, game/bulletTime.ts). */
+  onMark: ((it: Interactable) => void) | null = null;
+
   /** The player just hit `it`. */
   mark(it: Interactable): void {
+    this.onMark?.(it);
     this.it = it;
     this.until = this.now() + this.memorySeconds;
   }

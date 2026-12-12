@@ -60,6 +60,11 @@ export class CreatureCombat {
     return this.fights.has(it.index);
   }
 
+  /** Index of the creature `it` is fighting (its own fight), or -1. */
+  foeIndex(it: Interactable): number {
+    return this.fights.get(it.index)?.foe ?? -1;
+  }
+
   /** Going back to the trunk to rest. */
   isResting(it: Interactable): boolean {
     return this.resting.has(it.index);

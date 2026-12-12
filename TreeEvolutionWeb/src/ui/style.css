@@ -592,3 +592,5 @@ html, body {
 .tp-title { font-size: 32px; font-weight: 800; color: #ffd34d; }
 .tp-partview .st-row { height: auto; min-height: 100px; padding: 10px 4px; }
 .tp-partview .st-buy { min-width: 190px; }
+#bullet-time { position: absolute; z-index: 5; transform: translateX(-50%); padding: 8px 22px; font-size: 24px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; color: var(--accent); }

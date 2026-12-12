@@ -45,6 +45,9 @@ import { treePowerLevel } from './game/bossChoice';
 import { BossRaids } from './game/bossRaids';
 import { AREA_LIFE } from './data/areaLifeTypes';
 import { AreaBanner } from './ui/areaBanner';
+import { BulletTimeBadge } from './ui/bulletTimeBadge';
+import { BulletTime } from './game/bulletTime';
+import { TIME } from './data/timeTypes';
 import { ClockPanel } from './ui/clockPanel';
 import { StatusPanel } from './ui/statusPanel';
 import { sharedUniforms } from './render/materials';
@@ -211,6 +214,11 @@ export class TreeGame {
   readonly quests: QuestLog;
   private questPopup: QuestPopup;
   private areaBanner!: AreaBanner;
+  /** Fight slow-mo (game/bulletTime.ts) and its readout. */
+  private bullet!: BulletTime;
+  private bulletBadge!: BulletTimeBadge;
+  private playerHealthSeen = -1;
+  private playerBodySeen: unknown = null;
   private areaWatch = new AreaBannerWatch(WORLD.Banner);
   /** Open world step C part 4: the areas' animals, bosses and followers. */
   private areaBosses!: AreaBosses;
@@ -442,6 +450,7 @@ export class TreeGame {
     });
     this.questPopup = new QuestPopup(this.hud.element, data, QUESTS, () => this.openStatus('quests'));
     this.areaBanner = new AreaBanner(this.hud.element, WORLD.Banner);
+    this.bulletBadge = new BulletTimeBadge(this.hud.element);
     questBus.on((e) => {
       if (e.type === 'absorb' && e.resource === 'Mana' && this.manaSense.noteMana(e.amount) && !this.restoring) {
         this.toast.show(`Quest complete: ${MANA_SENSE.Quest.Title} — Mana Sense revealed (Skills tab)`, t.Interaction.ToastSeconds * 1.5);
@@ -741,6 +750,13 @@ export class TreeGame {
     });
     cw.orders = this.orders;
     this.playerFocus = new PlayerFocus(BEAST.Orders.AssistMemorySeconds, () => this.clock.worldTime, (x) => this.bonds.isFriendly(x));
+    // Fight slow-mo: any hit by whatever you control starts / extends it (the tree's own hits come via questBus 'hit').
+    this.bullet = new BulletTime(TIME.Fight, this.clock.timeScale);
+    this.playerFocus.onMark = (x) => this.bullet.blow(x.index);
+    questBus.on((e) => {
+      if (e.type === 'hit') this.bullet.blow(e.target ?? -1);
+    });
+    this.forest.dtScale = (x) => this.bullet.creatureFactor(x.index, x.stats()?.speed ?? 1, this.clock.timeScale.getCurrent());
     questBus.on((e) => {
       if (e.type !== 'hit' || e.target === undefined) return;
       const hit = all.find((x) => x.index === e.target);
@@ -2838,6 +2854,7 @@ export class TreeGame {
     this.skillBar.place(this.skillBarX, this.skillBarBottom);
     this.questPopup.place(L.safe);
     this.areaBanner.place(L.safe);
+    this.bulletBadge?.place(L.safe);
   }
 
   // ---- Save
@@ -3110,6 +3127,36 @@ export class TreeGame {
     this.advanceDay(seconds);
   }
 
+  /** Fight slow-mo, once per frame: who you are, your speed, blows taken, creatures going for you. Returns the
+   *  multiplier on the world dt for what you steer. */
+  private updateBulletTime(realTime: number): number {
+    const b = this.bullet;
+    const possessed = this.possession.link.active?.it ?? null;
+    const hosted = this.possession.steeringSpirit ? this.spirit.hostIt() : null;
+    const body = possessed ?? hosted;
+    const limb = this.limbs.controlling ? this.limbs.controlled : null;
+    b.playerIndex = body ? body.index : -1;
+    b.playerSpeed = body ? body.stats()?.speed ?? 1 : this.possession.steeringSpirit ? this.spirit.stats().speed : limb ? limb.growFactor : 1;
+    // Hurt this frame (the same body as last frame): a blow.
+    const key: unknown = body ?? (this.possession.steeringSpirit ? this.spirit : limb);
+    const health = body ? body.getHealth() : this.possession.steeringSpirit ? this.spirit.health : limb ? limb.health : -1;
+    if (key && key === this.playerBodySeen && health >= 0 && health < this.playerHealthSeen - 1e-6) b.blow(-1);
+    this.playerBodySeen = key;
+    this.playerHealthSeen = health;
+    // Creatures whose own fight is with your body.
+    if (body) for (const x of this.forest.interactables) if (x.isAvailable() && this.combat.foeIndex(x) === body.index) b.engaged(x.index);
+    b.update(realTime);
+    const scale = this.clock.timeScale.getCurrent();
+    if (b.active) {
+      const foes = this.forest.interactables.filter((x) => b.isFoe(x.index) && x.isAvailable());
+      const pct = (v: number) => `${Math.round(v * 100)}%`;
+      const real = b.playerFactor(scale) * scale;
+      const foeText = foes.length ? ` · foe ${foes.map((x) => pct(b.creatureFactor(x.index, x.stats()?.speed ?? 1, scale) * scale)).slice(0, 3).join(' / ')}` : '';
+      this.bulletBadge.set(`Fight slow-mo · world ${pct(scale)} · you ${pct(real)}${foeText} · ${b.left.toFixed(1)} s`);
+    } else this.bulletBadge.set('');
+    return b.playerFactor(scale);
+  }
+
   // ---- Loop
   start(): void {
     this.running = true;
@@ -3123,11 +3170,12 @@ export class TreeGame {
     this.lastFrame = now;
     this.clock.advance(raw);
     const c = this.clock;
+    const playerDt = this.updateBulletTime(c.realTime) * c.worldDt; // what you steer runs at full speed in a fight
 
     this.resources.tick(c.worldDt);
     const dn = this.data.tuning.DayNight;
     this.essence.tick(c.worldDt, dn.DaySeconds + dn.NightSeconds);
-    this.limbs.updateWorld(c.worldDt);
+    this.limbs.updateWorld(this.limbs.controlling ? playerDt : c.worldDt);
     this.trackGrowth();
     this.advanceDay(c.worldDt);
     this.interaction.update();
@@ -3136,7 +3184,7 @@ export class TreeGame {
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);
     this.possession.updateWorld(c.worldDt);
-    this.spirit.tick(c.worldDt);
+    this.spirit.tick(this.possession.steeringSpirit ? playerDt : c.worldDt);
     this.spiritDropOff();
     this.spiritBrain.tick(c.worldDt);
     this.areaBosses.update(c.realDt); // play time: bosses rise every Boss.SpawnMinutes the game is open

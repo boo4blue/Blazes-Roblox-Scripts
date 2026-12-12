@@ -1,0 +1,11 @@
+{
+	"_comment": "Fight slow-mo (game/bulletTime.ts, user 2026-12-12). A fight (you hit, are hit, or a creature goes for you) slows the world to WorldScale for HoldSeconds real seconds after the last blow. You move at full speed; a creature fighting you at WorldScale x (its speed / your speed), clamped MinFoeScale..MaxFoeScale. Menus keep their own (slower) slow-mo.",
+	"Fight": {
+		"WorldScale": 0.25,
+		"HoldSeconds": 3,
+		"EaseSeconds": 0.2,
+		"MinFoeScale": 0.01,
+		"MaxFoeScale": 1,
+		"FoeMemorySeconds": 3
+	}
+}

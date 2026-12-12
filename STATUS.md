@@ -2104,7 +2104,18 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   height (no flat seam, nothing floats). Marching squares on the hole cells; rebuilt when the hole cell count changes.
 - **Underground lag fix:** `ForestDirector.hideSurface` recomputed the underground-creature set (a terrain-noise ground
   query per creature) once per surface object, every frame; now once per frame (test browser 8.7 → 15.2 fps underground).
-- Slow-mo files planned: `game/bulletTime.ts`, `game/menuSlow.ts`, `data/timeTuning.json`; creature update uses its own scale.
+- **Fight slow-mo DONE (18:09 session):** `game/bulletTime.ts` (BulletTime), `data/timeTuning.json` + `timeTypes.ts`
+  (Fight: WorldScale 0.25, HoldSeconds 3, EaseSeconds 0.2, MinFoeScale 0.01, MaxFoeScale 1, FoeMemorySeconds 3),
+  `ui/bulletTimeBadge.ts` (#bullet-time readout "Fight slow-mo · world 25% · you 100% · foe N% · s left").
+  Blows: `PlayerFocus.onMark` (every hit by what you control), questBus `hit` (the tree's hits), your body losing health
+  (possessed creature / hosted spirit / spirit / steered limb); creatures whose `CreatureCombat.foeIndex` is your body
+  keep it on. `ForestDirector.dtScale` gives each creature its own dt: you ×(1/scale) (full speed), foes WorldScale ×
+  (their stats speed ÷ yours) clamped, others world speed. A slower menu (5%) slows you and foes by scale ÷ WorldScale.
+  "Your speed": possessed / hosted body's stats speed, the spirit's stats speed, a steered limb's growFactor.
+  Steered limb (`limbs.updateWorld`) and the spirit (`spirit.tick`) get the player dt. Menus already push 5% / tap cards
+  25% (unchanged), so no `menuSlow.ts` was needed; the human menu gets it when it is wired (phase 1b).
+  QUIRK: the hold and ease count the game's real clock (capped 0.1 s per frame), not the wall clock.
+  e2e `tests/e2e/bulletTime.mjs`, unit `tests/unit/bulletTime.test.ts`.
 
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
 Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can
