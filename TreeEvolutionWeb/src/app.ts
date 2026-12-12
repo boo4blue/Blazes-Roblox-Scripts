@@ -25,6 +25,7 @@ import { TwilightLook } from './render/twilight';
 import { AreaFog } from './world/areaFog';
 import { AreaSky } from './world/areaSky';
 import { AreaGrade } from './world/areaGrade';
+import { AreaFall } from './world/areaFall';
 import { AreaBannerWatch } from './game/areaBanner';
 import { AreaBosses } from './game/areaBosses';
 import { BossRule, stockText } from './game/bossRule';
@@ -327,6 +328,7 @@ export class TreeGame {
   private areaFog!: AreaFog;
   private areaSky!: AreaSky;
   private areaGrade!: AreaGrade;
+  private areaFall!: AreaFall;
   private settingsSlow = -1;
   private panelAlpha = 0;
   private panelRefresh = 0;
@@ -363,6 +365,7 @@ export class TreeGame {
     this.areaFog = new AreaFog(this.scene, atmosphere, this.forest.areas, t.Atmosphere.FogColor);
     this.areaSky = new AreaSky(atmosphere, this.forest.areas);
     this.areaGrade = new AreaGrade(this.gfx.renderer, atmosphere, this.forest.areas, Render.toneMappingExposure);
+    this.areaFall = new AreaFall(this.scene, atmosphere, this.forest.areas, () => this.settings.quality);
     this.gfx.setSunSource(() => (atmosphere.skyDome.visible ? { dir: atmosphere.sky.sunDir.value, color: atmosphere.sky.sunColor.value } : null));
 
     this.resources.configure(t.Resources);
@@ -3236,6 +3239,7 @@ export class TreeGame {
     this.areaFog.apply(this.camera, this.limbs.visuals.atmosphere.blend); // after lighting + underground fog
     this.areaSky.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
+    this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
     this.followShadows();
     this.gfx.render(this.scene, this.camera);
   }

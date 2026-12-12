@@ -2288,7 +2288,17 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    - QUIRK (do not "fix"): every water mesh must carry all three attributes (`ensureWaterAttributes` fills unused ones
      with 0). WebGL reads a MISSING attribute as whatever constant another material last left at that location, not
      0; that drew foam blotches over the ponds. The spirit river underground (water/spiritRiver.ts) is unchanged.
-8. Falling leaves and petals per area (spores, ash and so on, themed per area).
+8. Falling leaves and petals per area (spores, ash and so on, themed per area). **DONE 2026-12-12 (17:09 session):**
+   `world/areaFall.ts` (`AreaFall`, `mixFall`): one GPU point cloud in a box wrapped around the camera (fall, sway,
+   tumble in the vertex shader; a rotated leaf ellipse that squashes as it tumbles, or a round mote by `Round`).
+   Per-area look = `Fall` in `worldTuning.json` (Amount, two Colors, Speed m/s, negative rises, Sway m, Size cm,
+   Glow, Round; validated in `worldTypes.ts`); global numbers in `webTuning.ts` `AreaFallLook` (900 particles,
+   quality share high 1 / medium 0.6 / low 0.3, box 22 × 12 m, sizeScale 2.4). Amount fades with area weight; the
+   rest is a weighted average, so leaves don't shrink at an edge. Nothing falls at the clearing / plain forest or
+   below the soil. Lit leaves follow the hemisphere + sun brightness (floor 0.35); Glow areas (Glowdeep) are self-lit.
+   Wired in `app.ts` after `areaGrade.apply`. Choices: Glowdeep's motes rise (Speed −0.25); Hawk Cliffs drops
+   feathers with wide sway. QUIRK: `sizeScale` 2.4 is deliberate (true-size leaves were specks on a phone), don't
+   "fix" it to 1. Tests: `tests/unit/areaFall.test.ts` (4); shots via `tests/e2e/landmarkShots.mjs`.
 9. Bigger, mossier, properly lit root arches in Elder Grove.
 10. Tree bark and leaf detail — **covered by the tree / foliage overhaul (Phase A, 2026-12-06)**, built on the user's
    own spec (cohesive, organic, stylised, low poly). User picks: stylised cel foliage (not PBR), leaf cards on High only,

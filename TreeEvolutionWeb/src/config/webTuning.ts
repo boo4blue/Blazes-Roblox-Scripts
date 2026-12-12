@@ -61,6 +61,23 @@ export const Render = {
   occludeMaxHidden: 0.9, // at most this share of the pixels is dropped (dither), so the tree still reads as there
 };
 
+/** Falling leaves / petals / spores around the camera (world/areaFall.ts); each area's own look is in
+ *  worldTuning.json `Fall`. */
+export const AreaFallLook = {
+  count: 900, // particles in the pool (Amount 1 shows all of them on high quality)
+  qualityShare: { high: 1, medium: 0.6, low: 0.3 } as Record<QualityLevel, number>,
+  boxWidth: 22, // m, the wrapped box around the camera (x and z)
+  boxHeight: 12, // m
+  sizeScale: 2.4, // × each area's Fall.Size: real-size leaves read as specks on a phone screen
+  edgeFade: 0.22, // share of the box near its sides where particles fade out
+  swayRate: 0.9, // side-to-side swings per second (each particle ±40%)
+  spinRate: 1.7, // tumbles per second (each particle ±60%)
+  leafWidth: 0.42, // leaf ellipse's short side vs its long side
+  sizeJitter: 0.5, // each particle's size 1 ± this / 2
+  maxPointPx: 72, // clamp so a leaf right at the lens does not fill the screen
+  litFloor: 0.35, // a lit (Glow 0) leaf is never darker than this × its colour at night
+};
+
 /** The sky dome's sun disc, haze and clouds (render/skyDome.ts). */
 export const SkyLook = {
   hazeColor: 0xf2dcc0, // warm band just above the horizon
