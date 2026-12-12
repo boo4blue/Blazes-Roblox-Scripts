@@ -2054,6 +2054,16 @@ Phase 1 built:
   server over `docs/`: starts, spirit model loads, zero console errors.
 - If the branch is ever merged, point Pages at `main` /docs instead.
 
+### Android APK (user 2026-12-12: "Also give me a apk of it")
+- `.github/workflows/android-apk.yml` builds it on GitHub (this container cannot: the Android SDK host dl.google.com
+  is blocked). It copies `docs/` into a Capacitor 7 app (id `com.boo4blue.treeevolution`, name "Tree Evolution"),
+  runs `gradlew assembleDebug`, uploads the APK as a run artifact and re-creates the release `apk-latest`.
+- Runs on every push that touches `docs/**` (so each website refresh also refreshes the APK) or by hand
+  (Actions -> Android APK -> Run workflow). Download link:
+  https://github.com/boo4blue/Blazes-Roblox-Scripts/releases/download/apk-latest/TreeEvolution.apk
+- Debug-signed (sideload only, not Play Store). The release tag is created by the workflow on GitHub, not pushed
+  from here.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
