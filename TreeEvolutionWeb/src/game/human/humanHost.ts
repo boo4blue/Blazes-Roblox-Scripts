@@ -6,7 +6,7 @@
 //  - On death the arrival schedules the next villager (legacy choices: phase 4).
 // Save: GameSave.human. Gifts and the card: ui/humanCard.ts (phase 1b, next).
 import type * as THREE from 'three';
-import type { HumanTuning } from '../../data/humanTypes';
+import type { HumanLookKey, HumanTuning } from '../../data/humanTypes';
 import type { SpiritAnimTuning } from '../../data/spiritTypes';
 import { HumanArrival, type ArrivalApi, type ArrivalSave, type HumanGift } from './humanArrival';
 import { HumanCharacter, type HumanApi, type HumanSave } from './humanState';
@@ -37,6 +37,12 @@ export class HumanHost {
 
   addTo(scene: THREE.Scene): void {
     scene.add(this.body.group);
+  }
+
+  /** The current villager's look: the Looks entry of its name (a woman's look if the name is not listed). */
+  look(): HumanLookKey {
+    const i = this.t.Names.indexOf(this.character.name);
+    return i >= 0 ? this.t.Looks[i] : 'villager';
   }
 
   /** The name the next / current villager has. */
@@ -92,7 +98,7 @@ export class HumanHost {
   updateBody(realDt: number, realTime: number, timeScale: number, camera: THREE.Camera): void {
     const c = this.character;
     const speed = c.goalSpeed ?? c.stats().speed;
-    this.body.update(realDt, realTime, { present: c.present, x: c.x, z: c.z, heading: c.heading, maxSpeed: speed, timeScale }, camera);
+    this.body.update(realDt, realTime, { present: c.present, x: c.x, z: c.z, heading: c.heading, maxSpeed: speed, timeScale, look: this.look() }, camera);
   }
 
   /** Gives a gift (trust); true when it made them join. Gift costs are paid by the caller. */
@@ -130,6 +136,6 @@ export class HumanHost {
   /** Test / debug view. */
   debug(): object {
     const c = this.character;
-    return { phase: this.arrival.phase, trust: this.arrival.trust, dueIn: this.arrival.dueIn(), present: c.present, name: c.name, level: c.level, health: c.health, x: c.x, z: c.z, heading: c.heading, goal: c.goal, loaded: this.body.loaded, failed: this.body.failed, walk: this.body.walkWeight, toTrunk: this.distanceToTrunk() };
+    return { phase: this.arrival.phase, trust: this.arrival.trust, dueIn: this.arrival.dueIn(), present: c.present, name: c.name, look: this.look(), level: c.level, health: c.health, x: c.x, z: c.z, heading: c.heading, goal: c.goal, loaded: this.body.loaded, failed: this.body.failed, walk: this.body.walkWeight, toTrunk: this.distanceToTrunk() };
   }
 }

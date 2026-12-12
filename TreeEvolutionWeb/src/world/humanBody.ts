@@ -6,7 +6,7 @@
 // grounded: no float or flight), its stride driven by how far it really moved. Numbers: humanTuning.json
 // Body / Anim / Look.
 import * as THREE from 'three';
-import type { HumanTuning } from '../data/humanTypes';
+import type { HumanLookKey, HumanTuning } from '../data/humanTypes';
 import type { SpiritAnimTuning } from '../data/spiritTypes';
 import { SpiritAnimator } from './spiritAnimator';
 import type { LoadedCharacter } from '../../concept/anime/characters.js';
@@ -24,6 +24,8 @@ export interface HumanView {
   timeScale: number;
   /** Hide the body (a first-person camera). */
   eyeView?: boolean;
+  /** Which villager look (outfits.js LOOKS key). */
+  look: HumanLookKey;
 }
 
 const MODEL_HEIGHT = 1.6; // m: the base model's height
@@ -58,6 +60,8 @@ export class HumanBody {
   private char: LoadedCharacter | null = null;
   private lighting: ((camera: THREE.Camera) => void) | null = null;
   private loading = false;
+  /** The look loaded or loading now. */
+  private lookKey: HumanLookKey | null = null;
   private anim: SpiritAnimator | null = null;
   private readonly animTuning: SpiritAnimTuning;
   private last = new THREE.Vector2();
@@ -87,17 +91,30 @@ export class HumanBody {
     return !!this.char;
   }
 
+  /** The look shown now (null before any). */
+  get look(): HumanLookKey | null {
+    return this.lookKey;
+  }
+
   get loadStarted(): boolean {
     return this.loading;
   }
 
-  /** Starts downloading the model and its code (once). */
-  load(): void {
-    if (this.loading) return;
+  /** Starts downloading the model and its code (once per look; a new villager with another look reloads it). */
+  load(look: HumanLookKey): void {
+    if (this.loading && this.lookKey === look) return;
+    if (this.char) {
+      this.model.remove(this.char.root);
+      this.char = null;
+      this.anim = null;
+    }
     this.loading = true;
+    this.failed = false;
+    this.lookKey = look;
     Promise.all([import('../../concept/anime/characters.js'), import('../../concept/anime/outfits.js'), import('../../concept/anime/genshinShader.js')])
       .then(async ([chars, outfits, shader]) => {
-        const c = await chars.loadCharacter(modelUrl(), outfits.LOOKS.villager);
+        const c = await chars.loadCharacter(modelUrl(), outfits.LOOKS[look]);
+        if (this.lookKey !== look) return; // another look was asked for meanwhile
         this.char = c;
         this.model.add(c.root);
         this.lighting = shader.updateLighting;
@@ -117,7 +134,7 @@ export class HumanBody {
       this.hasLast = false;
       return;
     }
-    this.load();
+    this.load(v.look);
     this.group.position.set(v.x, this.ground(v.x, v.z), v.z);
     // The model faces +Z; heading h points along (cos h, sin h).
     this.group.rotation.y = Math.PI / 2 - v.heading;

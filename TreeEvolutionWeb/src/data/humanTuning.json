@@ -41,6 +41,7 @@
   "Gather": { "Amount": 4, "Xp": 2 },
   "Xp": { "KillMultiplier": 1.0 },
   "Names": ["Aren", "Mira", "Tobin", "Lysa", "Corin", "Elsa", "Rowan", "Ines"],
+  "Looks": ["villager_m", "villager", "villager_m", "villager", "villager_m", "villager", "villager_m", "villager"],
   "Retaliate": { "Seconds": 8, "Range": 2.2 },
   "Anim": {
     "_comment": "Overrides of the spirit's walk pose (spiritTuning.json Anim) for the villager's body (world/humanBody.ts): a grounded walk with a longer stride and less lean.",

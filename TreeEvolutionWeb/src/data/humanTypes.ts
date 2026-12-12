@@ -3,6 +3,7 @@
 import raw from './humanTuning.json';
 import type { IconName } from './types';
 
+export type HumanLookKey = 'villager' | 'villager_m';
 export type HumanSkillId = 'strike' | 'throw_stone' | 'gather';
 export const HUMAN_SKILL_IDS: readonly HumanSkillId[] = ['strike', 'throw_stone', 'gather'];
 
@@ -60,6 +61,8 @@ export interface HumanTuning {
   Gather: { Amount: number; Xp: number }; // resource units per Gather, XP per Gather
   Xp: { KillMultiplier: number }; // × the usual kill XP
   Names: string[]; // villagers are named from this list in turn
+  /** The body look of the villager with the same index in Names (concept/anime/outfits.js LOOKS key). */
+  Looks: HumanLookKey[];
   Retaliate: { Seconds: number; Range: number }; // a creature it hit strikes back this long, within this range
   /** Overrides of the spirit's walk pose for the villager's body (world/humanBody.ts). */
   Anim: Partial<Record<'StepsPerMeter' | 'WalkStrideDeg' | 'WalkKneeDeg' | 'WalkArmSwingDeg' | 'WalkLeanDeg' | 'IdleArmDriftDeg', number>>;
@@ -93,6 +96,7 @@ export function validateHumanTuning(t: HumanTuning): HumanTuning {
   }
   pos(t.Gather.Amount, 'Gather.Amount');
   if (!(t.Names.length > 0)) fail('Names must not be empty');
+  if (!(t.Looks?.length === t.Names.length) || t.Looks.some((l) => l !== 'villager' && l !== 'villager_m')) fail('Looks: one of villager / villager_m per name');
   pos(t.Retaliate.Seconds, 'Retaliate.Seconds');
   pos(t.Retaliate.Range, 'Retaliate.Range');
   for (const [k, v] of Object.entries(t.Anim ?? {})) if (k !== '_comment' && !(typeof v === 'number' && Number.isFinite(v) && v >= 0)) fail(`Anim.${k} must be ≥ 0`);

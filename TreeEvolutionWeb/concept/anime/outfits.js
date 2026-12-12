@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loft, lock, tube, taper, canvasTex } from './geo.js';
 import { celMaterial, addOutline, smoothNormals } from './genshinShader.js';
 import { T } from './tuning.js';
+import { reshapeBody, legWear, vestWear } from './bodyShape.js';
 
 // ---------- texture recolouring ----------
 const cache = new Map();
@@ -199,6 +200,34 @@ export const LOOKS = {
       return { parts: [skirt, apron, belt, pouch, kerchief], update: (dt, t) => { swayA(dt, t); swayB(dt, t); } };
     },
   },
+  villager_m: {
+    name: 'Villager (man)', role: 'A man of New Hope: short dark-brown hair, a long oat tunic, leather vest and belt, brown trousers and boots.',
+    palette: {
+      hair: ['#0e0804', '#2c1a0e', '#5a3a22', '#8a6040'], iris: ['#0a0806', '#2a2418', '#5a5038', '#c8b890'], brow: ['#140c06', '#2c1a0e'],
+      top: ['#7a6c52', '#bfae8c', '#e6dcc4'], bottoms: ['#1e140c', '#4a3422', '#6e5038'], shoes: ['#0e0a08', '#2a1c12', '#4a3424'],
+    },
+    outline: { skin: 0x5a2f2a, face: 0x6a3a33, hair: 0x140a04, cloth: 0x201a12 },
+    garments(ctx) {
+      reshapeBody(ctx.byMat, { chestFlat: 0.7, waist: 0.2, hips: -0.08, chest: 0.06 });
+      const trousers = legWear(ctx, garmentMat(0x5a4030), { top: 0.78, bottom: 0.1, inflate: 0.009, flare: 0.006 });
+      addOutline(trousers, 0x1e140c, 1);
+      const vest = vestWear(ctx, garmentMat(0x4a3020));
+      addOutline(vest, 0x1a0e06, 1);
+      const belt = place(ctx, 'hips', new THREE.Mesh(sashGeo(0.96, 1.0), garmentMat(0x2a1a10)), 0x0e0804);
+      const buckle = place(ctx, 'hips', new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.01).translate(0, 0.98, 0.128), garmentMat(0xb89a5a)), 0x3a2a10, 0.6);
+      return { parts: [trousers, vest, belt, buckle], update: null };
+    },
+  },
 };
 for (const k of Object.keys(LOOKS)) { LOOKS[k].texture = painter(LOOKS[k].palette); LOOKS[k].face = T.faces[k]; }
 export const fusedTexture = painter(LOOKS.younger.fused);
+
+// The man's face and hair: squarer jaw, smaller eyes, thicker straight brows, a slightly smaller head; short hair.
+LOOKS.villager_m.face = { headScale: 0.93, chinDrop: 0.05, jawNarrow: -0.06, cheekNarrow: 0, eyeScale: 0.84, eyeLift: -0.002, brow: { thin: 1.7, length: 1.12, tilt: -0.06, lift: -0.002 }, hairRestyle: {
+  // a short men's cut from the same strands: everything below 1.5 m (ear height) is pulled up to a fifth of its
+  // length, bone chains included, and drawn in against the head, with pinched, slightly ruffled tips; the fringe is lifted a little off the eyes
+  minStrandVerts: 20, still: true,
+  longer: { fromY: 1.5, stretch: 0.2, hug: { k: 0.35, depth: 0.08, cz: -0.01 } },
+  messy: { seed: 11, lengthJitter: 0.15, flick: 0.012, taper: 0.7, tipLength: 0.03, binSize: 0.006, pairDist: 0.02 },
+  bangs: { minY: 1.3, minZ: -0.05, dir: 1, sweep: 0.03, curve: 1.3, sideWidth: 0.06, extraLength: -0.015, forward: 0.006, boneTop: 1.6, boneBottom: 1.45, boneMinY: 1.49 },
+} };

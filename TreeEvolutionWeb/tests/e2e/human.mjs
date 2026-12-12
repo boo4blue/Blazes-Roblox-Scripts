@@ -146,6 +146,32 @@ try {
   h = await H();
   if (!(h.walk > 0.2)) problems.push(`walk pose not playing in the walking shot (${h.walk})`);
   await shot('hu5-walking');
+  if (h.look !== 'villager_m') problems.push(`the first villager (Aren) should be the man: ${h.look}`);
+  // The next villager's look: Mira, a woman (the body reloads).
+  await page.evaluate(() => { const c = window.__tree.human.character; c.name = 'Mira'; c.goal = null; });
+  for (let i = 0; i < 60; i++) {
+    h = await H();
+    if (h.look === 'villager' && h.loaded) break;
+    await wait(500);
+  }
+  if (!(h.look === 'villager' && h.loaded)) problems.push(`Mira's look did not load: ${JSON.stringify(h)}`);
+  await wait(1500);
+  await camAt(0, 2.4);
+  await wait(600);
+  await shot('hu6-woman-front');
+  await page.evaluate(() => { window.__tree.human.character.name = 'Aren'; });
+  for (let i = 0; i < 60; i++) {
+    h = await H();
+    if (h.look === 'villager_m' && h.loaded) break;
+    await wait(500);
+  }
+  await wait(1500);
+  await camAt(0.5, 2.2);
+  await wait(600);
+  await shot('hu7-man-three-quarter');
+  await camAt(0, 1.0, 1.36, 1.28);
+  await wait(600);
+  await shot('hu8-man-face');
   await page.evaluate(() => { const r = window.__tree.gfx.renderer; r.render = r.__orig; });
   // Save and reload: the villager is still there.
   await page.evaluate(() => window.__tree.saveNow());

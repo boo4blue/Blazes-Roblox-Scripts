@@ -2199,6 +2199,18 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
     save `GameSave.human`); wired in `app.ts` setupSpirit (`this.human`, `debugHuman()`). QUIRK: `gather` in the human
     API returns '' until control (1c). e2e `tests/e2e/human.mjs` (hu1–hu5 shots via a test-only camera).
     Still to do in 1b: `ui/humanCard.ts` (HUD row + gift buttons).
+  - **Male villager DONE (2026-12-12 23:15, user: "I also want a human male character" → "b reshape it"):** no male
+    base model; the female base is reshaped. `concept/anime/bodyShape.js`: `reshapeBody` (flat chest, wider waist,
+    narrower hips on Body/Tops/Bottoms bind-pose vertices), `legWear` (trousers = copy of the leg skin triangles,
+    inflated, skinned to the same bones), `vestWear` (vest = copy of the shirt torso triangles, open front, no sleeves);
+    both inflate along normals welded across UV seams (else a skin-coloured seam line shows). `LOOKS.villager_m` in
+    `outfits.js` (oat top, leather vest + belt + buckle, brown trousers, dark boots; face: smaller eyes, thicker brows,
+    squarer jaw, head 0.93). Short hair = `hairRestyle` with `longer.stretch 0.2` from 1.5 m plus two new options in
+    `hairRestyle.js`: `longer.hug` (draws the cut ends in to the head, bones too) and `still` (removes the hair
+    spring-bone joints). QUIRK: `still` is required for short hair — squeezed chains sit inside the head collider and
+    the spring sim flicks them out sideways like antennae. Per-villager look: `humanTuning.Looks[]` aligned with
+    `Names` (men on even indexes, Aren first); `HumanBody.load(look)` reloads on change. e2e adds hu6 (woman),
+    hu7/hu8 (man). Known nit: vest shoulder edges are a little ragged (triangle cut at |x| 0.17).
   **Next (1b, rest):** `world/humanBody.ts` (base.vrm + villager outfit, walk animation), `ui/humanCard.ts` (HUD row + card: gift
   buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
   human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.

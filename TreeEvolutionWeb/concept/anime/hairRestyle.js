@@ -1,13 +1,23 @@
 // Restyles the base model's own hair (Hair_00_HAIR) in its bind pose, so it keeps the hand-made strands and look:
 //  - longer: every strand and its spring-bone chain is stretched below a height (bones and mesh move together),
 //  - messier, sharper tips: each strand gets its own length and a small sideways flick, and its tip is pinched,
-//  - side-swept bangs: the fringe strands are sheared to one side and the ones on that side hang a little lower.
+//  - side-swept bangs: the fringe strands are sheared to one side and the ones on that side hang a little lower,
+//  - optional hug (longer.hug): below fromY the hair is drawn in toward the head's vertical axis, so a shortened
+//    cut lies against the head instead of sticking out where the strands were cut,
+//  - optional still: the hair's spring-bone joints are removed (a short cut doesn't swing, and squeezed chains
+//    would otherwise be pushed out of the head's collider and stick out sideways).
 // Must run before outlines are built and before the head is scaled (characters.js). Numbers live in tuning.js.
 import * as THREE from 'three';
 
 const HAIR_BONE = /^J_Sec_Hair\d+_(\d+)/;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t); };
+/** longer.hug: { k (0..1 pull at full depth), depth (m below fromY to reach full pull), cz (head axis z) } */
+function hugIn(L, x, y, z) {
+  const H = L.hug; if (!H || y >= L.fromY) return [x, z];
+  const f = 1 - H.k * smooth((L.fromY - y) / H.depth);
+  return [x * f, H.cz + (z - H.cz) * f];
+}
 function rng(seed) { // small deterministic PRNG (mulberry32) so the "mess" is the same on every load
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -66,6 +76,7 @@ export function restyleHair(vrm, byMat, cfg) {
           x = cx + (x - cx) * pinch + fx * t * t; z = cz + (z - cz) * pinch + fz * t * t;
         }
         if (y < L.fromY) y = L.fromY - (L.fromY - y) * k;
+        [x, z] = hugIn(L, x, y, z);
         pos.setXYZ(i, x, y, z);
       }
     }
@@ -96,7 +107,7 @@ export function restyleHair(vrm, byMat, cfg) {
     p.setFromMatrixPosition(oldW.get(b));
     const r = chainRoot[HAIR_BONE.exec(b.name)[1]];
     if (r.y > B.boneMinY) p.fromArray(bangMove(p.x, p.y, p.z, B.boneTop, B.boneBottom, r.x));
-    else if (p.y < L.fromY) p.y = L.fromY - (L.fromY - p.y) * L.stretch;
+    else if (p.y < L.fromY) { p.y = L.fromY - (L.fromY - p.y) * L.stretch; const [hx, hz] = hugIn(L, p.x, p.y, p.z); p.x = hx; p.z = hz; }
     b.parent.updateWorldMatrix(true, false);
     b.position.copy(b.parent.worldToLocal(p.clone()));
     b.updateMatrix(); b.updateMatrixWorld(true); // spring bones turn matrixAutoUpdate off, so compose the local matrix by hand
@@ -107,5 +118,7 @@ export function restyleHair(vrm, byMat, cfg) {
     const sk = o.isSkinnedMesh && o.skeleton; if (!sk || done.has(sk)) return; done.add(sk);
     sk.bones.forEach((b, i) => { if (!oldW.has(b)) return; inv.copy(b.matrixWorld).invert().multiply(oldW.get(b)); sk.boneInverses[i].premultiply(inv); });
   });
-  vrm.springBoneManager?.setInitState();
+  const sbm = vrm.springBoneManager;
+  if (cfg.still && sbm) for (const j of [...sbm.joints]) if (HAIR_BONE.test(j.bone.name)) sbm.deleteJoint(j);
+  sbm?.setInitState();
 }
