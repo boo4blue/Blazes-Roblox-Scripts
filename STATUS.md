@@ -2065,6 +2065,21 @@ Phase 1 built:
 - Debug-signed (sideload only, not Play Store). The release tag is created by the workflow on GitHub, not pushed
   from here.
 
+### Combined limbs + speed-relative slow-mo (user 2026-12-12, "Go") — IN PROGRESS, built before the human phases 1b+
+User: "select more then 1 branch or vine or root and control all of them at once ... combines their movement making a bigger
+branch and it gets stronger but uses more distance each branch combined adds 0.2m" + "no matter what i control or possess
+when i click something or open any kind of menu it puts the world in slowmo" + speed-relative slow-mo in fights.
+- **Combine:** while controlling a limb tap **Combine**, then tap other limbs of the SAME kind to add / drop (HUD "Combined: N
+  limbs"). One stick moves the group; it grows as one bundle along the lead's path. Each extra limb: +0.2 m thicker and +0.2 m of
+  length budget used per metre grown (3 limbs = 1.4 m per m); Energy per metre = members' costs summed; damage and HP = the
+  members' sum. Lasts until **Uncombine** or leaving control; the thick part grown stays.
+- **Slow-mo:** any tap card / menu (tree, spirit, possessed creature, human) and any fight (you hit, are hit or targeted; held
+  3 s after the last blow). World 25% (menus already at 5% keep it). A creature fighting you moves at 25% × (its speed ÷ your
+  speed), clamped 1%..100%; you move at full speed in fight slow-mo; others 25%; timers at 25%. "Your speed" = the controlled
+  body's speed stat; as the tree = limb growth speed m/s.
+- Files planned: `game/limbGroup.ts`, `growthTuning.json` (Combine numbers), `limbControl.ts` + control HUD button;
+  `game/bulletTime.ts`, `game/menuSlow.ts`, `data/timeTuning.json`; creature update uses its own scale.
+
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
 Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can
 **Take control** of (same joystick / look as the spirit). **Skills grow from how you play**: five play-style tracks with numbers
