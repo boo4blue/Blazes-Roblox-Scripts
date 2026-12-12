@@ -186,8 +186,14 @@ export class LimbGroup {
     if (at !== undefined && l.length > at + 1e-3) l.retractTo = at;
   }
 
-  /** Every follower starts its coil afresh round the steered limb (after it joined or the steered limb changed). */
-  private restartFollow(): void {
+  /** m along `l` where it joined the pile (it never pulls back past that with the pile). */
+  joinedLength(l: Limb): number {
+    return this.joinedAt.get(l) ?? 0;
+  }
+
+  /** Every follower starts its coil afresh round the steered limb (after it joined, the steered limb changed, or the
+   *  pile was pulled back). */
+  restartFollow(): void {
     this.follow.clear();
     if (!this.steer) return;
     const others = this.list.filter((l) => l !== this.steer);

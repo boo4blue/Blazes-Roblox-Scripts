@@ -218,6 +218,16 @@ export interface GrowthTuning {
   Nests: NestTuning;
   Caves: CaveTuning;
   Combine: CombineTuning;
+  Path: PathTuning;
+}
+
+/** Limb path upkeep (limb.ts): loops cut out, thinning at MaxPoints, the stub a steered limb keeps. */
+export interface PathTuning {
+  LoopCutFraction: number;
+  LoopMinBack: number;
+  LoopWindow: number;
+  SteeredStubLength: number;
+  ThinKeepFraction: number;
 }
 
 /** Combined limbs (game/growth/limbGroup.ts, user 2026-12-12): each limb added to the one you steer makes the part grown
@@ -536,6 +546,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   };
   const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
   check('Combine', g.Combine, ['MaxLimbs']);
+  if (!(g.Path && g.Path.LoopCutFraction > 0 && g.Path.LoopMinBack >= 2 && g.Path.LoopWindow >= g.Path.LoopMinBack && g.Path.SteeredStubLength >= 0 && g.Path.ThinKeepFraction > 0.2 && g.Path.ThinKeepFraction < 0.95)) throw new Error('growthTuning Path: LoopCutFraction > 0, LoopMinBack ≥ 2, LoopWindow ≥ LoopMinBack, SteeredStubLength ≥ 0, 0.2 < ThinKeepFraction < 0.95');
   if (!(g.Combine.MaxLimbs >= 2)) throw new Error('growthTuning Combine.MaxLimbs must be ≥ 2');
   if (!(g.Combine.TaprootBonusPerLimb >= 0 && g.Combine.TaprootDepthScale >= 1)) throw new Error('growthTuning Combine: TaprootBonusPerLimb ≥ 0, TaprootDepthScale ≥ 1');
   if (!(g.Combine.FollowSpeedScale >= 1 && g.Combine.CoilStep > 0 && g.Combine.AttachDistance > 0 && g.Combine.CoilTwistPerMetre >= 0)) throw new Error('growthTuning Combine: FollowSpeedScale ≥ 1, CoilStep > 0, AttachDistance > 0, CoilTwistPerMetre ≥ 0');
@@ -572,4 +583,4 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   return g;
 }
 
-export const GROWTH: GrowthTuning = validateGrowthTuning(raw as GrowthTuning);
+export const GROWTH: GrowthTuning = validateGrowthTuning(raw as unknown as GrowthTuning);

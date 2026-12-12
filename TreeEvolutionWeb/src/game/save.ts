@@ -45,6 +45,8 @@ export interface SettingsSave {
   sensitivity: number;
   invertY: boolean;
   quality: QualityLevel;
+  /** DragLook.settingsVersion the invertY choice was made under; an older one is reset to not inverted. */
+  lookVersion?: number;
 }
 
 export interface GameSave {

@@ -2,7 +2,7 @@
 // the growing tip, with thickness, health and what it is doing. Pure game state: the mesh is
 // built from it by world/growth/limbMesh.ts.
 import * as THREE from 'three';
-import type { LimbKindTuning } from '../../data/growthTypes';
+import { GROWTH, type LimbKindTuning } from '../../data/growthTypes';
 
 export type LimbKind = 'root' | 'branch' | 'vine';
 export type BranchType = 'none' | 'thorn' | 'fruit' | 'mana' | 'sensory' | 'spirit';
@@ -183,14 +183,81 @@ export class Limb {
   /** Moves the tip along dir (unit) by dist; commits a new path point every SegmentLength. */
   extend(dir: THREE.Vector3, dist: number): void {
     if (!(dist > 0)) return;
-    const n = this.points.length;
-    const tip = this.points[n - 1];
+    const tip = this.points[this.points.length - 1];
     tip.addScaledVector(dir, dist);
-    if (tip.distanceTo(this.points[n - 2]) >= this.t.SegmentLength) {
-      if (n < this.t.MaxPoints) this.points.push(tip.clone());
-      else this.points[n - 2].copy(tip); // safety: never exceed the mesh buffer
+    this.cutLoop();
+    if (tip.distanceTo(this.points[this.points.length - 2]) >= this.t.SegmentLength) {
+      if (this.points.length >= this.t.MaxPoints) this.thin(); // never exceed the mesh buffer
+      this.points.push(tip.clone());
     }
     this.changed();
+  }
+
+  /** The tip came back next to a point it passed a few points ago (grinding on a rock, circling): the loop between is
+   *  cut out, so no length piles up in one spot (GROWTH.Path). Only for a limb without children (attach indices). */
+  private cutLoop(): boolean {
+    const pts = this.points;
+    const tip = pts[pts.length - 1];
+    const p = GROWTH.Path;
+    const reach = this.t.SegmentLength * p.LoopCutFraction;
+    const last = pts.length - 1 - p.LoopMinBack;
+    const first = Math.max(1, last - p.LoopWindow);
+    for (let i = first; i <= last; i++) {
+      if (pts[i].distanceToSquared(tip) < reach * reach) {
+        pts.splice(i + 1, pts.length - 2 - i);
+        this.changed();
+        if (this.bulkFrom >= 0 && this.length <= this.bulkFrom + 1e-4) this.clearBulk();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** At MaxPoints: the path is re-spaced evenly with ThinKeepFraction of the points (base and tip stay), so no one
+   *  segment grows long however often this happens. */
+  private thin(): void {
+    const pts = this.points;
+    const keep = Math.max(3, Math.floor(this.t.MaxPoints * GROWTH.Path.ThinKeepFraction));
+    const total = this.length;
+    if (!(total > 0)) return;
+    const step = total / (keep - 1);
+    const out: THREE.Vector3[] = [pts[0].clone()];
+    let seg = 1;
+    let along = 0; // distance from pts[0] to pts[seg - 1]
+    for (let k = 1; k < keep - 1; k++) {
+      const want = k * step;
+      while (seg < pts.length - 1 && along + pts[seg].distanceTo(pts[seg - 1]) < want) {
+        along += pts[seg].distanceTo(pts[seg - 1]);
+        seg++;
+      }
+      const len = pts[seg].distanceTo(pts[seg - 1]);
+      out.push(pts[seg - 1].clone().lerp(pts[seg], len > 0 ? Math.min(1, (want - along) / len) : 0));
+    }
+    out.push(pts[pts.length - 1]); // the same tip object (extend keeps moving it)
+    pts.length = 0;
+    pts.push(...out);
+    this.changed();
+  }
+
+  /** Cuts every loop out of the whole path (loading an older save that piled up). Returns m removed. */
+  untangle(): number {
+    const before = this.length;
+    const pts = this.points;
+    const p = GROWTH.Path;
+    const reach2 = (this.t.SegmentLength * p.LoopCutFraction) ** 2;
+    for (let i = 1; i < pts.length - 1 - p.LoopMinBack; i++) {
+      for (let j = Math.min(pts.length - 1, i + p.LoopWindow); j > i + p.LoopMinBack; j--) {
+        if (pts[j].distanceToSquared(pts[i]) < reach2) {
+          // Keep pts[i]; drop everything after it up to pts[j] (the tip itself is never dropped).
+          const end = j === pts.length - 1 ? j - 1 : j;
+          if (end > i) pts.splice(i + 1, end - i);
+          break;
+        }
+      }
+    }
+    this.changed();
+    if (this.bulkFrom >= 0 && this.length <= this.bulkFrom + 1e-4) this.clearBulk();
+    return before - this.length;
   }
 
   /**

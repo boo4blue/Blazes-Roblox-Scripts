@@ -59,7 +59,7 @@ import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
 import { Toast } from './ui/toast';
-import { Ui, XrayLook } from './config/webTuning';
+import { DragLook, Ui, XrayLook } from './config/webTuning';
 import type { TreeCoreWasm } from './wasm/coreBridge';
 import { Creature } from './world/creature';
 import { Forest } from './world/forestDirector';
@@ -178,7 +178,8 @@ export function resolveSettings(data: DataStore): SettingsSave {
   const cam = data.tuning.Camera;
   const quality: QualityLevel = s.quality && s.quality in QUALITY_PRESETS ? s.quality : DEFAULT_QUALITY;
   const sens = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : cam.DefaultSensitivity;
-  return { quality, invertY: !!s.invertY, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity) };
+  const invertY = s.lookVersion === DragLook.settingsVersion ? !!s.invertY : false; // an older rule's toggle is reset
+  return { quality, invertY, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
 }
 
 export class TreeGame {

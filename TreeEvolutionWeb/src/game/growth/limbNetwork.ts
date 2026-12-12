@@ -271,14 +271,14 @@ export class LimbNetwork {
         limb.autoRetract = false;
         limb.retractTo = -1;
       } else {
-        const floor = Math.max(this.minLength(limb), homing ? limb.retractTo : 0);
+        const floor = Math.max(this.minLength(limb), homing ? limb.retractTo : 0, input.floor ?? 0);
         const got = limb.retract(t.RetractSpeed * Math.min(-forward, 1) * dt, floor);
         out.retracted = got;
         if (got > 1e-6) {
           limb.connection = null; // pulling back tears the root out of what it was tapped into
           limb.heal(got * t.HealPerRetractMetre, WITHER_RECOVER_FRACTION);
         }
-        if (limb.parent && limb.length <= 1e-3) {
+        if (limb.parent && limb.length <= 1e-3 && floor <= 0) {
           this.remove(limb);
           out.removed = true;
           return out;
@@ -491,6 +491,8 @@ export class LimbNetwork {
       }
       built.push(limb);
     }
+    // Older saves: cut out the loops a tip piled up grinding in one spot (only limbs that can still grow).
+    for (const l of built) if (!l.sealed && !built.some((k) => k.parent === l)) l.untangle();
     // A sealed limb must still have children, otherwise it could never grow again.
     for (const l of built) if (l.sealed && !built.some((k) => k.parent === l)) l.sealed = false;
     this.limbs.length = 0;

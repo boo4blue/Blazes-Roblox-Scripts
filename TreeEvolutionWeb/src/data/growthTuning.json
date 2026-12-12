@@ -421,6 +421,14 @@
 		"PropClearance": 1.5,
 		"PondClearance": 2.5
 	},
+	"Path": {
+		"_comment": "Limb path upkeep (limb.ts, user 2026-12-12: roots got stuck after weird movement). A tip that comes back within LoopCutFraction x SegmentLength of a point at least LoopMinBack points behind it (looking back LoopWindow points) cuts the loop out, so grinding on a rock does not pile up length in one spot. At MaxPoints the path is re-spaced evenly with ThinKeepFraction of MaxPoints. The limb you steer never pulls back shorter than SteeredStubLength m (a split tip is not pulled back into its parent while you steer it).",
+		"LoopCutFraction": 0.75,
+		"LoopMinBack": 3,
+		"LoopWindow": 80,
+		"SteeredStubLength": 0.05,
+		"ThinKeepFraction": 0.6
+	},
 	"Combine": {
 		"ExtraLengthPerLimb": 0.2,
 		"ThicknessPerLimb": 0.2,

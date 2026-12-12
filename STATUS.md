@@ -2145,6 +2145,30 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   QUIRK: the hold and ease count the game's real clock (capped 0.1 s per frame), not the wall clock.
   e2e `tests/e2e/bulletTime.mjs`, unit `tests/unit/bulletTime.test.ts`.
 
+### Pull back never exits; roots no longer stick; camera drags measured (user 2026-12-12)
+User: "When I control the main branch ... and I try and pull back with all the connected ones, it just takes me out of
+the branch and back to the main tree ... I go out when I go out, not when I pull back. Also, some of the roots kind of
+get stuck sometimes when there's weird movement ... it just gets stuck in that one spot" + "fix it so when I drag down it
+looks down, when I drag up it looks up, when I drag right it looks right, when I drag left it looks left. 10 times in a row".
+- **Pull back keeps control:** the limb you steer never pulls back shorter than `GROWTH.Path.SteeredStubLength` (0.05 m;
+  `SteerInput.floor`, `limbNetwork.step`), so a split tip is no longer removed and you are never thrown out. If a limb you
+  control is removed anyway (withered, eaten), `limbControl.limbRemoved` moves control to its parent (if unsealed), else
+  an unsealed sibling, else any unsealed limb of that kind; it exits only when none is left ("· steering X" toast).
+  Combined pile: pulling back the steered limb pulls every member back with it (same forward), each stopping at the
+  length where it joined (`LimbGroup.joinedLength`), then the strands re-coil (`restartFollow`).
+- **Stuck roots:** cause was a root grinding on a rock / circling: 45 points piled up within 0.3 m of the tip (36.8 m of
+  path), so pulling back spent ages in that spot; at MaxPoints the old code stretched one segment into a long chord.
+  Now `Limb.extend` cuts a loop out when the tip comes back within LoopCutFraction × SegmentLength of a point
+  ≥ LoopMinBack points behind (window LoopWindow); at MaxPoints the path is re-spaced evenly with ThinKeepFraction (0.6)
+  of the points (`Limb.thin`); saves load through `Limb.untangle` (unsealed limbs with no children only, since children
+  hang off parent point indices). Tuning `growthTuning.json` "Path". Unit `tests/unit/limbPath.test.ts`.
+- **Look drags:** the math already was drag right = turn right, drag up = look up for the tree view, limbs, spirit and
+  possessed creatures; the likely cause of the user still seeing inversion was an "Invert vertical look" saved when the
+  old rule was drag up = look down. Settings now carry `lookVersion` (`DragLook.settingsVersion` 2): an older saved
+  toggle is reset to off once. e2e `tests/e2e/lookDirections.mjs` measures the REAL rendered camera (its view vector
+  moving toward the camera's own screen-right / -up) over 10 rounds of right / left / up / down drags for the tree view,
+  branch, root, vine (if any), the spirit's body and a possessed hare.
+
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
 Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can
 **Take control** of (same joystick / look as the spirit). **Skills grow from how you play**: five play-style tracks with numbers

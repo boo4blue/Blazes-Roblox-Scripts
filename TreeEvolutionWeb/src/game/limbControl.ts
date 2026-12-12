@@ -871,7 +871,9 @@ export class LimbControl {
     }
     const lunging = this.lunge.limb;
     this.lunge.step(dt, this.network, this.ctx);
-    const follow = this.followInputs();
+    // The limb you steer never pulls back out of existence: you leave it when you leave it (user 2026-12-12).
+    if (steer.forward < 0 && this.controlled) steer = { ...steer, floor: this.controlled.parent ? this.g.Path.SteeredStubLength : 0 };
+    const follow = this.followInputs(steer.forward);
     for (const l of [...this.network.limbs]) {
       if (!this.network.limbs.includes(l)) continue;
       const r = this.network.step(l, l === lunging ? NO_STEER : l === this.controlled ? steer : (follow.get(l) ?? NO_STEER), dt, this.ctx);
@@ -905,8 +907,14 @@ export class LimbControl {
   }
 
   /** The members not being steered grow for real toward their place on the coil round the steered limb (pileFollow.ts). */
-  private followInputs(): Map<Limb, SteerInput> {
+  private followInputs(steerForward: number): Map<Limb, SteerInput> {
     const out = new Map<Limb, SteerInput>();
+    if (steerForward < -0.05 && this.group.steer === this.controlled) {
+      // Pulling the pile back: every member comes back with it, down to where it joined (user 2026-12-12).
+      for (const { limb } of this.group.followers()) out.set(limb, { forward: steerForward, turn: 0, vertical: 0, floor: Math.max(this.group.joinedLength(limb), limb.parent ? this.g.Path.SteeredStubLength : 0) });
+      this.group.restartFollow();
+      return out;
+    }
     for (const { limb, state } of this.group.followers()) {
       const share = state.host.bulkStrands > 1 ? BraidLook.coreShare : 1;
       const target = followTarget(GROWTH.Combine, state, limb, share);
@@ -919,9 +927,11 @@ export class LimbControl {
     if (l.carrying !== null) letGo(l, this.world);
     if (this.selected === l) this.deselect();
     if (this.controlled === l) {
+      // Never out to the tree (user 2026-12-12): steer the parent, else a sibling tip, else another limb of its kind.
       const parent = l.parent && this.alive(l.parent) ? l.parent : null;
-      this.d.toast(`${l.name} is pulled back into ${parent ? parent.name : 'the trunk'}`);
-      if (parent && !parent.sealed) this.control(parent);
+      const next = parent && !parent.sealed ? parent : (parent && this.network.children(parent).find((k) => !k.sealed)) || this.network.limbs.find((o) => o.kind === l.kind && !o.sealed) || null;
+      this.d.toast(`${l.name} is pulled back into ${parent ? parent.name : 'the trunk'}${next ? ` · steering ${next.name}` : ''}`);
+      if (next) this.control(next);
       else this.exitControl();
     }
   }

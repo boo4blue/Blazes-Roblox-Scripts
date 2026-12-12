@@ -14,6 +14,8 @@ export interface SteerInput {
   toward?: THREE.Vector3;
   /** Growth speed × this (default 1). */
   speedScale?: number;
+  /** Pulling back stops at this length (m) at the least (the limb you steer keeps a stub; a pile member its join point). */
+  floor?: number;
 }
 
 export const NO_STEER: SteerInput = { forward: 0, turn: 0, vertical: 0 };

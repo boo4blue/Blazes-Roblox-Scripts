@@ -287,6 +287,9 @@ export const Ui = {
  *  by default; the Settings toggle reverses that behavior when explicitly enabled. */
 export const DragLook = {
   dragUpLooksDown: false,
+  /** Bumped when the look rule changes: a saved "Invert vertical look" from an older rule is reset to off, so an old
+   *  toggle never flips the camera (user 2026-12-12: drag down looks down, up up, right right, left left). */
+  settingsVersion: 2,
 };
 
 /** Effective invert flag for dragToLookDegrees, shared by tree, limb, and possession cameras. */
