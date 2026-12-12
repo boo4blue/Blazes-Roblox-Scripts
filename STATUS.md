@@ -2211,6 +2211,15 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
     the spring sim flicks them out sideways like antennae. Per-villager look: `humanTuning.Looks[]` aligned with
     `Names` (men on even indexes, Aren first); `HumanBody.load(look)` reloads on change. e2e adds hu6 (woman),
     hu7/hu8 (man). Known nit: vest shoulder edges are a little ragged (triangle cut at |x| 0.17).
+  - **Villager HUD row + card DONE (2026-12-12 23:25, hourly session):** `ui/humanCard.ts` (HumanCard: row under the
+    Monsters row — or in its place when there are none — "Aren · Trust 1.5 / 3" while walking/waiting, "Lv 1 · 50 / 50"
+    once joined; hidden while nobody is here and while steering a limb or possessing; card: status + distance to the
+    trunk, Trust / Level+XP / Health bars with numbers, Attack · Defense · Speed, and "Win them over" gift buttons, hidden
+    once joined; opening slows time like the spirit card). `game/human/humanGifts.ts` (HumanGifts: pure rules — Give
+    Fruit / Give Spirit Fruit from the fruit stock, Give Life Essence for new `Arrival.EssenceGiftCost` 1; each shows
+    "+trust → n / 3" or why not; the host pays). Icon: `Protect` (no person icon in the C++ icon set). Tests
+    `tests/unit/humanGifts.test.ts` (5); e2e hu9 (row), hu10/hu11 (card before/after an essence gift, 0 → 1.5 trust).
+    Next: phase 1c — Take control (PossessionMode human mode: joystick + Strike / Throw / Gather), gather wired.
   **Next (1b, rest):** `world/humanBody.ts` (base.vrm + villager outfit, walk animation), `ui/humanCard.ts` (HUD row + card: gift
   buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
   human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.

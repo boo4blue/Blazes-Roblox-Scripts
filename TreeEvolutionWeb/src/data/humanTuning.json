@@ -31,7 +31,8 @@
     "FruitTrust": 1,
     "SpiritFruitTrust": 2,
     "EssenceTrust": 1.5,
-    "GiftReach": 8
+    "GiftReach": 8,
+    "EssenceGiftCost": 1
   },
   "Skills": [
     { "Id": "strike", "Name": "Strike", "Range": 1.8, "CooldownSeconds": 1.0, "DamageScale": 1.0, "Icon": "Attack" },

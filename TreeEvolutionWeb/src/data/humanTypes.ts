@@ -42,6 +42,7 @@ export interface HumanArrivalTuning {
   SpiritFruitTrust: number;
   EssenceTrust: number; // trust per Life Essence gift
   GiftReach: number; // m: a gift needs the villager this close to the trunk
+  EssenceGiftCost: number; // Life Essence spent by one Life Essence gift
 }
 
 export interface HumanSkillDef {
@@ -83,7 +84,7 @@ export function validateHumanTuning(t: HumanTuning): HumanTuning {
   const B = t.Body;
   for (const k of ['ModelScale', 'TurnRateDeg', 'ArriveReach', 'CameraTargetHeight', 'FollowDistance'] as const) pos(B[k], `Body.${k}`);
   const A = t.Arrival;
-  for (const k of ['FirstDays', 'NextDays', 'WalkSpeed', 'WaitDistance', 'TrustToJoin', 'GiftReach'] as const) pos(A[k], `Arrival.${k}`);
+  for (const k of ['FirstDays', 'NextDays', 'WalkSpeed', 'WaitDistance', 'TrustToJoin', 'GiftReach', 'EssenceGiftCost'] as const) pos(A[k], `Arrival.${k}`);
   if (!(A.SpawnRadiusFraction > 0 && A.SpawnRadiusFraction <= 1)) fail('Arrival.SpawnRadiusFraction is 0..1');
   for (const id of HUMAN_SKILL_IDS) {
     const s = t.Skills.find((x) => x.Id === id);

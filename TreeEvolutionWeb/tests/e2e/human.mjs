@@ -173,6 +173,27 @@ try {
   await wait(600);
   await shot('hu8-man-face');
   await page.evaluate(() => { const r = window.__tree.gfx.renderer; r.render = r.__orig; });
+  // The HUD row and the card (ui/humanCard.ts): trust numbers, then a Life Essence gift adds trust.
+  await page.evaluate(() => { const g = window.__tree; g.essence.add(5); const c = g.human.character; const p = g.human.arrival.waitPoint(c.x, c.z); c.x = p.x; c.z = p.z; c.goal = null; });
+  await wait(400);
+  const row = await page.locator('#human-open').innerText();
+  console.log(`HUD row: ${row.replace(/\s+/g, ' ')}`);
+  if (!/Aren/.test(row) || !/Trust 0 \/ 3/.test(row)) problems.push(`human row text: ${row}`);
+  await shot('hu9-hud-row');
+  await tapSel('#human-open');
+  await wait(500);
+  if (!(await page.locator('#human.open').count())) problems.push('villager card did not open');
+  await shot('hu10-card');
+  const trustBefore = (await H()).trust;
+  await tapSel('#human [data-gift="essence"]');
+  await wait(400);
+  const trustAfter = (await H()).trust;
+  console.log(`trust ${trustBefore} -> ${trustAfter}; card trust: ${await page.locator('#human-trust').innerText()}`);
+  if (!(trustAfter > trustBefore)) problems.push(`essence gift added no trust (${trustBefore} -> ${trustAfter})`);
+  await shot('hu11-card-after-gift');
+  await tapSel('#human .s-header .round');
+  await wait(300);
+  if (await page.locator('#human.open').count()) problems.push('villager card did not close');
   // Save and reload: the villager is still there.
   await page.evaluate(() => window.__tree.saveNow());
   await page.reload();

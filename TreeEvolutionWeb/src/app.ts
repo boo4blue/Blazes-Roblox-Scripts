@@ -145,6 +145,8 @@ import { HumanHost } from './game/human/humanHost';
 import { HUMAN } from './data/humanTypes';
 import { SpiritMenu } from './ui/spiritMenu';
 import { SpiritCard } from './ui/spiritCard';
+import { HumanCard } from './ui/humanCard';
+import { HumanGifts } from './game/human/humanGifts';
 import { SpiritCare } from './game/spiritCare';
 import { MonsterScreen } from './ui/monsterScreen';
 import { roster, type RosterHost } from './game/monsterRoster';
@@ -256,6 +258,9 @@ export class TreeGame {
   private spiritBody!: SpiritBody;
   human!: HumanHost;
   private spiritCard!: SpiritCard;
+  private humanCard!: HumanCard;
+  private humanGifts!: HumanGifts;
+  private humanSlow = -1;
   private spiritMenu!: SpiritMenu;
   private spiritMenuSlow = -1;
   spiritCare!: SpiritCare;
@@ -1224,7 +1229,7 @@ export class TreeGame {
       },
     );
 
-    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
+    const blocked = () => this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.humanCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     this.touch = new TouchInput(canvas, t.Input, {
       look: (dx, dy, h) => !blocked() && !this.limbs.look(dx, dy, h) && !this.possession.look(dx, dy, h) && this.rig.addLookDrag(dx, dy, h),
       tap: (x, y) => {
@@ -1718,6 +1723,55 @@ export class TreeGame {
       },
     });
     this.possession.onSpiritStatus = () => this.spiritMenu.open();
+    // The villager's HUD row + card with the gift buttons (game/human/humanGifts.ts).
+    const hu = this.human;
+    this.humanGifts = new HumanGifts(HUMAN.Arrival, {
+      block: () => hu.arrival.giftBlock(hu.distanceToTrunk()),
+      trust: () => hu.arrival.trust,
+      giftTrust: (g) => hu.arrival.giftTrust(g),
+      give: (g) => hu.give(g),
+      name: () => hu.character.name,
+      fruit: () => this.fruit.store.stock,
+      takeFruit: (spirit) => this.fruit.store.takeFromStock(spirit),
+      essence: () => this.essence.amount,
+      spendEssence: (n) => this.essence.spend(n),
+    });
+    this.humanCard = new HumanCard(this.hud.element, {
+      view: () => {
+        const c = hu.character;
+        const st = c.stats();
+        return {
+          present: c.present,
+          name: c.name,
+          phase: hu.arrival.phase,
+          trust: hu.arrival.trust,
+          trustToJoin: HUMAN.Arrival.TrustToJoin,
+          level: c.level,
+          xp: c.xp,
+          xpPerLevel: HUMAN.Level.XpPerLevel,
+          health: c.health,
+          maxHealth: st.maxHealth,
+          attack: st.attack,
+          defense: st.defense,
+          speed: st.speed,
+          toTrunk: hu.distanceToTrunk(),
+        };
+      },
+      gifts: () => this.humanGifts.actions(),
+      give: (id) => {
+        this.toast.show(this.humanGifts.act(id), t.Interaction.ToastSeconds);
+        this.saveNow();
+      },
+      opened: () => {
+        this.touch.reset();
+        this.interaction.deselect();
+        if (this.humanSlow < 0) this.humanSlow = this.clock.timeScale.push(t.Time.SettingsTimeScale, t.Time.SlowEaseSeconds);
+      },
+      closed: () => {
+        if (this.humanSlow >= 0) this.clock.timeScale.release(this.humanSlow);
+        this.humanSlow = -1;
+      },
+    });
     this.buildMonsterScreen();
     this.beast.onChange(() => {
       if (this.spiritReady && this.beast.has('spirit_servant') && !this.spirit.summoned) this.summonSpirit();
@@ -2493,7 +2547,7 @@ export class TreeGame {
 
   /** The cinematic may start: nothing open, not steering a limb or a creature. */
   private canPlayCinematic(): boolean {
-    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
+    const open = this.settingsPanel.isOpen || this.statusPanel.isOpen || this.evoScreen.isOpen || this.rebirthDialog.isOpen || this.essencePanel.isOpen || this.spiritCard.isOpen || this.humanCard.isOpen || this.spiritMenu.isOpen || this.limbs.modalOpen || this.commandMenu.isOpen || this.skillMenu.isOpen || !!this.monsterScreen?.isOpen;
     return !open && this.limbs.mode === 'tree' && !this.possession.active;
   }
 
@@ -2654,7 +2708,7 @@ export class TreeGame {
     const speciesOpen = this.species.pending(this.rank.tier);
     const pick = this.rank.choosing ? 'choose a skill ›' : speciesOpen ? 'choose a species ›' : lifeText;
     this.clockPanel.setRank(`Tier ${this.rank.tier} · ${pick}`, life.withered || life.warning || this.rank.choosing || speciesOpen);
-    const show = (this.rank.skills.length + this.speciesSkills.granted.length > 0 || this.manaSense.learned) && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
+    const show = (this.rank.skills.length + this.speciesSkills.granted.length > 0 || this.manaSense.learned) && !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.humanCard.isOpen && !this.spiritMenu.isOpen && !this.commandMenu.isOpen && !this.skillMenu.isOpen && !this.monsterScreen.isOpen;
     this.skillBar.show(show);
     const limb = this.limbs.controlled;
     if (show && this.limbs.controlling && limb) {
@@ -2860,7 +2914,11 @@ export class TreeGame {
   /** The Monsters row: under the spirit row, or in its place while she is not summoned. */
   private placeMonsterRow(): void {
     const spiritShown = this.spiritCard.button.style.display !== 'none';
-    this.monsterScreen.place(this.monsterRowX, this.monsterRowTop + (spiritShown ? NET_BUTTON_H + HudMetrics.gap : 0), this.monsterRowW);
+    const monsterTop = this.monsterRowTop + (spiritShown ? NET_BUTTON_H + HudMetrics.gap : 0);
+    this.monsterScreen.place(this.monsterRowX, monsterTop, this.monsterRowW);
+    // the villager row: under the Monsters row (or in its place while there are none)
+    const monstersShown = this.monsterScreen.button.style.display !== 'none';
+    this.humanCard.place(this.monsterRowX, monsterTop + (monstersShown ? NET_BUTTON_H + HudMetrics.gap : 0), this.monsterRowW);
   }
 
   private resize(): void {
@@ -3287,6 +3345,8 @@ export class TreeGame {
     this.essencePanel.update();
     this.spiritCard.show(!this.limbs.controlling);
     this.spiritCard.update();
+    this.humanCard.show(!this.limbs.controlling);
+    this.humanCard.update();
     this.spiritMenu.update();
     this.placeMonsterRow();
     this.monsterRefresh -= c.realDt;
@@ -3295,7 +3355,7 @@ export class TreeGame {
       this.monsterScreen.refreshRow(this.limbs.controlling ? 0 : roster(this.rosterHost).length);
       this.monsterScreen.refresh();
     }
-    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.spiritMenu.isOpen && !this.monsterScreen.isOpen && !this.limbs.modalOpen);
+    this.questPopup.update(c.realDt, !this.statusPanel.isOpen && !this.evoScreen.isOpen && !this.settingsPanel.isOpen && !this.rebirthDialog.isOpen && !this.essencePanel.isOpen && !this.spiritCard.isOpen && !this.humanCard.isOpen && !this.spiritMenu.isOpen && !this.monsterScreen.isOpen && !this.limbs.modalOpen);
     this.settingsPanel.update(c.realDt);
     const target = this.interaction.selection;
     if (target) {
