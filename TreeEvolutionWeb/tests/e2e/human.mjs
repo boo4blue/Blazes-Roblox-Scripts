@@ -106,27 +106,47 @@ try {
   console.log(`at the wait point: phase ${h.phase}, ${h.toTrunk.toFixed(1)} m from the trunk`);
   if (h.phase !== 'waiting' || Math.abs(h.toTrunk - 12) > 1) problems.push(`not waiting 12 m from the trunk: ${JSON.stringify(h)}`);
 
-  // Close-ups.
-  await pose(2.6, 0);
+  // Close-ups with a test-only camera around the villager (render hook): `ang` 0 = in front of her face, `dist` m away.
+  const camAt = (ang, dist, h = 1.25, look = 0.95) =>
+    page.evaluate(({ ang, dist, h, look }) => {
+      const t = window.__tree;
+      const r = t.gfx.renderer;
+      r.__orig ??= r.render.bind(r);
+      r.render = (scene, cam) => {
+        const b = t.human.body.group.position;
+        const hd = t.human.character.heading + ang;
+        cam.position.set(b.x + Math.cos(hd) * dist, b.y + h, b.z + Math.sin(hd) * dist);
+        cam.lookAt(b.x, b.y + look, b.z);
+        cam.updateMatrixWorld();
+        r.__orig(scene, cam);
+      };
+    }, { ang, dist, h, look });
+  await wait(2500); // hair and cloth settle after the jump to the wait point
+  await camAt(0, 2.4);
   await wait(800);
   await shot('hu1-front');
-  await pose(2.6, Math.PI / 2);
-  await wait(800);
-  await shot('hu2-side');
-  await pose(4, -Math.PI / 2, -2.5);
+  await camAt(0, 1.1, 1.38, 1.3);
+  await wait(600);
+  await shot('hu2-face');
+  await camAt(Math.PI / 2, 2.4);
+  await wait(600);
+  await shot('hu3-side');
+  await camAt(Math.PI * 0.8, 2.6);
+  await wait(600);
+  await shot('hu4-back');
+  // Walking: a goal 8 m to her side; the camera keeps beside her.
   await page.evaluate(() => {
-    const g = window.__tree;
-    const c = g.human.character;
-    const cam = g.camera;
-    const d = cam.getWorldDirection(cam.position.clone());
-    const f = Math.hypot(d.x, d.z) || 1;
-    c.goal = { x: c.x + (-d.z / f) * 6, z: c.z + (d.x / f) * 6 };
+    const c = window.__tree.human.character;
+    const a = c.heading + Math.PI / 2;
+    c.goal = { x: c.x + Math.cos(a) * 8, z: c.z + Math.sin(a) * 8 };
     c.goalSpeed = 1.4;
   });
-  await wait(1400);
+  await camAt(-Math.PI / 2, 3, 1.2, 0.9);
+  await wait(1800);
   h = await H();
   if (!(h.walk > 0.2)) problems.push(`walk pose not playing in the walking shot (${h.walk})`);
-  await shot('hu3-walking');
+  await shot('hu5-walking');
+  await page.evaluate(() => { const r = window.__tree.gfx.renderer; r.render = r.__orig; });
   // Save and reload: the villager is still there.
   await page.evaluate(() => window.__tree.saveNow());
   await page.reload();

@@ -2167,7 +2167,8 @@ looks down, when I drag up it looks up, when I drag right it looks right, when I
   old rule was drag up = look down. Settings now carry `lookVersion` (`DragLook.settingsVersion` 2): an older saved
   toggle is reset to off once. e2e `tests/e2e/lookDirections.mjs` measures the REAL rendered camera (its view vector
   moving toward the camera's own screen-right / -up) over 10 rounds of right / left / up / down drags for the tree view,
-  branch, root, vine (if any), the spirit's body and a possessed hare.
+  branch, root, vine (a new one is grown for the test), the spirit's body and a possessed hare (Mana kept full):
+  all 240 / 240 drags passed (2026-12-12 22:45).
 
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
 Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can
@@ -2190,7 +2191,15 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   walk radius, waits 12 m from the trunk, gifts fruit 1 / spirit fruit 2 / essence 1.5 trust, joins at 3);
   `game/human/humanState.ts` (`HumanCharacter`: stats per level with no cap, XP via `addLevels`, goal walk + stick, Strike /
   Throw Stone / Gather with range + cooldown, retaliation, permadeath `onDeath` once, save). Tests `tests/unit/human.test.ts` (7).
-  **Next (1b):** `world/humanBody.ts` (base.vrm + villager outfit, walk animation), `ui/humanCard.ts` (HUD row + card: gift
+  - **Phase 1b part 1 DONE (2026-12-12 22:55, user: "work on the human model and show me"):** villager look
+    `LOOKS.villager` in `concept/anime/outfits.js` (chestnut hair, linen blouse, moss skirt to mid-calf, cream apron,
+    leather belt + pouch, rust kerchief); `world/humanBody.ts` (HumanBody: shared base.vrm, glow until loaded, grounded
+    walk with SpiritAnimator + humanTuning `Anim` overrides, `Look`); `game/human/humanHost.ts` (HumanHost: arrival →
+    appears at the map edge, walks in at WalkSpeed, waits 12 m from the trunk facing it; joined idles FollowDistance;
+    save `GameSave.human`); wired in `app.ts` setupSpirit (`this.human`, `debugHuman()`). QUIRK: `gather` in the human
+    API returns '' until control (1c). e2e `tests/e2e/human.mjs` (hu1–hu5 shots via a test-only camera).
+    Still to do in 1b: `ui/humanCard.ts` (HUD row + gift buttons).
+  **Next (1b, rest):** `world/humanBody.ts` (base.vrm + villager outfit, walk animation), `ui/humanCard.ts` (HUD row + card: gift
   buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
   human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.
 
