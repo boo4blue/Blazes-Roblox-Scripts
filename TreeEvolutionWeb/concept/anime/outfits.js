@@ -181,6 +181,24 @@ export const LOOKS = {
       return { parts: [gown, sash, ...tails], update: (dt, t) => { swayA(dt, t); swayB(dt, t); } };
     },
   },
+  villager: {
+    name: 'Villager', role: 'The lost villager who joins the tree: chestnut hair, linen blouse, moss skirt, cream apron, leather belt and pouch, rust kerchief.',
+    palette: {
+      hair: ['#140a05', '#3e2412', '#7a4a26', '#b88456'], iris: ['#0e0804', '#3a2212', '#7a5030', '#d8b48a'], brow: ['#24140a', '#4a2c18'],
+      top: ['#8a7a60', '#cdbd9c', '#efe4cc'], bottoms: ['#141416', '#2a2a30'], shoes: ['#1a120c', '#4a3220', '#7a5636'],
+    },
+    outline: { skin: 0x5a2f2a, face: 0x6a3a33, hair: 0x1e1008, cloth: 0x2a2218 },
+    garments(ctx) {
+      ctx.hide('Bottoms_01_CLOTH'); tuck(ctx.byMat.Tops_01_CLOTH, 1.04);
+      const skirt = place(ctx, 'hips', new THREE.Mesh(skirtGeo({ hem: 0.3, flare: 0.08, folds: 10, foldAmp: 0.03 }), garmentMat(0xffffff, { map: skirtTex('#4f6a3c', '#6a4a2c', '#c9b48a') })), 0x1a2414, 1, [0, 1.0, 0.03]);
+      const apron = place(ctx, 'hips', new THREE.Mesh(lock([[0, 0.985, 0.125], [0, 0.78, 0.19], [0, 0.5, 0.225]], taper(0.11, 0.13), () => 0.004, { out: new THREE.Vector3(0, 0, 1), tub: 24, rad: 8 }), garmentMat(0xe8dcc0)), 0x5a4a32, 1, [0, 0.985, 0.125]);
+      const belt = place(ctx, 'hips', new THREE.Mesh(sashGeo(0.955, 1.0), garmentMat(0x5a3a22)), 0x22140a);
+      const pouch = place(ctx, 'hips', new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.075, 0.035).translate(0.14, 0.93, 0.03), garmentMat(0x6e4a2c)), 0x22140a, 0.7);
+      const kerchief = place(ctx, 'neck', new THREE.Mesh(ring(1.335, 0.05, 0.055, -0.015, 0.012), garmentMat(0xa8442c)), 0x3a140c, 0.7);
+      const swayA = sway([skirt], 0.014, 1.1), swayB = sway([apron], 0.03, 1.5);
+      return { parts: [skirt, apron, belt, pouch, kerchief], update: (dt, t) => { swayA(dt, t); swayB(dt, t); } };
+    },
+  },
 };
 for (const k of Object.keys(LOOKS)) { LOOKS[k].texture = painter(LOOKS[k].palette); LOOKS[k].face = T.faces[k]; }
 export const fusedTexture = painter(LOOKS.younger.fused);

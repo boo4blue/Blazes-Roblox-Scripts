@@ -141,6 +141,8 @@ import { SpiritServant, nameOf as spiritBodyName } from './game/spiritServant';
 import { SpiritBrain } from './game/spiritBrain';
 import { DROP_OFF_VERB, SpiritLink, formatWorld } from './game/spiritControl';
 import { SpiritBody, type SpiritLook } from './world/spiritBody';
+import { HumanHost } from './game/human/humanHost';
+import { HUMAN } from './data/humanTypes';
 import { SpiritMenu } from './ui/spiritMenu';
 import { SpiritCard } from './ui/spiritCard';
 import { SpiritCare } from './game/spiritCare';
@@ -252,6 +254,7 @@ export class TreeGame {
   private senseMarks: SenseMark[] = [];
   private senseScanIn = 0;
   private spiritBody!: SpiritBody;
+  human!: HumanHost;
   private spiritCard!: SpiritCard;
   private spiritMenu!: SpiritMenu;
   private spiritMenuSlow = -1;
@@ -1593,6 +1596,37 @@ export class TreeGame {
     this.spiritTapHost = this.makeSpiritTapHost(bodyOf);
     this.spiritBody = new SpiritBody(SPIRIT.Body, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.spiritBody.addTo(this.scene);
+    // The lost villager (human character, phase 1b): arrival, walk-in, body, save. Control + skills: phase 1c.
+    this.human = new HumanHost(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z), {
+      now: () => this.clock.worldTime,
+      daySeconds: day,
+      trunk: () => ({ x: trunk[0], z: trunk[2] }),
+      worldRadius: () => WORLD.Walk.Radius,
+      random: Math.random,
+    }, {
+      now: () => this.clock.worldTime,
+      worldRadius: () => WORLD.Walk.Radius,
+      byIndex: (i) => all.find((x) => x.index === i),
+      creatures: living,
+      where,
+      isFoe: (x) => !this.bonds.isFriendly(x),
+      strikeAgainst: (x) => ({ damage: this.orders.attackDamage(x.getLevel()), interval: BEAST.Orders.AttackIntervalSeconds }),
+      killXp: (lv) => BEAST.Orders.KillXpPerLevel * Math.max(lv, 1),
+      rewardKill: (prey, by) => {
+        questBus.emit({ type: 'kill', target: prey.kind, by: 'friend', level: prey.level });
+        let text = `${by} killed the ${prey.name}${prey.level > 0 ? ` Lv ${prey.level}` : ''}`;
+        if (prey.def) {
+          const pts = killPoints(prey.def, prey.level);
+          this.evolution.add(pts, 'kill');
+          text += ` · Evolution +${formatPoints(pts)}`;
+        }
+        this.saveNow();
+        return text;
+      },
+      gather: () => '', // gathering is wired with player control (phase 1c)
+      notify: (text) => this.toast.show(text, t.Interaction.ToastSeconds),
+    });
+    this.human.addTo(this.scene);
     const focus = new THREE.Vector3();
     this.possession.attachSpirit(this.spiritLink, () => {
       const h = this.spirit.hostIt();
@@ -2904,6 +2938,7 @@ export class TreeGame {
       record: this.record.toSave(),
       mutations: this.mutations.toSave(),
       spirit: this.spirit.toSave(),
+      human: this.human.toSave(),
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
@@ -2969,6 +3004,7 @@ export class TreeGame {
     this.energy.restore(s.energy);
     this.fallen.restore(s.fallen); // after the objects: bodies are held again from here
     this.spirit.restore(s.spirit); // after the objects: the body she is in must be there
+    this.human.restore(s.human);
     if (this.spirit.summoned) this.spiritBody.load();
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
@@ -3196,6 +3232,8 @@ export class TreeGame {
     this.bossRaids.update(c.worldDt); // world days: raids by bosses neither tamed nor trusting
     this.forest.update(c.worldDt, c.worldTime, c.realDt, c.realTime);
     this.spiritBody.update(c.realDt, c.realTime, this.spiritView(c.realDt > 0 ? c.worldDt / c.realDt : 1), this.camera);
+    this.human.tick(c.worldDt);
+    this.human.updateBody(c.realDt, c.realTime, c.realDt > 0 ? c.worldDt / c.realDt : 1, this.camera);
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
@@ -3323,6 +3361,11 @@ export class TreeGame {
   debugSpirit(): object {
     const s = this.spirit;
     return { summoned: s.summoned, level: s.level, xp: s.xp, health: s.health, faded: s.faded, x: s.x, z: s.z, host: s.host, held: s.held, mode: s.mode, share: s.share, servants: [...s.servants], controlled: s.controlled, steering: this.possession.steeringSpirit, loaded: this.spiritBody.loaded, failed: this.spiritBody.failed, card: this.spiritCard.isOpen, flight: { phase: s.flight.phase, height: s.flight.height, cruise: s.flight.cruise }, moment: this.spiritBody.moment, casting: this.spiritBody.animator?.casting ?? '', pose: this.spiritBody.animator?.weights() ?? null, trip: this.spiritAuto.text(), carrying: this.spiritCarry.total, store: this.spiritCarry.toSave(), hud: this.spiritHud.isShown, tapCard: this.spiritTapCard.isOpen };
+  }
+
+  /** Test hook for the lost villager. */
+  debugHuman(): object {
+    return this.human.debug();
   }
 
   debugPossession(): object {

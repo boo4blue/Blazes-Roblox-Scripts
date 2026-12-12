@@ -41,5 +41,19 @@
   "Gather": { "Amount": 4, "Xp": 2 },
   "Xp": { "KillMultiplier": 1.0 },
   "Names": ["Aren", "Mira", "Tobin", "Lysa", "Corin", "Elsa", "Rowan", "Ines"],
-  "Retaliate": { "Seconds": 8, "Range": 2.2 }
+  "Retaliate": { "Seconds": 8, "Range": 2.2 },
+  "Anim": {
+    "_comment": "Overrides of the spirit's walk pose (spiritTuning.json Anim) for the villager's body (world/humanBody.ts): a grounded walk with a longer stride and less lean.",
+    "StepsPerMeter": 0.8,
+    "WalkStrideDeg": 30,
+    "WalkKneeDeg": 38,
+    "WalkArmSwingDeg": 24,
+    "WalkLeanDeg": 4,
+    "IdleArmDriftDeg": 3
+  },
+  "Look": {
+    "_comment": "Villager body (world/humanBody.ts): the shared base model in the villager outfit (concept/anime/outfits.js LOOKS.villager). StandInColor tints the soft glow shown until the model has downloaded.",
+    "StandInColor": "#d8c49a",
+    "NameTagHeight": 1.75
+  }
 }

@@ -61,6 +61,9 @@ export interface HumanTuning {
   Xp: { KillMultiplier: number }; // × the usual kill XP
   Names: string[]; // villagers are named from this list in turn
   Retaliate: { Seconds: number; Range: number }; // a creature it hit strikes back this long, within this range
+  /** Overrides of the spirit's walk pose for the villager's body (world/humanBody.ts). */
+  Anim: Partial<Record<'StepsPerMeter' | 'WalkStrideDeg' | 'WalkKneeDeg' | 'WalkArmSwingDeg' | 'WalkLeanDeg' | 'IdleArmDriftDeg', number>>;
+  Look: { StandInColor: string; NameTagHeight: number };
 }
 
 export function validateHumanTuning(t: HumanTuning): HumanTuning {
@@ -92,6 +95,8 @@ export function validateHumanTuning(t: HumanTuning): HumanTuning {
   if (!(t.Names.length > 0)) fail('Names must not be empty');
   pos(t.Retaliate.Seconds, 'Retaliate.Seconds');
   pos(t.Retaliate.Range, 'Retaliate.Range');
+  for (const [k, v] of Object.entries(t.Anim ?? {})) if (k !== '_comment' && !(typeof v === 'number' && Number.isFinite(v) && v >= 0)) fail(`Anim.${k} must be ≥ 0`);
+  pos(t.Look?.NameTagHeight, 'Look.NameTagHeight');
   return t;
 }
 

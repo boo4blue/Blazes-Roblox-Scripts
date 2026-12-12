@@ -2,6 +2,7 @@
 // creature positions, settings and camera. Versioned; a save made for a different world layout is
 // ignored rather than applied to the wrong objects.
 import type { ResourceId } from '../core/resourceLedger';
+import type { HumanHostSave } from './human/humanHost';
 import type { FruitSave } from './fruit/fruitStore';
 import type { SeedSave } from './seedNurture';
 import type { FallenSave } from './fallenFriends';
@@ -88,6 +89,7 @@ export interface GameSave {
   spiritEyes?: SpiritEyesSave; // her Spirit Eyes toggle
   manaSense?: ManaSenseSave; // the tree's Mana Sense: quest progress, learned, range level, on
   spirit?: SpiritSave; // Spirit Servant: level, XP, body she is in, servants (kept through rebirth)
+  human?: HumanHostSave; // the lost villager: arrival schedule, trust, and the villager's body
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;
