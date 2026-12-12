@@ -224,8 +224,9 @@ export class UndergroundField {
    * Where roots may grow. aboveGround > 0 lets them break out of the soil and grow up to that many metres above
    * the ground (they pass straight through the surface; the area edge and bedrock still hold).
    */
-  rootSpace(aboveGround = 0): GrowthSpace {
+  rootSpace(aboveGround = 0, extraDepth = 0): GrowthSpace {
     const t = this.t;
+    const floorY = this.areaFloorY - Math.max(0, extraDepth); // Digging Roots digs below the bedrock line
     return {
       obstacles: (p, radius, out) => this.obstacleSpheres(p, radius, out),
       clamp: (p) => {
@@ -246,8 +247,8 @@ export class UndergroundField {
           q.y = ceiling;
           return { point: q, normal: new THREE.Vector3(0, 1, 0), reason: aboveGround > 0 ? 'Roots reach no higher' : 'Roots stay under the soil' };
         }
-        if (q.y < this.areaFloorY) {
-          q.y = this.areaFloorY;
+        if (q.y < floorY) {
+          q.y = floorY;
           return { point: q, normal: new THREE.Vector3(0, -1, 0), reason: 'Bedrock - too hard to go deeper' };
         }
         return { point: p, normal: null, reason: '' };

@@ -63,6 +63,10 @@ function describe(data: DataStore, tree: TreeContext, effect: UpgradeEffect, now
       return show('Root tips', String(GROWTH.Roots.MaxTips + Math.floor(now)), String(GROWTH.Roots.MaxTips + Math.floor(next)));
     case 'RootGrowSpeed':
       return show('Root growth', `+${pct(now)}`, `+${pct(next)}`);
+    case 'RootDepth': {
+      const d = (b: number) => `${(GROWTH.Underground.MaxDepth + b).toFixed(0)} m (Taproot ${(GROWTH.Underground.MaxDepth + b * GROWTH.Combine.TaprootDepthScale).toFixed(0)} m)`;
+      return show('Root depth', d(now), d(next));
+    }
     case 'VineGrowSpeed':
       return show('Vine growth', `+${pct(now)}`, `+${pct(next)}`);
     case 'BranchGrowSpeed':

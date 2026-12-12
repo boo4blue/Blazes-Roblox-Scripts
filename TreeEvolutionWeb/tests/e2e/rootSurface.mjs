@@ -1,5 +1,5 @@
 // Roots above the ground (user 2026-12-06): a root steered up breaks out of the soil, then digs back in; a dirt
-// mound sits at each crossing and goes away when the root is pulled back through it. npm run build first.
+// crossings are tracked; no dirt mound is drawn (user 2026-12-12: it floated in the X-ray view). npm run build first.
 // Writes tests/e2e/shots/rs*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -105,14 +105,14 @@ try {
   let s = await state();
   let n = 0;
   console.log(`out and in: ${JSON.stringify(s)}`);
-  if (s.crossings.join() !== 'true,false' || s.mounds !== 2) problems.push(`out and back in: ${JSON.stringify(s)}`);
+  if (s.crossings.join() !== 'true,false' || s.mounds !== 0) problems.push(`out and back in: ${JSON.stringify(s)}`);
   await shot('rs0-mounds-tree-view');
   await steer(0, 9, -1); // pull back past the second crossing, then up again for the control view
   await steer(1, 10);
   await wait(500);
   s = await state();
   console.log(`out: ${JSON.stringify(s)}`);
-  if (s.tipAbove <= 0.2 || s.crossings.join() !== 'true' || s.mounds !== 1) problems.push(`root out: ${JSON.stringify(s)}`);
+  if (s.tipAbove <= 0.2 || s.crossings.join() !== 'true' || s.mounds !== 0) problems.push(`root out: ${JSON.stringify(s)}`);
   await tapSel('#net-open');
   await wait(800);
   await tapSel(`#network .net-row[data-limb="${s.id}"]`);
@@ -223,7 +223,7 @@ try {
   // The lunges at the hare and the pond may have taken the tip out and in again (action motion), so the shape is
   // checked, not a fixed count: the tip is in the soil, the last crossing goes in, and every crossing has a mound.
   n = s.crossings.length;
-  if (s.tipAbove >= 0 || n < 2 || n % 2 !== 0 || s.crossings[n - 1] !== false || s.mounds !== n) problems.push(`root back in: ${JSON.stringify(s)}`);
+  if (s.tipAbove >= 0 || n < 2 || n % 2 !== 0 || s.crossings[n - 1] !== false || s.mounds !== 0) problems.push(`root back in: ${JSON.stringify(s)}`);
   await shot('rs2-root-back-in-control');
   await tapSel('#ctl-exit').catch(() => {});
   await wait(2500);
@@ -236,7 +236,7 @@ try {
   });
   await wait(500);
   s = await state();
-  if (s.mounds !== s.crossings.length || s.crossings.length !== n - 1 || s.crossings[n - 2] !== true) problems.push(`after pulling back past the last crossing: ${JSON.stringify(s)}`);
+  if (s.mounds !== 0 || s.crossings.length !== n - 1 || s.crossings[n - 2] !== true) problems.push(`after pulling back past the last crossing: ${JSON.stringify(s)}`);
   await steer(0, 60, -1);
   await wait(500);
   s = await state();

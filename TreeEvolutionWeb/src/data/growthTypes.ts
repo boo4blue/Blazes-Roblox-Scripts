@@ -227,6 +227,11 @@ export interface CombineTuning {
   ExtraLengthPerLimb: number;
   ThicknessPerLimb: number;
   MaxLimbs: number;
+  /** Taproot (user 2026-12-12): its bonuses (health, deeper-absorb, Digging Roots depth) × 1 + this per extra root
+   *  combined into it (its combined part's strands, or the live group while steering). */
+  TaprootBonusPerLimb: number;
+  /** Digging Roots (RootDepth upgrade): the Taproot digs this many times the extra depth. */
+  TaprootDepthScale: number;
 }
 
 /**
@@ -520,6 +525,7 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
   const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
   check('Combine', g.Combine, ['MaxLimbs']);
   if (!(g.Combine.MaxLimbs >= 2)) throw new Error('growthTuning Combine.MaxLimbs must be ≥ 2');
+  if (!(g.Combine.TaprootBonusPerLimb >= 0 && g.Combine.TaprootDepthScale >= 1)) throw new Error('growthTuning Combine: TaprootBonusPerLimb ≥ 0, TaprootDepthScale ≥ 1');
   check('Roots', g.Roots, limbPositive);
   check('Branches', g.Branches, limbPositive);
   check('Vines', g.Vines, [...limbPositive, 'MaxHeight', 'LeafSpacing']);

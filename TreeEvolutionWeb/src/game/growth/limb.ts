@@ -122,6 +122,8 @@ export class Limb {
   absorbFactor = 1;
   growFactor = 1;
   inTaproot = false;
+  /** m this root may dig below the bedrock line (Digging Roots; more for the Taproot and roots combined into it). */
+  extraDepth = 0;
   /** Combined limbs (limbGroup.ts): set every frame while it leads a group, null when alone. */
   group: GroupBoost | null = null;
   /** The thick part grown while combined: from this many m along (−1 = none), extra radius (m) and extra length budget

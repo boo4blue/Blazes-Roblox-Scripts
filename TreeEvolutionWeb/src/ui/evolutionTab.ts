@@ -50,6 +50,7 @@ export function speciesEffectText(e: SpeciesEffect): string {
     VineReach: `Vine length ${pct(v)}`,
     RootGrowSpeed: `Root growth ${pct(v)}`,
     VineGrowSpeed: `Vine growth ${pct(v)}`,
+    RootDepth: `Root depth +${v.toFixed(0)} m`,
   };
   return map[e.Effect];
 }

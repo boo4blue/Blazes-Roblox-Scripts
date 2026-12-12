@@ -15,7 +15,8 @@ export interface GrowthContext {
   branchReachBonus?: number; // Long Boughs fraction
   vineReachBonus?: number; // Long Vines fraction
   boostFactor: number; // Mana-branch transfer speed factor
-  space(kind: LimbKind): GrowthSpace;
+  /** `limb`: the root being moved (its Digging Roots depth); left out for new limbs. */
+  space(kind: LimbKind, limb?: Limb): GrowthSpace;
 }
 
 export interface StepResult {
@@ -239,7 +240,7 @@ export class LimbNetwork {
         if (perMetre > 0) dist = Math.min(dist, energy / perMetre);
         if (dist <= 1e-7) limb.blockReason = 'Not enough Nature Energy';
         else {
-          const m = resolveMove(limb.tip(), headingDirection(limb.yaw, limb.pitch), dist, limb.tipRadius(), ctx.space(limb.kind));
+          const m = resolveMove(limb.tip(), headingDirection(limb.yaw, limb.pitch), dist, limb.tipRadius(), ctx.space(limb.kind, limb));
           if (m.blocked) limb.blockReason = m.blocked;
           else {
             const moved = m.point.distanceTo(limb.tip());
@@ -332,13 +333,30 @@ export class LimbNetwork {
       const tap = l.kind === 'root' && this.isTaproot(l);
       const was = l.maxHealth;
       l.inTaproot = tap;
-      l.healthFactor = tap ? 1 + m.taprootHealth : 1;
+      // Roots combined into the Taproot raise all its bonuses (user 2026-12-12: +25% per extra root).
+      const combo = tap ? this.taprootCombo(l) : 1;
+      l.healthFactor = tap ? 1 + m.taprootHealth * combo : 1;
+      l.extraDepth = l.kind !== 'root' ? 0 : tap ? m.rootDepth * this.g.Combine.TaprootDepthScale * combo : m.rootDepth;
       if (l.maxHealth !== was && was > 0) l.health = Math.min(l.maxHealth, l.health * (l.maxHealth / was));
       l.damageFactor = m.damageTaken;
       // Wild Boughs / Fast Boughs, Fast Roots, Fast Vines (new ones never below MIN_GROW_FACTOR).
       l.growFactor = l.kind === 'branch' ? 1 + m.branchGrowSpeed : Math.max(MIN_GROW_FACTOR, 1 + (l.kind === 'root' ? m.rootGrowSpeed : m.vineGrowSpeed));
-      l.absorbFactor = tap ? 1 + m.taprootDepth * this.tipDepth(l) : 1;
+      l.absorbFactor = tap ? 1 + m.taprootDepth * this.tipDepth(l) * combo : 1;
     }
+  }
+
+  /** Taproot bonus multiplier: 1 + TaprootBonusPerLimb per extra root twisted into it (its combined part, or the group
+   *  being steered right now, whichever is bigger). */
+  taprootCombo(l: Limb): number {
+    const roots = Math.max(l.group?.size ?? 1, l.bulkStrands, 1);
+    return 1 + this.g.Combine.TaprootBonusPerLimb * (roots - 1);
+  }
+
+  /** Deepest any root may reach below the bedrock line now (the drawn floor follows it). */
+  deepestExtra(): number {
+    let d = 0;
+    for (const l of this.limbs) if (l.kind === 'root') d = Math.max(d, l.extraDepth);
+    return d;
   }
 
   /** Why the limb cannot split ('' if it can). */
@@ -367,7 +385,7 @@ export class LimbNetwork {
     const radius = splitChildRadius(limb);
     const n = this.splitCount(limb);
     const kids: Limb[] = [];
-    const space = ctx.space(limb.kind);
+    const space = ctx.space(limb.kind, limb);
     for (let i = 0; i < n; i++) {
       const offset = n === 1 ? 0 : -t.SplitAngleDeg + (2 * t.SplitAngleDeg * i) / (n - 1);
       const tip = limb.tip().clone();

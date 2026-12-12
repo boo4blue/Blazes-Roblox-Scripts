@@ -244,8 +244,9 @@ export class Forest {
   hideSurface(hidden: boolean): void {
     this.showSurface();
     if (!hidden) return;
+    const keep = this.underRoots(); // once per frame (it asks the ground height for every creature)
     for (const c of this.root.children) {
-      if (!c.visible || this.underRoots().has(c)) continue;
+      if (!c.visible || keep.has(c)) continue;
       c.visible = false;
       this.hiddenUnder.push(c);
     }

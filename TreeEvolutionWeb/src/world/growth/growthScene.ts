@@ -2,7 +2,7 @@
 // changes), leaves / thorns / fruit / barriers, the buried objects and soil creatures, and the
 // underground atmosphere. Also ray-picks limbs for taps and pulses the selected one.
 import * as THREE from 'three';
-import { GrowthLook, LimbPick, RootBarkLook } from '../../config/webTuning';
+import { GrowthLook, LimbPick, RootBarkLook, TunnelTrailLook } from '../../config/webTuning';
 import { pickLimb } from '../../game/growth/limbPick';
 import type { GrowthTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
@@ -32,6 +32,7 @@ import { CaveView } from '../underground/caveView';
 import { CollapseView } from '../underground/collapseView';
 import { GroundDamageMask } from '../../render/groundDamageMask';
 import { LimbBraid } from './limbBraid';
+import { HoleCollars } from './holeCollars';
 import type { GroundDamage } from '../../game/surface/groundDamage';
 
 function look(base: number, tip: number): LimbLook {
@@ -73,6 +74,8 @@ export class GrowthScene {
   private lastTime = -1;
   private readonly decor: LimbDecor;
   readonly mounds = new DirtMounds();
+  /** Dirt walls and lips round root holes in the ground (no flat seam). */
+  readonly collars: HoleCollars;
   /** Where roots cross the ground this frame (one dirt mound each). */
   crossings: RootCrossing[] = [];
   private rootKey = '';
@@ -105,11 +108,12 @@ export class GrowthScene {
     this.dirtView = new DirtView(dirt, ground);
     this.collapseView = new CollapseView(dirt);
     this.damageMask = new GroundDamageMask(groundDamage, ground);
+    this.collars = new HoleCollars(groundDamage, ground);
     this.highlightColor = highlight.clone();
     this.decor = new LimbDecor(g.Branches, g.BranchTypes, g.Vines.LeafSpacing);
     this.objects = new UndergroundObjects(field, soil, ground);
     this.group.add(this.decor.group);
-    this.group.add(this.mounds.mesh);
+    this.group.add(this.mounds.mesh, this.collars.mesh);
     this.group.add(this.trailGroup, this.hairs.lines, this.tipAura.group, this.tunnelView.group, this.dirtView.group, this.dirtView.above, this.nestView.group, this.caveView.group, this.collapseView.group);
     this.ground = ground;
     scene.add(this.group);
@@ -158,7 +162,7 @@ export class GrowthScene {
         m.mesh.userData.limbId = l.id;
         this.meshes.set(l.id, m);
         this.group.add(m.mesh);
-        if (l.kind === 'root') {
+        if (l.kind === 'root' && TunnelTrailLook.enabled) {
           const trail = tunnelTrailMesh(m.geometry, this.trailMaterial);
           this.trails.set(l.id, trail);
           this.trailGroup.add(trail);
@@ -194,12 +198,14 @@ export class GrowthScene {
     if (rootKey !== this.rootKey) {
       this.rootKey = rootKey;
       this.crossings = findRootCrossings(net.limbs, this.ground, net.origin, net.trunkRadius + GrowthLook.moundTrunkKeepOut);
-      this.mounds.update(this.crossings);
+      this.mounds.update(GrowthLook.rootMounds ? this.crossings : []);
     }
+    this.objects.setExtraDepth(this.network.deepestExtra());
+    this.collars.update();
     this.objects.update(realTime);
     // Underground-only extras (the atmosphere's blend is last frame's, a frame late at the surface is invisible).
     const under = this.atmosphere.blend > 0;
-    this.trailGroup.visible = under;
+    this.trailGroup.visible = under && TunnelTrailLook.enabled;
     this.tunnelView.group.visible = under;
     this.tunnelView.update();
     this.dirtView.group.visible = under;

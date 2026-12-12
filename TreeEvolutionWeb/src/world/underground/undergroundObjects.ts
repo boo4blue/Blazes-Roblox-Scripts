@@ -47,6 +47,10 @@ interface CreatureVisual {
 export class UndergroundObjects {
   readonly group = new THREE.Group();
   private readonly visuals: ObjectVisual[] = [];
+  /** Bedrock bed and the four side walls; lowered when Digging Roots lets roots dig past the bedrock line. */
+  private floorMesh: THREE.Mesh | null = null;
+  private walls: THREE.Mesh[] = [];
+  private extraDepth = 0;
   private readonly creatures: CreatureVisual[] = [];
   private readonly water: THREE.Material;
   private readonly goldWater: THREE.Material;
@@ -210,6 +214,7 @@ export class UndergroundObjects {
     floor.geometry.computeVertexNormals(); // flat facets
     floor.position.set(o.x, this.field.areaFloorY - 0.05, o.z);
     this.group.add(floor);
+    this.floorMesh = floor;
 
     const depth = t.MaxDepth + 2;
     const wallGeo = vertexColoured(new THREE.PlaneGeometry(half * 2, depth), () => new THREE.Color(L.wall));
@@ -219,6 +224,19 @@ export class UndergroundObjects {
       w.position.set(o.x + Math.cos(a) * half, o.y - depth / 2 + 0.5, o.z + Math.sin(a) * half);
       w.rotation.y = -a - Math.PI / 2; // faces the centre
       this.group.add(w);
+      this.walls.push(w);
+    }
+  }
+
+  /** Digging Roots: the drawn bedrock sits `extra` m below the bedrock line (the deepest any root may reach). */
+  setExtraDepth(extra: number): void {
+    if (extra === this.extraDepth || !this.floorMesh) return;
+    this.extraDepth = extra;
+    this.floorMesh.position.y = this.field.areaFloorY - 0.05 - extra;
+    const depth = this.field.t.MaxDepth + 2;
+    for (const w of this.walls) {
+      w.scale.y = (depth + extra) / depth;
+      w.position.y = this.field.origin.y - (depth + extra) / 2 + 0.5;
     }
   }
 

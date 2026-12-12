@@ -214,7 +214,16 @@ export class LimbControl {
     const rootSpace = this.field.rootSpace(g.Roots.SurfaceMaxHeight);
     const branchSpace = createSurfaceSpace(ground, g.Branches.MinGroundClearance, g.Branches.MaxHeight, () => []);
     const vineSpace = createSurfaceSpace(ground, g.Vines.MinGroundClearance, g.Vines.MaxHeight, () => []);
-    const space = (k: LimbKind): GrowthSpace => (k === 'root' ? rootSpace : k === 'vine' ? vineSpace : branchSpace);
+    // Digging Roots: a root that may dig deeper gets a space with a lower floor (one cached per depth).
+    const deepSpaces = new Map<number, GrowthSpace>();
+    const rootSpaceFor = (limb?: Limb): GrowthSpace => {
+      const extra = limb?.extraDepth ?? 0;
+      if (extra <= 0) return rootSpace;
+      let s = deepSpaces.get(extra);
+      if (!s) deepSpaces.set(extra, (s = this.field.rootSpace(g.Roots.SurfaceMaxHeight, extra)));
+      return s;
+    };
+    const space = (k: LimbKind, limb?: Limb): GrowthSpace => (k === 'root' ? rootSpaceFor(limb) : k === 'vine' ? vineSpace : branchSpace);
     this.network.createStarting(space);
     this.ctx = { resources: d.tree().resources, rootReachBonus: 0, boostFactor: g.BranchTypes.Mana.TransferSpeedFactor, space };
 
@@ -615,7 +624,11 @@ export class LimbControl {
       `Health ${fmt1(l.health)} / ${fmt1(l.maxHealth)} · ${fmt1(growthSpeed(l, this.ctx.boostFactor))} m/s · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m`,
     ];
     if (l.kind === 'root') lines.push(`Absorb x${absorbEfficiency(l).toFixed(2)} · Deep Roots +${Math.round(this.ctx.rootReachBonus * 100)}%`);
-    if (l.inTaproot) lines.push(`Taproot · ${fmt1(this.network.tipDepth(l))} m deep · absorb +${Math.round((l.absorbFactor - 1) * 100)}% · health +${Math.round((l.healthFactor - 1) * 100)}%`);
+    if (l.inTaproot) {
+      const combo = this.network.taprootCombo(l);
+      lines.push(`Taproot · ${fmt1(this.network.tipDepth(l))} m deep · absorb +${Math.round((l.absorbFactor - 1) * 100)}% · health +${Math.round((l.healthFactor - 1) * 100)}%${combo > 1 ? ` · combined ×${combo.toFixed(2)}` : ''}`);
+    }
+    if (l.kind === 'root' && l.extraDepth > 0) lines.push(`Digging Roots · digs to ${fmt1(this.field.t.MaxDepth + l.extraDepth)} m`);
     else lines.push(`Leaves ${this.branchTypes.totalLeaves()} (+${this.branchTypes.leafRegenPerSecond().toFixed(2)} Energy/s total)`);
     if (this.card.showDetails) {
       lines.push(`Tips ${this.network.tipCount(l.kind)} / ${this.network.maxTips(l.kind)} · all ${l.kind}s ${fmt1(this.network.totalLength(l.kind))} m`);

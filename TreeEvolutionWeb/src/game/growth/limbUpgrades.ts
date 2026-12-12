@@ -21,6 +21,7 @@ export interface LimbMods {
   vineCount: number; // vines growing from the trunk base (Creeping Vines)
   rootGrowSpeed: number; // fraction (Fast Roots)
   vineGrowSpeed: number; // fraction (Fast Vines)
+  rootDepth: number; // m below the bedrock line roots may dig (Digging Roots)
 }
 
 export const NO_MODS: LimbMods = {
@@ -40,6 +41,7 @@ export const NO_MODS: LimbMods = {
   vineCount: 0,
   rootGrowSpeed: 0,
   vineGrowSpeed: 0,
+  rootDepth: 0,
 };
 
 export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
@@ -60,5 +62,6 @@ export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
     vineCount: Math.max(0, Math.floor(bonus('VineCount'))),
     rootGrowSpeed: bonus('RootGrowSpeed'),
     vineGrowSpeed: bonus('VineGrowSpeed'),
+    rootDepth: Math.max(0, bonus('RootDepth')),
   };
 }

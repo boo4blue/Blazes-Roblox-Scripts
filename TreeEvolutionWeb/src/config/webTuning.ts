@@ -327,6 +327,8 @@ export const GrowthLook = {
   treeRoot: 0x6b4a2e,
   plantRoot: 0xc8b48a,
   // Dirt mounds where a root breaks through the ground (user 2026-12-06)
+  /** Off (user 2026-12-12: with X-ray / underground view the mound where a root breaks the surface floats). */
+  rootMounds: false,
   moundTop: 0xa07a52,
   moundRim: 0x6a4a30,
   moundWidth: 8, // mound radius = root radius x this
@@ -485,6 +487,9 @@ export const RootBarkLook = {
 /** Dark dirt rim around roots underground, as if each sits in its own tunnel (world/growth/tunnelTrail.ts).
  *  Drawn only while the camera is under the soil. */
 export const TunnelTrailLook = {
+  /** Off (user 2026-12-12: "my root doesnt leave behind a little dirt tunnel when it already digs a big tunnel"): every
+   *  root carves a real tunnel (TunnelView), so the thin dark rim around the root is not drawn. */
+  enabled: false,
   color: 0x120a06,
   radiusScale: 0.3, // rim width = root radius × this + minWidth (m)
   minWidth: 0.004,
@@ -586,6 +591,20 @@ export const DirtLook = {
 };
 
 /** Ground damage drawn in the terrain / grass shaders (render/groundDamageMask.ts, digging overhaul phase D). */
+/** Dirt round root holes in the ground (world/growth/holeCollars.ts, user 2026-12-12). */
+export const HoleCollarLook = {
+  wallDepth: 0.65, // m the soil wall goes down from the ground (below GroundDamage.HoleDepth, so it meets the tunnel)
+  lipHeight: 0.045, // m the loose dirt rises above the ground at the hole's edge
+  lipJitter: 0.035, // ± m, lumpy
+  lipWidth: 0.2, // m out onto the ground (×0.75..1.25 per edge)
+  sink: 0.01, // m the outer edge sits under the ground so it blends in
+  shadeJitter: 0.18,
+  wallTop: 0x3e2816,
+  wallBottom: 0x120a05,
+  lipInner: 0x4a3220,
+  lipOuter: 0x86603c, // GroundDamageLook.dirt, so the lip fades into the scar
+};
+
 export const GroundDamageLook = {
   dirt: 0x86603c, // bare torn-up dirt
   scarStrength: 0.9, // 0..1 how fully a scar paints the ground dirt

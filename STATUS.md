@@ -2087,6 +2087,23 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   weaving in/out, slowly spinning, coming out of the core where combining started and meeting at the tip; darker on the side
   facing the core. LimbMesh draws only `BraidLook.coreShare` of the extra radius (its `aRadius` keeps the full one).
   QUIRK: gameplay radius (`radiusAt`) is the full thick radius; only the drawing is split. Numbers: `webTuning.BraidLook`.
+- **Taproot + combine (user 2026-12-12):** every Taproot bonus (health, deeper-absorb, Digging Roots depth) × 1 +
+  `Combine.TaprootBonusPerLimb` 0.25 per extra root twisted into it (max of its combined part's strands and the live
+  group) — `LimbNetwork.taprootCombo`. Shown on the limb info line ("combined ×1.50").
+- **Digging Roots upgrade** (`digging_roots`, effect `RootDepth` +4 m per level, no cap like every upgrade, Roots part):
+  roots may dig that far below the bedrock line (`Underground.MaxDepth`); the Taproot `Combine.TaprootDepthScale` ×2,
+  then × the combo above. Per-root floor via `GrowthContext.space(kind, limb)` → `field.rootSpace(above, extraDepth)`;
+  the drawn bedrock and side walls drop to `network.deepestExtra()` (`UndergroundObjects.setExtraDepth`). Placement of
+  buried things still stops at MaxDepth (the deeper band is plain soil for now). NOTE: the older "Deep Roots" upgrade is
+  root REACH (length), unchanged.
+- **Removed on request (2026-12-12):** the thin dark rim round every root underground (`TunnelTrailLook.enabled false`;
+  every root already carves a real tunnel) and the dirt mounds where a root crosses the ground (`GrowthLook.rootMounds
+  false`; they floated in the X-ray view). Do not turn them back on.
+- **Hole collars** (`world/growth/holeCollars.ts`, `HoleCollarLook`): round every root hole in the ground (GroundDamage
+  hole cells) a dark soil wall down 0.65 m and a lumpy dirt lip out onto the ground, every vertex on the ground's own
+  height (no flat seam, nothing floats). Marching squares on the hole cells; rebuilt when the hole cell count changes.
+- **Underground lag fix:** `ForestDirector.hideSurface` recomputed the underground-creature set (a terrain-noise ground
+  query per creature) once per surface object, every frame; now once per frame (test browser 8.7 → 15.2 fps underground).
 - Slow-mo files planned: `game/bulletTime.ts`, `game/menuSlow.ts`, `data/timeTuning.json`; creature update uses its own scale.
 
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS

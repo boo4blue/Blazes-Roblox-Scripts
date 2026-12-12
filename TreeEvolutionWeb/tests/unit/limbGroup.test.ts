@@ -19,6 +19,7 @@ import type { BranchWorld } from '../../src/game/growth/branchTypes';
 import { UndergroundField } from '../../src/world/underground/undergroundField';
 import { SoilCreatures } from '../../src/world/underground/soilCreatures';
 import { LimbGroup, groupBoost } from '../../src/game/growth/limbGroup';
+import { NO_MODS } from '../../src/game/growth/limbUpgrades';
 import { braidSamples, braidShape } from '../../src/world/growth/limbBraid';
 import { BraidLook } from '../../src/config/webTuning';
 
@@ -141,5 +142,32 @@ describe('combined limbs', () => {
     for (let i = 0; i < 200; i++) s.network.step(a, { forward: -1, turn: 0, vertical: 0 }, 0.1, s.ctx);
     expect(a.bulkFrom).toBe(-1);
     expect(a.tipRadius()).toBeCloseTo(thinTip, 3);
+  });
+
+  it('Taproot: +25% per root combined into it; Digging Roots digs deeper (Taproot ×2 × combo)', () => {
+    const s = setup();
+    const roots = s.network.ofKind('root');
+    const [a, b, c] = roots;
+    s.network.mods = { ...NO_MODS, taprootHealth: 0.5, taprootDepth: 0.1, rootDepth: 8 };
+    s.network.taprootId = a.id;
+    s.network.applyMods();
+    expect(a.healthFactor).toBeCloseTo(1.5, 5);
+    expect(a.extraDepth).toBeCloseTo(16, 5);
+    expect(b.extraDepth).toBeCloseTo(8, 5);
+    const grp = new LimbGroup(C);
+    grp.toggle(a, b);
+    grp.toggle(a, c);
+    grp.apply();
+    s.network.applyMods();
+    expect(s.network.taprootCombo(a)).toBeCloseTo(1.5, 5);
+    expect(a.healthFactor).toBeCloseTo(1 + 0.5 * 1.5, 5);
+    expect(a.extraDepth).toBeCloseTo(8 * 2 * 1.5, 5);
+    expect(s.network.deepestExtra()).toBeCloseTo(24, 5);
+    // The floor: a plain root stops at the bedrock line, a deep one goes extraDepth further.
+    const below = new THREE.Vector3(1, s.field.areaFloorY - 30, 1);
+    expect(s.field.rootSpace().clamp(below).point.y).toBeCloseTo(s.field.areaFloorY, 5);
+    expect(s.field.rootSpace(0, 24).clamp(below).point.y).toBeCloseTo(s.field.areaFloorY - 24, 5);
+    const ok = new THREE.Vector3(1, s.field.areaFloorY - 10, 1);
+    expect(s.field.rootSpace(0, 24).clamp(ok).normal).toBeNull();
   });
 });

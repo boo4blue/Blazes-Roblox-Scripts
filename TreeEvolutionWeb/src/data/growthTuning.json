@@ -424,6 +424,8 @@
 	"Combine": {
 		"ExtraLengthPerLimb": 0.2,
 		"ThicknessPerLimb": 0.2,
-		"MaxLimbs": 9
+		"MaxLimbs": 9,
+		"TaprootBonusPerLimb": 0.25,
+		"TaprootDepthScale": 2
 	}
 }

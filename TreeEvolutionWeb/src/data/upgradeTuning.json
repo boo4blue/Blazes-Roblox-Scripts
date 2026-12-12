@@ -268,6 +268,20 @@
       ]
     },
     {
+      "Id": "digging_roots",
+      "DisplayName": "Digging Roots",
+      "Description": "Your roots dig deeper. The Taproot digs twice as deep, more with roots combined into it.",
+      "Icon": "ConnectRoot",
+      "BaseCost": 0.6,
+      "CostGrowth": 1.7,
+      "Effects": [
+        {
+          "Effect": "RootDepth",
+          "PerLevel": 4
+        }
+      ]
+    },
+    {
       "Id": "fast_boughs",
       "DisplayName": "Fast Boughs",
       "Description": "Your branches grow faster.",

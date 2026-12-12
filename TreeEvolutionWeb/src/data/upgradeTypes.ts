@@ -14,6 +14,7 @@ export const UPGRADE_EFFECTS: UpgradeEffect[] = [
   'BranchReach', 'LeafDensity', 'SplitChildren',
   'VineCount', 'VineReach',
   'RootGrowSpeed', 'VineGrowSpeed',
+  'RootDepth',
 ];
 
 export function validateUpgrades(list: UpgradeDef[]): UpgradeDef[] {
