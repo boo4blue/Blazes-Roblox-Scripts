@@ -73,9 +73,10 @@ const view = () =>
   });
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+let cdp = null;
 const drag = async (dx, dy) => {
   // A one-finger drag on the right half of the screen (the look area): CDP touch events.
-  const cdp = await context.newCDPSession(page);
+  cdp ??= await context.newCDPSession(page);
   const x0 = 650 - dx / 2;
   const y0 = 205 - dy / 2;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
@@ -96,6 +97,7 @@ const checkCamera = async (name) => {
   let ok = 0;
   const bad = [];
   for (let round = 1; round <= ROUNDS; round++) {
+    if (round === 1) console.log(`${name}: starting`);
     for (const [label, dx, dy, axis, sign] of DRAGS) {
       const a = await view();
       await drag(dx, dy);
@@ -118,6 +120,7 @@ try {
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
   await page.touchscreen.tap(400, 300);
   await wait(6000);
+  console.log('loaded');
   const inv = await page.evaluate(() => window.__tree.rig.invertY);
   console.log(`old saved invert -> rig.invertY ${inv}`);
   if (inv !== false) problems.push('an Invert vertical look saved under the old rule was not reset');
