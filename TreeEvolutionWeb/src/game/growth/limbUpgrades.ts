@@ -22,6 +22,8 @@ export interface LimbMods {
   rootGrowSpeed: number; // fraction (Fast Roots)
   vineGrowSpeed: number; // fraction (Fast Vines)
   rootDepth: number; // m below the bedrock line roots may dig (Digging Roots)
+  /** Strong Grip: grip strength +fraction for Grab (limbGrab.ts). */
+  gripStrength: number;
 }
 
 export const NO_MODS: LimbMods = {
@@ -42,6 +44,7 @@ export const NO_MODS: LimbMods = {
   rootGrowSpeed: 0,
   vineGrowSpeed: 0,
   rootDepth: 0,
+  gripStrength: 0,
 };
 
 export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
@@ -63,5 +66,6 @@ export function limbMods(bonus: (e: UpgradeEffect) => number): LimbMods {
     rootGrowSpeed: bonus('RootGrowSpeed'),
     vineGrowSpeed: bonus('VineGrowSpeed'),
     rootDepth: Math.max(0, bonus('RootDepth')),
+    gripStrength: Math.max(0, bonus('GripStrength')),
   };
 }

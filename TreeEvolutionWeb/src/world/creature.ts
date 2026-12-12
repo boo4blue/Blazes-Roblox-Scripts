@@ -33,6 +33,8 @@ const MOTH_BOB_FREQ = 2.3;
 const DEG = Math.PI / 180;
 const LURE_STOP_DISTANCE = 0.6; // m: hares stop wandering toward a lure this close to it
 const TASK_HOP_PAUSE = 0.25; // s between hops while heading for a pond or following an order
+const CARRY_SWAY = 0.14; // rad: how far a carried creature swings (Grab)
+const CARRY_SWAY_HZ = 0.7;
 const MOTH_DRINK_HEIGHT = 0.35; // m above the water's edge
 const MOTH_DRINK_ORBIT = 0.4; // fraction of the normal orbit radius while drinking
 const SYNC_DEPTH = 0.5; // m: feet this far under the ground are taken as underground (a restored save)
@@ -146,6 +148,9 @@ export class Creature extends InteractableProp {
   private acting: CreatureTask | null = null; // doing a task where it stands
   private toTask = false; // the current hop heads for a task
   private driven = false; // Step 6b: moved by the player last update
+  /** Grab (game/growth/limbGrab.ts): the point its root hangs at while a vine / branch carries it; null = free. */
+  private carried: THREE.Vector3 | null = null;
+  private swayTime = 0;
   private hopPhase = 0; // possessed hare: 0..1 through the current hop
   private motion = new CreatureMotion(); // ability / hit body motion (world/fx/creatureMotion.ts)
   /** Underground (world/creatureUnder.ts): where its feet are in the dug spaces. */
@@ -612,6 +617,50 @@ export class Creature extends InteractableProp {
     this.startHop(new THREE.Vector2(tx, tz), this.t.HareHopSeconds * SHOVE_HOP_TIME);
   }
 
+  /** Grab: carried with its root at `p` (its AI stops, it hangs and sways), or dropped (null): it falls to the ground
+   *  where it is and its AI carries on after a moment. */
+  setCarried(p: THREE.Vector3 | null): void {
+    if (p) {
+      if (!this.carried) {
+        this.carried = new THREE.Vector3();
+        this.state = 'rest';
+        this.acting = null;
+        this.toTask = false;
+        this.fleeHopsLeft = 0;
+        this.hopPhase = 0;
+      }
+      this.carried.copy(p);
+      return;
+    }
+    if (!this.carried) return;
+    this.carried = null;
+    const q = this.root.position;
+    if (!this.isMoth) {
+      this.under.reset();
+      q.y = this.under.feet(q.x, q.z, this.world.ground(q.x, q.z));
+    }
+    if (this.state !== 'dead') {
+      this.state = 'rest';
+      this.timer = TASK_HOP_PAUSE;
+      this.applyTransform();
+    }
+  }
+
+  get isCarried(): boolean {
+    return this.carried !== null;
+  }
+
+  /** Hangs where the limb holds it (never below the ground: then it is dragged along it), swaying a little. */
+  private tickCarried(dt: number): void {
+    const p = this.root.position;
+    p.copy(this.carried!);
+    const g = this.world.ground(p.x, p.z);
+    if (p.y < g) p.y = g;
+    this.swayTime += dt;
+    this.root.rotation.set(Math.sin(this.swayTime * CARRY_SWAY_HZ * Math.PI * 2) * CARRY_SWAY, -this.heading, Math.cos(this.swayTime * CARRY_SWAY_HZ * Math.PI * 1.3) * CARRY_SWAY * 0.7);
+    this.root.updateMatrixWorld(true);
+  }
+
   /** Back to its own AI after possession: rests a moment, then carries on (or flees if it was hurt). */
   private release(): void {
     this.driven = false;
@@ -668,6 +717,10 @@ export class Creature extends InteractableProp {
     const it = this.interactable;
     // Away on an adventure (Step 6), seen through its eyes (6b), burrowed (6c).
     this.visual.visible = !it?.away && !this.bodyHidden && !(it && this.world.abilities?.hidden(it));
+    if (this.carried) {
+      this.tickCarried(worldDt);
+      return;
+    }
     if (it && this.world.abilities?.busy(it)) return; // underground: it waits
     if (this.interactable && this.world.aura) this.world.aura(this.interactable, this.root.position.x, this.root.position.z, worldDt);
     if (this.interactable && paralysis.isStunned(this.interactable)) return; // Wild Boughs: frozen

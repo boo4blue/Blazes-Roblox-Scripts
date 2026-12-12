@@ -72,6 +72,8 @@ export type UpgradeEffect =
   | 'RootGrowSpeed' | 'VineGrowSpeed'
   // Digging Roots (user 2026-12-12): metres roots may dig below the bedrock line (Taproot double).
   | 'RootDepth'
+  // Strong Grip (user 2026-12-12): vine / branch grip strength for Grab, +fraction per level.
+  | 'GripStrength'
   // Advanced Tree Evolution (speciesTuning.json): Mana regen scale, like EnergyRegen.
   | 'ManaRegen';
 export interface UpgradeEffectValue { Effect: UpgradeEffect; PerLevel: number }

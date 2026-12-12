@@ -282,6 +282,20 @@
       ]
     },
     {
+      "Id": "strong_grip",
+      "DisplayName": "Strong Grip",
+      "Description": "Vines and branches grip harder: they can Grab heavier creatures, they struggle free slower and Choke hits harder.",
+      "Icon": "Influence",
+      "BaseCost": 0.5,
+      "CostGrowth": 1.7,
+      "Effects": [
+        {
+          "Effect": "GripStrength",
+          "PerLevel": 0.25
+        }
+      ]
+    },
+    {
       "Id": "fast_boughs",
       "DisplayName": "Fast Boughs",
       "Description": "Your branches grow faster.",

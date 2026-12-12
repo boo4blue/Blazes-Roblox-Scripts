@@ -41,6 +41,10 @@ export type LimbActionId =
   | 'eat_spirit'
   | 'drip_essence'
   | 'drop_fruit'
+  | 'creature_grab'
+  | 'creature_drop'
+  | 'choke'
+  | 'choke_stop'
   | 'drop_spirit'
   | 'absorb_bloom'
   | 'connect_bloom'
@@ -71,6 +75,8 @@ export interface SurfaceItem {
   interactable: Interactable;
   root: THREE.Object3D;
   home: THREE.Vector3;
+  /** A creature body a vine / branch can carry (Grab, limbGrab.ts). */
+  body?: { setCarried(p: THREE.Vector3 | null): void };
 }
 
 export interface LimbWorld {
@@ -87,6 +93,8 @@ export interface LimbWorld {
   wisp(from: THREE.Vector3, gained: ResourceAmount): void;
   /** Seed Nurture: true = a delivered buried seed was stored instead of giving Evolution. */
   keepSeed?: () => boolean;
+  /** Your level for Grab (the tree's rank tier through Tame.TreeTierLevels); 1 when missing. */
+  treeLevel?: () => number;
 }
 
 export interface LimbActionResult {

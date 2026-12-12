@@ -135,6 +135,14 @@ export class Limb {
   bulkStrands = 0;
   /** Pull back to this many m along, then stop (−1 = not pulling back): a combined limb going home on Uncombine. */
   retractTo = -1;
+  /** Grab (limbGrab.ts, user 2026-12-12): index of the creature this vine / branch carries (null = none), where the
+   *  creature's root sits relative to the point it hangs from, its struggle bar (0..1, full = it breaks free), and
+   *  whether it is being choked. Not saved: a reload drops it. */
+  carrying: number | null = null;
+  readonly carryOffset = new THREE.Vector3();
+  struggle = 0;
+  choking = false;
+  chokeTimer = 0;
   /** In a live combined pile right now (limbGroup.ts): its real strands are drawn, so the braid drawing is hidden. */
   inPile = false;
 

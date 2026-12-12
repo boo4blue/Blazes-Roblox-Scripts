@@ -2101,6 +2101,20 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   (`groupBoost.energyPerMetre`); HP / damage still summed. While a pile is live (`Limb.inPile`) the drawn braid
   (limbBraid.ts) is hidden — the real strands show; after the pile ends the braid shows again as the record of the
   thick part. `retractTo` is not saved (a reload mid-homing just stops there).
+- **Grab / Carry / Drop / Choke for vines AND branches (user 2026-12-12, "Go"):** `game/growth/limbGrab.ts`, numbers
+  `data/grabTuning.json` (+ `grabTypes.ts` validation). Grab a living creature in reach (normal reach + `ExtraReach`)
+  only if grip strength ≥ weight × max(`MinLevelRatio` 0.25, creature level ÷ your level). Strength = `Strength`
+  {vine 3, branch 2} × (base thickness ÷ start)^0.6 × limbs in its combined pile × (1 + Strong Grip). Weights per
+  definition id (`Weights`; boss = kind × `BossWeightScale` 5; unknown `DefaultWeight` 3). Your level =
+  `treePowerLevel(Tame, rank tier)` (10 / 30 / 60), via `LimbControlDeps.treeLevel`. Greyed button reads "Too heavy:
+  needs X grip, you have Y". Held: the creature's AI stops (`Creature.setCarried`), it hangs under the tip
+  (`HangBelow`; never below the ground, so a low vine drags it) and follows wherever you steer; stunned each frame so it
+  cannot fight; wrap coils drawn round it; HUD line "Holding Hare L4 · struggle 15% · choking (x HP)". Struggle bar
+  fills `StrugglePerSecond` × need ÷ strength per s; full = it breaks free. Choke: `ChokeDamagePerSecond` 2 ×
+  strength ÷ 3 every 0.5 s through `strikeCreature` (normal kill rewards), 0.8 Nature Energy/s. Drop: falls where it
+  is. Carrying is NOT saved (reload drops it). New upgrade **Strong Grip** (`strong_grip`, `GripStrength` +25%/level, no
+  cap, Vines part). Roots keep their own Wrap (rootSurfaceActions.ts) unchanged. Tests: `tests/unit/limbGrab.test.ts`
+  (4), `tests/e2e/vineGrab.mjs` (vg*.png).
 - **Taproot + combine (user 2026-12-12):** every Taproot bonus (health, deeper-absorb, Digging Roots depth) × 1 +
   `Combine.TaprootBonusPerLimb` 0.25 per extra root twisted into it (max of its combined part's strands and the live
   group) — `LimbNetwork.taprootCombo`. Shown on the limb info line ("combined ×1.50").

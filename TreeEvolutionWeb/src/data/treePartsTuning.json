@@ -6,6 +6,6 @@
 		{ "Id": "branches", "Name": "Branches", "Description": "How many branches, how fast and how far they grow.", "Upgrades": ["wild_boughs", "long_boughs", "fast_boughs"] },
 		{ "Id": "subbranches", "Name": "Sub-branches", "Description": "How many tips a branch splits into.", "Upgrades": ["forked_growth"] },
 		{ "Id": "leaves", "Name": "Leaves", "Description": "Sunlight into Nature Energy.", "Upgrades": ["broad_leaves", "lush_canopy"] },
-		{ "Id": "vines", "Name": "Vines", "Description": "Creeping vines from the trunk base: how many, how far and how fast they grow.", "Upgrades": ["creeping_vines", "long_vines", "fast_vines"] }
+		{ "Id": "vines", "Name": "Vines", "Description": "Creeping vines from the trunk base: how many, how far, how fast they grow and how hard they grip.", "Upgrades": ["creeping_vines", "long_vines", "fast_vines", "strong_grip"] }
 	]
 }

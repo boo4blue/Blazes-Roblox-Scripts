@@ -656,6 +656,7 @@ export class TreeGame {
       actionFx: (id, at) => this.treeFx?.action(id, at),
       openMenu: (label) => this.openLimbMenu(label),
       closeMenu: () => this.closeLimbMenu(),
+      treeLevel: () => treePowerLevel(AREA_LIFE.Tame, this.rank.tier),
     });
     this.statusPanel.attachLimbPage(this.limbs.cardElement);
 

@@ -48,6 +48,7 @@ import { BRANCH_TYPE_ICON, BRANCH_TYPE_LABEL, BranchTypeSystem, setBranchType, t
 import { absorbEfficiency, costPerMetre, growthSpeed } from './growth/growthCosts';
 import { createSurfaceSpace, NO_STEER, type GrowthSpace, type SteerInput } from './growth/growthSteering';
 import { followTarget } from './growth/pileFollow';
+import { grabActions, isGrabAction, letGo, runGrabAction, tickGrab } from './growth/limbGrab';
 import type { Limb, LimbKind, LimbSave } from './growth/limb';
 import { branchGrabActions, rootActions, runLimbAction, tickLimbEffects, type LimbActionId, type LimbActionView, type SurfaceItem } from './growth/limbActions';
 import type { SeedNurture } from './seedNurture';
@@ -90,6 +91,8 @@ export interface LimbControlDeps {
   /** Open the Tree Status sheet on the limb card's tab (named `label`) / take that tab away. */
   openMenu(label: string): void;
   closeMenu(): void;
+  /** Your level for Grab (limbGrab.ts): the tree's rank tier through Tame.TreeTierLevels. */
+  treeLevel?(): number;
 }
 
 export interface GrowthSaveData {
@@ -228,7 +231,10 @@ export class LimbControl {
     this.network.createStarting(space);
     this.ctx = { resources: d.tree().resources, rootReachBonus: 0, boostFactor: g.BranchTypes.Mana.TransferSpeedFactor, space };
 
-    const surfaceItems: SurfaceItem[] = forest.interactables.map((it, i) => ({ interactable: it, root: forest.props[i].root, home: forest.props[i].root.position.clone() }));
+    const surfaceItems: SurfaceItem[] = forest.interactables.map((it, i) => {
+      const prop = forest.props[i];
+      return { interactable: it, root: prop.root, home: prop.root.position.clone(), body: prop instanceof Creature ? prop : undefined };
+    });
     this.world = {
       data: d.data,
       growth: g,
@@ -249,6 +255,7 @@ export class LimbControl {
         return out;
       },
       motesNear: (p, r) => forest.motesNear(p, r),
+      treeLevel: () => d.treeLevel?.() ?? 1,
       boostTarget: () => (this.lastRoot && this.network.limbs.includes(this.lastRoot) && !this.lastRoot.sealed ? this.lastRoot : (this.network.ofKind('root').find((l) => !l.sealed) ?? null)),
       ground,
     };
@@ -526,6 +533,7 @@ export class LimbControl {
     else if (FRUIT_ACTIONS.has(id) && this.fruit) r = this.fruit.runLimb(l, id);
     else if (id === 'plant_seed') r = this.plantSeed(l);
     else if (isRootSurfaceAction(id)) r = runRootSurfaceAction(l, id, this.world);
+    else if (isGrabAction(id)) r = runGrabAction(l, id, this.world);
     else if (isLinkedSourceAction(id)) r = runLinkedSourceAction(l, id, this.world, (from, res, n) => this.world.wisp(from, { Resource: res, Amount: n }));
     else r = TYPE_ACTIONS.has(id) ? this.branchTypes.run(l, id) : runLimbAction(l, id, this.world);
     this.result(r);
@@ -697,7 +705,9 @@ export class LimbControl {
     const g = l.group;
     const perM = g ? g.energyPerMetre : costPerMetre(t, l.baseRadius);
     const combo = g ? `Combined: ${g.size} limbs · ×${g.strength} damage · +${fmt1(g.lengthRate)} m per m · ` : '';
-    const line = `${combo}${this.lengthText(l)} · ${fmt1(perM)} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
+    const heldIt = l.carrying !== null ? this.world.surfaceItems.find((x) => x.interactable.index === l.carrying)?.interactable : null;
+    const holding = heldIt ? `Holding ${heldIt.definition?.DisplayName ?? ''}${heldIt.getLevel() > 0 ? ` L${heldIt.getLevel()}` : ''} · struggle ${Math.round(l.struggle * 100)}%${l.choking ? ` · choking (${fmt1(heldIt.getHealth())} HP)` : ''} · ` : '';
+    const line = `${holding}${combo}${this.lengthText(l)} · ${fmt1(perM)} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
     this.controlHud.setCombine(this.group.picking, this.group.size, !this.group.main || this.group.main === l);
     let warn = l.blockReason;
     if (!warn && l.withered) warn = 'Withered - pull it back to heal';
@@ -714,8 +724,8 @@ export class LimbControl {
       l.kind === 'root'
         ? [...rootActions(l, this.world), ...linkedSourceViews(l, this.world), ...rootSurfaceActions(l, this.world)]
         : l.kind === 'vine'
-          ? branchGrabActions(l, this.world) // vines grab like branches; no branch types / pond drip
-          : [...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
+          ? [...grabActions(l, this.world), ...branchGrabActions(l, this.world)] // vines grab like branches; no branch types / pond drip
+          : [...grabActions(l, this.world), ...branchGrabActions(l, this.world), ...this.branchTypes.actions(l), ...(this.pondDrip?.actions(l) ?? [])];
     if (this.fruit) views.push(...this.fruit.actions(l));
     views.push(...this.seedActions(l));
     const list: ControlAction[] = views.map((v) => ({ id: v.id, label: v.label, detail: v.detail, icon: v.icon, enabled: v.enabled }));
@@ -881,6 +891,7 @@ export class LimbControl {
     this.scenery.update(this.network.limbs);
     tickLimbEffects(this.world, dt);
     tickRootSurface(this.world, dt);
+    tickGrab(this.world, dt);
     tickLinkedSources(this.world, dt);
     this.nests.update(dt, this.network);
     this.caves.update(); // after the nests' first placement
@@ -905,6 +916,7 @@ export class LimbControl {
   }
 
   private limbRemoved(l: Limb): void {
+    if (l.carrying !== null) letGo(l, this.world);
     if (this.selected === l) this.deselect();
     if (this.controlled === l) {
       const parent = l.parent && this.alive(l.parent) ? l.parent : null;
@@ -929,8 +941,9 @@ export class LimbControl {
       if (l.wrapping !== null) {
         const c = this.soil.byId(l.wrapping);
         if (c?.alive) out.push({ key: l.id, centre: c.pos, radius: WrapCoilLook.soilRadius, thickness });
-      } else if (l.surfaceWrap !== null) {
-        const it = this.world.surfaceItems.find((x) => x.interactable.index === l.surfaceWrap)?.interactable;
+      } else if (l.surfaceWrap !== null || l.carrying !== null) {
+        const idx = l.surfaceWrap ?? l.carrying;
+        const it = this.world.surfaceItems.find((x) => x.interactable.index === idx)?.interactable;
         if (it) out.push({ key: l.id, centre: new THREE.Vector3(...it.focusPoint()), radius: Math.min(it.selectRadius, WrapCoilLook.surfaceMaxRadius) * WrapCoilLook.surfaceFit, thickness });
       }
     }
