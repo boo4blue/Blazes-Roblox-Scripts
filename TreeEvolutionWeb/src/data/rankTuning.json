@@ -1,0 +1,121 @@
+{
+	"Race": "Spirit Sapling",
+	"Talent": {
+		"Name": "Regrowth",
+		"Description": "Damaged roots and branches knit back together while you pull them back."
+	},
+	"Lifespan": {
+		"StartAgeYears": 0.4,
+		"YearsPerDay": 1.0,
+		"WarnYearsLeft": 3.0,
+		"WitherEnergyRegenBonus": -0.6
+	},
+	"Tiers": [
+		{
+			"Tier": 0,
+			"Name": "Mortal",
+			"Title": "Young Sapling",
+			"LifespanYears": 20,
+			"BreakthroughCost": 3.0,
+			"EnergyRegenBonus": 0.0,
+			"AttackDamageBonus": 0.0,
+			"CapacityBonus": 0,
+			"RootReachBonus": 0.0,
+			"SkillChoices": 0
+		},
+		{
+			"Tier": 1,
+			"Name": "Awakened",
+			"Title": "Spirit Tree",
+			"LifespanYears": 200,
+			"BreakthroughCost": 12.0,
+			"EnergyRegenBonus": 0.3,
+			"AttackDamageBonus": 0.5,
+			"CapacityBonus": 25,
+			"RootReachBonus": 0.1,
+			"SkillChoices": 3
+		},
+		{
+			"Tier": 2,
+			"Name": "Ascendant",
+			"Title": "Elder of the Clearing",
+			"LifespanYears": 1000,
+			"BreakthroughCost": 0,
+			"EnergyRegenBonus": 0.7,
+			"AttackDamageBonus": 1.2,
+			"CapacityBonus": 60,
+			"RootReachBonus": 0.25,
+			"SkillChoices": 3
+		}
+	],
+	"Endless": {
+		"_comment": "No tier cap (user 2026-12-06: no limits). Past the last listed tier each new one costs the previous cost x CostGrowth (the last listed tier breaks through for FirstCost), lives LifespanGrowth x longer and adds the per-tier bonuses.",
+		"FirstCost": 40,
+		"CostGrowth": 2,
+		"LifespanGrowth": 2,
+		"EnergyRegenBonus": 0.4,
+		"AttackDamageBonus": 0.7,
+		"CapacityBonus": 40,
+		"RootReachBonus": 0.15
+	},
+	"Rebirth": {
+		"MinTier": 1,
+		"DeathGraceYears": 3,
+		"KeepEvolutionFraction": 0.25,
+		"LegacyEnergyRegen": 0.1,
+		"LegacyAttackDamage": 0.1,
+		"LegacyCapacity": 10
+	},
+	"MonsterTierMinLevels": [1, 5, 9],
+	"RankSuppressionDamage": 0.5,
+	"Skills": [
+		{
+			"Id": "razor_leaves",
+			"Name": "Razor Leaves",
+			"Description": "Fling a storm of hardened leaves at the selected creature, at any range you can see.",
+			"Icon": "Attack",
+			"CostResource": "NatureEnergy",
+			"Cost": 8,
+			"CooldownSeconds": 6,
+			"DurationSeconds": 0,
+			"Damage": 1.0,
+			"RangeMetres": 30,
+			"Radius": 0,
+			"SlowFactor": 1,
+			"EvolutionCost": 2.0,
+			"Reveal": { "Kind": "always" }
+		},
+		{
+			"Id": "morning_mist",
+			"Name": "Morning Mist",
+			"Description": "Breathe out a mist that hides you: creatures you hurt lose track of you and do not flee.",
+			"Icon": "Water",
+			"CostResource": "Mana",
+			"Cost": 5,
+			"CooldownSeconds": 60,
+			"DurationSeconds": 30,
+			"Damage": 0,
+			"RangeMetres": 0,
+			"Radius": 0,
+			"SlowFactor": 1,
+			"EvolutionCost": 2.0,
+			"Reveal": { "Kind": "event", "Event": "hit", "Count": 5 }
+		},
+		{
+			"Id": "drowse_spores",
+			"Name": "Drowse Spores",
+			"Description": "Release sleepy spores: creatures near the trunk move slowly for a while.",
+			"Icon": "Nutrients",
+			"CostResource": "NatureEnergy",
+			"Cost": 10,
+			"CooldownSeconds": 45,
+			"DurationSeconds": 20,
+			"Damage": 0,
+			"RangeMetres": 0,
+			"Radius": 12,
+			"SlowFactor": 0.35,
+			"EvolutionCost": 2.5,
+			"Reveal": { "Kind": "tier", "Tier": 1 }
+		}
+	]
+}

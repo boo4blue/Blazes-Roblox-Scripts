@@ -1,0 +1,779 @@
+{
+	"Water": {
+		"Lake": { "Area": "mire", "Name": "Mire Lake", "LevelAboveFloor": 2.5, "SearchStep": 6 },
+		"Stream": { "Name": "Glowdeep Stream", "Width": 3.2, "Step": 3, "MaxLength": 240, "StartOut": 6, "TurnDeg": 50, "StopRise": 0.6, "Lift": 0.12 },
+		"Color": [0.16, 0.36, 0.42],
+		"Opacity": 0.78,
+		"Drink": { "StaminaPerSecond": 1.5, "ManaPerSecond": 0.6 }
+	},
+	"Banner": {
+		"EnterSeconds": 1.5,
+		"RepeatSeconds": 90,
+		"FadeInSeconds": 0.5,
+		"ShowSeconds": 2.5,
+		"FadeOutSeconds": 1,
+		"TopFraction": 0.3
+	},
+	"Grid": {
+		"ChunksPerTile": 3,
+		"TileRings": 3,
+		"FineCell": 1.5,
+		"MidCell": 4,
+		"FarCell": 10,
+		"FineWithin": 30,
+		"SplitWithin": 60,
+		"SkirtBase": 1.5,
+		"SkirtPerCell": 0.6,
+		"BuildsPerFrame": 1,
+		"KeepChunks": 40
+	},
+	"Shape": {
+		"HollowStart": 86,
+		"HollowEnd": 165,
+		"HollowRise": 22,
+		"WallBoost": 0.7,
+		"HillsAmplitude": 20,
+		"HillsWavelength": 230,
+		"HillsOctaves": 4,
+		"DetailAmplitude": 1.4,
+		"DetailWavelength": 26,
+		"DetailOctaves": 2,
+		"BorderStart": 780,
+		"BorderEnd": 1060,
+		"BorderHeight": 200,
+		"BorderRidge": 70,
+		"BorderRidgeWavelength": 170,
+		"Seed": 2026
+	},
+	"Colors": {
+		"Floor": [
+			0.2,
+			0.18,
+			0.11
+		],
+		"Moss": [
+			0.15,
+			0.24,
+			0.09
+		],
+		"Meadow": [
+			0.26,
+			0.36,
+			0.12
+		],
+		"Rock": [
+			0.27,
+			0.26,
+			0.24
+		],
+		"Snow": [
+			0.82,
+			0.85,
+			0.88
+		],
+		"PatchWavelength": 24,
+		"RockFromNy": 0.82,
+		"RockFullNy": 0.66,
+		"SnowFrom": 175,
+		"SnowFull": 210,
+		"SnowMinNy": 0.55
+	},
+	"Walk": {
+		"Radius": 880,
+		"MaxSlopeDeg": 38
+	},
+	"Shadows": {
+		"FollowBeyond": 16,
+		"Snap": 4
+	},
+	"Trees": {
+		"Seed": 77,
+		"Inner": 56,
+		"Outer": 860,
+		"Spacing": 7,
+		"Chance": 0.85,
+		"MinNy": 0.8,
+		"TreeLine": 150,
+		"GladeWavelength": 150,
+		"GladeBelow": -0.3,
+		"ConiferHeight": [
+			9,
+			17
+		],
+		"BroadleafHeight": [
+			7,
+			12
+		],
+		"NearDistance": {
+			"high": 110,
+			"medium": 90,
+			"low": 70
+		},
+		"CullDistance": {
+			"high": 480,
+			"medium": 360,
+			"low": 260
+		},
+		"Density": {
+			"high": 1,
+			"medium": 0.8,
+			"low": 0.55
+		},
+		"RebuildStep": 15,
+		"WindWeight": 0.25,
+		"TrunkColor": [
+			0.12,
+			0.075,
+			0.045
+		],
+		"ConiferColors": [
+			[
+				0.035,
+				0.12,
+				0.07
+			],
+			[
+				0.075,
+				0.21,
+				0.12
+			]
+		],
+		"BroadleafColors": [
+			[
+				0.07,
+				0.17,
+				0.045
+			],
+			[
+				0.13,
+				0.26,
+				0.06
+			]
+		],
+		"Tint": [
+			0.82,
+			1.12
+		],
+		"Sink": 0.4,
+		"DeadHeight": [
+			6,
+			11
+		],
+		"DeadColor": [
+			0.16,
+			0.14,
+			0.12
+		]
+	},
+	"Greenwood": {
+		"Trees": {
+			"Density": 1,
+			"ConiferShare": 0.55,
+			"DeadShare": 0.02
+		},
+		"Decor": {
+			"Boulders": 0.1,
+			"Reeds": 0,
+			"Crystals": 0,
+			"Giants": 0
+		},
+		"Cover": { "Grass": 0.85, "Flowers": 0.14, "Plants": 0.22, "GrassColors": [[0.2, 0.32, 0.08], [0.32, 0.44, 0.12]], "FlowerColors": [[0.9, 0.85, 0.75], [0.95, 0.75, 0.15], [0.45, 0.5, 0.95]], "PlantColor": [0.16, 0.3, 0.1] }
+	},
+	"GroundCover": {
+		"Seed": 53,
+		"Inner": 50,
+		"RebuildStep": 5,
+		"GladeFlowers": 2.5,
+		"Grass": { "Spacing": 1.0, "Size": [0.7, 1.3], "Cull": { "high": 55, "medium": 42, "low": 30 }, "MinNy": 0.72 },
+		"Flowers": { "Spacing": 2.6, "Size": [0.3, 0.6], "Cull": { "high": 45, "medium": 35, "low": 25 }, "MinNy": 0.8 },
+		"Plants": { "Spacing": 3.5, "Size": [0.5, 1.3], "Cull": { "high": 60, "medium": 45, "low": 32 }, "MinNy": 0.68 },
+		"StemColor": [0.12, 0.22, 0.06]
+	},
+	"Landmarks": {
+		"Seed": 211,
+		"Mire": {
+			"Area": "mire",
+			"Jaw": { "At": [0.15, -0.42], "Yaw": 35, "Length": 34, "Width": 14, "Height": 3, "Gape": 30, "Sink": 2, "Radius": 1.5, "Teeth": 9, "ToothHeight": [1.6, 3.2], "Color": [0.74, 0.7, 0.58] },
+			"Snags": { "Count": 70, "Height": [1.8, 5.5], "Radius": [0.25, 0.6], "LeanDeg": 18, "MaxDepth": 1.8, "Color": [0.26, 0.23, 0.19] },
+			"Lilies": { "Count": 320, "Size": [0.6, 1.5], "MinDepth": 0.25, "Color": [0.12, 0.28, 0.08], "FlowerShare": 0.18, "FlowerColor": [0.95, 0.88, 0.92] },
+			"Fog": { "Sheets": 16, "Layers": 3, "LayerGap": 1.2, "Size": [45, 85], "Lift": 0.6, "Opacity": 0.32, "Color": [0.5, 0.62, 0.44], "Drift": 0.35 },
+			"Fireflies": { "Count": 260, "Lift": [0.4, 3], "Size": 0.25, "Color": [0.75, 1.0, 0.3], "Blink": 1.4 }
+		},
+		"Mistveil": {
+			"Area": "mistveil",
+			"Crags": { "Count": 18, "Height": [18, 36], "Width": [9, 18], "From": [0.3, 0.9], "Sink": 3, "Color": [0.5, 0.5, 0.52] },
+			"BentPines": { "Count": 70, "Height": [6, 11], "Lean": 0.35, "WindDeg": 200, "From": [0.25, 0.85], "MinNy": 0.75 },
+			"Mist": { "Sheets": 26, "Layers": 3, "LayerGap": 2.5, "Size": [70, 130], "Lift": 3, "Opacity": 0.6, "Color": [0.92, 0.93, 0.95], "Drift": 0.2, "ValleyBelow": 5, "ValleyRing": 45, "SearchStep": 18 },
+			"Shimmer": { "Count": 280, "Lift": [1, 7], "Size": 0.18, "Color": [0.72, 0.84, 1.0], "Blink": 0.7 }
+		},
+		"Glowdeep": {
+			"Area": "glowdeep",
+			"Seams": { "Count": 34, "From": [0.12, 0.92], "RockSize": [5, 10], "Sink": 0.6, "RockColor": [0.2, 0.21, 0.27], "MinNy": 0.6, "Crystals": [6, 11], "CrystalSize": [1.4, 3.4], "Colors": [[0.05, 0.62, 1.0], [0.5, 0.2, 1.0]], "FogShare": 0.4, "KeepOff": 6 },
+			"River": { "Width": 2.2, "Lift": 0.2, "Back": 12, "Step": 1, "Color": [0.45, 0.95, 1.0], "Glow": 0.55, "Flow": 1.4, "BandLength": 7, "FadeEnd": 30 },
+			"Wisps": { "Count": 200, "Lift": [0.3, 2.2], "Size": 0.22, "Color": [0.5, 0.95, 1.0], "Blink": 0.9 }
+		},
+		"MonkeyCrown": {
+			"Area": "monkeycrown",
+			"Throne": { "Size": 7, "Sink": 0.5, "Color": [0.48, 0.44, 0.38] },
+			"CrownTrees": { "Count": 7, "Ring": [0.1, 0.17], "Height": [24, 32], "Spread": 1.35, "ThroneGap": 18 },
+			"Platforms": { "At": 0.36, "Radius": 0.17, "Thickness": 0.45, "Posts": 6, "PostHeight": 1.2, "Color": [0.5, 0.36, 0.22] },
+			"Vines": { "PerTree": 12, "Length": [4, 11], "Radius": 0.09, "Sway": 0.6, "Color": [0.16, 0.32, 0.08] }
+		},
+		"HawkCliffs": {
+			"Area": "hawkcliffs",
+			"Nests": { "Count": 7, "Size": [3.5, 5.5], "RimDrop": 8, "Inset": 3, "TwigColor": [0.42, 0.3, 0.18], "EggColor": [0.92, 0.88, 0.78] },
+			"BentTrees": { "Count": 28, "Height": [5, 9], "Lean": 0.45, "WindDeg": 70, "From": [0.0, 0.8], "MinNy": 0.8 },
+			"Spires": { "Count": 9, "Height": [26, 46], "Width": [6, 11], "From": [1.05, 1.3], "Sink": 3, "Color": [0.6, 0.5, 0.38] }
+		},
+		"Silkhollow": {
+			"Area": "silkhollow",
+			"PaleTrees": { "Count": 36, "Height": [9, 15], "From": [0.0, 0.8], "MinNy": 0.75, "Color": [0.78, 0.76, 0.7] },
+			"Shrouds": { "Share": 0.5, "Radius": [0.34, 0.46], "Top": 1.04, "Drop": 0.5, "Sag": 0.22, "Opacity": 0.6, "Glow": 0.35, "Color": [0.9, 0.9, 0.86] },
+			"Cocoons": { "PerShroud": [2, 4], "Size": [1.0, 1.7], "Thread": [0.6, 2.4], "Color": [0.86, 0.84, 0.76] }
+		},
+		"ElderGrove": {
+			"Area": "eldergrove",
+			"RootArches": { "Count": 8, "From": [0.15, 0.85], "Span": [8, 13], "Height": [4, 7], "Radius": [0.45, 0.75], "Strands": 3, "MinNy": 0.85, "Sink": 0.8, "Color": [0.3, 0.22, 0.15], "Moss": [0.2, 0.36, 0.09] },
+			"Mushrooms": { "Clusters": 46, "From": [0.0, 0.95], "PerCluster": [4, 9], "Spread": 1.8, "Size": [0.5, 1.7], "MinNy": 0.8, "StemColor": [0.85, 0.83, 0.74], "CapColors": [[0.2, 0.95, 0.72], [0.45, 0.68, 1.0]], "FogShare": 0.45 },
+			"Spores": { "Count": 240, "Lift": [0.2, 2.6], "Size": 0.18, "Color": [0.5, 1.0, 0.8], "Blink": 0.6 },
+			"Stones": { "Circle": 9, "CircleRadius": 12, "Height": [3.2, 4.8], "Width": [1.2, 1.8], "Scatter": 26, "ScatterSize": [1.5, 3.5], "From": [0.15, 0.95], "Sink": 0.4, "Color": [0.46, 0.46, 0.42], "Moss": [0.2, 0.38, 0.1], "MossFromNy": 0.3 }
+		},
+		"Clearing": {
+			"CanyonWalls": { "Count": 34, "Ring": [98, 142], "Sides": 0.45, "Height": [12, 24], "Width": [10, 18], "Depth": [4, 7], "Sink": 3, "KeepOff": 8, "Color": [0.56, 0.46, 0.36] },
+			"Gardens": { "Count": 3, "Ring": [62, 78], "Radius": [3, 4.5], "MinNy": 0.9, "Flowers": 46, "Herbs": 7, "FlowerColors": [[0.95, 0.85, 0.3], [0.9, 0.45, 0.6], [0.6, 0.55, 0.95], [0.97, 0.95, 0.9]], "HerbColor": [0.24, 0.46, 0.14], "SoilColor": [0.24, 0.17, 0.11], "StoneColor": [0.55, 0.53, 0.48], "Stones": 14 }
+		}
+	},
+	"Areas": [
+		{
+			"Id": "mistveil",
+			"Name": "Mistveil Ridge",
+			"Centre": [
+				0,
+				-660
+			],
+			"Radius": [
+				430,
+				250
+			],
+			"Angle": 0,
+			"Blend": 0.6,
+			"Shape": {
+				"Kind": "dome",
+				"Height": 120,
+				"Sharpness": 1.3,
+				"Noise": 30,
+				"NoiseWavelength": 120,
+				"Ragged": 0.12
+			},
+			"Ground": [
+				0.17,
+				0.2,
+				0.16
+			],
+			"GroundMix": 0.55,
+			"Rock": [
+				0.3,
+				0.31,
+				0.31
+			],
+			"RockMix": 0.4,
+			"FogColor": [
+				0.72,
+				0.75,
+				0.78
+			],
+			"FogMix": 0.85,
+			"FogFar": 0.18,
+			"Trees": {
+				"Density": 0.85,
+				"ConiferShare": 1,
+				"DeadShare": 0.05
+			},
+			"Decor": {
+				"Boulders": 0.3,
+				"Reeds": 0,
+				"Crystals": 0,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.6, "Flowers": 0.07, "Plants": 0.3, "GrassColors": [[0.2, 0.25, 0.18], [0.3, 0.35, 0.28]], "FlowerColors": [[0.88, 0.9, 0.95], [0.7, 0.65, 0.9], [0.85, 0.85, 0.85]], "PlantColor": [0.18, 0.24, 0.2] },
+			"Light": { "Sun": [0.72, 0.78, 0.88], "Sky": [0.9, 0.95, 1.05] },
+			"Grade": { "Bounce": [1.0, 1.02, 1.08], "Exposure": 1.05, "SkyTop": [0.95, 0.98, 1.0], "SkyHorizon": [1.05, 1.05, 1.05], "Clouds": 0.3 }
+		},
+		{
+			"Id": "mire",
+			"Name": "Old Jaw Mire",
+			"Centre": [
+				380,
+				-380
+			],
+			"Radius": [
+				170,
+				140
+			],
+			"Angle": 30,
+			"Blend": 0.45,
+			"Shape": {
+				"Kind": "basin",
+				"Height": -16,
+				"Sharpness": 0.45,
+				"Noise": 1.5,
+				"NoiseWavelength": 40,
+				"Ragged": 0.18
+			},
+			"Ground": [
+				0.11,
+				0.1,
+				0.06
+			],
+			"GroundMix": 0.85,
+			"Rock": [
+				0.2,
+				0.19,
+				0.15
+			],
+			"RockMix": 0.5,
+			"FogColor": [
+				0.46,
+				0.52,
+				0.42
+			],
+			"FogMix": 0.7,
+			"FogFar": 0.32,
+			"Trees": {
+				"Density": 0.35,
+				"ConiferShare": 0.2,
+				"DeadShare": 0.6
+			},
+			"Decor": {
+				"Boulders": 0.04,
+				"Reeds": 0.7,
+				"Crystals": 0,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.55, "Flowers": 0.04, "Plants": 0.4, "GrassColors": [[0.24, 0.24, 0.08], [0.36, 0.34, 0.12]], "FlowerColors": [[0.85, 0.8, 0.4], [0.75, 0.8, 0.7], [0.6, 0.7, 0.3]], "PlantColor": [0.12, 0.16, 0.06] },
+			"Light": { "Sun": [0.78, 0.84, 0.62], "Sky": [0.82, 0.95, 0.7] },
+			"Grade": { "Bounce": [0.85, 0.85, 0.55], "Exposure": 0.9, "SkyTop": [0.8, 0.9, 0.7], "SkyHorizon": [0.95, 1.0, 0.82], "Clouds": 0.15 }
+		},
+		{
+			"Id": "glowdeep",
+			"Name": "Glowdeep",
+			"Centre": [
+				360,
+				30
+			],
+			"Radius": [
+				150,
+				150
+			],
+			"Angle": 0,
+			"Blend": 0.5,
+			"Shape": {
+				"Kind": "dome",
+				"Height": 55,
+				"Sharpness": 1.0,
+				"Noise": 18,
+				"NoiseWavelength": 70,
+				"Ragged": 0.1
+			},
+			"Ground": [
+				0.17,
+				0.19,
+				0.23
+			],
+			"GroundMix": 0.6,
+			"Rock": [
+				0.21,
+				0.23,
+				0.3
+			],
+			"RockMix": 0.7,
+			"FogColor": [
+				0.42,
+				0.47,
+				0.68
+			],
+			"FogMix": 0.35,
+			"FogFar": 0.6,
+			"Trees": {
+				"Density": 0.4,
+				"ConiferShare": 0.6,
+				"DeadShare": 0.05
+			},
+			"Decor": {
+				"Boulders": 0.45,
+				"Reeds": 0,
+				"Crystals": 0.35,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.3, "Flowers": 0.14, "Plants": 0.15, "GrassColors": [[0.14, 0.2, 0.22], [0.22, 0.3, 0.34]], "FlowerColors": [[0.3, 0.85, 1.0], [0.65, 0.4, 1.0], [0.4, 1.0, 0.8]], "PlantColor": [0.12, 0.2, 0.24] },
+			"Light": { "Sun": [0.68, 0.74, 0.96], "Sky": [0.8, 0.86, 1.2] },
+			"Grade": { "Bounce": [0.6, 0.8, 1.1], "Exposure": 0.86, "SkyTop": [0.75, 0.9, 1.05], "SkyHorizon": [0.85, 0.98, 1.05], "Clouds": 0.05 }
+		},
+		{
+			"Id": "monkeycrown",
+			"Name": "Monkey Crown",
+			"Centre": [
+				-80,
+				700
+			],
+			"Radius": [
+				230,
+				230
+			],
+			"Angle": 0,
+			"Blend": 0.5,
+			"Shape": {
+				"Kind": "peak",
+				"Height": 168,
+				"Sharpness": 1.0,
+				"Noise": 22,
+				"NoiseWavelength": 110,
+				"Ragged": 0.1,
+				"Top": 0.18
+			},
+			"Ground": [
+				0.24,
+				0.18,
+				0.11
+			],
+			"GroundMix": 0.45,
+			"Rock": [
+				0.5,
+				0.41,
+				0.31
+			],
+			"RockMix": 0.6,
+			"FogColor": [
+				0.7,
+				0.72,
+				0.74
+			],
+			"FogMix": 0.1,
+			"FogFar": 0.9,
+			"Trees": {
+				"Density": 0.9,
+				"ConiferShare": 0.3,
+				"DeadShare": 0.02
+			},
+			"Decor": {
+				"Boulders": 0.35,
+				"Reeds": 0,
+				"Crystals": 0,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.75, "Flowers": 0.2, "Plants": 0.55, "GrassColors": [[0.22, 0.34, 0.06], [0.36, 0.46, 0.1]], "FlowerColors": [[0.95, 0.45, 0.1], [0.95, 0.15, 0.15], [0.98, 0.8, 0.15]], "PlantColor": [0.12, 0.3, 0.06] },
+			"Light": { "Sun": [1.1, 1.0, 0.84], "Sky": [1.05, 1.0, 0.9] },
+			"Grade": { "Bounce": [1.15, 1.0, 0.8], "Exposure": 1.06, "SkyTop": [1.0, 1.0, 1.0], "SkyHorizon": [1.08, 1.02, 0.92], "Clouds": -0.08 }
+		},
+		{
+			"Id": "hawkcliffs",
+			"Name": "Hawk Cliffs",
+			"Centre": [
+				200,
+				600
+			],
+			"Radius": [
+				120,
+				85
+			],
+			"Angle": 25,
+			"Blend": 0.35,
+			"Shape": {
+				"Kind": "mesa",
+				"Height": 75,
+				"Sharpness": 0.12,
+				"Noise": 4,
+				"NoiseWavelength": 50,
+				"Ragged": 0.16
+			},
+			"Ground": [
+				0.3,
+				0.26,
+				0.18
+			],
+			"GroundMix": 0.5,
+			"Rock": [
+				0.42,
+				0.36,
+				0.27
+			],
+			"RockMix": 0.85,
+			"FogColor": [
+				0.7,
+				0.72,
+				0.74
+			],
+			"FogMix": 0.1,
+			"FogFar": 0.9,
+			"Trees": {
+				"Density": 0.25,
+				"ConiferShare": 0.5,
+				"DeadShare": 0.1
+			},
+			"Decor": {
+				"Boulders": 0.6,
+				"Reeds": 0,
+				"Crystals": 0,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.6, "Flowers": 0.12, "Plants": 0.1, "GrassColors": [[0.36, 0.32, 0.14], [0.52, 0.44, 0.2]], "FlowerColors": [[0.98, 0.88, 0.3], [0.95, 0.95, 0.9], [0.8, 0.5, 0.85]], "PlantColor": [0.26, 0.28, 0.12] },
+			"Light": { "Sun": [1.15, 1.08, 0.96], "Sky": [1.1, 1.08, 1.06] },
+			"Grade": { "Bounce": [1.15, 1.05, 0.9], "Exposure": 1.08, "SkyTop": [0.92, 1.02, 1.12], "SkyHorizon": [1.0, 1.03, 1.06], "Clouds": -0.15 }
+		},
+		{
+			"Id": "silkhollow",
+			"Name": "Silkhollow",
+			"Centre": [
+				-470,
+				0
+			],
+			"Radius": [
+				260,
+				120
+			],
+			"Angle": 90,
+			"Blend": 0.5,
+			"Shape": {
+				"Kind": "ravine",
+				"Height": 40,
+				"Sharpness": 30,
+				"Noise": 2,
+				"NoiseWavelength": 30,
+				"Ragged": 0.3
+			},
+			"Ground": [
+				0.22,
+				0.21,
+				0.17
+			],
+			"GroundMix": 0.5,
+			"Rock": [
+				0.3,
+				0.29,
+				0.27
+			],
+			"RockMix": 0.4,
+			"FogColor": [
+				0.8,
+				0.8,
+				0.78
+			],
+			"FogMix": 0.5,
+			"FogFar": 0.45,
+			"Trees": {
+				"Density": 0.45,
+				"ConiferShare": 0.5,
+				"DeadShare": 0.5
+			},
+			"Decor": {
+				"Boulders": 0.3,
+				"Reeds": 0,
+				"Crystals": 0,
+				"Giants": 0
+			},
+			"Cover": { "Grass": 0.4, "Flowers": 0.05, "Plants": 0.22, "GrassColors": [[0.3, 0.3, 0.24], [0.42, 0.41, 0.34]], "FlowerColors": [[0.95, 0.95, 0.92], [0.8, 0.8, 0.75], [0.7, 0.72, 0.8]], "PlantColor": [0.28, 0.28, 0.24] },
+			"Light": { "Sun": [0.8, 0.84, 0.8], "Sky": [0.9, 0.98, 0.92] },
+			"Grade": { "Bounce": [0.88, 0.95, 0.88], "Exposure": 0.94, "SkyTop": [0.82, 0.88, 0.86], "SkyHorizon": [0.95, 0.98, 0.95], "Clouds": 0.22 }
+		},
+		{
+			"Id": "eldergrove",
+			"Name": "Elder Grove",
+			"Centre": [
+				-430,
+				450
+			],
+			"Radius": [
+				190,
+				190
+			],
+			"Angle": 0,
+			"Blend": 0.5,
+			"Shape": {
+				"Kind": "dome",
+				"Height": 12,
+				"Sharpness": 1,
+				"Noise": 0,
+				"NoiseWavelength": 100,
+				"Ragged": 0.08
+			},
+			"Ground": [
+				0.09,
+				0.21,
+				0.06
+			],
+			"GroundMix": 0.7,
+			"Rock": [
+				0.24,
+				0.27,
+				0.2
+			],
+			"RockMix": 0.4,
+			"FogColor": [
+				0.5,
+				0.62,
+				0.45
+			],
+			"FogMix": 0.4,
+			"FogFar": 0.5,
+			"Trees": {
+				"Density": 0.55,
+				"ConiferShare": 0.15,
+				"DeadShare": 0.02
+			},
+			"Decor": {
+				"Boulders": 0.15,
+				"Reeds": 0,
+				"Crystals": 0,
+				"Giants": 0.6
+			},
+			"Cover": { "Grass": 0.6, "Flowers": 0.1, "Plants": 0.7, "GrassColors": [[0.12, 0.26, 0.06], [0.2, 0.36, 0.08]], "FlowerColors": [[0.55, 0.75, 1.0], [0.92, 0.95, 0.98], [0.75, 0.95, 0.55]], "PlantColor": [0.1, 0.26, 0.07] },
+			"Light": { "Sun": [0.9, 1.0, 0.72], "Sky": [0.84, 1.05, 0.8] },
+			"Grade": { "Bounce": [0.95, 1.15, 0.6], "Exposure": 0.96, "SkyTop": [0.9, 1.0, 0.9], "SkyHorizon": [1.02, 1.04, 0.9], "Clouds": 0.05 }
+		}
+	],
+	"Decor": {
+		"Seed": 31,
+		"Boulders": {
+			"Spacing": 16,
+			"Size": [
+				0.7,
+				3.2
+			],
+			"Cull": {
+				"high": 300,
+				"medium": 220,
+				"low": 150
+			},
+			"Squash": [
+				0.45,
+				0.8
+			],
+			"MinNy": 0.6
+		},
+		"Reeds": {
+			"Spacing": 2.5,
+			"Size": [
+				1.0,
+				2.2
+			],
+			"Cull": {
+				"high": 110,
+				"medium": 85,
+				"low": 60
+			},
+			"Colors": [
+				[
+					0.12,
+					0.16,
+					0.05
+				],
+				[
+					0.3,
+					0.32,
+					0.12
+				]
+			],
+			"MinNy": 0.9
+		},
+		"Crystals": {
+			"Spacing": 5,
+			"Size": [
+				0.6,
+				1.8
+			],
+			"Cull": {
+				"high": 260,
+				"medium": 200,
+				"low": 140
+			},
+			"Colors": [
+				[
+					0.1,
+					0.3,
+					0.42
+				],
+				[
+					0.26,
+					0.14,
+					0.42
+				]
+			],
+			"MinNy": 0.5
+		},
+		"Giants": {
+			"Spacing": 38,
+			"Size": [
+				38,
+				58
+			],
+			"Cull": {
+				"high": 620,
+				"medium": 500,
+				"low": 380
+			},
+			"TrunkColor": [
+				0.13,
+				0.1,
+				0.06
+			],
+			"CrownColors": [
+				[
+					0.05,
+					0.15,
+					0.04
+				],
+				[
+					0.12,
+					0.27,
+					0.07
+				]
+			],
+			"MinNy": 0.85
+		},
+		"Strands": {
+			"Spacing": 14,
+			"Radius": 0.09,
+			"Drop": [
+				1,
+				12
+			],
+			"Reach": 6,
+			"Color": [
+				0.36,
+				0.36,
+				0.34
+			]
+		},
+		"CaveMouth": {
+			"Area": "glowdeep",
+			"At": 0.62,
+			"Radius": 9,
+			"Crystals": 16,
+			"Spread": 14,
+			"ArchColor": [
+				0.2,
+				0.21,
+				0.25
+			],
+			"Dark": [
+				0.01,
+				0.01,
+				0.015
+			],
+			"KeepClear": 26
+		},
+		"Webs": {
+			"Spacing": 36,
+			"Chance": 0.75,
+			"Width": 0.014,
+			"Fill": 0.85,
+			"Turn": 25,
+			"Color": [
+				0.62,
+				0.62,
+				0.6
+			],
+			"Wind": 0.3
+		}
+	}
+}

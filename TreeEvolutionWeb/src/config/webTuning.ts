@@ -1,0 +1,769 @@
+// Browser-only tuning (rendering budget, saving, layout of the HTML overlay). Gameplay numbers
+// stay in src/data/tuning.json, which is the same file the Unreal project uses.
+
+export type QualityLevel = 'high' | 'medium' | 'low';
+
+export interface QualityPreset {
+  pixelRatioCap: number; // device pixel ratio is capped to this
+  shadows: boolean;
+  shadowMapSize: number;
+  grassFraction: number; // fraction of World.GrassClumps / SmallFerns / TinyFlowerPatches
+  antialias: boolean;
+  drawDistance: number; // metres; the fog's far end (camera far plane 1.5×) and how far open-world terrain is drawn
+}
+
+export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
+  high: { pixelRatioCap: 1.5, shadows: true, shadowMapSize: 2048, grassFraction: 1, antialias: true, drawDistance: 700 },
+  medium: { pixelRatioCap: 1.25, shadows: true, shadowMapSize: 1024, grassFraction: 0.65, antialias: false, drawDistance: 560 },
+  low: { pixelRatioCap: 1, shadows: false, shadowMapSize: 512, grassFraction: 0.35, antialias: false, drawDistance: 420 },
+};
+
+/** Galaxy Note 10 class phones start here; the auto step-down lowers it if needed. */
+export const DEFAULT_QUALITY: QualityLevel = 'medium';
+
+export const AutoQuality = {
+  sampleSeconds: 4, // average frame time over this window
+  stepDownBelowFps: 26, // average below this -> lower resolution / quality
+  warmupSeconds: 3, // ignore the first seconds after load (shader compiles)
+  pixelRatioStep: 0.15, // first reduce pixel ratio by this...
+  minPixelRatio: 0.75, // ...down to this, then drop shadows
+};
+
+export const Render = {
+  culledPropUpdateEvery: 4, // props out of view (culled) update every Nth frame with the summed time step
+  nearPlane: 0.05, // metres; the camera sits a few cm from the sapling's leaves
+  referenceAspect: 16 / 9, // Unreal FOVs are horizontal at 16:9 (MaintainYFOV); converted to vertical with this
+  toneMappingExposure: 1.0,
+  shadowRadiusM: 22, // half-size of the sun's shadow box around the sapling
+  shadowBias: -0.0004,
+  shadowNormalBias: 0.02,
+  sunDistanceM: 60,
+  luxToIntensity: 0.38, // Atmosphere.SunIntensityLux (Unreal lux) -> three.js light intensity
+  skyLightToHemisphere: 1.6, // Atmosphere.SkyLightIntensity -> hemisphere light intensity (shade ~ a quarter of sunlit)
+  skyTopColor: 0x6fa6d6, // the sky dome's top only
+  skyHorizonColor: 0xcfe3d8,
+  skyFillColor: 0xc4d2dc, // the daytime hemisphere (sky fill) colour: soft and pale, so shaded sides are not navy
+  groundBounceColor: 0x8a8358, // light bounced up from the mossy ground (lights undersides warm)
+  windSpeed: 1.6, // radians per second (same look-dev values as Scripts/setup_project.py)
+  windPhaseScale: 0.4, // per metre
+  windAmplitudeM: [0.03, 0.0, 0.02] as const,
+  depletedTint: [0.42, 0.38, 0.3] as const,
+  highlightGlow: 1.6,
+  emissiveStrength: 2.2,
+  waterOpacity: 0.72,
+  moteGlowScale: 3, // a mote point is drawn this many times its Unreal sphere size (soft glow halo)
+  fogHaze: 0.45, // open world (render/fogCurve.ts): fog close by rises to this ...
+  fogHazeFraction: 0.12, // ... by this fraction of the way to the far end, then to solid at the far end
+  occludeRadiusM: 3.2, // scenery trees within this distance of the camera -> followed-body line turn see-through (render/occluder.ts)
+  occludeEdgeM: 1.0, // the see-through fades out over this last stretch of the radius
+  occludeFocusGapM: 0.8, // ...but not this close to the followed body (its own surroundings stay solid)
+  occludeNearM: 6, // ...and every scenery tree part closer than this to the camera (a crown overhead)
+  occludeMaxHidden: 0.9, // at most this share of the pixels is dropped (dither), so the tree still reads as there
+};
+
+/** The sky dome's sun disc, haze and clouds (render/skyDome.ts). */
+export const SkyLook = {
+  hazeColor: 0xf2dcc0, // warm band just above the horizon
+  hazeStrength: 0.35,
+  hazeFalloff: 9, // how fast the haze fades going up
+  glowPower: 24, // soft glow around the sun (higher = tighter)
+  glowStrength: 0.45,
+  discInner: 0.99985, // cos of the disc's solid radius
+  discEdge: 0.9996, // cos of where the disc's soft edge ends
+  discStrength: 2.2,
+  cloudCover: 0.42, // 0 clear .. 1 overcast (areas add Grade.Clouds)
+  cloudSoftness: 0.22,
+  cloudScale: 1.6,
+  cloudCurve: 0.18, // flattens the cloud layer near the horizon
+  cloudSpeed: 0.006, // drift per second
+  cloudOctaves: 4,
+  cloudColor: 0xf6f8fa,
+  cloudShade: 0xb8c2cc, // thick cloud cores
+  cloudSunLit: 0.35, // silver lining towards the sun
+  cloudHorizonFade: 0.12,
+};
+
+/** Dawn / dusk colours, stars and moonlight (render/twilight.ts, render/skyDome.ts). */
+export const Twilight = {
+  horizonColor: 0xf09868, // sky horizon and haze at dawn / dusk
+  topColor: 0x6a6aa8, // sky top drifts to dusky violet
+  sunColor: 0xff9a50, // the low sun
+  fogColor: 0xc89078, // warm haze in the fog
+  cloudColor: 0xf6a88a, // clouds catch pink-orange light
+  horizonMix: 0.75,
+  topMix: 0.35,
+  fogMix: 0.45,
+  sunMix: 0.7,
+  nightSideShare: 0.45, // the glow is weaker on the night side of dusk / dawn
+  nightCloudColor: 0x1c2234, // clouds at night (dark, faintly moonlit)
+  moonBoost: 1.5, // moon light × this (web only)
+  moonSkyColor: 0x5a6a96, // night sky light drifts to a softer moon blue-grey...
+  moonSkyMix: 0.5,
+  nightSkyBoost: 1.6, // ...and is this much brighter, so the forest reads as moonlit
+  starScale: 120, // star grid cells across the dome (higher = smaller, denser)
+  starDensity: 0.22, // share of cells holding a star
+  starSize: 0.09, // radius in cells
+  starBrightness: 1.6,
+  starTwinkle: 2.2,
+};
+
+/** Light shafts from the sun (render/godRays.ts, High quality only, inside the bloom chain). */
+export const GodRays = {
+  samples: 24, // taps along each ray (cost)
+  density: 0.85, // how far towards the sun the taps reach (share of the way)
+  decay: 0.95, // each tap counts this much less than the one before
+  weight: 1.6,
+  threshold: 0.45, // only pixels brighter than this (open sky near the sun) cast shafts
+  strength: 0.7,
+  reach: 0.55, // shafts fade out this far (screen heights) from the sun
+  aspectGuess: 2.0, // screen width / height used for that distance (phones in landscape)
+  facingFull: 0.5, // full strength once the view is within ~60° of the sun
+  offScreenFade: 0.6, // fades out as the sun moves this far (clip units) beyond the screen edge
+};
+
+/** Soft contact shadows (render/ambientOcclusion.ts, High quality only, inside the bloom chain). */
+export const AmbientOcclusion = {
+  radius: 1.2, // metres around each pixel that can shade it
+  distanceExponent: 1.5,
+  thickness: 1.5, // metres; deeper gaps than this do not count as occluding
+  scale: 1,
+  distanceFallOff: 1,
+  samples: 12,
+  denoiseSamples: 8,
+  denoiseRadius: 8,
+  intensity: 0.8, // 0 off .. 1 full darkening
+  resolutionScale: 0.5, // the AO buffers' size relative to the screen (cost)
+};
+
+/** Scenery tree shapes (world/terrain/treeShapes.ts): organic trunks with root flare, canopy clumps on
+ *  branches, a few seeded variants per kind. Sizes are fractions of the tree's height (models are 1 m). */
+export const TreeShape = {
+  variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
+  deadVariants: 2,
+  maxTrianglesNear: 280, // budget checked by the unit test
+  maxTrianglesFar: 48,
+  trunkSides: { near: 6, far: 3 },
+  flare: 2.3, // root flare radius × the trunk radius at the ground
+  flareFlutes: 0.35, // alternate flare vertices pushed out by this share (roots)
+  bend: 0.035, // max sideways wander of the trunk's mid points
+  roots: 5, // root buttresses flaring from the trunk's foot (near models)
+  rootReach: 0.085, // how far out a root reaches from the trunk axis
+  rootDepth: 0.03, // how far below the ground its tip goes (anchors on slopes)
+  rootHeight: 0.07, // where on the trunk a root starts
+  branches: 3, // primary broadleaf branches, each ending in a clump
+  branchAngleDeg: [35, 55] as const, // primary branches lean this far from upright
+  branchLength: [0.2, 0.28] as const,
+  twigs: 2, // secondary branches forking off primaries, each ending in a smaller clump
+  twigAngleDeg: 30, // extra lean of a twig away from its primary
+  canopyGap: 1.0, // clump radius × this: lower = more sky through the canopy (0.8 ≈ 25 % gaps)
+  clumpJitter: 0.12, // share each clump vertex is pushed in / out (lumpy, not spheres)
+  clumpShadeInner: 0.62, // vertex colour × this on the canopy's inner side (cool and dark inside)
+  clumpHueJitter: 0.05, // per-clump colour wobble
+  coniferTiers: { near: 5, far: 2 },
+  coniferSides: { near: 7, far: 5 },
+  coniferDroop: 0.05, // how far a tier's skirt hangs below its base
+  coniferJag: 0.22, // share the skirt points stick out / in (star-shaped tiers)
+  broadleafClumps: { near: 6, far: 2 },
+  rocks: 2, // small rocks baked at the foot of near trees
+  grassBlades: 6, // grass blades baked at the foot of near trees
+  rockColor: [0.32, 0.31, 0.29] as const,
+  grassColor: [0.16, 0.3, 0.08] as const,
+  cardsPerClump: 3, // leaf cards (High only) fringing each broadleaf clump / conifer tier
+  cardSize: 1.5, // × the clump radius
+};
+
+/** Stylised foliage shading for every tree (render/foliageShader.ts): a soft two-tone ramp on half-lambert
+ *  with a raised ambient floor, normals blended towards each canopy clump's centre (reads as one soft
+ *  volume, not facets), a rim light, and a warm glow through the leaves when the sun is behind them. */
+export const FoliageLook = {
+  sphereNormals: 0.9, // 0 mesh normals .. 1 fully spherical per clump
+  rampEdge: 0.5, // half-lambert value where light turns to shade
+  rampSoftness: 0.12, // crisp cel step (0.24 = softer)
+  shadeLevel: 0.28, // the shaded side keeps this much of the sun
+  barkShadeLevel: 0.18,
+  ambientBoost: 1.25, // sky light × this (higher floor, no black undersides)
+  rimStrength: 0.35,
+  rimPower: 3,
+  translucency: 0.2, // backlit glow through leaves (0.15–0.25)
+  translucencyPower: 4,
+  translucencyGain: 3, // the glow's brightness × translucency (it only shows looking towards the sun)
+  translucencyTint: [1.0, 0.95, 0.55] as const, // the glow is warmer than the leaf colour
+  hueJitter: 0.06, // per-tree hue shift (radians of hue rotation × 1/π), from a world-position hash
+  saturationJitter: 0.12,
+  valueJitter: 0.14,
+  cardAlphaTest: 0.45,
+};
+
+/** Tree wind (render/foliageShader.ts): the whole tree bends from its base with slow world-space gusts
+ *  (neighbours move together), leaves add a quick flutter. */
+export const FoliageWind = {
+  directionDeg: 35, // the way the wind blows, from +x towards +z
+  bendM: 0.18, // m the top of a tree leans at an average gust
+  gustM: 0.22, // m extra at a full gust
+  gustScale: 0.025, // gust noise per metre (smaller = wider gust patches)
+  gustSpeed: 0.6, // noise units per second the gust field drifts downwind
+  swayHz: 0.35,
+  swayM: 0.06, // m of back-and-forth sway on top of the lean
+  flutterM: 0.035, // m leaf flutter
+  flutterHz: 2.2,
+  // Smaller trees bend less (× the bend / gust / sway / flutter above):
+  saplingScale: 0.25, // the player's tree
+  branchLeafScale: 0.08, // single leaves along the player's grown branches
+  helperScale: 0.15, // Seed Nurture helper trees
+};
+
+/** The stylised look on the player's own tree (world/saplingFoliage.ts): the wasm core's leaf pieces are
+ *  grouped into clumps (one centre each, for the spherical normals) and graded cool low -> warm high. */
+export const SaplingFoliage = {
+  clumpCell: 0.3, // × the canopy height: leaf pieces whose centres share a cell of this size form one clump
+  gradientLow: [0.72, 0.82, 0.9] as const, // leaf colour × this at the canopy bottom (cooler, darker)
+  gradientHigh: [1.12, 1.08, 0.82] as const, // × this at the top (warmer, lighter)
+  innerShade: 0.75, // × on the canopy's inner side
+  barkBaseShade: 0.6, // bark colour × this at the ground (dirt / occlusion), fading out by barkBaseHeight
+  barkBaseHeight: 0.12, // m
+  branchLeafClumpOffset: 0.6, // × leaf size: the sphere centre sits this far behind a branch leaf
+};
+
+export const Save = {
+  storageKey: 'tree-evolution.save.v1',
+  intervalSeconds: 5,
+};
+
+export const Ui = {
+  unitsShortSide: 1080, // same DPI rule as the Unreal HUD
+  panelRefreshSeconds: 0.25,
+  fadeSeconds: 0.15,
+  toastFadeSeconds: 0.4,
+  deltaLabelSeconds: 1.4,
+  valueCountSpeed: 8, // displayed bar values approach the real ones at this rate (1/s)
+  sensitivityStep: 0.05,
+  maxAnchorEdgeOffset: 320,
+};
+
+/** Vertical look direction shared by every player-controlled camera. A drag upward looks upward
+ *  by default; the Settings toggle reverses that behavior when explicitly enabled. */
+export const DragLook = {
+  dragUpLooksDown: false,
+};
+
+/** Effective invert flag for dragToLookDegrees, shared by tree, limb, and possession cameras. */
+export const lookInvertY = (settingInvert: boolean): boolean => (DragLook.dragUpLooksDown ? !settingInvert : settingInvert);
+
+/** Tapping a root / branch / vine in the tree view (game/growth/limbPick.ts). */
+export const LimbPick = {
+  pad: 0.06, // m added to a limb's radius (thin tips stay tappable)
+  padPerMetre: 0.012, // more pad the farther the limb is (about 0.7° of the view), so far sub-branches stay tappable
+  maxDistance: 30, // m along the tap ray
+  childWithin: 0.5, // m: a live sub-limb hit this much behind the nearest hit still wins over its parent / a split limb
+};
+
+/** Step 2 look (colours are sRGB hex). Gameplay numbers for growth live in data/growthTuning.json. */
+/** Rims around usable underground things (world/underground/buriedOutline.ts). */
+export const BuriedOutlineLook = {
+  thickness: 0.018, // m pushed out along the normals
+  opacity: 0.8,
+  water: 0x7cc8ff,
+  nutrients: 0xffbf66,
+  mana: 0xc9adff,
+  living: 0xa8e878,
+  cracked: 0xf2e2b8,
+};
+
+export const GrowthLook = {
+  tubeSides: 7,
+  rootBase: 0x7a5a3c,
+  rootTip: 0xe6d8b8,
+  branchBase: 0x5b4331,
+  branchTip: 0x86b85a,
+  vineBase: 0x3f6b2a, // Creeping Vines: green all along
+  vineTip: 0x9ad66a,
+  vineLeafScale: 0.6, // vine leaves are this size of a branch leaf
+  // Underground sources under ponds, trees and plants (user 2026-12-06)
+  aquiferSand: 0x8a7a5a,
+  aquiferGold: 0xe8c860,
+  treeRoot: 0x6b4a2e,
+  plantRoot: 0xc8b48a,
+  // Dirt mounds where a root breaks through the ground (user 2026-12-06)
+  moundTop: 0xa07a52,
+  moundRim: 0x6a4a30,
+  moundWidth: 8, // mound radius = root radius x this
+  moundMinRadius: 0.16, // m
+  moundHeightRatio: 0.5, // height / radius
+  maxMounds: 64,
+  moundTrunkKeepOut: 0.35, // m beyond the trunk radius: no mound at the trunk flare
+  withered: 0x3f3a34,
+  youngLength: 0.45, // m of pale new growth behind a tip
+  tipPointLength: 2.6, // pointed cap, multiple of the tip radius
+  wiggleAmplitude: 0.012, // m, searching tip
+  wiggleSpeed: 5, // rad/s
+  wiggleRings: 6,
+  selectedPulseSpeed: 3,
+  leafColor: 0x58a843,
+  thornColor: 0x3a2618,
+  fruitUnripe: 0x7cc24e,
+  fruitRipe: 0xe0472c,
+  fruitGlow: 0.6,
+  spiritUnripe: 0xb9d9a0, // Step 5: spirit fruit (Life Essence) - pale green to glowing gold
+  spiritRipe: 0xffc93a,
+  spiritGlow: 1.4,
+  barrierThorns: 14, // cones in one thorn barrier ring
+  barrierThornHeight: 0.28,
+  maxLeaves: 700,
+  maxThorns: 700,
+  maxFruit: 24,
+  maxBarriers: 12,
+  // Underground
+  soilCeiling: 0x3b2a1c,
+  soilCeilingLight: 0x5a452c,
+  bedrock: 0x2a2622,
+  bedrockLight: 0x46403a, // the bedrock bed's facets vary between bedrock and this
+  bedrockRoughness: 0.3, // m the bed dips between vertices
+  wall: 0x2e2116,
+  rock: 0x6b6660,
+  rockCrack: 0xc9b48a,
+  rockStrata: 0x857d71, // lighter stone bands (user 2026-12-06 underground rework)
+  dampSoil: 0x2a1d13, // the wet bed under a water pocket
+  seam: 0x5e5650, // grey host stone of a mineral vein
+  crystalBase: 0x3d3648, // dark stone a crystal cluster grows from
+  seedCap: 0x6a4a28,
+  sprout: 0xd2e6a4,
+  boneShade: 0xb8ad94,
+  water: 0x3f8fd8,
+  waterOpacity: 0.55,
+  mineral: 0xd09a48,
+  crystal: 0x9b7bff,
+  seed: 0xc59a52,
+  seedGlow: 0x4a3010,
+  bone: 0xe8e2d0,
+  deadRoot: 0x4a3423,
+  pebble: 0x5d5046,
+  pebbleClay: 0x7a5038,
+  pebbleDeep: 0x6e6b67,
+  grub: 0xefe3c4,
+  beetle: 0x22313a,
+  senseMarkerColor: '#c9b8ff',
+  creatureMarkerColor: '#ffc773',
+};
+
+/** Underground backdrop (world/underground/strataShell.ts): soil bands painted where the fog is complete, so the
+ *  far earth reads as layered soil, not murky water (user 2026-12-06). Band colours are the soil layer's fog colour
+ *  (growthTuning.json Atmosphere) × these gains. */
+export const SoilStrata = {
+  wallDistance: 9, // m: bands are drawn as if on a wall this far away (sets how fast they move as you dive)
+  gain: 1.35, // band brightness × the fog colour (near 1, so things fading into the fog do not stand out as silhouettes)
+  sedimentLines: 7, // thin darker lines per metre of depth
+  sedimentDepth: 0.45, // 0..1 how dark those lines are
+  waviness: 0.25, // m the band edges wander
+  speckles: 0.5, // 0..1 strength of light / dark grains
+  layerSharpness: 0.35, // m over which one layer's band turns into the next
+};
+
+/** Underground rocks (world/underground/buriedModels.ts, "dirty water" overhaul phase B): crisp low-poly facets, dark
+ *  crack veins, darker towards the base, and a skirt of dark soil they sit in. */
+export const RockLook = {
+  detail: 1, // icosahedron detail of the boulder (1 = 80 facets)
+  veinColor: 0x1e1915,
+  veins: 3, // dark crack veins across each rock
+  veinWidth: 0.05, // × radius
+  baseShade: 0.5, // colour × this at the bottom of the rock, × 1 above its middle
+  skirtColor: 0x120c08,
+  skirtRadius: 0.8, // × radius (with its depth, stays inside the collision radius)
+  skirtHeight: 0.22, // × radius
+};
+
+/** Water pockets and aquifers (world/underground/waterPocketShader.ts): see-through aqua with a bright rim where you
+ *  see the surface edge-on, slow ripples and soft caustic light pulsing through. Colours sRGB hex. */
+export const WaterPocketLook = {
+  color: 0x2fa8c8,
+  deepColor: 0x0b3a52,
+  rimColor: 0xa8f4ff,
+  goldColor: 0xe8c860, // an aquifer under a pond holding Life Essence
+  goldRim: 0xffc24a,
+  opacity: 0.6,
+  rimPower: 2.5,
+  rimStrength: 1.6,
+  glow: 0.35, // self-lit share (reads in the dark soil)
+  rippleM: 0.012, // surface displacement
+  rippleScale: 9, // waves per metre
+  rippleHz: 0.4,
+  causticScale: 6,
+  causticSpeed: 0.5,
+  causticStrength: 0.45,
+};
+
+/** Mineral veins and mana crystals underground (world/underground/nodeSparkles.ts): a soft pulsing halo and a few
+ *  sparkles orbiting each one, in one Points draw. Sizes in metres. */
+export const NodeSparkleLook = {
+  sparklesPerNode: 6,
+  orbit: 1.15, // × the node's radius
+  orbitSpeed: 0.5, // rad/s
+  sparkleSize: 0.05,
+  sparkleAlpha: 0.95,
+  haloSize: 2.6, // × the node's radius
+  haloAlpha: 0.5,
+  pulseHz: 0.45,
+  fadeStart: 7, // m: sparkles fade into the dark between these distances
+  fadeEnd: 14,
+  mineralColor: 0xffb84a,
+  crystalColor: 0xb08cff,
+};
+
+/** Floating soil around the camera underground (world/underground/soilMotes.ts): fine specks, small pebbles and
+ *  mineral glints, tinted by soil layer. Total count: growthTuning.json Underground.DustParticles. */
+export const SoilMotes = {
+  box: 6, // m: motes fill a box this size around the camera (wrapping)
+  drift: 0.05, // m/s
+  speckSize: 0.03, // m
+  speckColor: 0xc8a878,
+  speckAlpha: 0.5,
+  pebbleFraction: 0.3,
+  pebbleSize: 0.075, // m
+  pebbleColor: 0x3a2a1e,
+  pebbleAlpha: 0.9,
+  glintFraction: 0.12,
+  glintSize: 0.022, // m
+  glintColor: 0xffe2a8,
+  glintAlpha: 0.95,
+  glintTwinkleHz: 0.6,
+  layerTint: 0.45, // 0..1 how much specks / pebbles take the soil layer's colour
+};
+
+/** Root bark ("dirty water" overhaul phase C, world/growth/limbMesh.ts): every other ring a little thicker (ridges)
+ *  and dark stripes spiralling along the root. The young growth behind the tip stays smooth and pale. */
+export const RootBarkLook = {
+  ringDepth: 0.16, // ridges: every other ring this fraction thicker
+  stripes: 1, // dark stripes around the root (the tube has only GrowthLook.tubeSides sides: more than 2 blur away)
+  creaseDark: 0.22, // the rings between ridges are this much darker
+  stripeDark: 0.4, // 0..1 how much darker a stripe is
+  stripeTwist: 5, // rad per m along the root (spiral)
+  smoothLength: 0.6, // m behind the tip: ridges / stripes fade in over this
+};
+
+/** Dark dirt rim around roots underground, as if each sits in its own tunnel (world/growth/tunnelTrail.ts).
+ *  Drawn only while the camera is under the soil. */
+export const TunnelTrailLook = {
+  color: 0x120a06,
+  radiusScale: 0.3, // rim width = root radius × this + minWidth (m)
+  minWidth: 0.004,
+};
+
+/** X-ray (connected underground phase 4, world/underground/xrayView.ts): every dug part near the camera seen faintly
+ *  through the ground while the toggle is on. */
+export const XrayLook = {
+  color: 0xffb35c, // warm glow, added on top of the picture
+  fill: 0.05, // brightness of a wall seen face-on
+  rim: 0.55, // + this × (1 − facing)²: walls seen edge-on (the outlines of tunnels and chambers)
+  radius: 30, // m from the camera (horizontal) where it has faded out
+  fadeStart: 0.6, // × radius: full brightness inside this
+  deepDim: 0.35, // brightness at dimDepth under the ground and deeper
+  dimDepth: 12, // m
+  renderOrder: 10, // after the scene, over the ground
+  lidDepth: 0.45, // m: dirt faces this close under the terrain and facing up (normal.y > lidFacing) are the soil's lid, left out
+  lidFacing: 0.5,
+};
+
+/** Open tunnels roots leave in the soil (underground system phase 1, world/underground/tunnelView.ts): the inside of
+ *  each tunnel is drawn (its far wall), dark in the middle and lighter / crumbly towards the rim, so it reads as a
+ *  hollow in the dirt. Gameplay sizes: growthTuning.json Tunnels. */
+export const TunnelLook = {
+  sides: 7,
+  wall: 0x3a2717, // the far wall where you look straight at it
+  deep: 0x0d0805, // towards the edges (into the tunnel)
+  speckle: 0.35, // 0..1 crumbly light specks on the wall
+  speckleScale: 22, // per m
+  jitter: 0.18, // ± fraction of the radius: crumbly, uneven walls
+};
+
+/** Bug nest details (world/underground/nestView.ts, underground system phase 3). The anthill profile is
+ *  [radius, height] as fractions of anthillRadius / anthillHeight, from the hole down inside to the outer foot. */
+/** Cave mouths (underground system phase 4; world/underground/caveView.ts, render/groundHoles.ts, dirtView.ts). */
+export const CaveLook = {
+  holeShrink: 0.94, // terrain hole radius × the mouth radius (the rim of rocks hides the edge)
+  holeTopAbove: 0.6, // m above the mouth's ground still cut out (grass, lumpy terrain triangles)
+  rocks: 11, // per mouth
+  rockSizeMin: 0.18, // m
+  rockSizeMax: 0.42,
+  rockRing: 1.02, // × mouth radius
+  rockSink: 0.35, // × rock size pushed into the ground
+  rock: 0x6b6358,
+  rockDark: 0x3d3830,
+  deepDark: 0.7, // cave dirt brightness at fadeDepth and deeper (seen from the surface it fades into the dark)
+  fadeDepth: 3.2, // m under the ground
+  polygonOffset: 4, // the cave's dirt ceiling (just under the terrain) loses depth ties to the terrain
+  daylight: 1.2, // light falling in at the mouth: dirt within daylightReach of the entry shaft glows its own colour × this
+  daylightReach: 7, // m from the entry shaft where it has faded out
+  fogScale: 3, // with the camera in a cave's open air the underground fog starts / ends this many times further out
+  fogEaseSeconds: 0.6, // time constant of that change
+};
+
+export const NestLook = {
+  anthill: 0x5e4630,
+  hole: 0x080503,
+  anthillRadius: 1.1, // m
+  anthillHeight: 0.55, // m
+  anthillSegments: 28,
+  anthillLumps: 0.09, // ± fraction, smooth noise of the position
+  lumpScale: 3.2, // per m
+  anthillProfile: [
+    [0.08, -0.5],
+    [0.12, 0.8],
+    [0.2, 0.97],
+    [0.32, 1],
+    [0.45, 0.92],
+    [0.6, 0.74],
+    [0.75, 0.5],
+    [0.88, 0.26],
+    [0.97, 0.08],
+    [1.04, -0.1],
+  ] as [number, number][],
+  holeFraction: 0.15, // hole radius / anthillRadius
+  holeDrop: 0.05, // m below the crater rim
+  sink: 0.06, // m the mound sits into the ground
+  egg: 0xf3ead2,
+  eggGlow: 0x2a2418,
+  eggSize: 0.035, // m
+  eggs: 14, // per breeding nest
+  // Bugs (undergroundObjects.ts)
+  ant: 0x3a1a10,
+  queenScale: 2.2, // a queen is drawn this many times bigger
+};
+
+/** Dug-out dirt walls inside nest / cave chambers (world/underground/dirtView.ts, underground system phase 2). Lit by
+ *  the underground ambient + tip light (Lambert), coloured per vertex: two dirt tones mixed by noise, darker with
+ *  depth inside the chamber box, light crumbly specks. */
+export const DirtLook = {
+  light: 0x4a3320, // dry packed dirt
+  dark: 0x1c120a, // damp dirt
+  mixScale: 1.6, // per m, tone patches
+  floorDark: 0.35, // 0..1 darker towards the bottom of the chamber
+  speckle: 0.55, // 0..1 strength of light / dark specks
+  speckleScale: 16, // per m
+  bump: 0.06, // m, crumbly lumps pushed along the normal (seeded by position, so chunks still meet)
+  bumpScale: 7, // per m
+};
+
+/** Ground damage drawn in the terrain / grass shaders (render/groundDamageMask.ts, digging overhaul phase D). */
+export const GroundDamageLook = {
+  dirt: 0x86603c, // bare torn-up dirt
+  scarStrength: 0.9, // 0..1 how fully a scar paints the ground dirt
+  scarDark: 0.2, // 0..1 darker at a scar's middle
+  edgeNoise: 0.45, // ragged edges: ± this much noise on the mask
+  edgeNoiseScale: 3.5, // per m
+  scarTop: 0.5, // m above the ground: surface pixels higher than this keep their colour (rocks, trunks)
+  grassTop: 0.8, // m: ground cover lower than this is torn away on a scar
+  holeTop: 0.6, // m: everything lower than this is cut away over a hole
+  heightCell: 2, // m between samples of the coarse ground height
+  uploadSeconds: 0.25, // the damage texture is uploaded at most this often
+};
+
+/** Falling dirt when a cut-off lump collapses (world/underground/collapseView.ts, digging overhaul phase C). */
+export const CollapseLook = {
+  pool: 240, // pieces flying at once at most (the oldest is reused)
+  seed: 8821,
+  chunksPerPoint: 0.25, // chunks per fallen sample point (0.25 m apart)
+  chunksMin: 4,
+  chunksMax: 40,
+  dustPerPoint: 0.35,
+  dustMin: 6,
+  dustMax: 50,
+  chunkSizeMin: 0.05, // m
+  chunkSizeMax: 0.14,
+  dustSizeMin: 0.012,
+  dustSizeMax: 0.03,
+  chunkSpeed: 0.9, // m/s outwards from the lump's middle
+  dustSpeed: 0.6,
+  pop: 1.2, // upward kick (times speed)
+  spin: 6, // rad/s
+  gravity: 7, // m/s²
+  drag: 0.8, // per second
+  chunkLife: 1.4, // s
+  dustLife: 1.9,
+  shrinkFrom: 0.55, // 0..1 of its life before it starts shrinking away
+  dustBright: 1.5, // dust is paler than the chunks
+  glow: 0.6, // emissive, times DirtLook.light
+};
+
+/** Broken trees and rocks (world/fx/sceneryBreakView.ts, digging overhaul phase E): a tree tips over away from the
+ *  blow and bursts into wood chunks and leaves when it lands; a rock shatters into chunks and dust at once. One
+ *  pooled InstancedMesh; pieces bounce on the ground. Sizes in m (rock pieces: share of the rock's scale). */
+export const SceneryBreakLook = {
+  pool: 320, // pieces at once at most (the oldest is reused)
+  seed: 9137,
+  fallSeconds: 1.3, // a tree's topple (speeds up like a real fall)
+  fallAngleDeg: 86,
+  giantHeight: 1.0, // a giant tree's height, share of its scale
+  woodChunks: 26,
+  leafBits: 34,
+  rockChunks: 22,
+  rockDust: 16,
+  woodSize: [0.1, 0.28] as const,
+  leafSize: [0.06, 0.14] as const,
+  rockSize: [0.04, 0.11] as const, // share of the rock's scale
+  rockShade: [1.0, 1.35] as const, // chunk colour × this (fresh broken faces are paler)
+  dustSize: [0.04, 0.1] as const,
+  woodShape: [0.45, 1.9, 0.45] as const, // splinters: long and thin (× size)
+  leafShape: [1, 0.2, 1] as const, // leaves: flat
+  sizeGrow: 0.08, // pieces of big things are bigger: × (1 + size × sizeGrow), size a tree's height in m
+  chunkSpeed: 3.0, // m/s
+  leafSpeed: 1.6,
+  dustSpeed: 1.2,
+  pop: 1.4, // upward kick (times speed)
+  spin: 7, // rad/s
+  gravity: 9, // m/s²
+  leafGravity: 2.2,
+  drag: 0.6, // per second
+  leafDrag: 2.2,
+  bounce: 0.3, // vertical speed kept after hitting the ground
+  slide: 0.55, // sideways speed kept after hitting the ground
+  chunkLife: 2.2, // s
+  leafLife: 2.8,
+  dustLife: 1.6,
+  shrinkFrom: 0.6, // 0..1 of its life before it starts shrinking away
+  wood: 0x6b4a2f,
+  woodDark: 0x3a2717,
+  leaf: 0x4f7d2a,
+  leafDry: 0x8a7a40,
+  dustBright: 1.35, // rock dust is paler than the chunks
+};
+
+/** Fine glowing root hairs near every growing root tip (world/growth/rootHairs.ts). They are fixed along the root,
+ *  so new ones appear as the tip moves on and the old ones disappear past `zone`. Sizes in metres. */
+export const RootHairLook = {
+  zone: 0.55, // m behind the tip that carries hairs
+  tipGap: 0.05, // no hairs on the pointed cap
+  spacing: 0.018, // m between hairs along the root
+  length: [0.035, 0.11] as [number, number], // short near the tip, long further back
+  color: 0xfff0c8,
+  glow: 1.3, // self-lit brightness
+  alpha: 0.8,
+  swayM: 0.006,
+  swayHz: 0.7,
+  maxTips: 24, // growing roots that get hairs
+};
+
+/** Glow and falling dirt crumbs at the controlled root's tip while it grows, taps a source, or after Sense / Absorb
+ *  (world/growth/tipAura.ts). Sizes in metres. */
+export const TipAuraLook = {
+  color: 0xffd48a,
+  haloSize: 0.42, // diameter
+  haloAlpha: 0.5,
+  pulseHz: 1.1,
+  fadeIn: 4, // per second
+  fadeOut: 1.5, // per second
+  actionSeconds: 1.6, // Sense / Absorb / Connect keep the aura on this long
+  crumbs: 48, // pool size
+  crumbRate: 16, // per second while active
+  crumbLife: [0.7, 1.3] as [number, number], // s
+  crumbSize: [0.018, 0.04] as [number, number],
+  crumbSpeed: 0.3, // m/s outwards
+  crumbGravity: 1.4, // m/s²
+  crumbColor: 0x5a3e28,
+  crumbLight: 0x9c7650, // crumbs vary between these
+};
+
+/** Step 5b look: the glow of an essence pond (colours are sRGB hex). Gameplay numbers: essenceTuning.json Pond. */
+/** Fruit off the branch: ground fruit and Spirit Blooms (fruit colours / glow come from GrowthLook). */
+/** Seed Nurture helper trees and falling seeds (world/helperTrees.ts). */
+export const HelperTreeLook = {
+  height: 1.0, // m, grown: a small stylised pine (world/terrain/treeShapes.ts)
+  variants: 2,
+  trunkColor: 0x6b4a2f,
+  crownColor: 0x4f9a3c,
+  grownCrownColor: 0x6cc24a, // brighter once it gives regen
+  sproutScale: 0.2, // size just after landing (grows to 1)
+  seedRadius: 0.06,
+  seedColor: 0x8a6a3a,
+  swayHz: 0.3,
+  swayDeg: 2,
+};
+
+/** Verdant Aura ring around the trunk (world/spiritFieldRing.ts). */
+export const SpiritFieldLook = {
+  segments: 96,
+  bandWidth: 0.18, // m, the glowing band at the edge
+  lift: 0.04, // m above the ground
+  color: 0x9cf07a,
+  opacity: 0.45,
+  innerOpacity: 0.07, // faint fill inside the ring
+  pulseHz: 0.35,
+  pulseDepth: 0.25,
+};
+
+export const GroundFruitLook = {
+  maxFruit: 48,
+  maxBlooms: 12,
+  stemColor: 0x5d8a3a,
+  stemHeight: 0.42, // m, grown bloom
+  stemRadius: 0.025,
+  bulbRadius: 0.13, // m, grown bloom
+  bulbEmptyGlow: 0.15, // extra brightness at 0 essence ...
+  bulbFullGlow: 1.6, // ... and when full
+  sproutScale: 0.25, // size of a just-planted bloom (grows to 1)
+  pulseHz: 0.5,
+  pulseDepth: 0.15,
+};
+
+/** Rippling, reflective water with shoreline foam (visual upgrade 7, render/waterLook.ts): the Mire lake, the Glowdeep
+ *  stream (world/water/waterView.ts) and the core's ponds (the 'water' material). Every quality. */
+export const WaterLook = {
+  /** Ripples: [wavelength m, height, direction deg, speed m/s]; the gradients tilt the surface normal. */
+  waves: [
+    [2.6, 0.05, 20, 0.55],
+    [1.5, 0.035, 115, 0.4],
+    [0.9, 0.022, 250, 0.32],
+    [0.55, 0.012, 330, 0.25],
+  ] as const,
+  normalStrength: 1.0, // × the wave gradients
+  waveFadeNear: 6, // × a wave's length: it starts to flatten this far from the camera ...
+  waveFadeFar: 18, // ... and is gone here (far ripples would shimmer into stripes)
+  fresnelF0: 0.04, // reflection seen straight down ...
+  reflect: 0.7, // ... up to this much of the sky colour at a grazing angle
+  skyBrightness: 0.95, // × the sky's horizon / top colour in the reflection
+  edgeAlpha: 0.25, // extra opacity at a grazing angle (reflections hide the bed)
+  foamColor: 0xf2f6f0,
+  foamStart: 0.62, // waterEdge (0 open water .. 1 the shore) where foam begins ...
+  foamFull: 0.93, // ... and is solid
+  foamBreakup: 0.45, // how much moving noise breaks the foam band into patches
+  foamScale: 0.9, // per m: noise frequency of the foam patches
+  foamSpeed: 0.12, // m/s the foam pattern drifts
+  foamAlpha: 0.85,
+  foamLightFloor: 0.18, // foam brightness never drops below this × at night
+  pondShininess: 600, // the core ponds' (Phong) sun glints: sharp, small sparkles on the ripples ...
+  pondSpecular: 0.35, // ... this bright (was 90 / 0.5: each ripple crest became a white blob)
+  glintMax: 0.7, // the sun's specular on water is capped at this (a bright sun saturated whole ripple patches) ...
+  glintBase: 0.2, // ... and kept only this much outside the sparkles ...
+  glintScale: 3.2, // ... a moving noise of this frequency (per m) ...
+  glintSpeed: 0.8, // ... drifting this fast (m/s) ...
+  glintThreshold: [0.55, 0.85] as const, // ... where the noise is above this range (twinkling points of sun)
+  pondFoamInner: 0.7, // a pond's foam scale starts this fraction of the way out from its centre (waterDisc)
+  lakeCell: 2, // m between lake grid points (foam follows the real shore at this detail)
+  lakeFoamDepth: 0.6, // m of water depth over which the lake's foam fades out from the shore
+  streamFlow: 0.9, // m/s the stream's ripples move downstream
+  streamBankBand: 0.2, // fraction of the stream's half width next to each bank ...
+  streamBankEdge: 0.35, // ... over which waterEdge falls from 1 (the bank) to this (then to 0 at the middle)
+};
+
+export const PondGlowLook = {
+  color: 0xffd36b,
+  discOpacity: 0.42, // at full glow
+  discLift: 0.03, // m above the water
+  motes: 36, // rising light motes per pond
+  moteSize: 0.09, // m
+  moteRise: 1.6, // m they rise before fading
+  moteSpeed: 0.35, // m/s
+  pulseHz: 0.35,
+  pulseDepth: 0.18,
+};
+
+/** The coil of a wrapping root (user 2026-12-06, world/growth/wrapCoils.ts). */
+export const WrapCoilLook = {
+  turns: 3,
+  windSeconds: 0.25, // real s to wind all the loops on
+  radiusScale: 1.15, // of the creature's radius
+  heightScale: 1.3,
+  minThickness: 0.012, // m
+  thicknessScale: 1.2, // of the wrapping tip's radius
+  soilRadius: 0.07, // m, a grub / beetle body
+  surfaceMaxRadius: 0.35, // m: big animals' select radii are wider than their bodies
+  surfaceFit: 0.75, // of the (capped) select radius
+};

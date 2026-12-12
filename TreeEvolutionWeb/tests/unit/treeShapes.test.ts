@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { TreeShape } from '../../src/config/webTuning';
+import { buildLeafCards, buildTree, leafCardTexture, variantCount, type ShapeKind, type TreePalette } from '../../src/world/terrain/treeShapes';
+import { treeVariant } from '../../src/world/terrain/worldDecor';
+
+const palette: TreePalette = { trunk: [0.12, 0.08, 0.05], low: [0.04, 0.12, 0.06], high: [0.2, 0.32, 0.07] };
+const KINDS: ShapeKind[] = ['conifer', 'broadleaf', 'dead'];
+const tris = (g: { getAttribute(n: string): { count: number } }) => g.getAttribute('position').count / 3;
+
+describe('tree shapes', () => {
+  it('every variant stays inside the triangle budget', () => {
+    for (const kind of KINDS) {
+      for (let v = 0; v < variantCount(kind); v++) {
+        expect(tris(buildTree(kind, 'near', v, palette))).toBeLessThanOrEqual(TreeShape.maxTrianglesNear);
+        expect(tris(buildTree(kind, 'far', v, palette))).toBeLessThanOrEqual(TreeShape.maxTrianglesFar);
+      }
+    }
+  });
+
+  it('is the same every time for a variant, and variants differ', () => {
+    const a = buildTree('broadleaf', 'near', 1, palette).getAttribute('position').array;
+    const b = buildTree('broadleaf', 'near', 1, palette).getAttribute('position').array;
+    const c = buildTree('broadleaf', 'near', 2, palette).getAttribute('position').array;
+    expect(Array.from(a)).toEqual(Array.from(b));
+    expect(Array.from(a)).not.toEqual(Array.from(c));
+  });
+
+  it('has the foliage attributes, leaves on the canopy and a still base', () => {
+    const g = buildTree('broadleaf', 'near', 0, palette);
+    const pos = g.getAttribute('position');
+    const leaf = g.getAttribute('leaf');
+    const wind = g.getAttribute('wind');
+    expect(g.getAttribute('clump').itemSize).toBe(3);
+    let leaves = 0;
+    let minLeafY = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      if (leaf.getX(i) > 0.5) {
+        leaves++;
+        minLeafY = Math.min(minLeafY, pos.getY(i));
+      }
+      if (pos.getY(i) <= 0.001) expect(wind.getX(i)).toBe(0);
+    }
+    expect(leaves).toBeGreaterThan(0);
+    expect(minLeafY).toBeGreaterThan(0.3); // a clear trunk under the canopy
+  });
+
+  it('flares the trunk into roots at the ground', () => {
+    const g = buildTree('conifer', 'near', 0, palette);
+    const pos = g.getAttribute('position');
+    const leaf = g.getAttribute('leaf');
+    let ground = 0;
+    let up = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (leaf.getX(i) > 0.5) continue;
+      const r = Math.hypot(pos.getX(i), pos.getZ(i));
+      if (pos.getY(i) === 0 && r < 0.09) ground = Math.max(ground, r);
+      if (Math.abs(pos.getY(i) - 0.32) < 0.03) up = Math.max(up, r);
+    }
+    expect(ground).toBeGreaterThan(up * 1.8);
+  });
+
+  it('has leaf cards for leafy kinds only, with uvs, and a padded leaf texture', () => {
+    expect(buildLeafCards('dead', 0, palette)).toBeNull();
+    const cards = buildLeafCards('broadleaf', 0, palette);
+    expect(cards?.getAttribute('uv')).toBeTruthy();
+    const tex = leafCardTexture();
+    const data = tex.image.data as Uint8Array;
+    const size = tex.image.width;
+    for (let x = 0; x < size; x++) expect(data[x * 4 + 3]).toBe(0); // clear top row
+    expect(data.filter((_, i) => i % 4 === 3 && data[i] > 0).length).toBeGreaterThan(size * size * 0.1);
+  });
+
+  it('picks a stable variant per spot, spread over all variants', () => {
+    expect(treeVariant(12.5, -40.25, 4)).toBe(treeVariant(12.5, -40.25, 4));
+    const seen = new Set<number>();
+    for (let i = 0; i < 200; i++) seen.add(treeVariant(i * 7.3, i * -3.1, 4));
+    expect(seen.size).toBe(4);
+  });
+});

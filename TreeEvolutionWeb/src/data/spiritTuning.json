@@ -1,0 +1,206 @@
+{
+  "Level": {
+    "Start": 3,
+    "XpPerLevel": 100,
+    "HealthBase": 40,
+    "HealthPerLevel": 8,
+    "AttackBase": 4,
+    "AttackPerLevel": 0.8,
+    "DefenseBase": 0.05,
+    "DefensePerLevel": 0.01,
+    "MaxDefense": 0.6,
+    "SpeedBase": 3.2,
+    "SpeedPerLevel": 0.03
+  },
+  "Body": {
+    "PreloadAtEvolution": 3.5,
+    "ModelScale": 0.8,
+    "FloatHeight": 0.12,
+    "BobHeight": 0.035,
+    "BobHz": 0.18,
+    "TurnRateDeg": 300,
+    "ArriveReach": 0.3,
+    "ReformSeconds": 30,
+    "RegenFractionPerSecond": 0.02,
+    "RegenDelaySeconds": 5,
+    "RoamRadius": 0,
+    "CameraTargetHeight": 0.9
+  },
+  "Under": {
+    "Radius": 0.22,
+    "Height": 1.35,
+    "ShrinkScale": 0.35,
+    "ShrinkSpeedScale": 0.6
+  },
+  "Possess": {
+    "Reach": 2.0,
+    "WeakFraction": 0.3,
+    "HostShare": 0.25,
+    "HostSpeedBonus": 0.4,
+    "ServantDays": 3,
+    "ExitGap": 1.2
+  },
+  "Xp": {
+    "HostMultiplier": 1.5,
+    "SpiritBodyMultiplier": 0.5,
+    "HostTrickleXpPerSecond": 0.05,
+    "DefaultSpiritShare": 0.49,
+    "MinShare": 0.01,
+    "MaxShare": 1.0
+  },
+  "Skills": [
+    {
+      "Id": "spirit_bolt",
+      "Name": "Spirit Bolt",
+      "Description": "A bolt of spirit light at the nearest enemy.",
+      "Icon": "Attack",
+      "Range": 9,
+      "Power": 1.0,
+      "HostPower": 0.6,
+      "Seconds": 0,
+      "CooldownSeconds": 1.6,
+      "InHost": true
+    },
+    {
+      "Id": "haunt",
+      "Name": "Haunt",
+      "Description": "Enemies nearby are slowed by dread.",
+      "Icon": "View",
+      "Range": 6,
+      "Power": 0.5,
+      "HostPower": 0.5,
+      "Seconds": 4,
+      "CooldownSeconds": 12,
+      "InHost": true
+    },
+    {
+      "Id": "wisp_ward",
+      "Name": "Wisp Ward",
+      "Description": "A shield of wisps soaks up damage.",
+      "Icon": "Protect",
+      "Range": 0,
+      "Power": 0.3,
+      "HostPower": 0,
+      "Seconds": 6,
+      "CooldownSeconds": 20,
+      "InHost": false
+    }
+  ],
+  "Brain": {
+    "ThinkSeconds": 0.5,
+    "GuardRadius": 12,
+    "FollowDistance": 3,
+    "HuntRadius": 30,
+    "ManageSeconds": 5,
+    "RetaliateRange": 2.0,
+    "RetaliateSeconds": 6,
+    "WardHealthFraction": 0.5,
+    "FollowSlack": 1.5,
+    "TakeReachFraction": 0.9,
+    "BoltApproachFraction": 0.8
+  },
+  "Tap": {
+    "ArriveMargin": 0.3,
+    "AttackReach": 1.6,
+    "SocialReach": 2.5,
+    "CollectReach": 2.0,
+    "EatReach": 1.2,
+    "DrinkReach": 1.0,
+    "DepositReach": 3.0,
+    "StuckSeconds": 2.5,
+    "StuckProgress": 0.3,
+    "MaxSeconds": 90,
+    "WaitMaxSeconds": 8,
+    "CancelInput": 0.15
+  },
+  "Hud": {
+    "LowHealthFraction": 0.25,
+    "LowEnergyFraction": 0.2
+  },
+  "Storage": {
+    "Caps": {
+      "NatureEnergy": 30,
+      "Mana": 30,
+      "Water": 30,
+      "Nutrients": 30
+    }
+  },
+  "Care": {
+    "EssenceCost": 1.0,
+    "EssenceHealFraction": 0.5,
+    "FruitHealFraction": 0.3,
+    "FruitXp": 10,
+    "SpiritFruitLevels": 1,
+    "TapRadius": 0.8
+  },
+  "Dash": {
+    "SpeedMultiplier": 3.0,
+    "Seconds": 0.4,
+    "CooldownSeconds": 2.0
+  },
+  "Fly": {
+    "CruiseHeight": 4.0,
+    "MinHeight": 1.5,
+    "MaxHeight": 40.0,
+    "LowHeight": 0.3,
+    "LevelDeadzoneDeg": 6,
+    "DiveLandSeconds": 0.8,
+    "ClimbSpeed": 3.0,
+    "SpeedMultiplier": 1.5,
+    "TakeoffSeconds": 0.35,
+    "LandSeconds": 0.4,
+    "AutoFlyDistance": 15,
+    "AutoFlyModes": [
+      "hunt",
+      "gather"
+    ],
+    "AutoLandSeconds": 2.0
+  },
+  "Anim": {
+    "MoveBlendSeconds": 0.25,
+    "FlyBlendSeconds": 0.4,
+    "FullSpeedFraction": 0.8,
+    "StepsPerMeter": 0.9,
+    "WalkStrideDeg": 26,
+    "WalkKneeDeg": 34,
+    "WalkArmSwingDeg": 20,
+    "WalkLeanDeg": 7,
+    "IdleArmDriftDeg": 4,
+    "IdleArmDriftHz": 0.21,
+    "FlyLeanDeg": 62,
+    "FlyHoverLeanDeg": 8,
+    "FlyLegTrailDeg": 14,
+    "FlyKneeDeg": 32,
+    "FlyLegFlutterDeg": 6,
+    "FlyFlutterHz": 1.3,
+    "FlyArmBackDeg": 38,
+    "FlyArmOutDeg": 22,
+    "FlyHeadUpDeg": 42,
+    "FlyBankDeg": 28,
+    "FlyClimbTiltDeg": 35,
+    "FlyBankPerTurnRate": 0.35,
+    "HoverLegsDeg": 10,
+    "HoverKneeDeg": 22,
+    "CrouchThighDeg": 38,
+    "CrouchKneeDeg": 70,
+    "CrouchLeanDeg": 14,
+    "CrouchDrop": 0.12,
+    "CastSeconds": 0.55,
+    "CastArmDeg": 82,
+    "CastTwistDeg": 30,
+    "HauntSeconds": 0.9,
+    "HauntArmDeg": 70,
+    "HauntLeanBackDeg": 10,
+    "WardSeconds": 0.8,
+    "WardArmDeg": 60,
+    "WardElbowDeg": 95,
+    "DiveSeconds": 0.45,
+    "DiveArc": 0.6,
+    "DiveEndScale": 0.15,
+    "EmergeSeconds": 0.45,
+    "FadeSeconds": 1.2,
+    "FadeSink": 0.6,
+    "ReformGrowSeconds": 1.0,
+    "SpinTurns": 1.5
+  }
+}
