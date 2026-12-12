@@ -93,12 +93,13 @@ const DRAGS = [
   ['up', 0, -60, 'up', 1],
   ['down', 0, 60, 'up', -1],
 ];
-const checkCamera = async (name) => {
+const checkCamera = async (name, keep = null) => {
   let ok = 0;
   const bad = [];
   for (let round = 1; round <= ROUNDS; round++) {
     if (round === 1) console.log(`${name}: starting`);
     for (const [label, dx, dy, axis, sign] of DRAGS) {
+      if (keep) await page.evaluate(keep);
       const a = await view();
       await drag(dx, dy);
       const b = await view();
@@ -132,7 +133,8 @@ try {
   await checkCamera('tree');
   for (const kind of ['branch', 'root', 'vine']) {
     const has = await page.evaluate((k) => {
-      const l = window.__tree.limbs.network.ofKind(k)[0];
+      const L = window.__tree.limbs;
+      const l = L.network.ofKind(k)[0] ?? (k === 'vine' ? L.network.addVine(L.ctx.space('vine')) : null);
       if (!l) return false;
       window.__tree.limbs.control(l);
       return true;
@@ -166,6 +168,7 @@ try {
   });
   await wait(2500);
   await checkCamera('spirit');
+  if (!(await page.evaluate(() => window.__tree.possession.steeringSpirit))) problems.push('the spirit run ended outside her body');
   await page.evaluate(() => window.__tree.possession.exit());
   await wait(1500);
 
@@ -188,7 +191,11 @@ try {
     await wait(1500);
     const st = await page.evaluate(() => window.__tree.debugPossession());
     if (st.kind !== 'possess') problems.push(`possess did not start: ${JSON.stringify(st)}`);
-    else await checkCamera('creature');
+    else {
+      await checkCamera('creature', () => window.__tree.resources.restore({ Mana: window.__tree.resources.capacity('Mana') }));
+      const after = await page.evaluate(() => window.__tree.debugPossession());
+      if (after.kind !== 'possess') problems.push(`the creature run ended outside the creature (${JSON.stringify(after)})`);
+    }
   }
 } catch (e) {
   problems.push(`exception: ${e.stack ?? e}`);
