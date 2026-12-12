@@ -2316,6 +2316,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-12 17:18 · 0888a1b · 1797095843-6fdc (14:09–17:09 firings handled as one session; camera kept as drag up = look up and published)
 - 2026-12-12 18:22 · 309b2e6 · 1797099669-6f25 (18:09 firing; combine braid / Digging Roots / hole collars already live)
 - 2026-12-12 22:12 · c9e87a0 · 1797102393-545d (19:09–22:09 firings handled as one session, during the user's pull-back / stuck-root / camera-direction fixes)
+- 2026-12-12 23:15 · 1179ccf · 1797117149-6fc8 (the 23:09 session; fired right after the male villager publish)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
@@ -2659,4 +2660,3 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
   ~470k-triangle static forest every frame is too slow for phones; a fix needs tree positions from the C++ core.
 - Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
   not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.
-- 2026-12-12 23:15 · 1179ccf · 1797117149-6fc8 (the 23:09 session; fired right after the male villager publish)
