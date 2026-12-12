@@ -1507,19 +1507,16 @@ The user chose "Progression caps": every max level / max rank / max upgrade is g
 - 2026-12-06 "fix the inverted cameras up and down for the tree branches and roots and vines"; 2026-12-07 "the tree
   camera is still inverted … the spirit has a inverted camera up and down too … the camera doesnt auto rotate while
   you control anything at all".
-- **Every look drag: drag up looks down, drag down looks up** — tree view (`cameraRig.addLookDrag`), limb steering
-  (`limbControl.look`), spirit / possessed creatures (`possessionMode.look`). `DragLook.dragUpLooksDown` +
-  `lookInvertY(setting)` (webTuning.ts); the Settings "Invert vertical look" toggle flips it back. INTENTIONAL: do
-  not "fix" back to drag up = look up. The R/F (E/Q) desktop tilt keys keep up = up.
-- **OPEN QUESTION (2026-12-12):** commits ab82371 / 5f83893 / fbc8b4f by the user's GitHub account (2026-12-07 07:20
-  UTC, after this note) set `DragLook.dragUpLooksDown: false` (drag up = look up) and add tests for it. That reverses
-  the line above. Not built into dist/docs/APK/artifact until the user says which they want: every live copy still has
-  drag up = look down. Typecheck and 600/600 unit tests pass with the commits.
+- **Every look drag: drag up looks UP, drag down looks down** (user 2026-12-12 chose "Keep new: up looks up", reversing
+  the 2026-12-06/07 "drag up = look down"; their commits ab82371 / 5f83893 / fbc8b4f). Tree view (`cameraRig.addLookDrag`),
+  limb steering (`limbControl.look`), spirit / possessed creatures (`possessionMode.look`). `DragLook.dragUpLooksDown:
+  false` + `lookInvertY(setting)` (webTuning.ts); the Settings "Invert vertical look" toggle flips it. INTENTIONAL as of
+  2026-12-12: do not flip back to drag up = look down. The R/F (E/Q) desktop tilt keys keep up = up.
 - **No auto-rotating while controlling:** auto-grow / tap-to-act no longer turns the limb camera toward its target
   (`tapToAct.ts`; the limb still steers itself there). Joystick turning stays (player input). The tree view's tap
   focus (it turns to a tapped prop) is unchanged (not controlling).
-- Test: `tests/e2e/limbLook.mjs` (real touch drags: tree view, branch and root control: drag up = look down);
-  `capture.mjs` drags up to look down while steering.
+- Test: `tests/e2e/limbLook.mjs` (real touch drags: tree view, branch and root control: drag up = look up);
+  `capture.mjs` drags down to look down while steering; `tests/unit/lookMath.test.ts`.
 
 ### Digging overhaul plan (user 2026-12-07, "Go")
 User: "Make the whole underground work like the nest digging … if you dig around a whole patch of dirt it makes it

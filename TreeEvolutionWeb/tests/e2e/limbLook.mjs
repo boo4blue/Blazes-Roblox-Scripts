@@ -1,4 +1,4 @@
-// Look drags (user 2026-12-06/07, DragLook): a drag up looks down in every camera — the tree view and roots /
+// Look drags (DragLook; user 2026-12-12 chose drag up = look up): a drag up looks up in every camera — the tree view and roots /
 // branches / vines (the spirit / creature camera uses the same rule, possessionMode). npm run build first. Writes tests/e2e/shots/ll-*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -74,23 +74,23 @@ try {
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
   await page.touchscreen.tap(400, 300);
   await wait(6000);
-  // Tree view: a drag up looks down.
+  // Tree view: a drag down looks down.
   const rig0 = await page.evaluate(() => window.__tree.rig.state.pitch);
-  await swipe(650, 260, 160);
+  await swipe(650, 160, 260);
   const rig1 = await page.evaluate(() => window.__tree.rig.state.pitch);
   console.log(`tree view pitch ${rig0.toFixed(1)} -> ${rig1.toFixed(1)}`);
-  if (!(rig1 < rig0)) problems.push(`tree view: drag up should look down (${rig0} -> ${rig1})`);
+  if (!(rig1 < rig0)) problems.push(`tree view: drag down should look down (${rig0} -> ${rig1})`);
   for (const kind of ['branch', 'root']) {
     await page.evaluate((k) => window.__tree.limbs.control(window.__tree.limbs.network.ofKind(k)[0]), kind);
     await wait(1500);
     const a0 = await aim();
-    await swipe(650, 160, 260); // drag down -> looks up
+    await swipe(650, 260, 160); // drag up -> looks up
     const a1 = await aim();
-    await swipe(650, 260, 160); // drag up -> looks down
-    await swipe(650, 260, 160);
+    await swipe(650, 160, 260); // drag down -> looks down
+    await swipe(650, 160, 260);
     const a2 = await aim();
-    console.log(`${kind} control pitch ${a0.toFixed(1)} -> drag down ${a1.toFixed(1)} -> drag up x2 ${a2.toFixed(1)}`);
-    if (!(a1 > a0) || !(a2 < a1)) problems.push(`${kind}: drag up should look down (${a0}, ${a1}, ${a2})`);
+    console.log(`${kind} control pitch ${a0.toFixed(1)} -> drag up ${a1.toFixed(1)} -> drag down x2 ${a2.toFixed(1)}`);
+    if (!(a1 > a0) || !(a2 < a1)) problems.push(`${kind}: drag up should look up (${a0}, ${a1}, ${a2})`);
     await shot(`ll-${kind}`);
     await page.evaluate(() => window.__tree.limbs.exitControl());
     await wait(1200);
