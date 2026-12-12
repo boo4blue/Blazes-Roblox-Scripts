@@ -2224,6 +2224,22 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
   human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.
 
+### Main map, New Hope City, main menu, human gameplay (user 2026-12-12) — ANSWERS GATHERED, PLAN AWAITING "Go"
+- **Main menu** at game start: play as the **tree** or as a **human** (pick male or female when you become one).
+  **One save**; you switch between tree and human. A human starts in New Hope City.
+- **Main map** = the hub: leaving the forest takes you there. You move very fast. Style chosen: **mini world map**
+  (areas as small landmarks you run across; step onto an area's gate/entrance or on top of it to enter that map).
+- **New Hope City** (on the main map) v1: walking NPCs (many, varied looks from edits of the reshaped base model),
+  buildings you can enter, and **main buildings** that are detailed, each with its own NPCs who stay at or walk around
+  that building, or only show up on some days.
+- **Human gameplay** = its own full game layer with human menus and skills:
+  - pick things up; **hand slots** at the bottom of the screen; an **inventory** you drag items from into hand slots;
+    picking something up puts it straight in your hand; each item has its own buttons / pop-up menus;
+  - first item: **glasses called "HUD Vision"**: worn, you can look at or tap NPCs / monsters and an **actions menu**
+    opens at the side of that NPC / monster, usable live; it has a **minimize** button that collapses it to an arrow
+    icon that pops it back out; it has **tabs** (Skills, Actions, Info, Quests, …).
+- Male villager model: user picked "reshape" the base (done, see the human section).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
