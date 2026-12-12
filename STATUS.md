@@ -2080,6 +2080,15 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
 `world/humanBody.ts`; `ui/humanCard.ts`, `humanMenu.ts`, `humanLegacyDialog.ts`; save key `GameSave.human`; tests
 `tests/unit/human*.test.ts` + `tests/e2e/human.mjs`. Phases: 1 arrival + befriend + body + control + basic skills + card;
 2 tracks + skills + menu; 3 evolutions; 4 death + legacy. Hourly sessions build these phases in order before other work.
+- **Phase 1a DONE (2026-12-12 17:25):** logic only, not wired into the game yet. `data/humanTuning.json` + `humanTypes.ts`
+  (Level, Body, Arrival, Skills strike / throw_stone / gather, Gather, Xp, Names, Retaliate; validated);
+  `game/human/humanArrival.ts` (`HumanArrival`: away → walking → waiting → joined, FirstDays 2 / NextDays 3, spawn at 0.8 ×
+  walk radius, waits 12 m from the trunk, gifts fruit 1 / spirit fruit 2 / essence 1.5 trust, joins at 3);
+  `game/human/humanState.ts` (`HumanCharacter`: stats per level with no cap, XP via `addLevels`, goal walk + stick, Strike /
+  Throw Stone / Gather with range + cooldown, retaliation, permadeath `onDeath` once, save). Tests `tests/unit/human.test.ts` (7).
+  **Next (1b):** `world/humanBody.ts` (base.vrm + villager outfit, walk animation), `ui/humanCard.ts` (HUD row + card: gift
+  buttons while waiting, Take control / skills once joined), `GameSave.human`, wiring in `app.ts`; then 1c control (PossessionMode
+  human mode: joystick + Strike / Throw / Gather buttons) and `tests/e2e/human.mjs`.
 
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.

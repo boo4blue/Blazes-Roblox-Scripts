@@ -1,0 +1,45 @@
+{
+  "Level": {
+    "Start": 1,
+    "XpPerLevel": 100,
+    "HealthBase": 50,
+    "HealthPerLevel": 9,
+    "AttackBase": 5,
+    "AttackPerLevel": 0.9,
+    "DefenseBase": 0.03,
+    "DefensePerLevel": 0.008,
+    "MaxDefense": 0.6,
+    "SpeedBase": 3.0,
+    "SpeedPerLevel": 0.02
+  },
+  "Body": {
+    "ModelScale": 0.85,
+    "TurnRateDeg": 360,
+    "ArriveReach": 0.4,
+    "RegenFractionPerSecond": 0.01,
+    "RegenDelaySeconds": 6,
+    "CameraTargetHeight": 1.1,
+    "FollowDistance": 2.5
+  },
+  "Arrival": {
+    "FirstDays": 2,
+    "NextDays": 3,
+    "SpawnRadiusFraction": 0.8,
+    "WalkSpeed": 1.4,
+    "WaitDistance": 12,
+    "TrustToJoin": 3,
+    "FruitTrust": 1,
+    "SpiritFruitTrust": 2,
+    "EssenceTrust": 1.5,
+    "GiftReach": 8
+  },
+  "Skills": [
+    { "Id": "strike", "Name": "Strike", "Range": 1.8, "CooldownSeconds": 1.0, "DamageScale": 1.0, "Icon": "Attack" },
+    { "Id": "throw_stone", "Name": "Throw Stone", "Range": 12, "CooldownSeconds": 2.5, "DamageScale": 0.6, "Icon": "Rock" },
+    { "Id": "gather", "Name": "Gather", "Range": 2.5, "CooldownSeconds": 1.5, "DamageScale": 0, "Icon": "Harvest" }
+  ],
+  "Gather": { "Amount": 4, "Xp": 2 },
+  "Xp": { "KillMultiplier": 1.0 },
+  "Names": ["Aren", "Mira", "Tobin", "Lysa", "Corin", "Elsa", "Rowan", "Ines"],
+  "Retaliate": { "Seconds": 8, "Range": 2.2 }
+}
