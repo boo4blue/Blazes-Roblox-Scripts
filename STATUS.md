@@ -2077,8 +2077,17 @@ when i click something or open any kind of menu it puts the world in slowmo" + s
   3 s after the last blow). World 25% (menus already at 5% keep it). A creature fighting you moves at 25% × (its speed ÷ your
   speed), clamped 1%..100%; you move at full speed in fight slow-mo; others 25%; timers at 25%. "Your speed" = the controlled
   body's speed stat; as the tree = limb growth speed m/s.
-- Files planned: `game/limbGroup.ts`, `growthTuning.json` (Combine numbers), `limbControl.ts` + control HUD button;
-  `game/bulletTime.ts`, `game/menuSlow.ts`, `data/timeTuning.json`; creature update uses its own scale.
+- **Combine DONE (2026-12-12):** `game/growth/limbGroup.ts` (LimbGroup, groupBoost), `growthTuning.json` `Combine`
+  {ExtraLengthPerLimb 0.2, ThicknessPerLimb 0.2, MaxLimbs 9}, `Limb.group / bulkFrom / bulkExtra / bulkRate / bulkStrands`
+  (saved as `bulk: [from, extra, rate, strands]`), `LimbNetwork.step` length budget, damage × `group.strength` (impale,
+  wrap, `TreeContext.damageScale` in strikeCreature), control HUD `#ctl-combine` (Combine / Done / + N) + `#ctl-uncombine`
+  ("Split up"), forgiving tap pick (`CombinePick.screenFraction`, nearest same-kind limb on screen). e2e `tests/e2e/combine.mjs`.
+- **Braid look (user: "spin around each other and wrap around each other so the branch has depth"):** `world/growth/
+  limbBraid.ts` draws the combined part as N strands (N = limbs combined, max 8 drawn) on a helix around a thinner core,
+  weaving in/out, slowly spinning, coming out of the core where combining started and meeting at the tip; darker on the side
+  facing the core. LimbMesh draws only `BraidLook.coreShare` of the extra radius (its `aRadius` keeps the full one).
+  QUIRK: gameplay radius (`radiusAt`) is the full thick radius; only the drawing is split. Numbers: `webTuning.BraidLook`.
+- Slow-mo files planned: `game/bulletTime.ts`, `game/menuSlow.ts`, `data/timeTuning.json`; creature update uses its own scale.
 
 ### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
 Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can

@@ -420,5 +420,10 @@
 		"SkySink": 0.1,
 		"PropClearance": 1.5,
 		"PondClearance": 2.5
+	},
+	"Combine": {
+		"ExtraLengthPerLimb": 0.2,
+		"ThicknessPerLimb": 0.2,
+		"MaxLimbs": 9
 	}
 }

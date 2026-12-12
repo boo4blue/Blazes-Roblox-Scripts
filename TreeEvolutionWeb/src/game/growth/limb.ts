@@ -36,6 +36,19 @@ export interface LimbSave {
   fruit: number;
   /** Fruit branch: Life Essence was poured in, so its fruit is a spirit fruit. */
   spirit?: boolean;
+  /** The thick part grown while combined (limbGroup.ts): [from m along, extra radius m, extra length per m, strands].
+   *  Older saves have no strand count. */
+  bulk?: [number, number, number] | [number, number, number, number];
+}
+
+/** What leading a combined group gives a limb (game/growth/limbGroup.ts). */
+export interface GroupBoost {
+  size: number; // limbs in the group, the lead included
+  health: number; // the other members' max health, added to the lead's
+  strength: number; // damage multiplier (the members' damage summed)
+  energyPerMetre: number; // Nature Energy per metre grown (the members' costs summed)
+  lengthRate: number; // extra length budget used per metre grown
+  radiusAdd: number; // extra radius of the part grown while combined (m)
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -109,9 +122,23 @@ export class Limb {
   absorbFactor = 1;
   growFactor = 1;
   inTaproot = false;
+  /** Combined limbs (limbGroup.ts): set every frame while it leads a group, null when alone. */
+  group: GroupBoost | null = null;
+  /** The thick part grown while combined: from this many m along (−1 = none), extra radius (m) and extra length budget
+   *  used per metre of it. Kept after the group ends; cleared when pulled back past it. */
+  bulkFrom = -1;
+  bulkExtra = 0;
+  bulkRate = 0;
+  /** How many limbs were twisted together in the thick part (drawn as that many strands, limbBraid.ts). */
+  bulkStrands = 0;
 
   get maxHealth(): number {
-    return this.t.MaxHealth * this.healthFactor;
+    return this.t.MaxHealth * this.healthFactor + (this.group?.health ?? 0);
+  }
+
+  /** Length budget the thick part uses on top of its real length (m). */
+  bulkUsed(): number {
+    return this.bulkFrom < 0 ? 0 : Math.max(0, this.length - this.bulkFrom) * this.bulkRate;
   }
 
   tip(): THREE.Vector3 {
@@ -122,10 +149,12 @@ export class Limb {
     return this.points[0];
   }
 
-  /** Radius at a fraction (0 base .. 1 tip) along the limb. */
-  radiusAt(fraction: number): number {
+  /** Radius at a fraction (0 base .. 1 tip) along the limb. `bulkShare` (0..1) of the thick part's extra radius is
+   *  counted: gameplay always uses all of it; the drawn core uses part and the braided strands make up the rest. */
+  radiusAt(fraction: number, bulkShare = 1): number {
     const f = Math.min(Math.max(fraction, 0), 1);
-    return Math.max(this.t.MinRadius, this.baseRadius * (1 - this.t.TipTaper * f));
+    const extra = this.bulkFrom >= 0 && f * this.length >= this.bulkFrom - 1e-6 ? this.bulkExtra * bulkShare : 0;
+    return Math.max(this.t.MinRadius, (this.baseRadius + extra) * (1 - this.t.TipTaper * f));
   }
 
   tipRadius(): number {
@@ -184,6 +213,7 @@ export class Limb {
         this.pitch = (Math.asin(Math.min(Math.max(d.y, -1), 1)) * 180) / Math.PI;
       }
       this.changed();
+      if (this.bulkFrom >= 0 && this.length <= this.bulkFrom + 1e-4) this.clearBulk();
     }
     return done;
   }
@@ -198,6 +228,14 @@ export class Limb {
       this.connection = null;
       this.wrapping = null;
     }
+  }
+
+  clearBulk(): void {
+    this.bulkFrom = -1;
+    this.bulkExtra = 0;
+    this.bulkRate = 0;
+    this.bulkStrands = 0;
+    this.changed();
   }
 
   heal(amount: number, recoverFraction: number): void {
@@ -227,6 +265,7 @@ export class Limb {
       held: this.held,
       fruit: round3(this.fruit),
       spirit: this.spirit,
+      ...(this.bulkFrom >= 0 ? { bulk: [round3(this.bulkFrom), round3(this.bulkExtra), round3(this.bulkRate), this.bulkStrands] as [number, number, number, number] } : {}),
     };
   }
 }

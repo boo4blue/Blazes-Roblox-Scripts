@@ -19,6 +19,10 @@ export interface ControlAction {
 export interface ControlHudHandlers {
   joystick(x: number, y: number): void;
   split(): void;
+  /** Combined limbs: toggles tap-to-add (game/growth/limbGroup.ts). */
+  combine(): void;
+  /** Ends the combined group. */
+  uncombine(): void;
   stop(): void;
   exit(): void;
   network(): void;
@@ -59,6 +63,8 @@ export class ControlHud {
   private right: HTMLElement;
   private topRight: HTMLElement;
   private splitButton: HTMLButtonElement;
+  private combineButton: HTMLButtonElement;
+  private uncombineButton: HTMLButtonElement;
   private joyPointer: number | null = null;
   private scale = 1;
   visible = false;
@@ -128,7 +134,18 @@ export class ControlHud {
     stop.id = 'ctl-stop';
     this.splitButton = textButton(this.right, 'Split', 'Split the tip', () => this.h.split(), 'ctl-pill');
     this.splitButton.id = 'ctl-split';
-    for (const b of [stop, this.splitButton]) b.style.width = b.style.height = `${SIDE_BUTTON}px`;
+    this.combineButton = textButton(this.right, 'Combine', 'Combine limbs', () => this.h.combine(), 'ctl-pill ctl-combine');
+    this.combineButton.id = 'ctl-combine';
+    this.uncombineButton = textButton(this.right, 'Split up', 'Uncombine', () => this.h.uncombine(), 'ctl-pill ctl-combine');
+    this.uncombineButton.id = 'ctl-uncombine';
+    this.uncombineButton.style.display = 'none';
+    for (const b of [stop, this.splitButton, this.combineButton, this.uncombineButton]) b.style.width = b.style.height = `${SIDE_BUTTON}px`;
+    // Two rows: Combine / Uncombine above Stop / Split (fixed cells, so a hidden Uncombine moves nothing).
+    const cell = (b: HTMLElement, row: number, col: number) => ((b.style.gridRow = `${row}`), (b.style.gridColumn = `${col}`));
+    cell(this.combineButton, 1, 1);
+    cell(this.uncombineButton, 1, 2);
+    cell(stop, 2, 1);
+    cell(this.splitButton, 2, 2);
 
     this.actions = el('div', 'ctl-actions', this.element);
   }
@@ -214,7 +231,7 @@ export class ControlHud {
     this.joyBase.style.left = `${safe.x + m + 20}px`;
     this.joyBase.style.top = `${bottom - JOY_BASE - 10}px`;
     this.right.style.left = `${right - SIDE_BUTTON * 2 - HudMetrics.gap}px`;
-    this.right.style.top = `${bottom - SIDE_BUTTON}px`; // one row: Stop, Split
+    this.right.style.top = `${bottom - SIDE_BUTTON * 2 - HudMetrics.gap}px`; // two rows: Combine / Uncombine over Stop / Split
     this.joystickTop = bottom - JOY_BASE - 10;
     this.right.style.width = `${SIDE_BUTTON * 2 + HudMetrics.gap}px`;
     const actionsLeft = safe.x + m + JOY_BASE + 60;
@@ -233,6 +250,13 @@ export class ControlHud {
     setText(this.warn, warning);
     this.splitButton.classList.toggle('disabled', !canSplit);
     this.splitButton.title = splitHint;
+  }
+
+  /** Combine button: lit while tap-to-add is on; shows the group size; Uncombine only with 2+ limbs. */
+  setCombine(picking: boolean, size: number): void {
+    this.combineButton.classList.toggle('on', picking);
+    setText(this.combineButton, picking ? 'Done' : size > 1 ? `+ ${size}` : 'Combine');
+    this.uncombineButton.style.display = size > 1 ? '' : 'none';
   }
 
   /** The nest line under the status (null hides it). */

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { createMaterial, type TreeMaterial } from '../../render/materials';
 import type { Limb } from '../../game/growth/limb';
+import { BraidLook } from '../../config/webTuning';
 
 export interface LimbLook {
   sides: number;
@@ -91,6 +92,8 @@ export class LimbMesh {
     const rings = Math.min(pts.length, this.maxRings);
     const length = Math.max(this.limb.length, 1e-6);
     const withered = this.limb.withered;
+    // A combined part is drawn as strands around a thinner core (limbBraid.ts); aRadius keeps the full radius.
+    const coreShare = this.limb.bulkStrands > 1 ? BraidLook.coreShare : 1;
     // Initial frame.
     this.tangent(0, this.t);
     this.n.copy(Math.abs(this.t.dot(UP)) > 0.95 ? SIDE : UP).cross(this.t).normalize();
@@ -111,7 +114,9 @@ export class LimbMesh {
       const bark = look.bark;
       // 0 on the young growth behind the tip, 1 once it is older than smoothLength.
       const mature = bark ? Math.min(Math.max((fromTip - bark.smoothLength * 0.5) / (bark.smoothLength * 0.5), 0), 1) : 0;
-      const radius = this.limb.radiusAt(frac) * (bark && r % 2 === 0 ? 1 + bark.ringDepth * mature : 1);
+      const ring = bark && r % 2 === 0 ? 1 + bark.ringDepth * mature : 1;
+      const radius = this.limb.radiusAt(frac, coreShare) * ring;
+      const fullRadius = coreShare < 1 ? this.limb.radiusAt(frac) * ring : radius;
       const young = Math.min(Math.max(1 - fromTip / look.youngLength, 0), 1);
       if (withered) this.c.copy(look.witheredColor);
       else this.c.copy(look.baseColor).lerp(look.tipColor, young);
@@ -144,7 +149,7 @@ export class LimbMesh {
         this.col[i] = this.c.r * shade;
         this.col[i + 1] = this.c.g * shade;
         this.col[i + 2] = this.c.b * shade;
-        this.rad[r * sides + s] = radius;
+        this.rad[r * sides + s] = fullRadius;
       }
       w = r;
     }

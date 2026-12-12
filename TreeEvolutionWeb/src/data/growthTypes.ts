@@ -217,6 +217,16 @@ export interface GrowthTuning {
   CreatureUnder: CreatureUnderTuning;
   Nests: NestTuning;
   Caves: CaveTuning;
+  Combine: CombineTuning;
+}
+
+/** Combined limbs (game/growth/limbGroup.ts, user 2026-12-12): each limb added to the one you steer makes the part grown
+ *  while combined ThicknessPerLimb m thicker (diameter) and uses ExtraLengthPerLimb m more of the length budget per metre
+ *  grown; MaxLimbs in one group (the lead included). */
+export interface CombineTuning {
+  ExtraLengthPerLimb: number;
+  ThicknessPerLimb: number;
+  MaxLimbs: number;
 }
 
 /**
@@ -508,6 +518,8 @@ export function validateGrowthTuning(g: GrowthTuning): GrowthTuning {
     }
   };
   const limbPositive = ['StartLength', 'StartRadius', 'MinRadius', 'MinLength', 'SegmentLength', 'MaxPoints', 'GrowSpeed', 'RetractSpeed', 'MaxLength', 'MaxTips', 'MaxHealth', 'SplitCount', 'ChildStartLength', 'ReachRadius'];
+  check('Combine', g.Combine, ['MaxLimbs']);
+  if (!(g.Combine.MaxLimbs >= 2)) throw new Error('growthTuning Combine.MaxLimbs must be ≥ 2');
   check('Roots', g.Roots, limbPositive);
   check('Branches', g.Branches, limbPositive);
   check('Vines', g.Vines, [...limbPositive, 'MaxHeight', 'LeafSpacing']);

@@ -31,6 +31,7 @@ import type { CaveSystem } from '../../game/underground/caves';
 import { CaveView } from '../underground/caveView';
 import { CollapseView } from '../underground/collapseView';
 import { GroundDamageMask } from '../../render/groundDamageMask';
+import { LimbBraid } from './limbBraid';
 import type { GroundDamage } from '../../game/surface/groundDamage';
 
 function look(base: number, tip: number): LimbLook {
@@ -51,6 +52,8 @@ export class GrowthScene {
   readonly group = new THREE.Group();
   readonly atmosphere: UndergroundAtmosphere;
   private readonly meshes = new Map<number, LimbMesh>();
+  /** Combined parts drawn as twisting strands (limbBraid.ts), by limb id. */
+  private readonly braids = new Map<number, LimbBraid>();
   // "Dirty water" overhaul phase C: tunnel trails around roots (underground only), root hairs, the tip aura.
   private readonly trails = new Map<number, THREE.Mesh>();
   private readonly trailGroup = new THREE.Group();
@@ -119,6 +122,31 @@ export class GrowthScene {
     });
   }
 
+  /** Strands of a combined part: made when it has one, dropped when it is pulled back past it. */
+  private updateBraid(l: Limb, m: LimbMesh, realTime: number): void {
+    let b = this.braids.get(l.id);
+    if (l.bulkFrom < 0 || l.bulkStrands < 2) {
+      if (b) {
+        this.group.remove(b.mesh);
+        b.dispose();
+        this.braids.delete(l.id);
+      }
+      return;
+    }
+    if (!b) {
+      b = new LimbBraid(l, l.kind === 'root' ? this.rootLook : l.kind === 'vine' ? this.vineLook : this.branchLook);
+      b.mesh.userData.limbId = l.id;
+      this.braids.set(l.id, b);
+      this.group.add(b.mesh);
+    }
+    b.mesh.visible = m.mesh.visible;
+    b.update(realTime);
+    const from = m.material.params;
+    const to = b.material.params;
+    to.highlight.value = from.highlight.value;
+    to.highlightColor.value.copy(from.highlightColor.value);
+  }
+
   /** Real time. controlled: tip wiggles; selected: pulses. */
   update(realTime: number, controlled: Limb | null, selected: Limb | null, barriers: Barrier[]): void {
     const alive = new Set<number>();
@@ -142,6 +170,13 @@ export class GrowthScene {
       const lit = selected !== null && (l === selected || isDescendant(l, selected));
       p.highlight.value = lit ? 0.35 + 0.35 * Math.sin(realTime * GrowthLook.selectedPulseSpeed) : 0;
       p.highlightColor.value.copy(this.highlightColor);
+      this.updateBraid(l, m, realTime);
+    }
+    for (const [id, b] of this.braids) {
+      if (alive.has(id)) continue;
+      this.group.remove(b.mesh);
+      b.dispose();
+      this.braids.delete(id);
     }
     for (const [id, m] of this.meshes) {
       if (alive.has(id)) continue;

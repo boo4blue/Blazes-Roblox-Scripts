@@ -6,8 +6,9 @@
 // and the joystick / buttons steer it while it grows, with contextual actions for whatever is in
 // reach. Exit glides back to the tree view. All rules live in game/growth; this file only connects
 // them to the camera, input and HUD.
+import { LimbGroup } from './growth/limbGroup';
 import * as THREE from 'three';
-import { lookInvertY, Ui, WrapCoilLook } from '../config/webTuning';
+import { CombinePick, lookInvertY, Ui, WrapCoilLook } from '../config/webTuning';
 import { HudMetrics } from '../core/hudLayout';
 import type { DataStore } from '../data/dataStore';
 import { GROWTH, type GrowthTuning } from '../data/growthTypes';
@@ -131,6 +132,8 @@ const cm = (m: number) => Math.round(m * 200); // diameter in cm
 
 export class LimbControl {
   readonly g: GrowthTuning = GROWTH;
+  /** Combined limbs: the group the steered limb leads (game/growth/limbGroup.ts). */
+  readonly group = new LimbGroup(GROWTH.Combine);
   readonly network: LimbNetwork;
   readonly field: UndergroundField;
   readonly soil: SoilCreatures;
@@ -265,6 +268,8 @@ export class LimbControl {
     this.controlHud = new ControlHud(hudEl, hudEl, g.Input.JoystickRadius, {
       joystick: (x, y) => this.input.setJoystick(x, y),
       split: () => this.splitControlled(),
+      combine: () => this.toggleCombine(),
+      uncombine: () => this.uncombine(),
       stop: () => this.stopControlled(),
       exit: () => this.exitControl(),
       network: () => this.openOverview(),
@@ -395,6 +400,7 @@ export class LimbControl {
     this.deselect();
     this.d.deselectObject();
     if (this.controlled !== limb) {
+      this.group.clear();
       this.tapAct.reset();
       this.controlCamera.beginGlide();
       this.controlCamera.resetLook(limb);
@@ -416,6 +422,7 @@ export class LimbControl {
     if (this.mode !== 'control') return;
     const l = this.controlled;
     if (l) l.autoRetract = false;
+    this.group.clear();
     this.tapAct.reset();
     this.controlled = null;
     this.mode = 'tree';
@@ -657,7 +664,11 @@ export class LimbControl {
     if (!l) return;
     const res = this.d.tree().resources;
     const t = l.t;
-    const line = `${this.lengthText(l)} · ${fmt1(costPerMetre(t, l.baseRadius))} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
+    const g = l.group;
+    const perM = g ? g.energyPerMetre : costPerMetre(t, l.baseRadius);
+    const combo = g ? `Combined: ${g.size} limbs · ×${g.strength} damage · +${fmt1(g.lengthRate)} m per m · ` : '';
+    const line = `${combo}${this.lengthText(l)} · ${fmt1(perM)} Energy/m · HP ${fmt1(l.health)}/${fmt1(l.maxHealth)} · ${this.statusWord(l)}`;
+    this.controlHud.setCombine(this.group.picking, this.group.size);
     let warn = l.blockReason;
     if (!warn && l.withered) warn = 'Withered - pull it back to heal';
     if (!warn && res.get('NatureEnergy') < 0.05) warn = 'No Nature Energy - growth stopped';
@@ -718,7 +729,58 @@ export class LimbControl {
 
   /** Control-mode tap: opens the tap-to-act card for what is under the finger. */
   tapControl(x: number, y: number, w: number, h: number): boolean {
-    return this.mode === 'control' && this.tapAct.tap(x, y, w, h);
+    if (this.mode !== 'control') return false;
+    if (this.group.picking && this.controlled) {
+      const hit = this.pickAt(x, y, w, h)?.limb ?? this.nearestOnScreen(this.controlled, x, y, w, h);
+      if (hit) this.d.toast(this.group.toggle(this.controlled, hit));
+      else this.d.toast('Tap another limb to combine it (or Done)');
+      this.group.apply((l) => this.network.limbs.includes(l));
+      this.hudRefresh = 0;
+      return true;
+    }
+    return this.tapAct.tap(x, y, w, h);
+  }
+
+  /** Combine picking: the same-kind limb whose path passes closest to the tap on screen, within
+   *  CombinePickFraction of the screen height (thin branches are hard to hit exactly). */
+  private nearestOnScreen(lead: Limb, x: number, y: number, w: number, h: number): Limb | null {
+    this.d.camera.updateMatrixWorld();
+    const v = new THREE.Vector3();
+    let best: Limb | null = null;
+    let bestD = h * CombinePick.screenFraction;
+    for (const l of this.network.limbs) {
+      if (l === lead || l.kind !== lead.kind || l.sealed) continue;
+      for (const p of l.points) {
+        v.copy(p).project(this.d.camera);
+        if (v.z >= 1) continue;
+        const d = Math.hypot((v.x * 0.5 + 0.5) * w - x, (-v.y * 0.5 + 0.5) * h - y);
+        if (d < bestD) {
+          bestD = d;
+          best = l;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Combine button: tap-to-add on / off. */
+  private toggleCombine(): void {
+    const l = this.controlled;
+    if (!l) return;
+    this.group.picking = !this.group.picking;
+    if (this.group.picking) {
+      const same = this.network.limbs.filter((o) => o !== l && o.kind === l.kind && !o.sealed && !o.withered).length;
+      this.d.toast(same > 0 ? `Tap other ${l.kind === 'branch' ? 'branches' : `${l.kind}s`} to combine them with ${l.name} · tap Done when finished` : `No other ${l.kind} to combine with`);
+    }
+    this.hudRefresh = 0;
+  }
+
+  /** Uncombine button: the group ends; the thick part grown stays. */
+  private uncombine(): void {
+    const n = this.group.size;
+    this.group.clear();
+    if (n > 1) this.d.toast(`The ${n} limbs split up · the thick part stays`);
+    this.hudRefresh = 0;
   }
 
   /** Top of the joystick (UI units), for placing the skill bar above it in control mode. */
@@ -751,6 +813,7 @@ export class LimbControl {
     // Creeping Vines: one vine on the trunk per level (bought levels sprout at once; vines are never removed).
     while (this.network.vineCount() < this.network.mods.vineCount) this.network.addVine(this.ctx.space('vine'));
     this.network.applyMods();
+    this.group.apply((l) => this.network.limbs.includes(l));
     let steer = NO_STEER;
     if (this.mode === 'control' && this.controlled) {
       // Left / right turn the view; growing heads toward where the view points.

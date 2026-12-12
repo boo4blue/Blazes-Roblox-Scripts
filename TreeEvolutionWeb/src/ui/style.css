@@ -227,6 +227,8 @@ html, body {
 .ctl-top { position: absolute; display: flex; gap: 20px; }
 .ctl-btn { font: inherit; font-size: 46px; font-weight: 700; line-height: 1; }
 .ctl-btn.ctl-pill { font-size: 27px; }
+.ctl-btn.ctl-combine { font-size: 22px; }
+.ctl-btn.ctl-combine.on { background: rgba(120, 200, 90, 0.85); color: #10200a; }
 .ctl-btn.disabled { color: var(--text-disabled); }
 .ctl-right { position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 #joystick, .joystick { position: absolute; border-radius: 50%; background: rgba(6, 15, 11, 0.42); border: 2px solid var(--panel-outline); touch-action: none; }

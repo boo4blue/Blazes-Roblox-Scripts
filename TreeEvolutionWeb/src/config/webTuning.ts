@@ -61,6 +61,32 @@ export const Render = {
   occludeMaxHidden: 0.9, // at most this share of the pixels is dropped (dither), so the tree still reads as there
 };
 
+/** Combine picking (limbControl.ts): a tap that misses every limb takes the same-kind limb passing closest on screen
+ *  within this share of the screen height. */
+export const CombinePick = { screenFraction: 0.12 };
+
+/** Combined limbs (limbBraid.ts): the thick part is drawn as the limbs twisting around a thinner core, not one fat
+ *  tube (user 2026-12-12: "they spin around each other and wrap around each other so the branch has depth").
+ *  Gameplay radius is unchanged; only the drawing splits it. */
+export const BraidLook = {
+  coreShare: 0.35, // of the extra radius the core tube keeps (the strands make up the rest)
+  strandShare: 0.62, // strand radius = (full radius - core radius) x this
+  embed: 0.45, // strand centre sits this many strand radii outside the core surface
+  minStrandRadius: 0.025, // m
+  maxStrands: 8, // drawn; more combined limbs still count for gameplay
+  twistPerMetre: 0.9, // turns per m along the limb
+  spinSpeed: 0.55, // rad/s the strands keep turning around each other
+  weave: 0.28, // in-and-out of neighbouring strands (over/under), fraction of the orbit
+  weaveRate: 2, // in-and-out cycles per turn
+  flareLength: 0.7, // m over which the strands come out of the core where combining started
+  convergeLength: 0.45, // m before the tip where they meet again
+  samplesPerTurn: 14,
+  maxSamples: 180, // per strand
+  sides: 8,
+  shadeJitter: 0.14, // per-strand brightness spread
+  innerShade: 0.4, // darkening on the side facing the core (depth between strands)
+};
+
 /** Falling leaves / petals / spores around the camera (world/areaFall.ts); each area's own look is in
  *  worldTuning.json `Fall`. */
 export const AreaFallLook = {

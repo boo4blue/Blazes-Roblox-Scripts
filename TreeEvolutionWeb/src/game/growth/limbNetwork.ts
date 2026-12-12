@@ -228,10 +228,13 @@ export class LimbNetwork {
       else if (limb.withered) limb.blockReason = 'Withered - pull it back to heal';
       else if (limb.connection !== null || limb.surfaceConnection !== null) limb.blockReason = 'Connected - disconnect to grow';
       else if (limb.wrapping !== null || limb.surfaceWrap !== null) limb.blockReason = 'Holding a creature - release it to grow';
-      else if (limb.length >= max - 1e-6) limb.blockReason = `Max length ${max.toFixed(1)} m`;
+      else if (limb.length + limb.bulkUsed() >= max - 1e-6) limb.blockReason = `Max length ${max.toFixed(1)} m${limb.bulkFrom >= 0 ? ' (the thick part uses more)' : ''}`;
       else {
-        const perMetre = costPerMetre(t, limb.baseRadius);
-        let dist = Math.min(growthSpeed(limb, ctx.boostFactor) * Math.min(forward, 1) * dt, max - limb.length);
+        const g = limb.group;
+        // Combined (limbGroup.ts): the members' Energy costs summed, and each metre uses 1 + lengthRate of the budget.
+        const perMetre = g ? g.energyPerMetre : costPerMetre(t, limb.baseRadius);
+        const budget = (max - limb.length - limb.bulkUsed()) / (1 + (g ? g.lengthRate : limb.bulkRate));
+        let dist = Math.min(growthSpeed(limb, ctx.boostFactor) * Math.min(forward, 1) * dt, budget);
         const energy = ctx.resources.get('NatureEnergy');
         if (perMetre > 0) dist = Math.min(dist, energy / perMetre);
         if (dist <= 1e-7) limb.blockReason = 'Not enough Nature Energy';
@@ -240,6 +243,12 @@ export class LimbNetwork {
           if (m.blocked) limb.blockReason = m.blocked;
           else {
             const moved = m.point.distanceTo(limb.tip());
+            if (g && g.size > 1) {
+              if (limb.bulkFrom < 0) limb.bulkFrom = limb.length;
+              limb.bulkExtra = Math.max(limb.bulkExtra, g.radiusAdd);
+              limb.bulkRate = Math.max(limb.bulkRate, g.lengthRate);
+              limb.bulkStrands = Math.max(limb.bulkStrands, g.size);
+            }
             limb.extend(m.dir, moved);
             if (m.slid) {
               const d = m.dir;
@@ -450,6 +459,11 @@ export class LimbNetwork {
       limb.held = s.held && (s.held.source === 'underground' || s.held.source === 'surface') && Number.isFinite(s.held.id) ? { source: s.held.source, id: s.held.id } : null;
       limb.fruit = Number.isFinite(s.fruit) ? Math.min(Math.max(s.fruit, 0), 1) : 0;
       limb.spirit = !!s.spirit;
+      if (s.bulk && s.bulk.every(Number.isFinite)) {
+        [limb.bulkFrom, limb.bulkExtra, limb.bulkRate] = s.bulk;
+        // Older saves: work the strand count back from the extra radius (ThicknessPerLimb × (n − 1) / 2).
+        limb.bulkStrands = s.bulk.length > 3 ? s.bulk[3]! : Math.round((limb.bulkExtra * 2) / this.g.Combine.ThicknessPerLimb) + 1;
+      }
       built.push(limb);
     }
     // A sealed limb must still have children, otherwise it could never grow again.

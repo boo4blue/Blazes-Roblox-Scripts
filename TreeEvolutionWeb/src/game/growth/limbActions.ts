@@ -181,7 +181,7 @@ export function rootActions(limb: Limb, world: LimbWorld): LimbActionView[] {
   } else {
     const c = creatureTarget(limb, world, (x) => x.wrappedBy === null);
     if (c) {
-      const dmg = sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage');
+      const dmg = (sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage')) * (limb.group?.strength ?? 1);
       views.push({ id: 'impale', label: `Impale ${c.creature.label}`, detail: dead || (energy < sc.ImpaleEnergy ? `Needs ${sc.ImpaleEnergy} Nature Energy` : `${dmg.toFixed(2)} damage · ${sc.ImpaleEnergy} Energy`), icon: 'Attack', enabled: !dead && energy >= sc.ImpaleEnergy });
       views.push({ id: 'wrap', label: `Wrap ${c.creature.label}`, detail: dead || (energy < sc.WrapEnergy ? `Needs ${sc.WrapEnergy} Nature Energy` : `Hold and drain it · ${sc.WrapEnergy} Energy`), icon: 'Influence', enabled: !dead && energy >= sc.WrapEnergy });
     }
@@ -278,7 +278,7 @@ export function runLimbAction(limb: Limb, id: LimbActionId, world: LimbWorld): L
       const c = creatureTarget(limb, world, (x) => x.wrappedBy === null)!.creature;
       if (!res.spend([{ Resource: 'NatureEnergy', Amount: sc.ImpaleEnergy }])) return { ok: false, message: `Needs ${sc.ImpaleEnergy} Nature Energy` };
       const m = world.network.mods;
-      const dmg = (sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage')) * m.drain;
+      const dmg = (sc.ImpaleDamage + world.tree().upgrades.bonus('AttackDamage')) * m.drain * (limb.group?.strength ?? 1);
       if (m.drainMana > 0) res.trickle('Mana', m.drainMana);
       questBus.emit({ type: 'hit' });
       if (world.soil.damage(c, dmg)) return { ok: true, message: rewardKill(world, c) };
@@ -368,7 +368,7 @@ export function tickLimbEffects(world: LimbWorld, dt: number): void {
       else {
         c.pos.copy(limb.tip());
         const m = world.network.mods;
-        const drained = Math.min(sc.WrapDrainPerSecond * m.drain * dt, c.health);
+        const drained = Math.min(sc.WrapDrainPerSecond * m.drain * (limb.group?.strength ?? 1) * dt, c.health);
         res.trickle('Nutrients', drained * sc.NutrientsPerHealth);
         if (m.drainMana > 0) res.trickle('Mana', m.drainMana * dt);
         if (world.soil.damage(c, drained)) {

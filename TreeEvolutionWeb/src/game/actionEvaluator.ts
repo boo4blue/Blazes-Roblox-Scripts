@@ -21,6 +21,8 @@ export interface TreeContext {
   tier?: number;
   /** Species-only perk value (Advanced Tree Evolution); 0 when absent. */
   perk?: (id: PerkId) => number;
+  /** × strike damage: a combined limb's summed strength (game/growth/limbGroup.ts); 1 when absent. */
+  damageScale?: number;
 }
 
 export interface ActionView {

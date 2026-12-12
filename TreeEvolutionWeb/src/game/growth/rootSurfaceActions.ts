@@ -49,7 +49,7 @@ export function isRootSurfaceAction(id: string): id is RootSurfaceActionId {
 /** The tree context with the reach measured from the root tip (the actions check reach from `trunk`). */
 function fromTip(world: LimbWorld, limb: Limb): TreeContext {
   const tip = limb.tip();
-  return { ...world.tree(), trunk: [tip.x, tip.y, tip.z] };
+  return { ...world.tree(), trunk: [tip.x, tip.y, tip.z], damageScale: limb.group?.strength ?? 1 };
 }
 
 /** Distance from the tip to the thing's surface (focus point minus its select radius). */
