@@ -2065,6 +2065,22 @@ Phase 1 built:
 - Debug-signed (sideload only, not Play Store). The release tag is created by the workflow on GitHub, not pushed
   from here.
 
+### Human character (user 2026-12-12: "Add a human character with its own skills and menu and level evolutions and everything of its own and i can control it still and use everything it has") — APPROVED ("Start"), IN PROGRESS
+Answers: a **lost villager** walks in from the map edge; befriend with fruit / Life Essence gifts (trust), then a follower you can
+**Take control** of (same joystick / look as the spirit). **Skills grow from how you play**: five play-style tracks with numbers
+— Blade (melee kills), Hunter (throws / ranged hits), Nature (planting, gathering, healing the tree), Beast (feeding / taming),
+Shadow (sneak attacks, night kills); track levels unlock that track's skills. **Evolutions** at Lv 10 / 25 / 50: the strongest
+track picks the form (two close tracks = a hybrid form); stats ×, tint + aura. Own menu (Tracks / Skills / Evolve / Quests /
+Upgrades), own currency **Renown**, own card + HUD row. **Permadeath**: on death choose (1) it becomes a ghost companion that
+follows the next human and casts its best skill on a timer, (2) pass one learned skill or 20% of one stat to the next human,
+or (3) to a tamed monster. A new villager arrives a few in-game days later at Lv 1. Defaults chosen: one human at a time; the
+spirit cannot possess the human; model = the shared `base.vrm` with a villager outfit / palette (only a female base exists).
+Plan (one system per file, all numbers in `data/humanTuning.json` + `humanTypes.ts`): `game/human/` humanState, humanArrival,
+humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuests, humanUpgrades, humanLegacy;
+`world/humanBody.ts`; `ui/humanCard.ts`, `humanMenu.ts`, `humanLegacyDialog.ts`; save key `GameSave.human`; tests
+`tests/unit/human*.test.ts` + `tests/e2e/human.mjs`. Phases: 1 arrival + befriend + body + control + basic skills + card;
+2 tracks + skills + menu; 3 evolutions; 4 death + legacy. Hourly sessions build these phases in order before other work.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults
