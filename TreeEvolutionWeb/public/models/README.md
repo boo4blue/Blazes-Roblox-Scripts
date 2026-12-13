@@ -10,13 +10,13 @@ unchanged until someone uses it.
 
 | Path (in `TreeEvolutionWeb/public/`, served at `models/` next to `index.html`) | What |
 |---|---|
-| `models/catalog.json` | The index: every asset with id, name, set, group, kind, size, triangles, clips, skills, game area, file |
-| `models/monsters/glb/<line>__<form>.glb` | One file per monster form: skinned mesh (`surface` + `emissive` glow parts) and every clip, skill clips included |
+| `models/catalog.json` | The index: every asset with id, name, set, group, kind, size, triangles, clips, skills, game area, and where it is (`file` = its pack, `entry` = its GLB name in the pack) |
+| `models/monsters/<line>.pack.json` | One pack per monster line (22), holding each form's GLB: skinned mesh (`surface` + `emissive` glow parts) and every clip, skill clips included |
 | `models/monsters/fx.json` | Each form's own particle preset (ambient + bursts timed to clips) |
 | `models/monsters/skills.json` | Every skill's timeline: body clip, length, events (bursts, streams, ground marks, props, projectiles, beams, statuses, reactions, summons, lights, shakes, sky tint) |
-| `models/monsters/props.glb`, `decals.png` | 32 small animated skill parts (mud ball, crystal, cocoon, jaw, tornado, roots, practice dummy, sapling...) and the 4x4 ground-mark atlas |
-| `models/plants/glb/<area>__<plant>.glb` | 126 plants, nine areas (`surface`, `foliage`, `emissive` parts, per-vertex wind weight) |
-| `models/world/glb/<theme>__<model>.glb` | 300 rocks, trees, buildings, props and water features in 15 themes (`surface`, `foliage`, `emissive`, `water` parts) |
+| `models/monsters/props.pack.json`, `decals.png` | 32 small animated skill parts (mud ball, crystal, cocoon, jaw, tornado, roots, practice dummy, sapling...) and the 4x4 ground-mark atlas |
+| `models/plants/<area>.pack.json` | 126 plants in nine packs, one per area (`surface`, `foliage`, `emissive` parts, per-vertex wind weight) |
+| `models/world/<theme>.pack.json` | 300 rocks, trees, buildings, props and water features in 15 packs, one per theme (`surface`, `foliage`, `emissive`, `water` parts) |
 | `models/lib/te-models.js` | The loader (readable source). Uses `three.js` in the same folder: three r170 + GLTFLoader + SkeletonUtils, the same version the game uses |
 | `models/lib/config.js` | **Every number the library uses** (glow strength, wind, fades, particle caps, shake, default skill target distances) |
 | `models/lib/fx.js`, `particles.js`, `skillfx.js` | Monster particles, skill particles, skill timeline player |
@@ -25,6 +25,12 @@ The original build scripts, contact sheets and viewers are in Blaze's Claude pro
 (`tree-evolution-models/`); the files here are their output. Viewers: monsters + skills
 https://claude.ai/artifact/VVHN1JX8rGzSbo5SjjxYQe, plants https://claude.ai/artifact/C7WYUTWUCm1XACCGzCGPcM,
 world https://claude.ai/artifact/5HWR9Qieek9S5cE6BUFnaj.
+
+**Why packs:** the Claude page that hosts the game only serves listed file types, and `.glb` is not one (a publish with a
+`.glb` file in it is refused whole). So each pack is a JSON file `{ format: "te-model-pack/1", files: { "<entry>.glb": "<base64>" } }`.
+The loader downloads a pack once and decodes a model only when it is first used. To get a plain `.glb` back:
+`node -e "const p=require('./plants/mire.pack.json');require('fs').writeFileSync('mire_lily.glb',Buffer.from(p.files['mire__mire_lily.glb'],'base64'))"`
+or `await lib.glbBytes('plant/mire__mire_lily')` in the page. Never put `.glb` files in `public/`.
 
 ## Model conventions
 - Units are metres. Every model stands on y = 0 and faces **+X**. To face a direction `d`, set `rotation.y = Math.atan2(-d.z, d.x)`.
@@ -62,7 +68,7 @@ toad.dispose(); rock.dispose(); dummy.dispose();          // take them out again
   hook in. Reactions (knock, lift, sink, swallow) and status looks (ghost, shake, tilt) only move library monsters;
   game creatures get the particles and marks, and react through `onEvent`. A "sky" event tints a see-through dome
   around the caster instead of changing the game's sky.
-- `lib.preload(ids)` downloads ahead of time. `lib.spawned()` lists what is out. `lib.particleCount()` counts live particles.
+- `lib.preload(ids)` downloads and decodes ahead of time. `lib.glbBytes(id)` gives a model's GLB bytes. `lib.spawned()` lists what is out. `lib.particleCount()` counts live particles.
 - Outside the game (a viewer, a test page): `lib.attach({ scene, camera, renderer })` and call `lib.update(dt)` each frame.
 - Ids: `monster/<line>__<form>`, `plant/<area>__<plant>`, `world/<theme>__<model>`. Skill ids: `<line>__<skill>`.
 
@@ -87,7 +93,7 @@ Feral branch (Lv 30 / 40) → top form of that branch (Lv 60). The catalog has `
 feral), `stage` (place in the line, 0-5) and `newSkills` (skills first learned in that form; `skills` has all it can use).
 
 ## Checks
-`npm run build && node tests/e2e/models.mjs` loads the built game, loads all 558 files, spawns a showcase in front of
+`npm run build && node tests/e2e/models.mjs` loads the built game, loads all 558 models from the 47 packs, spawns a showcase in front of
 the camera, plays a roar and a skill, removes everything and fails on any console error or warning
 (screenshots `tests/e2e/shots/models-*.png`). Last run 2026-12-13: passed, 0 console problems.
 
@@ -95,7 +101,8 @@ the camera, plays a roar and a skill, removes everything and fails on any consol
 - The library carries its own copy of three r170 (`lib/three.js`, about 730 KB, only downloaded on `load()`). Same version
   as the game, so its objects render in the game's scene. If the library is ever moved into `src/`, import `three`
   instead and delete `lib/three.js`.
-- Static (unanimated) monster files were not copied: each animated file has the same mesh.
+- Static (unanimated) monster files were not copied: each animated model has the same mesh.
+- Base64 makes the packs about a third bigger than the GLBs (35 MB for all of them); only the packs a game area uses need downloading.
 - Hare and glowmoth sizes and colours were guessed when they were designed; only the base Silkhollow Spider is over its
   triangle budget (1,600 of 1,500).
 - Nothing here is saved by the game: spawned models are gone after a reload unless game code spawns them again.

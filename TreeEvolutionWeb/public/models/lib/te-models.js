@@ -22,7 +22,7 @@ const getJSON = (path) => fetch(urlOf(path)).then((r) => { if (!r.ok) throw new 
 const LOOPS = new Set(['idle', 'move']);
 
 let catalog = null, byId = null, view = { scene: null, camera: null, renderer: null, root: null, game: null };
-const loader = new GLTFLoader(), files = new Map(), instances = new Set();
+const loader = new GLTFLoader(), files = new Map(), packs = new Map(), instances = new Set();
 let fxPresets = null, skillData = null, skills = null, extras = null;
 
 // ---------- materials: the game's look (flat-shaded vertex colours, bright glow for bloom, see-through water) ----------
@@ -110,24 +110,34 @@ function prepare(g, set) {
   });
   return g;
 }
-function loadFile(file, set) {
-  if (!files.has(file)) files.set(file, loader.loadAsync(urlOf(file)).then((g) => prepare(g, set)));
-  return files.get(file);
+// Models live in JSON packs (one per monster line, plant area or world theme) as base64 GLB, because the page host
+// does not serve .glb files. A pack downloads once; each model in it is decoded only when first used.
+const fromBase64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+function loadFile(pack, entry, set) {
+  const key = `${pack}#${entry}`;
+  if (!packs.has(pack)) packs.set(pack, getJSON(pack));
+  if (!files.has(key)) files.set(key, packs.get(pack).then((p) => {
+    const b64 = p.files[entry]; if (!b64) throw new Error(`${entry} is not in ${pack}`);
+    return loader.parseAsync(fromBase64(b64), urlOf(pack));
+  }).then((g) => prepare(g, set)));
+  return files.get(key);
 }
+/** The model's GLB bytes (ArrayBuffer), for other tools or engines. */
+export async function glbBytes(id) { const a = get(id); if (!a) throw new Error(`No model "${id}"`); const p = await (packs.get(a.file) ?? (packs.set(a.file, getJSON(a.file)), packs.get(a.file))); return fromBase64(p.files[a.entry]); }
 async function loadExtras() {
   extras ??= (async () => {
     [fxPresets, skillData] = await Promise.all([getJSON('monsters/fx.json'), getJSON('monsters/skills.json')]);
-    const [propsGltf, decalTex] = await Promise.all([loadFile(skillData.propsFile, 'prop'), new THREE.TextureLoader().loadAsync(urlOf(skillData.decalsFile))]);
+    const [propsGltf, decalTex] = await Promise.all([loadFile(skillData.propsFile, skillData.propsEntry, 'prop'), new THREE.TextureLoader().loadAsync(urlOf(skillData.decalsFile))]);
     decalTex.colorSpace = THREE.SRGBColorSpace;
     skills = createSkills({ data: skillData, propsGltf, decalTex, root: view.root,
-      loadForm: async (form) => { const g = await loadFile(`monsters/glb/${form}.glb`, 'monster'); return { obj: g.scene, clips: g.animations }; } });
+      loadForm: async (form) => { const a = get(`monster/${form}`); const g = await loadFile(a.file, a.entry, 'monster'); return { obj: g.scene, clips: g.animations }; } });
   })();
   return extras;
 }
 /** Downloads models ahead of time (ids or catalog entries) so later spawns are instant. */
 export async function preload(list) {
   need(); const entries = list.map((x) => (typeof x === 'string' ? get(x) : x)).filter(Boolean);
-  await Promise.all(entries.map((a) => loadFile(a.file, a.set)));
+  await Promise.all(entries.map((a) => loadFile(a.file, a.entry, a.set)));
   if (entries.some((a) => a.set === 'monster') && view.root) await loadExtras();
 }
 
@@ -142,7 +152,7 @@ export async function spawn(id, opts = {}) {
   const a = typeof id === 'string' ? get(id) : id;
   if (!a) throw new Error(`No model "${id}" in models/catalog.json`);
   ensureView(opts);
-  const g = await loadFile(a.file, a.set);
+  const g = await loadFile(a.file, a.entry, a.set);
   if (a.set === 'monster') await loadExtras();
   const model = a.set === 'monster' ? SkeletonUtils.clone(g.scene) : g.scene.clone(true);
   const object = new THREE.Group(); object.name = a.id; object.add(model); object.userData.teModel = a.id;
@@ -250,5 +260,5 @@ export const spawned = () => [...instances];
 /** How many particles are alive (monsters' own plus skills'). */
 export const particleCount = () => (skills?.count() ?? 0) + [...instances].reduce((n, i) => n + (i.particleCount?.() ?? 0), 0);
 
-const api = { THREE, CONFIG, materials, ready, attach, get, find, getCatalog, getSkill, preload, spawn, spawnProp, remove, update, spawned, particleCount };
+const api = { THREE, CONFIG, materials, ready, glbBytes, attach, get, find, getCatalog, getSkill, preload, spawn, spawnProp, remove, update, spawned, particleCount };
 export default api;

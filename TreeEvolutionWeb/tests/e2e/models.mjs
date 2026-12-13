@@ -1,6 +1,6 @@
 // Model library check (public/models): loads the built game, then spawns monsters, plants, world models and a
 // prop around the tree through window.TEModels, plays clips and a skill, saves screenshots and fails on any console
-// error or warning. Also loads every one of the 558 catalog models once to prove each file opens.
+// error or warning. Also loads every one of the 558 catalog models once (from their packs) to prove each one opens.
 // Usage: npm run build && node tests/e2e/models.mjs   (writes tests/e2e/shots/models-*.png)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const dist = join(here, '../../dist');
 const out = join(here, 'shots');
 mkdirSync(out, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.glb': 'model/gltf-binary' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', };
 const server = createServer(async (req, res) => {
   let path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '');
   if (path.endsWith('/')) path += 'index.html';

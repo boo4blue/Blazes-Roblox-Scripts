@@ -133,8 +133,10 @@ settings, save + reload incl. Evolution, portrait overlay; fails on any console 
 - Hook: `index.html` defines `window.TEModels`; `await window.TEModels.load()` downloads the loader + catalog,
   `lib.spawn(id, { position })` puts a model in `game.scene`. Nothing loads or appears until code calls it:
   **no model is placed in the world yet** and gameplay is unchanged.
-- Check: `npm run build && node tests/e2e/models.mjs` (all 558 files load, showcase + roar + skill, 0 console
+- Check: `npm run build && node tests/e2e/models.mjs` (all 558 models load, showcase + roar + skill, 0 console
   errors or warnings; `CHROME_PATH` env picks a Chromium if Playwright's own is missing). Passed 2026-12-13.
+- Models are stored as base64 GLB inside 47 JSON packs (`<group>.pack.json`), because the artifact host refuses `.glb`
+  (a `publish_files` call with one `.glb` publishes nothing). **Never add `.glb` (or other unlisted types) to `public/`.**
 Quirks (intentional, do not "fix"):
 - `public/models/lib/three.js` is a second copy of three r170 (same version as the game) so the library needs no build
   step. Its "Multiple instances of Three.js" warning and its `window.__THREE__` write were removed on purpose.
@@ -142,8 +144,8 @@ Quirks (intentional, do not "fix"):
 - The library steps its models by wrapping `game.gfx.render` (once per game frame, world clock), only after the first
   `load()` + `spawn()`. Skill shake moves the camera only for that draw.
 - Skills are looks only. Game rules go in `playSkill(id, { onEvent })`. Skill reactions only move library monsters.
-- When publishing, `models/` must stay in the artifact (about 27 MB, 563 files: more than one `publish_files`
-  call of 256 files is needed if the whole folder is sent; patch mode keeps it if it is not resent).
+- When publishing, `models/` must stay in the artifact: 58 files, about 35 MB (fits one `publish_files` call with the
+  rest of `dist/`; patch mode also keeps it if it is not resent).
 
 ### Step 1.1 — Evolution points, day / night, monster levels (web gameplay)
 - **Day / night**: 10 min day + 10 min night of in-game time (`DayNight` in tuning). Runs on world
