@@ -12,5 +12,9 @@
   </head>
   <body>
     <canvas id="scene"></canvas>
+    <script>
+      // Model library (public/models, guide in models/README.md): window.TEModels.load() gives every monster, plant and world model.
+      window.TEModels = { load() { return (this.loading ??= import(new URL('models/lib/te-models.js', document.baseURI).href).then((m) => m.ready())); }, guide: 'models/README.md', catalog: 'models/catalog.json' };
+    </script>
   </body>
 </html>
