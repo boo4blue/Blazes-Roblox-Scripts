@@ -41,6 +41,15 @@
   ],
   "Gather": { "Amount": 4, "Xp": 2 },
   "Xp": { "KillMultiplier": 1.0 },
+  "Talk": {
+    "Lines": [
+      "This forest feels alive. Is that tree watching us?",
+      "I came from New Hope City. The roads out here are wild.",
+      "If you bring the tree's fruit, I might stay a while.",
+      "Monsters prowl at night. Stay close to the big tree.",
+      "Those glasses of yours... can you really see what a beast is thinking?"
+    ]
+  },
   "Names": ["Aren", "Mira", "Tobin", "Lysa", "Corin", "Elsa", "Rowan", "Ines"],
   "Looks": ["villager_m", "villager", "villager_m", "villager", "villager_m", "villager", "villager_m", "villager"],
   "Retaliate": { "Seconds": 8, "Range": 2.2 },

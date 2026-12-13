@@ -1,11 +1,12 @@
 // Playing as a human: the control link between the shared control mode (possessionMode.ts: joystick, camera,
 // action buttons) and the player's own human (a HumanCharacter, the same rules as the villager).
-// Strike and Throw Stone come from humanState; Gather, items and the hand slots arrive in phase B.
+// Strike and Throw Stone come from humanState; Pick Up (phase B) from playerItems.ts when a dropped item is near.
 // The Return button means "switch back to the tree" (app: role.choose('tree')).
 import type { HumanSkillId, HumanTuning } from '../../data/humanTypes';
 import type { PlayerTuning } from '../../data/playerTypes';
 import type { HumanCharacter } from '../human/humanState';
 import type { PossessAction } from '../possession';
+import { PICK_UP, type PlayerItems } from './playerItems';
 
 const SKILL = 'skill:';
 /** The skills the player's human has in phase A (gather is wired in phase B). */
@@ -16,6 +17,7 @@ export class PlayerLink {
     private t: HumanTuning,
     private p: PlayerTuning,
     readonly me: HumanCharacter,
+    private items: PlayerItems | null = null,
   ) {}
 
   get active(): boolean {
@@ -41,14 +43,16 @@ export class PlayerLink {
   }
 
   actions(): PossessAction[] {
-    return PHASE_A_SKILLS.map((id) => {
+    const skills = PHASE_A_SKILLS.map((id): PossessAction => {
       const s = this.me.skill(id);
       const why = this.me.skillBlock(id);
       return { id: SKILL + id, label: s.Name, detail: why || this.me.skillDetail(id), icon: s.Icon, enabled: !why };
     });
+    return [...(this.items?.actions() ?? []), ...skills];
   }
 
   act(id: string): string {
+    if (id === PICK_UP && this.items) return this.items.pickUp();
     if (!id.startsWith(SKILL)) return '';
     const sk = id.slice(SKILL.length) as HumanSkillId;
     if (!PHASE_A_SKILLS.includes(sk)) return '';

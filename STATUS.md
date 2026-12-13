@@ -2264,6 +2264,30 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   Spirit Essence grows ~1.2 during the 5 s after reload (tolerance 0.5).
 - Not yet: the human starts in the forest (New Hope City arrives in Phase D).
 
+#### Phase B — DONE (items, hand slots, bag, HUD Vision) — user answers 2026-12-13
+- Answers: only item for now = the **HUD Vision glasses** (start in the bag); hand slots **bottom-centre**, action
+  buttons lifted above them; vision tabs **Info · Actions · Skills · Quests + the target's own tabs** (Talk now;
+  Shop / Trade for shop NPCs later through the same hook); target by **tap, or look 0.5 s**.
+- Files: `src/data/itemTuning.json` + `itemTypes.ts` (slots, start items, reach, vision numbers, dropped-item look) ·
+  `src/game/items/inventory.ts` (hand / bag / worn / selected, add, move-swap, wear, takeOff, takeOffTo, save) ·
+  `items/itemActions.ts` (Put On / Take Off / Drop) · `items/worldItems.ts` (dropped items) ·
+  `src/game/vision/hudVision.ts` (target, tap vs look, close, minimize, tab) · `vision/visionTargets.ts` (tab data,
+  creature / villager views, `talkTab`) · `src/game/player/playerItems.ts` (Pick Up, drop in front) ·
+  `player/playerVision.ts` (picking, look-at, distances, building the view, button routing) ·
+  `src/ui/itemDrag.ts` (pointer drag between `data-slot` elements) · `itemSlot.ts` · `handSlots.ts` (#hand-bar,
+  #bag-open) · `inventoryPanel.ts` (#bag) · `itemMenu.ts` (#item-menu) · `visionMenu.ts` (#vision-menu,
+  #vision-arrow) · `src/world/worldItemView.ts` (glowing glasses model) · villager `Talk.Lines` in humanTuning.json.
+  Wiring: `possessionMode.humanActionLift` + `PossessionHud.setActionLift`; app `setupPlayerItems`,
+  `updatePlayerItems`, `humanTapAt`, `debugItems`, `debugScreenOf`; save field `playerItems { inv, world }`.
+- QUIRKS (intentional): only the **selected** hand slot is "in your hand"; tapping an unselected hand slot selects it,
+  tapping the selected one (or the worn / a bag slot) opens the item menu. Wearing moves the item to the **worn slot**
+  (frees its slot). A **tapped** menu is not replaced by looking elsewhere; a **looked-at** one is. Closing with ×
+  does not reopen while you keep looking at the same target. The menu stays above `Vision.BottomReserve` (hand bar +
+  buttons). The bag is not modal (the game runs); the action buttons hide while it is open. Friends can't be struck
+  from the menu ("Your friend"). Villager gifts in the menu spend the **tree's** fruit / essence (one save).
+  `updatePlayerItems` calls `camera.updateMatrixWorld()` first: without it the look-pick used a stale camera.
+- Test: `tests/e2e/items.mjs` (b1–b8; stuns creatures so they hold still) + `tests/unit/items.test.ts`.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

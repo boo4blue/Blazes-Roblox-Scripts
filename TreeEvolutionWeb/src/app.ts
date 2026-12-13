@@ -66,6 +66,7 @@ import { Forest } from './world/forestDirector';
 import { WispSystem } from './world/wisp';
 import { LimbControl } from './game/limbControl';
 import { RANK, type SkillId } from './data/rankTypes';
+import { monsterTier } from './game/treeRank';
 import { TreeRank } from './game/treeRank';
 import { ActiveSkills } from './game/activeSkills';
 import { SkillReveal } from './game/skillReveal';
@@ -149,6 +150,16 @@ import { HumanCard } from './ui/humanCard';
 import { RoleState, type Role, type RoleSave } from './game/role';
 import { PLAYER, type Gender } from './data/playerTypes';
 import { PlayerLink } from './game/player/playerLink';
+import { PlayerItems } from './game/player/playerItems';
+import { PlayerVision } from './game/player/playerVision';
+import { ITEMS, itemDef } from './data/itemTypes';
+import { itemButtons, useItemButton, type ItemPlace } from './game/items/itemActions';
+import { HandSlots, HAND_SLOT } from './ui/handSlots';
+import { InventoryPanel } from './ui/inventoryPanel';
+import { ItemMenu } from './ui/itemMenu';
+import { ItemDrag, type SlotKey } from './ui/itemDrag';
+import { VisionMenu } from './ui/visionMenu';
+import { WorldItemView } from './world/worldItemView';
 import { HumanCharacter, type HumanApi } from './game/human/humanState';
 import { HumanBody } from './world/humanBody';
 import { HumanGifts } from './game/human/humanGifts';
@@ -272,6 +283,16 @@ export class TreeGame {
   private playerBody!: HumanBody;
   private playerLink!: PlayerLink;
   private playerEye: () => boolean = () => false;
+  // Phase B: the player human's items (hand slots, bag, worn glasses, dropped items) and HUD Vision.
+  private playerItems!: PlayerItems;
+  private playerVision!: PlayerVision;
+  private handSlots!: HandSlots;
+  private bagPanel!: InventoryPanel;
+  private itemMenu!: ItemMenu;
+  private itemMenuPlace: ItemPlace | null = null;
+  private visionMenu!: VisionMenu;
+  private worldItemView!: WorldItemView;
+  private visionPoint = new THREE.Vector3();
   private spiritMenu!: SpiritMenu;
   private spiritMenuSlow = -1;
   spiritCare!: SpiritCare;
@@ -1251,6 +1272,7 @@ export class TreeGame {
       tap: (x, y) => {
         if (blocked()) return;
         if (this.possession.steeringSpirit) this.spiritTapAt(x, y);
+        else if (this.possession.steeringHuman) this.humanTapAt(x, y);
         else if (this.possession.active) return;
         else if (!this.limbs.controlling) this.tapAt(x, y);
         else {
@@ -1653,7 +1675,12 @@ export class TreeGame {
     this.player = new HumanCharacter(HUMAN, humanApi);
     this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
     this.scene.add(this.playerBody.group);
-    this.playerLink = new PlayerLink(HUMAN, PLAYER, this.player);
+    this.playerItems = new PlayerItems(ITEMS, this.player);
+    this.playerItems.inv.restore(undefined); // a new human's things (a save replaces them)
+    this.playerLink = new PlayerLink(HUMAN, PLAYER, this.player, this.playerItems);
+    this.worldItemView = new WorldItemView(ITEMS.Visual, (x, z) => this.forest.ground(x, z));
+    this.scene.add(this.worldItemView.group);
+    this.possession.humanActionLift = HAND_SLOT + HudMetrics.gap;
     const playerFocus = new THREE.Vector3();
     let playerEye = false;
     this.possession.attachHuman(this.playerLink, () =>
@@ -1771,6 +1798,7 @@ export class TreeGame {
       essence: () => this.essence.amount,
       spendEssence: (n) => this.essence.spend(n),
     });
+    this.setupPlayerItems(hu, living);
     this.humanCard = new HumanCard(this.hud.element, {
       view: () => {
         const c = hu.character;
@@ -2970,6 +2998,7 @@ export class TreeGame {
     const clockBottom = r.y + r.h + HudMetrics.gap + this.clockPanel.element.offsetHeight;
     this.limbs.layout(clockBottom);
     this.possession.layout();
+    this.placeItemsUi();
     const essenceTop = clockBottom + HudMetrics.gap + NET_BUTTON_H + HudMetrics.gap;
     this.essencePanel.place(r.x, essenceTop, r.w); // under Roots & Branches
     this.spiritCard.place(r.x, essenceTop + NET_BUTTON_H + HudMetrics.gap, r.w); // under Life Essence (same row height)
@@ -3034,6 +3063,7 @@ export class TreeGame {
       human: this.human.toSave(),
       role: this.role.toSave(),
       player: this.player.toSave(),
+      playerItems: { inv: this.playerItems.inv.toSave(), world: this.playerItems.world.toSave() },
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
@@ -3102,6 +3132,8 @@ export class TreeGame {
     this.human.restore(s.human);
     this.role.restore(s.role);
     this.player.restore(s.player);
+    this.playerItems.inv.restore(s.playerItems?.inv);
+    this.playerItems.world.restore(s.playerItems?.world);
     if (this.spirit.summoned) this.spiritBody.load();
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
@@ -3337,6 +3369,7 @@ export class TreeGame {
       this.playerBody.update(c.realDt, c.realTime, { present: p.present, x: p.x, z: p.z, heading: p.heading, maxSpeed: p.stats().speed, timeScale: c.realDt > 0 ? c.worldDt / c.realDt : 1, look: PLAYER.Looks[this.role.gender], eyeView: this.playerEye() }, this.camera);
     }
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
+    this.updatePlayerItems(c.realDt, c.realTime);
     this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
     this.fallen.tick();
@@ -3495,6 +3528,184 @@ export class TreeGame {
     const r = this.possession.startHuman();
     this.saveNow();
     return r;
+  }
+
+  // ---- Phase B: the player human's items and HUD Vision
+  private setupPlayerItems(hu: HumanHost, living: () => Interactable[]): void {
+    const t = this.data.tuning;
+    const inv = this.playerItems.inv;
+    const save = () => this.saveNow();
+    const say = (msg: string) => msg && this.toast.show(msg, t.Interaction.ToastSeconds);
+    const drag = new ItemDrag({
+      icon: (k) => {
+        const id = k === 'worn' ? inv.worn : inv.get(k);
+        return id ? itemDef(ITEMS, id).Icon : null;
+      },
+      tap: (k, el) => {
+        if (k !== 'worn' && k.area === 'hand' && k.index !== inv.selected) {
+          inv.select(k.index);
+          return;
+        }
+        this.openItemMenu(k, el);
+      },
+      drop: (from, to) => this.dropItem(from, to, say),
+    });
+    this.handSlots = new HandSlots(this.hud.element, inv, drag, { bag: () => this.bagPanel.toggle() });
+    this.bagPanel = new InventoryPanel(this.hud.element, inv, drag);
+    this.itemMenu = new ItemMenu(this.hud.element, (id) => {
+      const place = this.itemMenuPlace;
+      this.itemMenu.close();
+      if (!place) return;
+      say(useItemButton(ITEMS, inv, place, id, { dropToWorld: (item) => this.playerItems.dropToWorld(item) }));
+      save();
+    });
+    inv.onChange = () => {
+      this.handSlots.refresh();
+      this.bagPanel.refresh();
+      if (this.itemMenu.isOpen && this.itemMenuPlace && !(this.itemMenuPlace === 'worn' ? inv.worn : inv.get(this.itemMenuPlace))) this.itemMenu.close();
+    };
+    this.playerVision = new PlayerVision(ITEMS.Vision, HUMAN, this.player, {
+      creatures: living,
+      villager: hu,
+      isFriend: (x) => this.bonds.isFriendly(x),
+      abilities: (x) => this.abilities.list(x).map((a) => ({ name: a.DisplayName, detail: a.Description })),
+      tier: (lv) => monsterTier(RANK, lv),
+      gifts: () => this.humanGifts.actions().map((g) => ({ id: `gift:${g.id}`, label: g.label, detail: g.detail, enabled: g.enabled })),
+      give: (id) => {
+        const msg = this.humanGifts.act(id as Parameters<HumanGifts['act']>[0]);
+        save();
+        return msg;
+      },
+      ground: (x, z) => this.forest.ground(x, z),
+    });
+    const st = this.playerVision.state;
+    this.visionMenu = new VisionMenu(this.hud.element, ITEMS.Vision, {
+      tab: (id) => {
+        st.setTab(id);
+        this.visionRefresh = Infinity;
+      },
+      button: (id) => {
+        say(this.playerVision.button(id));
+        this.visionRefresh = Infinity;
+      },
+      minimize: () => st.minimize(),
+      expand: () => st.expand(),
+      close: () => st.close(),
+    });
+    this.placeItemsUi();
+  }
+
+  private placeItemsUi(): void {
+    const L = this.hud.layout;
+    if (!this.handSlots || !L) return; // resize() places it once the HUD has a layout
+    const cx = L.safe.x + L.safe.w / 2;
+    const bottom = L.safe.y + L.safe.h - HudMetrics.margin;
+    this.handSlots.place(cx, bottom);
+    this.bagPanel.place(cx, bottom - HAND_SLOT - HudMetrics.gap);
+  }
+
+  /** A slot's rect in UI units. */
+  private hudRect(el: HTMLElement): { x: number; y: number; w: number } {
+    const r = el.getBoundingClientRect();
+    const h = this.hud.element.getBoundingClientRect();
+    const s = this.hud.scale;
+    return { x: (r.left - h.left) / s, y: (r.top - h.top) / s, w: r.width / s };
+  }
+
+  private openItemMenu(k: SlotKey, el: HTMLElement): void {
+    const inv = this.playerItems.inv;
+    const id = k === 'worn' ? inv.worn : inv.get(k);
+    if (!id) return;
+    this.itemMenuPlace = k;
+    this.itemMenu.open(itemDef(ITEMS, id), itemButtons(ITEMS, inv, k), this.hudRect(el), this.hud.widthUnits);
+  }
+
+  private dropItem(from: SlotKey, to: SlotKey, say: (m: string) => void): void {
+    const inv = this.playerItems.inv;
+    if (from === 'worn' && to === 'worn') return;
+    if (to === 'worn') say(from === 'worn' ? '' : inv.wear(from));
+    else if (from === 'worn') say(inv.takeOffTo(to));
+    else inv.move(from, to);
+    this.saveNow();
+  }
+
+  /** A tap while you are the human: with HUD Vision on, opens the menu of what was tapped. */
+  private humanTapAt(x: number, y: number): void {
+    if (!this.playerItems.inv.wearing('hud_vision')) return;
+    const r = this.canvas.getBoundingClientRect();
+    this.playerVision.state.tap(this.playerVision.pick(this.camera, x, y, r.width, r.height));
+    this.visionRefresh = Infinity;
+  }
+
+  private visionRefresh = Infinity;
+  private visionView: ReturnType<PlayerVision['view']> = null;
+
+  /** Real time, each frame: dropped items, the hand bar and the HUD Vision menu. */
+  private updatePlayerItems(realDt: number, realTime: number): void {
+    if (!this.playerItems) return;
+    this.worldItemView.update(this.playerItems.world.list, realTime);
+    const human = this.possession.steeringHuman;
+    this.handSlots.show(human);
+    const st = this.playerVision.state;
+    if (!human) {
+      if (this.bagPanel.isOpen) this.bagPanel.close();
+      if (this.itemMenu.isOpen) this.itemMenu.close();
+      st.update(realDt, false, null, () => null);
+      this.visionMenu.hide();
+      return;
+    }
+    const r = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld(); // projections below need this frame's camera (the render updates it later)
+    const before = `${st.target ? JSON.stringify(st.target) : ''}|${st.tab}`;
+    this.playerVision.update(realDt, this.playerItems.inv.wearing('hud_vision'), this.camera, r.width, r.height);
+    const target = st.target;
+    if (!target) {
+      this.visionMenu.hide();
+      this.visionView = null;
+      return;
+    }
+    this.visionRefresh += realDt;
+    if (before !== `${JSON.stringify(target)}|${st.tab}` || this.visionRefresh >= ITEMS.Vision.RefreshSeconds || !this.visionView) {
+      this.visionRefresh = 0;
+      this.visionView = this.playerVision.view();
+    }
+    const a = this.playerVision.anchor(target, this.visionPoint);
+    if (!a || !this.visionView) return this.visionMenu.hide();
+    a.project(this.camera);
+    if (a.z > 1) return this.visionMenu.hide(); // behind the camera
+    const W = this.hud.widthUnits;
+    const H = this.hud.heightUnits;
+    this.visionMenu.show(this.visionView, st.tab, st.minimized, (a.x * 0.5 + 0.5) * W, (-a.y * 0.5 + 0.5) * H, W, H);
+  }
+
+  /** e2e / dev: the player's items and HUD Vision. */
+  debugItems(): object {
+    const i = this.playerItems.inv;
+    const st = this.playerVision.state;
+    return {
+      hand: [...i.hand],
+      bag: [...i.bag],
+      worn: i.worn,
+      selected: i.selected,
+      world: this.playerItems.world.toSave(),
+      nearby: this.playerItems.nearby()?.item ?? null,
+      vision: { target: st.target, tab: st.tab, minimized: st.minimized, byTap: st.byTap },
+      menu: this.visionMenu.element.style.display !== 'none',
+      arrow: this.visionMenu.arrow.style.display !== 'none',
+      bagOpen: this.bagPanel.isOpen,
+      itemMenu: this.itemMenu.isOpen,
+      bar: this.handSlots.element.style.display !== 'none',
+    };
+  }
+
+  /** e2e / dev: the screen point (CSS px of the canvas) of a vision target's anchor, or null. */
+  debugScreenOf(kind: 'creature' | 'villager', index = 0): { x: number; y: number } | null {
+    const r = this.canvas.getBoundingClientRect();
+    const p = this.playerVision.anchor(kind === 'villager' ? { kind } : { kind, index }, new THREE.Vector3());
+    if (!p) return null;
+    p.project(this.camera);
+    if (p.z > 1) return null;
+    return { x: (p.x * 0.5 + 0.5) * r.width, y: (-p.y * 0.5 + 0.5) * r.height };
   }
 
   debugPlayer(): object {

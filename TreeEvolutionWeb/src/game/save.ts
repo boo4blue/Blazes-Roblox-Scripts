@@ -1,6 +1,8 @@
 // Phone-local save (localStorage): resources, every object's state (keyed by its layout index),
 // creature positions, settings and camera. Versioned; a save made for a different world layout is
 // ignored rather than applied to the wrong objects.
+import type { InventorySave } from './items/inventory';
+import type { WorldItemSave } from './items/worldItems';
 import type { ResourceId } from '../core/resourceLedger';
 import type { HumanHostSave } from './human/humanHost';
 import type { RoleSave } from './role';
@@ -94,6 +96,7 @@ export interface GameSave {
   human?: HumanHostSave; // the lost villager: arrival schedule, trust, and the villager's body
   role?: RoleSave; // playing as the tree or a human (main menu), and the human's gender
   player?: HumanSave; // the player's own human (playing as a human)
+  playerItems?: { inv: InventorySave; world: WorldItemSave[] }; // phase B: their hand slots, bag, worn item; items they dropped
 }
 
 const SETTINGS_KEY = `${SaveTuning.storageKey}.settings`;

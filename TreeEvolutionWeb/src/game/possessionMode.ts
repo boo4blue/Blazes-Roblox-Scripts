@@ -68,6 +68,8 @@ export class PossessionMode {
   readonly link: Possession;
   private cam: PossessionCamera;
   private hudView: PossessionHud;
+  /** UI units the action buttons sit higher while you are the human (the hand bar is under them). */
+  humanActionLift = 0;
   private input: LimbInput;
   private view: ViewMode = 'behind';
   private returning = false;
@@ -166,6 +168,7 @@ export class PossessionMode {
     this.input.reset();
     this.hudView.show(true, true);
     this.hudView.setStatusTap(kind === 'spirit');
+    this.hudView.setActionLift(kind === 'human' ? this.humanActionLift : 0); // above the hand bar (phase B)
     this.d.modeChanged(true);
     this.refresh = HUD_REFRESH_SECONDS;
     if (slot.startText) this.d.toast(slot.startText);
@@ -182,6 +185,7 @@ export class PossessionMode {
     this.input.reset();
     this.hudView.show(false, false);
     this.hudView.setStatusTap(false);
+    this.hudView.setActionLift(0);
     this.cam.beginGlide();
     this.returning = true;
     this.d.modeChanged(false);

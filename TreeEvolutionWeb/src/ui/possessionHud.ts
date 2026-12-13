@@ -115,8 +115,17 @@ export class PossessionHud {
     const actionsLeft = safe.x + m + JOY_BASE + 60;
     this.actions.style.left = `${actionsLeft}px`;
     this.actions.style.width = `${Math.max(right - actionsLeft, ACTION_W)}px`;
-    this.actions.style.top = `${bottom - ACTION_H}px`;
+    this.actionsBottom = bottom;
+    this.actions.style.top = `${bottom - ACTION_H - this.lift}px`;
     this.actions.style.height = `${ACTION_H}px`;
+  }
+
+  private lift = 0;
+  private actionsBottom = 0;
+  /** Raises the action buttons (UI units), e.g. above the human's hand bar. */
+  setActionLift(units: number): void {
+    this.lift = units;
+    this.actions.style.top = `${this.actionsBottom - ACTION_H - this.lift}px`;
   }
 
   /** The status panel opens the spirit's menu (tappable, with a hint line). */

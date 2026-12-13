@@ -61,6 +61,7 @@ export interface HumanTuning {
   Skills: HumanSkillDef[];
   Gather: { Amount: number; Xp: number }; // resource units per Gather, XP per Gather
   Xp: { KillMultiplier: number }; // × the usual kill XP
+  Talk: { Lines: string[] }; // what a villager says, in turn, from the HUD Vision Talk tab (phase B)
   Names: string[]; // villagers are named from this list in turn
   /** The body look of the villager with the same index in Names (concept/anime/outfits.js LOOKS key). */
   Looks: HumanLookKey[];
@@ -96,6 +97,7 @@ export function validateHumanTuning(t: HumanTuning): HumanTuning {
     }
   }
   pos(t.Gather.Amount, 'Gather.Amount');
+  if (!(t.Talk?.Lines?.length > 0) || t.Talk.Lines.some((l) => !l)) fail('Talk.Lines must hold at least one line');
   if (!(t.Names.length > 0)) fail('Names must not be empty');
   if (!(t.Looks?.length === t.Names.length) || t.Looks.some((l) => l !== 'villager' && l !== 'villager_m')) fail('Looks: one of villager / villager_m per name');
   pos(t.Retaliate.Seconds, 'Retaliate.Seconds');
