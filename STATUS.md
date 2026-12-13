@@ -2288,6 +2288,28 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   `updatePlayerItems` calls `camera.updateMatrixWorld()` first: without it the look-pick used a stale camera.
 - Test: `tests/e2e/items.mjs` (b1–b8; stuns creatures so they hold still) + `tests/unit/items.test.ts`.
 
+#### Phase C — DONE 2026-12-13 (scene manager + mini world map)
+User answer: "Walk to a road gate": a glowing gate at the forest edge; step on it → world map; step on the
+forest's gate on the map → back.
+- `src/data/worldMapTuning.json` + `worldMapTypes.ts` (validated): map Origin [6000, 0] (far outside the forest's
+  880 m walk radius, so no forest system sees the human there), Radius 120 m, SpeedMultiplier ×4, ArriveOffset 6 m,
+  ForestGate (24 m from the trunk at 200°, trigger 1.6 m, re-arm 4 m), Areas: Whispering Forest (enterable) and
+  New Hope City (not open: "Opens soon", Phase D), Look (colours, fog, labels).
+- `src/game/sceneManager.ts` (pure logic): scene forest | map, gate triggers, re-arm after arriving (no bounce),
+  closed-gate note once per approach, map disc clamp, save `worldScene` (a reload never fires a gate).
+- `src/world/roadGate.ts` (posts, lintel, pulsing ring + glow), `src/world/worldMapScene.ts` (own THREE.Scene:
+  grass disc, roads from the hub to each gate, a tiny forest and a tiny town, gates, canvas name labels).
+- `app.ts`: the player's HumanCharacter gets its own api (worldRadius 0 on the map, speedScale); `playerGround`;
+  the player's body moves to the scene the human is in; while steering the human on the map the map scene is
+  rendered and `forest.updateView` / shadow follow are skipped; the control camera uses map ground and ignores
+  the forest's underground space there. Banners: "World Map · ×4 speed", "<area name>", "<area> · Opens soon".
+- `HumanApi.speedScale?` (humanState.ts): × walk speed, missing = 1 (villager unchanged).
+- Tests: `tests/unit/sceneManager.test.ts` (5), `tests/e2e/worldMap.mjs` (wm1–wm6: walk into the gate with W,
+  map arrival, ~24 m in 2 s on the map, shut city gate, back through the forest gate to the clearing).
+Quirks (intentional): the forest keeps simulating while the human is on the map (the tree keeps growing). Return
+while on the map switches to the tree as before; the human stays on the map and you come back there as human.
+Gates only work while you steer the human. A brand-new human always starts in the forest.
+
 #### Spirit Passive switch — DONE 2026-12-13
 User: "add a toggle to turn the spirit to passive and not kill everything it keeps killing all the monsters".
 Cause: `spiritBrain.trySkills()` auto-cast Spirit Bolt every time it was ready, in every mode.
