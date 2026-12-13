@@ -1,5 +1,6 @@
-// Tree Evolution model library. Loads any of the 558 models in models/catalog.json into the running game, with the
-// monsters' animations, particles and skill effects, and the plants' and world models' wind sway.
+// Tree Evolution model library. Loads any of the 1558 models in models/catalog.json into the running game, with the
+// monsters' animations, particles and skill effects, and the plants' and world models' wind sway. The 1000 expansion
+// models (set creature, item, building) are rebuilt from their recipes on first use (generated.js).
 // Guide for people and AIs working on the game: models/README.md. Every tuning number: config.js.
 //
 //   const lib = await window.TEModels.load();            // or: import * as lib from './models/lib/te-models.js'; await lib.ready();
@@ -122,8 +123,21 @@ function loadFile(pack, entry, set) {
   }).then((g) => prepare(g, set)));
   return files.get(key);
 }
+// Generated models (catalog entries with gen): built from their recipe on first use instead of read from a pack.
+let genMod = null;
+const gen = () => (genMod ??= import('./generated.js'));
+function loadAsset(a) {
+  if (!a.gen) return loadFile(a.file, a.entry, a.set);
+  if (!files.has(a.id)) files.set(a.id, gen().then((m) => m.gltfOf(a)).then((g) => prepare(g, a.set)));
+  return files.get(a.id);
+}
+/** A walk-in building's rooms, doors and colliders (model space, metres; colliders are [x, y, z, w, h, d, rotY] boxes). */
+export async function buildingInfo(id) {
+  const a = get(id); if (!a?.gen || a.set !== 'building') throw new Error(`"${id}" is not a building`);
+  const { rooms, doors, colliders } = await (await gen()).make(a); return { rooms, doors, colliders };
+}
 /** The model's GLB bytes (ArrayBuffer), for other tools or engines. */
-export async function glbBytes(id) { const a = get(id); if (!a) throw new Error(`No model "${id}"`); const p = await (packs.get(a.file) ?? (packs.set(a.file, getJSON(a.file)), packs.get(a.file))); return fromBase64(p.files[a.entry]); }
+export async function glbBytes(id) { const a = get(id); if (!a) throw new Error(`No model "${id}"`); if (a.gen) return (await gen()).glbOf(a); const p = await (packs.get(a.file) ?? (packs.set(a.file, getJSON(a.file)), packs.get(a.file))); return fromBase64(p.files[a.entry]); }
 async function loadExtras() {
   extras ??= (async () => {
     [fxPresets, skillData] = await Promise.all([getJSON('monsters/fx.json'), getJSON('monsters/skills.json')]);
@@ -137,7 +151,7 @@ async function loadExtras() {
 /** Downloads models ahead of time (ids or catalog entries) so later spawns are instant. */
 export async function preload(list) {
   need(); const entries = list.map((x) => (typeof x === 'string' ? get(x) : x)).filter(Boolean);
-  await Promise.all(entries.map((a) => loadFile(a.file, a.entry, a.set)));
+  await Promise.all(entries.map((a) => loadAsset(a)));
   if (entries.some((a) => a.set === 'monster') && view.root) await loadExtras();
 }
 
@@ -152,7 +166,7 @@ export async function spawn(id, opts = {}) {
   const a = typeof id === 'string' ? get(id) : id;
   if (!a) throw new Error(`No model "${id}" in models/catalog.json`);
   ensureView(opts);
-  const g = await loadFile(a.file, a.entry, a.set);
+  const g = await loadAsset(a);
   if (a.set === 'monster') await loadExtras();
   const model = a.set === 'monster' ? SkeletonUtils.clone(g.scene) : g.scene.clone(true);
   const object = new THREE.Group(); object.name = a.id; object.add(model); object.userData.teModel = a.id;
@@ -163,6 +177,7 @@ export async function spawn(id, opts = {}) {
   if (opts.scale) object.scale.setScalar(opts.scale);
   (opts.parent ?? view.scene).add(object);
   const inst = a.set === 'monster' ? makeMonster(a, g, object, model, opts) : { isTEModel: true, id: a.id, asset: a, object, model, update() {} };
+  if (a.set === 'building') Object.assign(inst, g.scene.userData); // rooms, doors, colliders (model space)
   inst.dispose = () => remove(inst, inst._dispose);
   instances.add(inst);
   return inst;
@@ -260,5 +275,5 @@ export const spawned = () => [...instances];
 /** How many particles are alive (monsters' own plus skills'). */
 export const particleCount = () => (skills?.count() ?? 0) + [...instances].reduce((n, i) => n + (i.particleCount?.() ?? 0), 0);
 
-const api = { THREE, CONFIG, materials, ready, glbBytes, attach, get, find, getCatalog, getSkill, preload, spawn, spawnProp, remove, update, spawned, particleCount };
+const api = { THREE, CONFIG, materials, ready, glbBytes, buildingInfo, attach, get, find, getCatalog, getSkill, preload, spawn, spawnProp, remove, update, spawned, particleCount };
 export default api;
