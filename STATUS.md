@@ -2240,7 +2240,10 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
     icon that pops it back out; it has **tabs** (Skills, Actions, Info, Quests, …).
 - Male villager model: user picked "reshape" the base (done, see the human section).
 - **City style (user 2026-12-13): New Hope City is a Tokyo-style city** — an original city in that look (dense streets,
-  neon signs, narrow alleys, shopfronts), not a copy of real Tokyo landmarks. Other Phase D details still to be asked.
+  neon signs, narrow alleys, shopfronts), not a copy of real Tokyo landmarks. User answers (2026-12-13): **Big city**;
+  main buildings **Convenience store, Ramen shop, Hunter Association** (with training grounds and a fighting ring) +
+  whatever else fits; entering a building **loads its own room** (like the map gates); city time = **the game's
+  day/night clock**, a week = 7 game days. File plan proposed, waiting for approval.
 - **Plan approved ("Go")**, built in order A → B → C → D:
   A main menu + role + Switch in Settings · B human gameplay in the forest (items, 4 hand slots, 20-slot inventory,
   HUD Vision + vision menu) · C scene manager + mini world map · D New Hope City (layout, enterable buildings,
