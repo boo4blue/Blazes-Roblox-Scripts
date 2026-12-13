@@ -2413,6 +2413,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-12 23:15 · 1179ccf · 1797117149-6fc8 (the 23:09 session; fired right after the male villager publish)
 - 2026-12-13 00:09 · a0d523b · 1797119373-395a (the 00:09 session fired during user-requested Phase B; restore point is before Phase B. This hour's work = Phase B, commit 5d198e4, artifact 1797122897-0f8f)
 - 2026-12-13 03:06 · 7dfff9e · 1797122897-0f8f (Spirit Passive toggle + Phase C hour)
+- 2026-12-13 08:10 · 6b88164 · 1797132563-dbb5 (worker was down 03:35–08:09; the 04:09–08:09 sessions collapsed into this one; work = Phase C world map)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
