@@ -13,7 +13,8 @@ import { BeastPowers } from '../../src/game/beastPowers';
 import { CreatureBonds } from '../../src/game/creatureBond';
 import { SpiritServant, type SpiritApi } from '../../src/game/spiritServant';
 import { SpiritFlight } from '../../src/game/spiritFlight';
-import { DROP_OFF_VERB, SpiritLink, flightPitch } from '../../src/game/spiritControl';
+import { DROP_OFF_VERB, PASSIVE_TEXT, SpiritLink, flightPitch } from '../../src/game/spiritControl';
+import { SpiritBrain } from '../../src/game/spiritBrain';
 import { SpiritAutoMove, type AutoJob } from '../../src/game/spiritAutoMove';
 import { possessBlock, hostScale, servantSeconds, type BodyFacts } from '../../src/game/spiritHost';
 import { addLevels, clampShare, shareText, spiritStats, splitHostXp } from '../../src/game/spiritXp';
@@ -110,7 +111,7 @@ function world() {
   };
   spirit = new SpiritServant(SPIRIT, api);
   bonds.extraFriend = (c) => spirit.holds(c);
-  return { spirit, add, bonds, bodyXp, notes, cleared, advance: (s: number) => (now += s), pos };
+  return { spirit, add, all, bonds, bodyXp, notes, cleared, advance: (s: number) => (now += s), pos };
 }
 
 describe('spirit servant', () => {
@@ -469,5 +470,68 @@ describe('spirit progression in play', () => {
     w.spirit.restore(save);
     expect(w.spirit.progress.upgrades.level('storage')).toBe(1);
     expect(w.spirit.store.amount('Water')).toBeCloseTo(cap * w.spirit.progress.upgradeScale('storage'), 6);
+  });
+});
+
+describe('spirit passive', () => {
+  const brainFor = (w: ReturnType<typeof world>, attacking: Set<number>) =>
+    new SpiritBrain(w.spirit, {
+      now: () => 0,
+      trunk: () => ({ x: 0, z: 0 }),
+      where: (c) => {
+        const p = w.pos.get(c.index);
+        return p ? { x: p[0], y: p[1], z: p[2] } : null;
+      },
+      creatures: () => w.all.filter((c) => c.isAvailable()),
+      isBonded: (c) => w.bonds.isBonded(c),
+      isFallen: () => false,
+      orderOf: () => null,
+      giveHunt: () => {},
+      giveGuard: () => {},
+      giveGather: () => false,
+      attacksUs: (c) => attacking.has(c.index),
+    });
+
+  it('off: she bolts a wild monster on her own; on: she leaves it alone', () => {
+    for (const passive of [false, true]) {
+      const w = world();
+      w.spirit.summon();
+      w.spirit.setPassive(passive);
+      const big = w.add(1, w.spirit.x + 1, w.spirit.z, SPIRIT.Level.Start + 5); // too strong to take
+      const hp = big.getHealth();
+      brainFor(w, new Set()).tick(1);
+      if (passive) expect(big.getHealth()).toBe(hp);
+      else expect(big.getHealth()).toBeLessThan(hp);
+    }
+  });
+
+  it('on: she fights back at a monster attacking the tree side', () => {
+    const w = world();
+    w.spirit.summon();
+    w.spirit.setPassive(true);
+    const big = w.add(1, w.spirit.x + 1, w.spirit.z, SPIRIT.Level.Start + 5);
+    const hp = big.getHealth();
+    const brain = brainFor(w, new Set([1]));
+    expect(brain.defendFrom().map((c) => c.index)).toEqual([1]);
+    brain.tick(1);
+    expect(big.getHealth()).toBeLessThan(hp);
+  });
+
+  it('is saved, and the control HUD button flips it', () => {
+    const w = world();
+    w.spirit.summon();
+    const link = new SpiritLink(w.spirit, { bodyActions: () => [], bodyAct: () => '', energyText: () => '' });
+    const btn = () => link.actions().find((a) => a.id === 'spirit:passive')!;
+    expect(btn().label).toBe(PASSIVE_TEXT.off);
+    link.act('spirit:passive');
+    expect(w.spirit.passive).toBe(true);
+    expect(btn().label).toBe(PASSIVE_TEXT.on);
+    const save = w.spirit.toSave()!;
+    w.spirit.restore(undefined);
+    expect(w.spirit.passive).toBe(false);
+    w.spirit.restore(save);
+    expect(w.spirit.passive).toBe(true);
+    w.spirit.restore({ ...save, passive: undefined }); // old saves
+    expect(w.spirit.passive).toBe(false);
   });
 });

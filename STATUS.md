@@ -2288,6 +2288,27 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   `updatePlayerItems` calls `camera.updateMatrixWorld()` first: without it the look-pick used a stale camera.
 - Test: `tests/e2e/items.mjs` (b1–b8; stuns creatures so they hold still) + `tests/unit/items.test.ts`.
 
+#### Spirit Passive switch — DONE 2026-12-13
+User: "add a toggle to turn the spirit to passive and not kill everything it keeps killing all the monsters".
+Cause: `spiritBrain.trySkills()` auto-cast Spirit Bolt every time it was ready, in every mode.
+User answers: Passive = "Only fight back"; bodies = "Yes, no fighting"; toggle = "Her card + control HUD".
+- `SpiritServant.passive` (default off, saved as `passive`; old saves = off; `setPassive()`).
+- `spiritBrain.ts`: when passive, Spirit Bolt / Haunt only go at `defendFrom()` = creatures angry at her
+  (`attackers()`), plus wild creatures that `BrainApi.attacksUs` (fighting a friend or the body she holds,
+  or a boss raider) within Brain.HuntRadius of her or Brain.GuardRadius of the trunk. No hunting. She
+  still takes bodies that need no weakening (`bodyToTake`, any mode but guard/manage). In a body
+  (`passiveBody`): attack order on an attacker while there is one, else gather, else a move order to the
+  trunk. Servants she manages get guard / gather, never hunt. Wisp Ward unchanged.
+- App wiring (`app.ts` SpiritBrain api): `attacksUs`, `giveAttack`, `giveMove`.
+- UI: `#spirit-passive` full-width pill under the mode grid + note (`spiritCard.ts`, `.sp-passive` CSS);
+  `spirit:passive` button on her control HUD (`spiritControl.ts`, texts in `PASSIVE_TEXT`).
+- Tests: 3 unit tests in `tests/unit/spirit.test.ts`; `tests/e2e/spiritPassive.mjs` (shots pp0–pp4):
+  a Lv 30 monster 2 m from her kept 17.3 / 17.3 HP with Passive on, dropped to 11.8 with it off.
+Quirks (intentional, do not "fix"):
+- A monster she already made angry (before Passive went on) still counts as attacking her; she keeps
+  fighting it until the anger runs out (Brain.RetaliateSeconds, renewed by each of her hits) or it dies.
+- Steering her manually ignores Passive: the player's own skill taps always work.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

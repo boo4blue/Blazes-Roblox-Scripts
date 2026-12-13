@@ -4,7 +4,7 @@
 // Take control and Release. Hidden until she is summoned.
 import type { SpiritMode } from '../data/spiritTypes';
 import { SPIRIT_MODES } from '../data/spiritTypes';
-import { formatWorld } from '../game/spiritControl';
+import { formatWorld, PASSIVE_TEXT } from '../game/spiritControl';
 import { nameOf, type SpiritServant } from '../game/spiritServant';
 import { shareText } from '../game/spiritXp';
 import { el, onTap, setText } from './dom';
@@ -57,6 +57,8 @@ export class SpiritCard {
   private servants: HTMLElement;
   private modes = new Map<SpiritMode, HTMLElement>();
   private modeNote: HTMLElement;
+  private passiveBtn: HTMLElement;
+  private passiveNote: HTMLElement;
   private slider: HTMLInputElement;
   private share: HTMLElement;
   private releaseBtn: HTMLElement;
@@ -152,6 +154,10 @@ export class SpiritCard {
       this.modes.set(m, b);
     }
     this.modeNote = el('div', 's-note', panel);
+    this.passiveBtn = el('button', 'pill sp-passive', panel, PASSIVE_TEXT.off);
+    this.passiveBtn.id = 'spirit-passive';
+    onTap(this.passiveBtn, () => this.s.setPassive(!this.s.passive));
+    this.passiveNote = el('div', 's-note', panel);
 
     el('div', 'st-section', panel, 'XP split while she is in a body');
     const sl = el('div', 'sp-share', panel);
@@ -264,6 +270,9 @@ export class SpiritCard {
     setText(this.servants, `Servants: ${s.servants.size}`);
     for (const [m, b] of this.modes) b.classList.toggle('on', m === s.mode);
     setText(this.modeNote, MODE_TEXT[s.mode].detail);
+    setText(this.passiveBtn, s.passive ? PASSIVE_TEXT.on : PASSIVE_TEXT.off);
+    this.passiveBtn.classList.toggle('on', s.passive);
+    setText(this.passiveNote, s.passive ? PASSIVE_TEXT.onDetail : PASSIVE_TEXT.offDetail);
     const pct = Math.round(s.share * PERCENT);
     if (document.activeElement !== this.slider) this.slider.value = String(pct);
     setText(this.share, shareText(s.share));

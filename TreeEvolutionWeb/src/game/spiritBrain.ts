@@ -7,6 +7,12 @@
 // In a body she uses the existing friend orders (monsterOrders.ts) so the body fights and gathers like
 // a commanded friend, and she adds her spirit skills on top. Servants: every Brain.ManageSeconds each
 // servant with no order (or one she gave) gets guard / hunt / gather. Orders the player gave are kept.
+// Passive (a switch on top of the mode; user: "turn the spirit to passive and not kill everything"):
+// she starts no fights. Spirit Bolt / Haunt only go at defendFrom() — creatures angry at her, and
+// wild creatures fighting a friend, the body she is in, or raiding the base (near the trunk or her).
+// She still takes bodies that can be taken without weakening them first, but never hunts: a body she
+// is in gathers (or waits by the tree), and turns on an attacker only while one is there. Servants
+// she manages get guard / gather, never hunt.
 import type { OrderKind } from './monsterOrders';
 import type { Interactable } from './interactable';
 import type { SpiritServant } from './spiritServant';
@@ -26,6 +32,12 @@ export interface BrainApi {
   giveGuard(it: Interactable, x: number, z: number): void;
   /** Gather from the nearest thing that holds resources; false when there is none. */
   giveGather(it: Interactable): boolean;
+  /** A wild creature fighting the tree's side (a friend or the body she holds) or raiding the base. */
+  attacksUs?(it: Interactable): boolean;
+  /** Attack order on one creature; false when it cannot be given. */
+  giveAttack?(it: Interactable, foe: Interactable): boolean;
+  /** Move order: go to (x, z) and hold there. */
+  giveMove?(it: Interactable, x: number, z: number): void;
 }
 
 export class SpiritBrain {
@@ -88,12 +100,43 @@ export class SpiritBrain {
     return this.s.foesNear(tr.x, tr.z, this.s.t.Brain.GuardRadius).map((f) => f.it);
   }
 
+  /** Passive: who she may fight back at, nearest to her first. */
+  defendFrom(): Interactable[] {
+    const s = this.s;
+    const me = s.position() ?? { x: s.x, z: s.z };
+    const tr = this.api.trunk();
+    const B = s.t.Brain;
+    const seen = new Map<number, { it: Interactable; d: number }>();
+    const add = (it: Interactable, needNear: boolean) => {
+      if (seen.has(it.index) || this.api.isBonded(it) || s.holds(it)) return;
+      const p = this.api.where(it);
+      if (!p) return;
+      const d = Math.hypot(p.x - me.x, p.z - me.z);
+      if (needNear && d > B.HuntRadius && Math.hypot(p.x - tr.x, p.z - tr.z) > B.GuardRadius) return;
+      seen.set(it.index, { it, d });
+    };
+    for (const a of s.attackers()) add(a, false);
+    if (this.api.attacksUs) for (const c of this.api.creatures()) if (this.api.attacksUs(c)) add(c, true);
+    return [...seen.values()].sort((a, b) => a.d - b.d).map((f) => f.it);
+  }
+
   private trySkills(): void {
     const s = this.s;
     const me = s.position();
     if (!me) return;
     if (s.host < 0 && s.health < s.t.Brain.WardHealthFraction * s.maxHealth() && s.attackers().length && !s.skillBlock('wisp_ward')) s.useSkill('wisp_ward');
     const haunt = s.skill('haunt');
+    if (s.passive) {
+      const foes = this.defendFrom();
+      const inHaunt = foes.filter((f) => {
+        const p = this.api.where(f);
+        return !!p && Math.hypot(p.x - me.x, p.z - me.z) <= haunt.Range;
+      });
+      if (inHaunt.length >= 2 && !s.skillBlock('haunt')) s.useSkill('haunt');
+      const tg = foes.find((f) => !s.skillBlock('spirit_bolt', { target: f }));
+      if (tg) s.useSkill('spirit_bolt', tg);
+      return;
+    }
     if (s.foesNear(me.x, me.z, haunt.Range).length >= 2 && !s.skillBlock('haunt')) s.useSkill('haunt');
     if (!s.skillBlock('spirit_bolt')) s.useSkill('spirit_bolt');
   }
@@ -160,6 +203,17 @@ export class SpiritBrain {
     const fightAt = (foe: Interactable) => {
       this.approach(foe, bolt * s.t.Brain.BoltApproachFraction);
     };
+    if (s.passive) {
+      const foe = this.defendFrom()[0];
+      if (foe) return fightAt(foe);
+      if (s.mode === 'guard' || s.mode === 'manage') return this.follow();
+      const body = this.bodyToTake(s.mode === 'gather');
+      if (body) {
+        this.goTake(body);
+        return;
+      }
+      return this.follow();
+    }
     const threats = this.threats();
     if ((s.mode === 'smart' || s.mode === 'guard') && threats.length) return fightAt(threats[0]);
     if (s.mode === 'guard' || s.mode === 'manage') return this.follow();
@@ -182,6 +236,7 @@ export class SpiritBrain {
     if (!h) return;
     this.trySkills();
     const tr = this.api.trunk();
+    if (s.passive) return this.passiveBody(h, tr);
     const want = (): 'guard' | 'hunt' | 'gather' => {
       if (s.mode === 'guard' || s.mode === 'manage') return 'guard';
       if (s.mode === 'gather') return 'gather';
@@ -195,10 +250,24 @@ export class SpiritBrain {
     else this.api.giveHunt(h);
   }
 
+  /** Passive in a body: turn on an attacker while there is one, else gather, else wait by the tree. */
+  private passiveBody(h: Interactable, tr: { x: number; z: number }): void {
+    const now = this.api.orderOf(h);
+    const foe = this.defendFrom()[0];
+    if (foe) {
+      if (now !== 'attack' && this.api.giveAttack?.(h, foe)) return;
+      if (now !== 'attack' && now !== 'guard') this.api.giveGuard(h, tr.x, tr.z);
+      return;
+    }
+    if (now === 'gather') return;
+    if (this.api.giveGather(h)) return;
+    if (now !== 'move') this.api.giveMove?.(h, tr.x, tr.z);
+  }
+
   private manageServants(): void {
     const s = this.s;
     const tr = this.api.trunk();
-    const threat = this.threats().length > 0;
+    const threat = s.passive ? this.defendFrom().length > 0 : this.threats().length > 0;
     for (const i of s.servants) {
       const c = this.api.creatures().find((x) => x.index === i);
       if (!c || !this.api.isBonded(c) || s.holds(c) || this.api.isFallen(c)) continue;
@@ -208,7 +277,7 @@ export class SpiritBrain {
       if (threat) {
         next = 'guard';
         if (cur !== next) this.api.giveGuard(c, tr.x, tr.z);
-      } else if (s.foesNear(tr.x, tr.z, s.t.Brain.HuntRadius).some((f) => f.it.getLevel() <= c.getLevel())) {
+      } else if (!s.passive && s.foesNear(tr.x, tr.z, s.t.Brain.HuntRadius).some((f) => f.it.getLevel() <= c.getLevel())) {
         next = 'hunt';
         if (cur !== next) this.api.giveHunt(c);
       } else {

@@ -1523,6 +1523,16 @@ export class TreeGame {
         }
         return !!best && this.orders.giveTarget(x, 'gather', best);
       },
+      attacksUs: (x) => {
+        if (this.bonds.isFriendly(x)) return false;
+        if (this.bossRaids?.raider(x)) return true;
+        if (!this.combat.fighting(x)) return false;
+        const foe = this.combat.foeIndex(x);
+        const f = foe >= 0 ? living().find((c) => c.index === foe) : undefined;
+        return !!f && this.bonds.isFriendly(f);
+      },
+      giveAttack: (x, foe) => this.orders.giveTarget(x, 'attack', foe),
+      giveMove: (x, gx, gz) => this.orders.giveSpot(x, 'move', gx, gz),
     });
     this.spiritAuto = new SpiritAutoMove(SPIRIT.Tap);
     this.spiritAuto.onMessage = (text) => this.toast.show(text, t.Interaction.ToastSeconds);

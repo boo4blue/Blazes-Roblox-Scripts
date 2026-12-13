@@ -349,6 +349,8 @@ html, body {
 .sp-modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 6px 0 8px; }
 .sp-mode { min-width: 0; padding: 0 6px; font-size: 22px; }
 .sp-mode.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
+.sp-passive { width: 100%; margin: 4px 0 2px; font-size: 22px; }
+.sp-passive.on { background: var(--cell-pressed); border-color: var(--accent); color: var(--accent); }
 .sp-share { display: flex; align-items: center; gap: 20px; margin: 6px 0; }
 .sp-slider { flex: 1; height: 56px; accent-color: #ffe6a8; }
 .sp-share-val { font-size: 26px; font-weight: 700; min-width: 360px; text-align: right; font-variant-numeric: tabular-nums; }

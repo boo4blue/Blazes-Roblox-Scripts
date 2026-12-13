@@ -77,6 +77,8 @@ export interface SpiritSave {
   z: number;
   heading: number;
   mode: SpiritMode;
+  /** Passive switch (spiritBrain.ts): she only fights back. Missing in old saves = off. */
+  passive?: boolean;
   share: number;
   host: number; // layout index, -1 = her own body
   held: number; // world s in the current body
@@ -102,6 +104,9 @@ export class SpiritServant {
   z = 0;
   heading = 0; // radians, direction (cos, sin) in x / z
   mode: SpiritMode = 'smart';
+  /** Passive: she starts no fights, casts no attack on her own and never hunts; she only fights back
+   *  at what attacks her, the body she is in, a friend or the base (spiritBrain.ts). */
+  passive = false;
   share: number;
   /** Layout index of the body she is in, -1 = her own spirit body. */
   host = -1;
@@ -279,6 +284,12 @@ export class SpiritServant {
   setMode(m: SpiritMode): void {
     if (!SPIRIT_MODES.includes(m)) return;
     this.mode = m;
+    this.onChange();
+  }
+
+  setPassive(on: boolean): void {
+    if (this.passive === on) return;
+    this.passive = on;
     this.onChange();
   }
 
@@ -751,6 +762,7 @@ export class SpiritServant {
       z: this.z,
       heading: this.heading,
       mode: this.mode,
+      passive: this.passive,
       share: this.share,
       host: this.host,
       held: this.held,
@@ -774,6 +786,7 @@ export class SpiritServant {
     this.store.setScale(this.progress.upgradeScale('storage'));
     this.store.restore(s?.store);
     if (!s) {
+      this.passive = false;
       this.level = this.t.Level.Start;
       this.xp = 0;
       this.health = this.maxHealth();
@@ -787,6 +800,7 @@ export class SpiritServant {
     this.z = num(s.z, 0);
     this.heading = num(s.heading, 0);
     this.mode = SPIRIT_MODES.includes(s.mode) ? s.mode : 'smart';
+    this.passive = s.passive === true;
     this.share = clampShare(this.t.Xp, num(s.share, this.t.Xp.DefaultSpiritShare));
     for (const i of Array.isArray(s.servants) ? s.servants : []) if (Number.isInteger(i)) this.servants.add(i);
     const fade = num(s.fade, 0);

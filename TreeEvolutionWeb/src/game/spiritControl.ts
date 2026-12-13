@@ -6,6 +6,7 @@
 // Tap-to-act: a trip picked on the tap card (spiritAutoMove.ts) steers her until the joystick moves.
 // While her storage holds anything, a Drop off button starts the trip back to the trunk (own body or a body).
 // Spirit Eyes (game/spiritEyes.ts): a toggle in both, once bought in her menu.
+// Passive (spiritBrain.ts): a toggle in both; it changes what she does on her own once she is let go.
 import type { SpiritSkillId } from '../data/spiritTypes';
 import type { AutoJob } from './spiritAutoMove';
 import type { Interactable } from './interactable';
@@ -40,6 +41,18 @@ const DASH = 'spirit:dash';
 const EYES = 'spirit:eyes';
 const SHRINK = 'spirit:shrink';
 const CLIMB = 'spirit:climb';
+const PASSIVE = 'spirit:passive';
+
+/** Passive switch texts (her card and the control HUD use the same words). */
+export const PASSIVE_TEXT = {
+  on: 'Passive · on',
+  off: 'Passive · off',
+  onDetail: 'Only fights back: leaves wild monsters alone',
+  offDetail: 'Fights and hunts as her mode says',
+  /** Shorter lines for the control HUD button. */
+  hudOn: 'Only fights back',
+  hudOff: 'Fights on her own',
+};
 
 /** The verb of the carry-back trip (spiritTapActs.ts / app.ts use the same words). */
 export const DROP_OFF_VERB = 'Bring it to the tree';
@@ -135,6 +148,7 @@ export class SpiritLink {
     }
     const eyes = this.h.eyes;
     if (eyes) out.push({ id: EYES, label: eyes.active ? 'Spirit Eyes · on' : 'Spirit Eyes', detail: eyes.detail(), icon: 'View', enabled: eyes.unlocked });
+    out.push({ id: PASSIVE, label: s.passive ? PASSIVE_TEXT.on : PASSIVE_TEXT.off, detail: s.passive ? PASSIVE_TEXT.hudOn : PASSIVE_TEXT.hudOff, icon: 'Protect', enabled: true });
     const carried = s.store.total;
     if (carried > 0 && this.h.dropOffJob) {
       const d = this.h.treeDistance?.() ?? NaN;
@@ -208,6 +222,10 @@ export class SpiritLink {
     if (id === SHRINK) return s.shrink();
     if (id === CLIMB) return s.climbOut();
     if (id === EYES) return this.h.eyes?.toggle() ?? '';
+    if (id === PASSIVE) {
+      s.setPassive(!s.passive);
+      return s.passive ? 'Passive on: she only fights back' : 'Passive off';
+    }
     if (id === DASH) {
       this.auto?.cancel(); // a dash is the player steering
       return s.dashNow();
