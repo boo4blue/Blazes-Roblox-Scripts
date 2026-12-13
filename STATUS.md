@@ -2391,6 +2391,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-12 22:12 · c9e87a0 · 1797102393-545d (19:09–22:09 firings handled as one session, during the user's pull-back / stuck-root / camera-direction fixes)
 - 2026-12-12 23:15 · 1179ccf · 1797117149-6fc8 (the 23:09 session; fired right after the male villager publish)
 - 2026-12-13 00:09 · a0d523b · 1797119373-395a (the 00:09 session fired during user-requested Phase B; restore point is before Phase B. This hour's work = Phase B, commit 5d198e4, artifact 1797122897-0f8f)
+- 2026-12-13 03:06 · 7dfff9e · 1797122897-0f8f (Spirit Passive toggle + Phase C hour)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
@@ -2428,7 +2429,6 @@ Built by the sessions:
   HP shows amber too; that is correct.
 
 - 2026-12-05 **Spirit "arriving N%" while her model loads** (user noticed she "takes a while to load in"; only her glow
-- 2026-12-13 03:06 · 7dfff9e · 1797122897-0f8f (Spirit Passive toggle + Phase C hour)
   shows until the 10.8 MB model is in). `concept/anime/characters.js` `loadCharacter(url, look, onProgress?)` streams
   the download when given a callback (the concept viewer passes none and is unchanged; typed in `characters.d.ts`).
   `SpiritBody.received / total / loadedFraction / loadingText` ("arriving…" before the first bytes, then "arriving N%"
