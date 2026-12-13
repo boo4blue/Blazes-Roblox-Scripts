@@ -2,7 +2,7 @@
 // a Tier 1 Worldroot pick (Evolve closes the evolution screen, part 5), then the tree grows into a bigger, buttressed
 // form while the camera orbits (caption with numbers, Skip); roots / branches start on the new trunk; storage
 // rises; the camera frames the bigger tree; Tier 2 + a look-changing mutation plays again and Skip ends it at
-// once; a reload rebuilds the same form with no cinematic. Writes tests/e2e/shots/fo*.png; exits 1 on any problem.
+// once; the evolution glow (visual queue 11) climbs the tree while it grows; a reload rebuilds the same form with no cinematic. Writes tests/e2e/shots/fo*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -94,12 +94,16 @@ try {
   if (f.phase !== 'playing' || !f.cinematicShown || !f.inCinematic) problems.push(`cinematic did not start: ${JSON.stringify(f)}`);
   if (!/Worldroot Tree/.test(cap) || !/Height 1\.4 → 2\.1 m/.test(cap) || !/Storage \+10/.test(cap) || !/Skip/.test(cap)) problems.push(`caption wrong: ${cap}`);
   await shot('fo2-growing');
+  const glow = await page.evaluate(() => { const g = window.__tree.evoGlow; return { playing: g.playing, visible: g.points.visible, parent: g.points.parent === window.__tree.forest.sapling.group }; });
+  console.log(`evolution glow: ${JSON.stringify(glow)}`);
+  if (!glow.playing || !glow.visible || !glow.parent) problems.push(`evolution glow not playing on the tree: ${JSON.stringify(glow)}`);
   await wait(1700);
   await shot('fo3-orbit');
   await wait(2600);
   f = await F();
   console.log(`worldroot: ${JSON.stringify(f)}`);
   if (f.phase !== 'idle' || f.cinematicShown) problems.push(`cinematic did not end: ${f.phase}`);
+  if (await page.evaluate(() => window.__tree.evoGlow.playing)) problems.push('evolution glow still playing after the cinematic');
   const r = f.form.trunkRadiusCm / 100;
   if (!near(f.form.heightCm, 140 * 1.6 * 0.95, 0.01) || f.addonCounts.buttresses !== 5) problems.push(`Worldroot form wrong: ${JSON.stringify(f.form)} ${JSON.stringify(f.addonCounts)}`);
   for (const l of f.trunkLimbs) if (!near(l.out, r * (l.kind === 'root' ? 1.1 : 0.6), 1e-3)) problems.push(`${l.kind} not on the trunk surface: ${l.out} vs r ${r}`);

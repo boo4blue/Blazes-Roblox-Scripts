@@ -832,3 +832,27 @@ export const WrapCoilLook = {
   surfaceMaxRadius: 0.35, // m: big animals' select radii are wider than their bodies
   surfaceFit: 0.75, // of the (capped) select radius
 };
+
+/** Evolution glow (visual queue item 11, hourly session 2026-12-13, world/fx/evolutionGlow.ts): when the tree
+ *  transforms (Tier / species / mutation cinematic) or picks a species, a ring of light climbs the tree from the
+ *  roots to the crown with a spiral of sparks trailing below it, then bursts outward at the top. Real time. */
+export const EvolutionGlowLook = {
+  riseSeconds: 2.6, // the front climbs from the ground to the crown (the grow animation is 2 s)
+  burstSeconds: 0.9, // then the ring bursts outward at the crown and fades
+  ringPoints: 28,
+  motes: 40, // sparks spiralling up behind the front
+  trail: 0.35, // of the rise: the last spark is this far behind the front
+  trailFade: 1.15, // sparks dim with lag; the last one keeps 1 - 1/trailFade of its brightness
+  moteRadius: [0.55, 0.35], // × the ring radius: inner, plus up to this much more (5 lanes)
+  ringRadius: [0.06, 0.24], // × tree height: at the roots, extra at mid height (sine bulge)
+  burstRadius: 0.55, // × tree height the ring reaches when it bursts
+  spiralTurns: 2.5, // turns a spark makes on the way up
+  spinHz: 0.4, // ring spin
+  ringSize: [0.05, 0.6], // m point size: × tree height (0.05), never above 0.6 m
+  moteSize: [0.03, 0.35],
+  minSize: 0.04, // m
+  ringAlpha: 0.9,
+  moteAlpha: 0.75,
+  color: 0x9dffb4, // pale green life-light
+  burstColor: 0xfff0a0, // warm gold at the top
+};

@@ -109,6 +109,7 @@ import { Particles } from './world/fx/particles';
 import { FxDirector } from './world/fx/fxDirector';
 import { TreeFx, type FxZone, type Point3 } from './world/fx/treeFx';
 import { MomentFx } from './world/fx/momentFx';
+import { EvolutionGlow } from './world/fx/evolutionGlow';
 import { LightPillars } from './world/fx/lightPillar';
 import { FloatingNumbers } from './ui/floatingNumbers';
 import type { AbilityId } from './data/beastTypes';
@@ -347,6 +348,8 @@ export class TreeGame {
   fx!: FxDirector;
   treeFx!: TreeFx;
   momentFx!: MomentFx;
+  /** Energy rising through the tree when it transforms or evolves (visual queue item 11). */
+  evoGlow = new EvolutionGlow();
   pillars!: LightPillars;
   private numbers!: FloatingNumbers;
   private commands!: CommandController;
@@ -1292,7 +1295,11 @@ export class TreeGame {
 
     this.formView = new TreeFormView(FORM, this.forest.sapling, this.limbs.network, this.rig);
     this.cinematicBar = new CinematicBar(this.hud.element, () => this.formView.skip());
-    this.formView.onStart = (info) => this.showTransformation(info);
+    this.forest.sapling.group.add(this.evoGlow.points);
+    this.formView.onStart = (info) => {
+      this.showTransformation(info);
+      this.evoGlow.play(this.forest.sapling.heightM);
+    };
     this.formView.onEnd = () => this.cinematicBar.hide();
     this.loadSave();
     this.spiritReady = true;
@@ -2662,7 +2669,7 @@ export class TreeGame {
       this.toast.show(`Your tree evolves: ${d.Name}${skills.length ? ` · skill: ${skills.join(', ')} (bottom-left)` : ''}`, secs * 1.5);
       const hl = this.data.tuning.Interaction.HighlightColor;
       this.forest.sapling.playGainPulse(new THREE.Color(hl.R, hl.G, hl.B));
-      this.updateForm();
+      if (!this.formView.change(this.currentForm())) this.evoGlow.play(this.forest.sapling.heightM); // a form change glows when its cinematic starts
       this.saveNow();
     } else if (r === 'evolution') this.toast.show('Not enough Evolution for this species', secs);
     else if (r === 'materials') this.toast.show('Not enough materials for this species', secs);
@@ -3379,6 +3386,7 @@ export class TreeGame {
     this.advanceDay(c.worldDt);
     this.interaction.update();
     this.formView.update(c.realDt, this.canPlayCinematic(), this.forest.sapling.group.position);
+    this.evoGlow.update(c.realDt);
     if (this.cinematicBar.isOpen) this.cinematicBar.setRemaining(this.formView.transition.remaining);
     this.rig.update(c.realDt);
     this.limbs.updateCamera(c.realDt);

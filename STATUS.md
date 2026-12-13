@@ -2239,6 +2239,8 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
     opens at the side of that NPC / monster, usable live; it has a **minimize** button that collapses it to an arrow
     icon that pops it back out; it has **tabs** (Skills, Actions, Info, Quests, …).
 - Male villager model: user picked "reshape" the base (done, see the human section).
+- **City style (user 2026-12-13): New Hope City is a Tokyo-style city** — an original city in that look (dense streets,
+  neon signs, narrow alleys, shopfronts), not a copy of real Tokyo landmarks. Other Phase D details still to be asked.
 - **Plan approved ("Go")**, built in order A → B → C → D:
   A main menu + role + Switch in Settings · B human gameplay in the forest (items, 4 hand slots, 20-slot inventory,
   HUD Vision + vision menu) · C scene manager + mini world map · D New Hope City (layout, enterable buildings,
@@ -2618,7 +2620,15 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
      Tests: `tests/unit/saplingFoliage.test.ts`; treeShots.mjs has a `sapling` view (spirit moved out of frame).
    - Phase B quirks: sapling bark has no `wind` attribute, so only its leaves sway (small: × 0.25); limbs never sway.
      The flaky `bloom is off on High` in visuals.mjs is an adaptive-quality race (passes on rerun), not this change.
-11. Evolution glow: energy rising through the tree when it grows or evolves.
+11. ~~Evolution glow~~ — done 2026-12-13 (hourly session 14:09). `world/fx/evolutionGlow.ts` (EvolutionGlow, one additive
+   Points draw parented to `sapling.group`, so the trunk base is its origin): a ring of light climbs from the roots to the
+   crown (`riseSeconds` 2.6, smoothstep) with 40 sparks spiralling up behind it, widest at mid height (sine bulge), turning
+   from pale green to gold, then the ring bursts outward at the crown and fades (`burstSeconds` 0.9). Plays when the form
+   cinematic starts (`formView.onStart`: Tier / species / look-changing mutation) and on a species pick that does not change
+   the form (chooseSpecies now calls `formView.change` directly instead of `updateForm`, so it knows). Every quality.
+   Numbers: `EvolutionGlowLook` in webTuning.ts. Tests: `tests/unit/evolutionGlow.test.ts` (4); `tests/e2e/form.mjs` checks
+   it plays on the tree during the grow (fo2-growing.png) and is gone when the cinematic ends.
+   Quirk: it uses the final tree height, so during the 2 s grow the front can run a little above the still-growing crown.
 12. Depth of field: soft blur in the distance (High only).
 13. Canopy camera collision while flying a creature.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
