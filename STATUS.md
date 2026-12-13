@@ -2428,6 +2428,7 @@ Built by the sessions:
   HP shows amber too; that is correct.
 
 - 2026-12-05 **Spirit "arriving N%" while her model loads** (user noticed she "takes a while to load in"; only her glow
+- 2026-12-13 03:06 · 7dfff9e · 1797122897-0f8f (Spirit Passive toggle + Phase C hour)
   shows until the 10.8 MB model is in). `concept/anime/characters.js` `loadCharacter(url, look, onProgress?)` streams
   the download when given a callback (the concept viewer passes none and is unchanged; typed in `characters.d.ts`).
   `SpiritBody.received / total / loadedFraction / loadingText` ("arriving…" before the first bytes, then "arriving N%"
