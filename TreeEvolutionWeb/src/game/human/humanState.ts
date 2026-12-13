@@ -28,7 +28,10 @@ export function humanStats(t: HumanTuning, level: number): HumanStats {
 
 export interface HumanApi {
   now(): number;
+  /** m around the origin the human stays within; 0 = no limit (the world map clamps on its own). */
   worldRadius(): number;
+  /** × walking speed (the world map makes the player's human fast); missing = 1. */
+  speedScale?(): number;
   byIndex(i: number): Interactable | undefined;
   /** Living creatures that can be targeted. */
   creatures(): Interactable[];
@@ -269,7 +272,7 @@ export class HumanCharacter {
   private move(dt: number): void {
     let dx = 0;
     let dz = 0;
-    let speed = this.stats().speed;
+    let speed = this.stats().speed * (this.api.speedScale?.() ?? 1);
     if (this.controlled) {
       dx = this.moveX;
       dz = this.moveZ;

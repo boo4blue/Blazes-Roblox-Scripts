@@ -160,6 +160,10 @@ import { ItemMenu } from './ui/itemMenu';
 import { ItemDrag, type SlotKey } from './ui/itemDrag';
 import { VisionMenu } from './ui/visionMenu';
 import { WorldItemView } from './world/worldItemView';
+import { WORLD_MAP } from './data/worldMapTypes';
+import { SceneManager, type SceneStep } from './game/sceneManager';
+import { WorldMapScene } from './world/worldMapScene';
+import { RoadGate } from './world/roadGate';
 import { HumanCharacter, type HumanApi } from './game/human/humanState';
 import { HumanBody } from './world/humanBody';
 import { HumanGifts } from './game/human/humanGifts';
@@ -281,6 +285,10 @@ export class TreeGame {
   readonly role = new RoleState();
   private player!: HumanCharacter;
   private playerBody!: HumanBody;
+  /** Phase C: forest or world map for the player's human (game/sceneManager.ts). */
+  private scenes!: SceneManager;
+  private worldMap!: WorldMapScene;
+  private roadGate!: RoadGate;
   private playerLink!: PlayerLink;
   private playerEye: () => boolean = () => false;
   // Phase B: the player human's items (hand slots, bag, worn glasses, dropped items) and HUD Vision.
@@ -914,7 +922,7 @@ export class TreeGame {
       tuning: BEAST.Possession,
       joystick: { radius: GROWTH.Input.JoystickRadius, deadzone: GROWTH.Input.JoystickDeadzone },
       look: () => ({ degreesPerScreenHeight: t.Camera.DegreesPerScreenHeight, sensitivity: this.rig.sensitivity, invertY: this.rig.invertY }),
-      ground: (x, z) => this.forest.ground(x, z),
+      ground: (x, z) => (this.viewingMap ? this.worldMap.ground() : this.forest.ground(x, z)),
       body: bodyOf,
       host: {
         mana: () => this.resources.get('Mana'),
@@ -1682,8 +1690,19 @@ export class TreeGame {
     }, humanApi);
     this.human.addTo(this.scene);
     // Playing as a human (main menu / Settings): the player's own human, same rules as the villager.
-    this.player = new HumanCharacter(HUMAN, humanApi);
-    this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.forest.ground(x, z));
+    // Phase C: the road gate at the forest edge and the mini world map (its own scene, far from the forest).
+    this.scenes = new SceneManager(WORLD_MAP, () => ({ x: trunk[0], z: trunk[2] }));
+    this.worldMap = new WorldMapScene(WORLD_MAP);
+    this.roadGate = new RoadGate(WORLD_MAP.ForestGate);
+    const fg = this.scenes.forestGate();
+    this.roadGate.place(fg.x, this.forest.ground(fg.x, fg.z), fg.z, Math.atan2(trunk[2] - fg.z, trunk[0] - fg.x));
+    this.scene.add(this.roadGate.group);
+    this.player = new HumanCharacter(HUMAN, {
+      ...humanApi,
+      worldRadius: () => (this.scenes.onMap ? 0 : WORLD.Walk.Radius),
+      speedScale: () => this.scenes.speedScale(),
+    });
+    this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.playerGround(x, z));
     this.scene.add(this.playerBody.group);
     this.playerItems = new PlayerItems(ITEMS, this.player);
     this.playerItems.inv.restore(undefined); // a new human's things (a save replaces them)
@@ -1696,7 +1715,7 @@ export class TreeGame {
     this.possession.attachHuman(this.playerLink, () =>
       this.player.present
         ? {
-            pos: playerFocus.set(this.player.x, this.forest.ground(this.player.x, this.player.z) + PLAYER.CameraTargetHeight, this.player.z),
+            pos: playerFocus.set(this.player.x, this.playerGround(this.player.x, this.player.z) + PLAYER.CameraTargetHeight, this.player.z),
             heading: this.player.heading,
             setHidden: (on) => (playerEye = on),
           }
@@ -1718,7 +1737,7 @@ export class TreeGame {
     // Connected underground phase 2: she walks the walk space; the control camera follows her down.
     const walk = this.limbs.walk;
     this.spirit.under.walk = walk;
-    this.possession.setSpace({ air: (x, y, z) => walk.air(x, y, z), isUnder: (x, y, z) => (this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z) });
+    this.possession.setSpace({ air: (x, y, z) => this.viewingMap || walk.air(x, y, z), isUnder: (x, y, z) => !this.viewingMap && ((this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z)) }); // the world map has no underground
     const lightAt = new THREE.Vector3();
     this.limbs.underLight = () => {
       if (this.possession.steeringSpirit && this.spirit.host < 0) return this.spirit.under.under ? this.spiritBody.focus(lightAt) : null;
@@ -3074,6 +3093,7 @@ export class TreeGame {
       role: this.role.toSave(),
       player: this.player.toSave(),
       playerItems: { inv: this.playerItems.inv.toSave(), world: this.playerItems.world.toSave() },
+      worldScene: this.scenes.toSave(),
       areaLife: this.areaBosses.toSave(),
       bossRaids: this.bossRaids.toSave(),
       bossRule: this.bossRule.toSave(),
@@ -3144,6 +3164,8 @@ export class TreeGame {
     this.player.restore(s.player);
     this.playerItems.inv.restore(s.playerItems?.inv);
     this.playerItems.world.restore(s.playerItems?.world);
+    this.scenes.restore(s.worldScene);
+    this.placePlayerBody();
     if (this.spirit.summoned) this.spiritBody.load();
     this.upgrades.notifyChanged(); // grown helper trees add regen
     if (!this.quests.restore(s.quests)) this.quests.begin();
@@ -3374,13 +3396,14 @@ export class TreeGame {
     this.human.tick(c.worldDt);
     this.human.updateBody(c.realDt, c.realTime, c.realDt > 0 ? c.worldDt / c.realDt : 1, this.camera);
     this.player.tick(c.worldDt);
+    this.updateScenes(c.realDt);
     if (this.role.gender) {
       const p = this.player;
-      this.playerBody.update(c.realDt, c.realTime, { present: p.present, x: p.x, z: p.z, heading: p.heading, maxSpeed: p.stats().speed, timeScale: c.realDt > 0 ? c.worldDt / c.realDt : 1, look: PLAYER.Looks[this.role.gender], eyeView: this.playerEye() }, this.camera);
+      this.playerBody.update(c.realDt, c.realTime, { present: p.present, x: p.x, z: p.z, heading: p.heading, maxSpeed: p.stats().speed * this.scenes.speedScale(), timeScale: c.realDt > 0 ? c.worldDt / c.realDt : 1, look: PLAYER.Looks[this.role.gender], eyeView: this.playerEye() }, this.camera);
     }
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.updatePlayerItems(c.realDt, c.realTime);
-    this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
+    if (!this.viewingMap) this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
     this.fallen.tick();
     this.skillTree.tick(this.forest.interactables, c.worldTime);
@@ -3475,8 +3498,11 @@ export class TreeGame {
     this.areaSky.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
-    this.followShadows();
-    this.gfx.render(this.scene, this.camera);
+    if (this.viewingMap) this.gfx.render(this.worldMap.scene, this.camera);
+    else {
+      this.followShadows();
+      this.gfx.render(this.scene, this.camera);
+    }
   }
 
   /** Web open world: the sun's shadow box goes with the camera once it leaves the clearing. */
@@ -3528,6 +3554,8 @@ export class TreeGame {
     const g = this.role.gender!;
     const p = this.player;
     if (!p.present) {
+      this.scenes.restore(undefined); // a new human starts in the forest
+      this.placePlayerBody();
       const tr = this.forest.sapling.trunk;
       const a = Math.random() * Math.PI * 2;
       p.appear(PLAYER.Name[g], tr[0] + Math.cos(a) * PLAYER.SpawnDistance, tr[2] + Math.sin(a) * PLAYER.SpawnDistance);
@@ -3538,6 +3566,59 @@ export class TreeGame {
     const r = this.possession.startHuman();
     this.saveNow();
     return r;
+  }
+
+  // ---- Phase C: forest road gate <-> mini world map
+  /** The camera shows the world map: steering the player's human while they are on it. */
+  private get viewingMap(): boolean {
+    return this.scenes.onMap && this.possession.steeringHuman;
+  }
+
+  /** Ground under the player's human in their current scene. */
+  private playerGround(x: number, z: number): number {
+    return this.scenes.onMap ? this.worldMap.ground() : this.forest.ground(x, z);
+  }
+
+  /** The player's body lives in the scene the human is in. */
+  private placePlayerBody(): void {
+    (this.scenes.onMap ? this.worldMap.scene : this.scene).add(this.playerBody.group);
+  }
+
+  private updateScenes(realDt: number): void {
+    this.roadGate.update(realDt);
+    if (this.viewingMap) this.worldMap.update(realDt);
+    const p = this.player;
+    if (!p.present) return;
+    if (this.scenes.onMap) {
+      const c = this.scenes.clamp(p.x, p.z);
+      p.x = c.x;
+      p.z = c.z;
+    }
+    if (!this.possession.steeringHuman) return; // gates work only while you walk the human
+    const step = this.scenes.update(p.x, p.z);
+    if (step) this.takeSceneStep(step);
+  }
+
+  private takeSceneStep(step: SceneStep): void {
+    const T = this.data.tuning;
+    if (step.kind === 'closed') {
+      this.toast.show(`${step.area.Name} · ${step.area.Note}`, T.Interaction.ToastSeconds);
+      return;
+    }
+    const p = this.player;
+    p.x = step.x;
+    p.z = step.z;
+    p.heading = step.heading;
+    this.placePlayerBody();
+    this.toast.show(step.scene === 'map' ? `${step.banner} · ×${WORLD_MAP.SpeedMultiplier} speed` : step.banner, WORLD_MAP.BannerSeconds);
+    this.saveNow();
+  }
+
+  debugScene(): object {
+    const p = this.player;
+    const fg = this.scenes.forestGate();
+    const gates = Object.fromEntries(WORLD_MAP.Areas.map((a) => [a.Id, this.scenes.mapGate(a)]));
+    return { scene: this.scenes.scene, viewingMap: this.viewingMap, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale() };
   }
 
   // ---- Phase B: the player human's items and HUD Vision
