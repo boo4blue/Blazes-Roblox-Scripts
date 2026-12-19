@@ -279,6 +279,15 @@ export const FoliageWind = {
   saplingScale: 0.25, // the player's tree
   branchLeafScale: 0.08, // single leaves along the player's grown branches
   helperScale: 0.15, // Seed Nurture helper trees
+  groundCoverScale: 0.2, // grass tufts, flowers and ferns (world/terrain/groundCover.ts)
+};
+
+/** Grass, flowers and ferns share the stylised foliage look (render/foliageShader.ts): every vertex is a
+ *  leaf, and its sphere normal points away from a centre this far below the tuft's foot, so a tuft shades
+ *  like a low dome (top-lit, the tutorial's "normals up") instead of flat blades. */
+export const GroundCoverLook = {
+  domeDepthM: 0.6, // m below the foot (deeper = flatter, more straight-up normals)
+  colourScale: 0.7, // × the cover's vertex colours: the foliage light (raised shade floor, rim) is brighter than plain Lambert, so this keeps tufts blending into the ground
 };
 
 /** The stylised look on the player's own tree (world/saplingFoliage.ts): the wasm core's leaf pieces are

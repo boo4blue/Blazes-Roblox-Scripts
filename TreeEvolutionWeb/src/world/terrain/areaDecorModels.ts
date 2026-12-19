@@ -8,6 +8,7 @@ import type { Rgb, WorldDecorTuning } from '../../data/worldTypes';
 import { hash2 } from './noise2';
 import { paint } from './treeModels';
 import { stylizeRock } from './rockStyle';
+import { lowFoliage } from './groundCoverModels';
 
 const WHITE: Rgb = [1, 1, 1];
 const BOULDER_JITTER = 0.18; // of the radius, per corner
@@ -85,7 +86,7 @@ export function reedGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
     g.computeVertexNormals();
     return paint(g, lo, hi, 0, 1, 1);
   });
-  return finish(parts);
+  return lowFoliage(finish(parts)); // stylised foliage look, like the grass
 }
 
 /** White shards (the instance colour tints them), drawn with the emissive material. */

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb } from '../../data/worldTypes';
+import { GroundCoverLook } from '../../config/webTuning';
 
 const BASE_SHADE = 0.55; // blades are this dark at the foot, 1 at the tip
 // Grass: [lean x, lean z, height] per blade.
@@ -57,7 +58,7 @@ function shape(front: number[], bottom: Rgb, top: Rgb, height: number): THREE.Bu
   const normal = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const t = Math.min(1, Math.max(0, corners[i * 3 + 1] / height));
-    for (let k = 0; k < 3; k++) col[i * 3 + k] = bottom[k] + (top[k] - bottom[k]) * t;
+    for (let k = 0; k < 3; k++) col[i * 3 + k] = (bottom[k] + (top[k] - bottom[k]) * t) * GroundCoverLook.colourScale;
     wind[i] = t;
     normal[i * 3 + 1] = 1;
   }
@@ -65,6 +66,17 @@ function shape(front: number[], bottom: Rgb, top: Rgb, height: number): THREE.Bu
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('wind', new THREE.BufferAttribute(wind, 1));
+  return lowFoliage(g);
+}
+
+/** Marks a low plant for the stylised foliage look (render/foliageShader.ts): every vertex a leaf, its sphere
+ *  normal pointing away from a centre GroundCoverLook.domeDepthM below the foot (a low, top-lit dome). */
+export function lowFoliage(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const n = g.getAttribute('position').count;
+  g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+  const clump = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) clump[i * 3 + 1] = -GroundCoverLook.domeDepthM;
+  g.setAttribute('clump', new THREE.BufferAttribute(clump, 3));
   return g;
 }
 

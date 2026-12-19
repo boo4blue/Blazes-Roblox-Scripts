@@ -2483,6 +2483,17 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   baked at tree feet (merged into tree meshes).
 - Checked with `tests/e2e/landmarkShots.mjs mistveil-crag,glowdeep-cave` (grass tops visible on crags).
 
+#### Step 4 (part 1: low plants) — DONE 2026-12-19
+- Grass tufts, flowers (stems + heads), ferns (`world/terrain/groundCover.ts`) and decor reeds (`areaDecor.ts`) now
+  use the stylised foliage material (cel ramp, cool-tinted shade, rim, per-plant hue jitter, foliage wind ×
+  `FoliageWind.groundCoverScale` 0.2). `groundCoverModels.ts lowFoliage(geo)` adds `leaf` = 1 and a `clump` centre
+  `GroundCoverLook.domeDepthM` below the foot, so each tuft shades as a low top-lit dome (the tutorial's grass with
+  normals up).
+- **Intentional:** cover vertex colours × `GroundCoverLook.colourScale` 0.7 — the foliage light is brighter than plain
+  Lambert, and at 1.0 the tufts popped out pale yellow against the ground. Lower it to blend more, raise to pop more.
+- Already stylised before this step: the player's tree / saplings, helper trees, branch leaves, giants.
+- Still to do in step 4: landmark plants / other props if any remain on plain materials.
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

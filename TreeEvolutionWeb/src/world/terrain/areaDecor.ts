@@ -4,9 +4,9 @@
 // camera moves Trees.RebuildStep m. Silk strands across every ravine and the Glowdeep cave mouth are
 // built once. Numbers in worldTuning.json (Decor, Greenwood.Decor, Areas[].Decor).
 import * as THREE from 'three';
-import type { QualityLevel } from '../../config/webTuning';
+import { FoliageWind, type QualityLevel } from '../../config/webTuning';
 import type { AreaDecorTuning, DecorKindTuning, Rgb, WorldGrid, WorldTuning } from '../../data/worldTypes';
-import { sceneryTreeMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
+import { createMaterial, sceneryTreeMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
 import { areaDistance, areaWeights, pickArea, ravineCentre, ravineHalfWidth, rockColor, type Area } from './areas';
 import { boulderGeometry, caveMouthGeometry, crystalGeometry, giantGeometry, reedGeometry, strandGeometry, webGeometry } from './areaDecorModels';
 import { hash2 } from './noise2';
@@ -194,7 +194,7 @@ export class AreaDecor {
     };
     const material: Record<DecorKind, THREE.Material> = {
       Boulders: rockMaterial(),
-      Reeds: sharedMaterial('foliage'),
+      Reeds: createMaterial('foliage', false, true, FoliageWind.groundCoverScale, true).material, // stylised, like the grass
       Crystals: sharedMaterial('emissive'),
       Giants: sceneryTreeMaterial(),
     };
