@@ -2,9 +2,10 @@
 // slopes, pines bent all one way by the ridge wind, mist banks in the valleys (mistBanks.ts) and a
 // pale shimmer inside the mist. Built once. Numbers in worldTuning.json (Landmarks.Mistveil).
 import * as THREE from 'three';
+import { stylizeRock } from '../rockStyle';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldTuning } from '../../../data/worldTypes';
-import { sceneryTreeMaterial, sharedMaterial } from '../../../render/materials';
+import { sceneryTreeMaterial, rockMaterial } from '../../../render/materials';
 import type { Area } from '../areas';
 import { createGlowMotes, type GlowMotes } from '../glowMotes';
 import { valleyMist } from '../mistBanks';
@@ -41,7 +42,7 @@ export class MistveilLandmarks {
     // Crags.
     const cr = rngFor(seed, 21);
     const cragSpots = scatterInArea(a, m.Crags.Count, cr, m.Crags.From, () => true);
-    const crags = new THREE.InstancedMesh(cragGeometry(), sharedMaterial('surface'), Math.max(1, cragSpots.length));
+    const crags = new THREE.InstancedMesh(cragGeometry(), rockMaterial(), Math.max(1, cragSpots.length));
     cragSpots.forEach(([x, z], i) => {
       const h = cr.range(m.Crags.Height[0], m.Crags.Height[1]);
       const w = cr.range(m.Crags.Width[0], m.Crags.Width[1]);
@@ -127,5 +128,5 @@ export function cragGeometry(): THREE.BufferGeometry {
   const parts = [column(0.5, 1, 0, 0, 0.04, 1), column(0.34, 0.68, 0.38, 0.12, -0.12, 2), column(0.28, 0.45, -0.32, -0.22, 0.16, 3)];
   const merged = mergeGeometries(parts);
   if (!merged) throw new Error('mistveil landmarks: crag parts did not merge');
-  return merged;
+  return stylizeRock(merged, { salt: 3, bottom: 0 }); // painted edges, grass on the flat tops (draw with rockMaterial)
 }

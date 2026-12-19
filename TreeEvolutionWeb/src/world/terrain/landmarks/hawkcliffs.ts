@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb, WorldTuning } from '../../../data/worldTypes';
-import { sceneryTreeMaterial, sharedMaterial } from '../../../render/materials';
+import { sceneryTreeMaterial, sharedMaterial, rockMaterial } from '../../../render/materials';
 import type { Area } from '../areas';
 import { hash2 } from '../noise2';
 import { paint, treeGeometry } from '../treeModels';
@@ -113,7 +113,7 @@ export class HawkCliffsLandmarks {
     const sp = hc.Spires;
     const sr = rngFor(seed, 53);
     const spireSpots = scatterInArea(a, sp.Count, sr, sp.From, (x, z) => land.height(x, z) < this.topHeight - ns.RimDrop);
-    const spires = new THREE.InstancedMesh(cragGeometry(), sharedMaterial('surface'), Math.max(1, spireSpots.length));
+    const spires = new THREE.InstancedMesh(cragGeometry(), rockMaterial(), Math.max(1, spireSpots.length));
     spireSpots.forEach(([x, z], i) => {
       const h = sr.range(sp.Height[0], sp.Height[1]);
       const w = sr.range(sp.Width[0], sp.Width[1]);

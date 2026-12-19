@@ -4,9 +4,10 @@
 // (The giant elder trees are area decor: terrain/areaDecor.ts.) Built once. Numbers in worldTuning.json
 // (Landmarks.ElderGrove).
 import * as THREE from 'three';
+import { stylizeRock } from '../rockStyle';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb, WorldTuning } from '../../../data/worldTypes';
-import { sharedMaterial } from '../../../render/materials';
+import { sharedMaterial, rockMaterial } from '../../../render/materials';
 import { boulderGeometry } from '../areaDecorModels';
 import type { Area } from '../areas';
 import { createGlowMotes, type GlowMotes } from '../glowMotes';
@@ -134,7 +135,7 @@ export class ElderGroveLandmarks {
 
     // Mossy stones: a ring of standing stones in the middle, boulders scattered round the grove.
     const sr = rngFor(seed, 64);
-    const standing = new THREE.InstancedMesh(mossy(standingStoneGeometry(), st.Color, st.Moss, st.MossFromNy), sharedMaterial('surface'), Math.max(1, st.Circle));
+    const standing = new THREE.InstancedMesh(stylizeRock(mossy(standingStoneGeometry(), st.Color, st.Moss, st.MossFromNy), { cap: false, salt: 91, bottom: 0 }), rockMaterial(), Math.max(1, st.Circle));
     const step = (Math.PI * 2) / Math.max(1, st.Circle);
     for (let i = 0; i < st.Circle; i++) {
       const ang = step * (i + sr.range(-STONE_ANGLE_JITTER, STONE_ANGLE_JITTER));
@@ -151,7 +152,7 @@ export class ElderGroveLandmarks {
     }
     standing.count = st.Circle;
     const boulderSpots = scatterInArea(a, st.Scatter, sr, st.From, (x, z) => offRing(x, z, 2));
-    const boulders = new THREE.InstancedMesh(mossy(boulderGeometry(1, BOULDER_SEED), st.Color, st.Moss, st.MossFromNy), sharedMaterial('surface'), Math.max(1, boulderSpots.length));
+    const boulders = new THREE.InstancedMesh(mossy(boulderGeometry(1, BOULDER_SEED, undefined, false), st.Color, st.Moss, st.MossFromNy), rockMaterial(), Math.max(1, boulderSpots.length));
     boulderSpots.forEach(([x, z], i) => {
       const s = sr.range(st.ScatterSize[0], st.ScatterSize[1]);
       mat.compose(pos.set(x, land.height(x, z) - st.Sink, z), q.setFromAxisAngle(UP, sr.range(0, Math.PI * 2)), scale.set(s, s * sr.range(0.7, 1), s));

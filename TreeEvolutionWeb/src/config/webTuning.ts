@@ -248,6 +248,21 @@ export const FoliageLook = {
   upNormal: 0.45, // leaf normals lean up by this (fluffy, lit from the top) after the clump rounding
 };
 
+/** Stylised rocks (world/terrain/rockStyle.ts, render/rockLook.ts): the tree tutorial's rock ideas — flat
+ *  lumpy facets, soft colour splotches, lighter painted edges, a darker foot and a grass cap on top. */
+export const StoneStyle = {
+  splotchScale: 7, // splotch noise frequency (per model metre; models are ~1 m)
+  splotch: 0.18, // splotches lighten / darken the colour by up to this share
+  edgeGain: 6, // how sharply a corner must bend to count as an edge (higher = more edges)
+  edgeLight: 0.6, // edges are this much lighter (the painted cavity highlight)
+  footHeight: 0.35, // the bottom share of the rock that darkens towards the ground
+  footShade: 0.72, // colour × this at the very bottom
+  capFromNy: 0.72, // faces whose normal points up more than this get grass
+  capSoftness: 0.18, // the grass fades in over this much of the normal's y
+  capRagged: 0.12, // noise on the grass edge
+  capColor: [0.26, 0.42, 0.13] as const, // the grass on top (linear rgb)
+};
+
 /** Tree wind (render/foliageShader.ts): the whole tree bends from its base with slow world-space gusts
  *  (neighbours move together), leaves add a quick flutter. */
 export const FoliageWind = {

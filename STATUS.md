@@ -2470,6 +2470,18 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - Cost (headless, clearing start view, Medium): 508k triangles vs 431k before. `tests/e2e/world.mjs` hare walk
   lengthened 3 s → 5 s (the headless browser runs ~4 fps; the check is only "it passes 15 m").
 - Quirks (intentional): far trees are a single puff; dead trees keep their bare-limb shape (no leaves to restyle).
+#### Step 3 — DONE 2026-12-19 (22:09 session)
+- New `world/terrain/rockStyle.ts` `stylizeRock(geo, {cap, salt, bottom})`: bakes colour splotches, lighter
+  painted edges (where facet normals differ from the corner's average normal), a darker foot, and a per-vertex
+  `cap` weight on faces looking up. New `render/rockLook.ts` `applyRockCap()`: cap pixels take `StoneStyle.capColor`
+  (grass) instead of the tinted rock colour. `render/materials.ts rockMaterial()`: plain lit Lambert facets + cap
+  (the toon foliage shading was tried first and washed the rocks out white).
+- Applied to: decor boulders (now icosahedron detail 1), the Glowdeep cave outcrop, crags (clearing walls,
+  Mistveil, Hawk Cliffs spires), Glowdeep rocks, Elder Grove boulders and standing stones (cap off: they keep moss).
+- Numbers: `StoneStyle` in webTuning.ts (an unrelated `RockLook` already exists for underground rocks).
+- Not restyled: the wasm core's own props (MossyBoulder, VeinedBoulder, pebbles; built in C++) and the tiny rocks
+  baked at tree feet (merged into tree meshes).
+- Checked with `tests/e2e/landmarkShots.mjs mistveil-crag,glowdeep-cave` (grass tops visible on crags).
 
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.

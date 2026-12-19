@@ -1,4 +1,5 @@
-// The stylised look (coloured shade, top-lit leaves, the tree / rock styles): forest views by day and night.
+// The stylised look (coloured shade, top-lit leaves, the tree style): forest views by day and night. Rock
+// close-ups: tests/e2e/landmarkShots.mjs (mistveil-crag, glowdeep-cave).
 // npm run build first. Writes tests/e2e/shots/look-<TAG>-*.png (TAG env, default now); exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -81,7 +82,6 @@ try {
     { name: 'trees', at: [40, 60, 4], look: [80, 20, 6] },
     { name: 'canopy', at: [0, 4, 2], look: [0, 40, 6] },
     { name: 'wide', at: [40, 60, 14], look: [-260, -300, 60] },
-    { name: 'rocks', at: [-60, 40, 3], look: [-90, 70, 0] },
   ];
   for (const [label, sec] of times) {
     await page.evaluate((sec) => {

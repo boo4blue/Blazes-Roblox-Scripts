@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb, WorldTuning } from '../../../data/worldTypes';
-import { sharedMaterial } from '../../../render/materials';
+import { sharedMaterial, rockMaterial } from '../../../render/materials';
 import { streamDistance, type Stream } from '../../water/waterBodies';
 import { paint } from '../treeModels';
 import type { Land } from '../worldHeight';
@@ -70,7 +70,7 @@ export class ClearingLandmarks {
       if (!offStream(x, z, cw.KeepOff + w / 2)) continue;
       walls.push([x, z, ang, w, h, dep]);
     }
-    const wallMesh = new THREE.InstancedMesh(cragGeometry(), sharedMaterial('surface'), Math.max(1, walls.length));
+    const wallMesh = new THREE.InstancedMesh(cragGeometry(), rockMaterial(), Math.max(1, walls.length));
     walls.forEach(([x, z, ang, w, h, dep], i) => {
       // Long side along the ring (the bowl's wall), facing the clearing.
       mat.compose(pos.set(x, land.height(x, z) - cw.Sink, z), q.setFromAxisAngle(up, -(ang + Math.PI / 2) + r.range(-WALL_YAW_JITTER, WALL_YAW_JITTER)), scale.set(w, h, dep));

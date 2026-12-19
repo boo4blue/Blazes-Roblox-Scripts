@@ -1,4 +1,4 @@
-// Low-poly models for the areas' decor, 1 m in size (instances scale them): a faceted boulder, a reed
+// Low-poly models for the areas' decor, 1 m in size (instances scale them): a stylised faceted boulder, a reed
 // clump, a cluster of glowing crystals, a giant elder tree, a silk strand and the Glowdeep cave mouth.
 // Boulders and crystals are white so each instance's colour gives their tint; the rest carry their
 // colours. Proportions are model shape constants; colours come from worldTuning.json (Decor).
@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Rgb, WorldDecorTuning } from '../../data/worldTypes';
 import { hash2 } from './noise2';
 import { paint } from './treeModels';
+import { stylizeRock } from './rockStyle';
 
 const WHITE: Rgb = [1, 1, 1];
 const BOULDER_JITTER = 0.18; // of the radius, per corner
@@ -56,8 +57,10 @@ function finish(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged;
 }
 
-/** A faceted rock 1 m across, its centre BOULDER_LIFT m up (the bottom is buried). */
-export function boulderGeometry(detail = 0, seed = 5, jitter = BOULDER_JITTER): THREE.BufferGeometry {
+/** A faceted rock 1 m across, its centre BOULDER_LIFT m up (the bottom is buried), in the stylised rock look
+ *  (rockStyle.ts; draw it with rockMaterial()). `cap`: grass on top. `style` false: plain (it is merged into a
+ *  bigger model that is styled as a whole). */
+export function boulderGeometry(detail = 0, seed = 5, jitter = BOULDER_JITTER, cap = true, style = true): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.5, detail);
   const p = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
@@ -67,7 +70,8 @@ export function boulderGeometry(detail = 0, seed = 5, jitter = BOULDER_JITTER): 
     p.setXYZ(i, p.getX(i) * s, p.getY(i) * s + BOULDER_LIFT, p.getZ(i) * s);
   }
   g.computeVertexNormals();
-  return finish([paint(g, WHITE, WHITE, 0, 1, 0)]);
+  const painted = paint(g, WHITE, WHITE, 0, 1, 0);
+  return finish([style ? stylizeRock(painted, { cap, salt: seed, bottom: 0 }) : painted]);
 }
 
 export function reedGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
@@ -180,7 +184,7 @@ export function webGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
 export function caveMouthGeometry(t: WorldDecorTuning): { rock: THREE.BufferGeometry; opening: THREE.BufferGeometry } {
   const c = t.CaveMouth;
   const R = c.Radius;
-  const outcrop = boulderGeometry(1, 9, OUTCROP.jitter);
+  const outcrop = boulderGeometry(1, 9, OUTCROP.jitter, true, false);
   outcrop.translate(0, -BOULDER_LIFT, 0); // centre on the ground
   outcrop.scale(OUTCROP.across * 2, OUTCROP.up * 2, OUTCROP.along * 2);
   outcrop.scale(R, R, R);
@@ -188,7 +192,7 @@ export function caveMouthGeometry(t: WorldDecorTuning): { rock: THREE.BufferGeom
   const arch = new THREE.TorusGeometry(R, R * ARCH_TUBE, 6, 14, Math.PI);
   arch.translate(0, 0, OPENING_FORWARD * R);
   const rockColour = c.ArchColor;
-  const rock = finish([paint(outcrop, rockColour, rockColour, 0, 1, 0), paint(arch, rockColour, rockColour, 0, 1, 0)]);
+  const rock = stylizeRock(finish([paint(outcrop, rockColour, rockColour, 0, 1, 0), paint(arch, rockColour, rockColour, 0, 1, 0)]), { salt: 9, bottom: 0 });
   // White under the instance-free emissive material would glow: the opening is painted near-black.
   const hole = new THREE.CircleGeometry(R, 14, 0, Math.PI);
   hole.translate(0, 0, OPENING_FORWARD * R - 0.05);

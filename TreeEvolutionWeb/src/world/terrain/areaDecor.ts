@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { QualityLevel } from '../../config/webTuning';
 import type { AreaDecorTuning, DecorKindTuning, Rgb, WorldGrid, WorldTuning } from '../../data/worldTypes';
-import { sceneryTreeMaterial, sharedMaterial } from '../../render/materials';
+import { sceneryTreeMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
 import { areaDistance, areaWeights, pickArea, ravineCentre, ravineHalfWidth, rockColor, type Area } from './areas';
 import { boulderGeometry, caveMouthGeometry, crystalGeometry, giantGeometry, reedGeometry, strandGeometry, webGeometry } from './areaDecorModels';
 import { hash2 } from './noise2';
@@ -187,13 +187,13 @@ export class AreaDecor {
   ) {
     this.density = t.Trees.Density[quality];
     const geometry: Record<DecorKind, THREE.BufferGeometry> = {
-      Boulders: boulderGeometry(),
+      Boulders: boulderGeometry(1), // detail 1: enough facets for painted edges
       Reeds: reedGeometry(t.Decor),
       Crystals: crystalGeometry(),
       Giants: giantGeometry(t.Decor),
     };
     const material: Record<DecorKind, THREE.Material> = {
-      Boulders: sharedMaterial('surface'),
+      Boulders: rockMaterial(),
       Reeds: sharedMaterial('foliage'),
       Crystals: sharedMaterial('emissive'),
       Giants: sceneryTreeMaterial(),
@@ -398,7 +398,7 @@ export class AreaDecor {
     const root = new THREE.Group();
     root.position.set(spot.x, this.land.height(spot.x, spot.z), spot.z);
     root.rotation.y = Math.atan2(spot.ux, spot.uz); // the model faces +z: turn it toward the clearing
-    const rockMesh = new THREE.Mesh(rock, sharedMaterial('surface'));
+    const rockMesh = new THREE.Mesh(rock, rockMaterial());
     rockMesh.castShadow = this.shadows;
     rockMesh.receiveShadow = true;
     root.add(rockMesh, new THREE.Mesh(opening, sharedMaterial('emissive')));

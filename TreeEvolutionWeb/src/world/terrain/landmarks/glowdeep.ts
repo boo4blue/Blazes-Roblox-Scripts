@@ -4,7 +4,7 @@
 // Built once. Numbers in worldTuning.json (Landmarks.Glowdeep).
 import * as THREE from 'three';
 import type { WorldTuning } from '../../../data/worldTypes';
-import { sharedMaterial } from '../../../render/materials';
+import { rockMaterial } from '../../../render/materials';
 import { createSpiritRiver, type SpiritRiver } from '../../water/spiritRiver';
 import { streamDistance, type Stream } from '../../water/waterBodies';
 import { boulderGeometry, crystalGeometry } from '../areaDecorModels';
@@ -58,7 +58,7 @@ export class GlowdeepLandmarks {
       return !(cave && Math.hypot(x - cave.x, z - cave.z) < keepCave);
     };
     const spots = scatterInArea(a, se.Count, r, se.From, ok);
-    const rocks = new THREE.InstancedMesh(boulderGeometry(1, ROCK_SEED), sharedMaterial('surface'), Math.max(1, spots.length));
+    const rocks = new THREE.InstancedMesh(boulderGeometry(1, ROCK_SEED), rockMaterial(), Math.max(1, spots.length));
     const maxShards = Math.max(1, spots.length * Math.ceil(se.Crystals[1]));
     const shards = new THREE.InstancedMesh(crystalGeometry(), fogShareGlowMaterial(se.FogShare), maxShards);
     const c0 = new THREE.Color(...se.Colors[0]);

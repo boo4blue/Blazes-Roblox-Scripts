@@ -8,6 +8,7 @@ import { occluderUniforms } from './occluder';
 import { addGroundHoles } from './groundHoles';
 import { addGroundDamage } from './groundDamageMask';
 import { applyWaterLook } from './waterLook';
+import { applyRockCap } from './rockLook';
 
 export type MaterialKind = 'surface' | 'foliage' | 'emissive' | 'water';
 
@@ -184,4 +185,22 @@ export function leafCardMaterial(texture: THREE.Texture): THREE.Material {
     m.needsUpdate = true;
   }
   return cards.material;
+}
+
+/** Stylised rocks (world/terrain/rockStyle.ts): plain lit facets (the flat-faced look; the toon foliage shading
+ *  washed them out) plus grass caps, cut by the cave mouths like other ground scenery. One shared instance. */
+let rocks: TreeMaterial | null = null;
+export function rockMaterial(): THREE.Material {
+  if (!rocks) {
+    rocks = createMaterial('surface', false, false, 1, true);
+    const m = rocks.material;
+    const base = m.onBeforeCompile.bind(m);
+    m.onBeforeCompile = (shader, renderer) => {
+      base(shader, renderer);
+      applyRockCap(shader);
+    };
+    const key = m.customProgramCacheKey.bind(m);
+    m.customProgramCacheKey = () => `${key()}-rock`;
+  }
+  return rocks.material;
 }
