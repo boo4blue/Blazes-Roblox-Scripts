@@ -2266,7 +2266,9 @@ humanBrain, humanControl, humanAffinity, humanSkills, humanEvolution, humanQuest
   neon signs, narrow alleys, shopfronts), not a copy of real Tokyo landmarks. User answers (2026-12-13): **Big city**;
   main buildings **Convenience store, Ramen shop, Hunter Association** (with training grounds and a fighting ring) +
   whatever else fits; entering a building **loads its own room** (like the map gates); city time = **the game's
-  day/night clock**, a week = 7 game days. File plan proposed, waiting for approval.
+  day/night clock**, a week = 7 game days. File plan **approved ("Go")**; built in steps: 1 streets + buildings + neon +
+  walking in from the map · 2 doors + 3 rooms · 3 crowd + weekly calendar + NPCs · 4 Hunter Association activities
+  (ask the user before building) · extras later (train station, clinic, bathhouse).
 - **Plan approved ("Go")**, built in order A → B → C → D:
   A main menu + role + Switch in Settings · B human gameplay in the forest (items, 4 hand slots, 20-slot inventory,
   HUD Vision + vision menu) · C scene manager + mini world map · D New Hope City (layout, enterable buildings,
@@ -2322,7 +2324,7 @@ forest's gate on the map → back.
 - `src/data/worldMapTuning.json` + `worldMapTypes.ts` (validated): map Origin [6000, 0] (far outside the forest's
   880 m walk radius, so no forest system sees the human there), Radius 120 m, SpeedMultiplier ×4, ArriveOffset 6 m,
   ForestGate (24 m from the trunk at 200°, trigger 1.6 m, re-arm 4 m), Areas: Whispering Forest (enterable) and
-  New Hope City (not open: "Opens soon", Phase D), Look (colours, fog, labels).
+  New Hope City (opened in Phase D step 1: Enterable true, Note "Tokyo-style city"), Look (colours, fog, labels).
 - `src/game/sceneManager.ts` (pure logic): scene forest | map, gate triggers, re-arm after arriving (no bounce),
   closed-gate note once per approach, map disc clamp, save `worldScene` (a reload never fires a gate).
 - `src/world/roadGate.ts` (posts, lintel, pulsing ring + glow), `src/world/worldMapScene.ts` (own THREE.Scene:
@@ -2337,6 +2339,44 @@ forest's gate on the map → back.
 Quirks (intentional): the forest keeps simulating while the human is on the map (the tree keeps growing). Return
 while on the map switches to the tree as before; the human stays on the map and you come back there as human.
 Gates only work while you steer the human. A brand-new human always starts in the forest.
+
+#### Phase D step 1 — DONE 2026-12-19 (New Hope City: streets, buildings, neon, walking in from the map)
+- `src/data/cityTuning.json` + `src/data/cityTypes.ts` (validated, `CITY`): Origin [9000, 0] (its own scene, far from
+  the forest and the map), ×1.6 walk speed, 6 × 6 blocks of 30 m, 8 m streets, one 16 m avenue each way through the
+  centre (gap 3), 2.6 m raised sidewalks, alleys, lots 7–12 m; tower heights 26–64 m in the centre down to 7–22 m at
+  the edge, 22 % low shops; Gate (10 m outside the south edge, trigger 1.6 m, re-arm 4 m, pink); MainBuildings
+  (konbini "Lumen Mart" block [2,2], ramen "Hoshi Ramen" [3,2], "Hunter Association" [3,3], 28 m); Neon (colours,
+  Japanese + English words, chances, MaxSigns 170, day / night brightness); Street (lamps, vending); Look; Signs,
+  Props, Markings, Render (every size / offset the layout and scene use).
+- `src/world/city/cityLayout.ts` (pure, fixed seed: the same city in every save): blocks, lots, buildings (main
+  buildings face the centre, door trigger `Props.MainDoorOut` in front), signs, lamps, vending machines, doors, the
+  gate, the scramble crossing; `cityGround` (sidewalks raised, roads 0), `cityCollide` (pushes a body out of
+  buildings, keeps it inside the city edge except down the gate road on the central avenue).
+- `src/world/city/neonSigns.ts`: one canvas atlas + merged quads for every sign (vertical banners have a front and a
+  back quad; flat signs face out). `src/world/city/cityScene.ts`: own THREE.Scene, one merged building mesh with a
+  tiled window texture whose lit windows glow at night (emissive map), sidewalks, markings (zebra crossings at every
+  intersection, scramble diagonals in the centre, dashed centre lines), instanced lamps + vending machines, a glowing
+  door plane per main building (`door-<id>`), the RoadGate back to the map. `update(dt, colorMix)` from the game's
+  day / night clock: sky, fog, light, window glow, neon, lamps and doors.
+- `src/game/sceneManager.ts`: SceneId adds `city`; `CityLink` {CITY, city-local gate}; the map's `new_hope` gate
+  enters the city ArriveOffset (6 m) from the city gate towards the centre (banner "New Hope City · ×1.6 speed");
+  the city gate (its own trigger / re-arm) goes back to the map next to the New Hope gate; `speedScale` = ×1.6 in the
+  city; `cityGate()`; save `scene: 'city'` restores (falls back to the forest if no city is linked); an area that is
+  Enterable but has no scene behind it still says "closed".
+- `app.ts`: builds the layout + CityScene; `viewingCity` / `viewingAway`; renders the city scene while steering the
+  human there; playerGround / placePlayerBody / possession ground use the city; city collision every frame
+  (`HumanRadius` 0.35 m); no forest updateView / underground there; `debugScene().city` (gate, origin, doors, night,
+  counts).
+- Tests: `tests/unit/cityLayout.test.ts` (7: deterministic, buildings inside blocks and not overlapping, main buildings
+  + doors, sign cap, ground, collision, validation), `tests/unit/sceneManager.test.ts` (+2 city tests; the shut-gate
+  test now uses a copy of the tuning with New Hope closed), `tests/e2e/city.mjs` (city1–city8: map → city, ×1.6 walk,
+  pushed out of the Hunter Association, day + night shots, back to the map). `tests/e2e/worldMap.mjs` step 3 now only
+  looks at the (open) New Hope gate.
+Quirks (intentional): the doors glow but do not open yet (step 2). The city has no NPCs yet (step 3). Lamps are
+emissive heads only (no real lights: phones). The gate road is the only way past the city edge. The tiny town on
+the world map is unchanged (huts). `neonSigns.ts` keeps its canvas-atlas sizes (CELLS / cell px / atlas size) as
+code constants: they are texture layout, not tuning; the layout seed is a code constant on purpose (same city for
+everyone).
 
 #### Spirit Passive switch — DONE 2026-12-13
 User: "add a toggle to turn the spirit to passive and not kill everything it keeps killing all the monsters".

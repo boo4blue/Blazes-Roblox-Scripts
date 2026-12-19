@@ -4,10 +4,22 @@
 // After going through, every gate stays shut until the human is RearmDistance from the gate they came out
 // by, so arriving next to a gate never bounces them straight back. A gate whose area is not open yet
 // (Enterable false) only says so, once per approach. Map coordinates sit around WORLD_MAP.Origin.
+// Phase D: the map's New Hope City gate leads into the city (its own scene around CITY.Origin); the city's gate
+// leads back out to the map. The city gate uses the city's own Gate radius / rearm distance and ArriveOffset.
 // Pure logic: app.ts moves the human, switches the rendered scene and shows the banners.
+import type { CityTuning } from '../data/cityTypes';
 import type { MapArea, WorldMapTuning } from '../data/worldMapTypes';
 
-export type SceneId = 'forest' | 'map';
+export type SceneId = 'forest' | 'map' | 'city';
+
+/** The map area whose gate leads into the city. */
+export const CITY_AREA = 'new_hope';
+
+/** What the scene manager needs to know about the city: its tuning and its gate (city-local coordinates). */
+export interface CityLink {
+  t: CityTuning;
+  gate: { x: number; z: number };
+}
 
 export interface SceneSave {
   scene: SceneId;
@@ -30,15 +42,37 @@ export class SceneManager {
   constructor(
     readonly t: WorldMapTuning,
     private trunk: () => Spot,
+    private city?: CityLink,
   ) {}
 
   get onMap(): boolean {
     return this.scene === 'map';
   }
 
+  get inCity(): boolean {
+    return this.scene === 'city';
+  }
+
   /** × speed for the human in the current scene. */
   speedScale(): number {
-    return this.onMap ? this.t.SpeedMultiplier : 1;
+    if (this.onMap) return this.t.SpeedMultiplier;
+    if (this.inCity && this.city) return this.city.t.SpeedMultiplier;
+    return 1;
+  }
+
+  /** The city's gate back to the map (world coordinates), if there is a city. */
+  cityGate(): Spot | undefined {
+    if (!this.city) return undefined;
+    const [ox, oz] = this.city.t.Origin;
+    return { x: ox + this.city.gate.x, z: oz + this.city.gate.z };
+  }
+
+  /** The scene an area's map gate leads to, if it is open and built. */
+  private leadsTo(a: MapArea): SceneId | null {
+    if (!a.Enterable) return null;
+    if (a.Id === 'forest') return 'forest';
+    if (a.Id === CITY_AREA && this.city) return 'city';
+    return null;
   }
 
   /** The road gate in the forest (world coordinates). */
@@ -61,6 +95,21 @@ export class SceneManager {
   /** Call every frame with the human's position; returns a move to make, if any. */
   update(x: number, z: number): SceneStep | null {
     const G = this.t.ForestGate;
+    if (this.inCity && this.city) {
+      const C = this.city.t.Gate;
+      const g = this.cityGate()!;
+      const d = Math.hypot(x - g.x, z - g.z);
+      if (!this.armed) {
+        if (d >= C.RearmDistance) this.armed = true;
+        return null;
+      }
+      if (d > C.TriggerRadius) return null;
+      this.scene = 'map';
+      this.armed = false;
+      const [ox, oz] = this.t.Origin;
+      const at = this.away(this.mapGate(this.area(CITY_AREA)!), { x: ox, z: oz }, this.t.ArriveOffset);
+      return { kind: 'enter', scene: 'map', ...at, banner: 'World Map' };
+    }
     if (!this.onMap) {
       const g = this.forestGate();
       const d = Math.hypot(x - g.x, z - g.z);
@@ -73,7 +122,7 @@ export class SceneManager {
       this.armed = false;
       const forest = this.area('forest')!;
       const [ox, oz] = this.t.Origin;
-      const at = this.away(this.mapGate(forest), { x: ox, z: oz });
+      const at = this.away(this.mapGate(forest), { x: ox, z: oz }, this.t.ArriveOffset);
       return { kind: 'enter', scene: 'map', ...at, banner: 'World Map' };
     }
     let near: { a: MapArea; d: number } | null = null;
@@ -89,14 +138,20 @@ export class SceneManager {
     }
     if (near.d > G.TriggerRadius) return null;
     this.armed = false;
-    if (!near.a.Enterable) return { kind: 'closed', area: near.a };
-    this.scene = 'forest';
-    const at = this.away(this.forestGate(), this.trunk());
+    const to = this.leadsTo(near.a);
+    if (!to) return { kind: 'closed', area: near.a };
+    this.scene = to;
+    if (to === 'city') {
+      const [cx, cz] = this.city!.t.Origin;
+      const at = this.away(this.cityGate()!, { x: cx, z: cz }, this.city!.t.ArriveOffset);
+      return { kind: 'enter', scene: 'city', ...at, banner: near.a.Name };
+    }
+    const at = this.away(this.forestGate(), this.trunk(), this.t.ArriveOffset);
     return { kind: 'enter', scene: 'forest', ...at, banner: near.a.Name };
   }
 
-  /** ArriveOffset from `gate` towards `toward`, facing that way. */
-  private away(gate: Spot, toward: Spot): { x: number; z: number; heading: number } {
+  /** `o` m from `gate` towards `toward`, facing that way. */
+  private away(gate: Spot, toward: Spot, o: number): { x: number; z: number; heading: number } {
     let dx = toward.x - gate.x;
     let dz = toward.z - gate.z;
     const len = Math.hypot(dx, dz);
@@ -107,7 +162,6 @@ export class SceneManager {
       dx /= len;
       dz /= len;
     }
-    const o = this.t.ArriveOffset;
     return { x: gate.x + dx * o, z: gate.z + dz * o, heading: Math.atan2(dz, dx) };
   }
 
@@ -127,7 +181,7 @@ export class SceneManager {
   }
 
   restore(s: SceneSave | undefined): void {
-    this.scene = s?.scene === 'map' ? 'map' : 'forest';
+    this.scene = s?.scene === 'map' ? 'map' : s?.scene === 'city' && this.city ? 'city' : 'forest';
     this.armed = false; // a reload next to a gate must not send the human through it
   }
 }

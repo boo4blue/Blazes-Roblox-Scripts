@@ -1,11 +1,14 @@
 // Phase C: forest road gate <-> mini world map (sceneManager.ts).
 import { describe, expect, it } from 'vitest';
 import { WORLD_MAP, validateWorldMapTuning, type WorldMapTuning } from '../../src/data/worldMapTypes';
-import { SceneManager } from '../../src/game/sceneManager';
+import { CITY } from '../../src/data/cityTypes';
+import { SceneManager, CITY_AREA } from '../../src/game/sceneManager';
+import { buildCityLayout } from '../../src/world/city/cityLayout';
 
 const T = WORLD_MAP;
 const G = T.ForestGate;
-const make = () => new SceneManager(T, () => ({ x: 0, z: 0 }));
+const LAYOUT = buildCityLayout(CITY);
+const make = (t: WorldMapTuning = T) => new SceneManager(t, () => ({ x: 0, z: 0 }), { t: CITY, gate: LAYOUT.gate });
 
 describe('scene manager', () => {
   it('the forest gate sits Distance from the trunk at AngleDeg', () => {
@@ -41,7 +44,9 @@ describe('scene manager', () => {
   });
 
   it('a gate that is not open yet only says so, once per approach', () => {
-    const m = make();
+    const shut = structuredClone(T) as WorldMapTuning;
+    shut.Areas.find((a) => a.Id === CITY_AREA)!.Enterable = false;
+    const m = make(shut);
     const g = m.forestGate();
     m.update(g.x, g.z);
     const city = m.area('new_hope')!;
@@ -67,6 +72,46 @@ describe('scene manager', () => {
     expect(n.update(fg.x, fg.z)).toBeNull();
     n.restore(undefined);
     expect(n.onMap).toBe(false);
+  });
+
+  it('the New Hope gate on the map leads into the city; the city gate leads back to the map', () => {
+    const m = make();
+    const g = m.forestGate();
+    m.update(g.x, g.z); // forest -> map, next to the forest gate
+    const cg = m.mapGate(m.area(CITY_AREA)!);
+    m.update(cg.x + G.RearmDistance + 1, cg.z);
+    const s = m.update(cg.x, cg.z)!;
+    expect(s.kind === 'enter' && s.scene).toBe('city');
+    if (s.kind !== 'enter') return;
+    expect(s.banner).toBe('New Hope City');
+    expect(m.inCity).toBe(true);
+    expect(m.speedScale()).toBe(CITY.SpeedMultiplier);
+    const gate = m.cityGate()!;
+    expect(gate.x).toBeCloseTo(CITY.Origin[0] + LAYOUT.gate.x, 6);
+    expect(Math.hypot(s.x - gate.x, s.z - gate.z)).toBeCloseTo(CITY.ArriveOffset, 6);
+    const [ox, oz] = CITY.Origin;
+    expect(Math.hypot(s.x - ox, s.z - oz)).toBeLessThan(Math.hypot(gate.x - ox, gate.z - oz)); // towards the city
+    // The city gate is shut until the human walks RearmDistance away from it.
+    expect(m.update(gate.x, gate.z)).toBeNull();
+    expect(m.update(gate.x, gate.z + CITY.Gate.RearmDistance + 0.1)).toBeNull();
+    expect(m.update(gate.x, gate.z + CITY.Gate.TriggerRadius + 0.1)).toBeNull();
+    const out = m.update(gate.x, gate.z)!;
+    expect(out.kind === 'enter' && out.scene).toBe('map');
+    if (out.kind !== 'enter') return;
+    expect(Math.hypot(out.x - cg.x, out.z - cg.z)).toBeCloseTo(T.ArriveOffset, 6);
+    expect(m.update(cg.x, cg.z)).toBeNull(); // not straight back in
+  });
+
+  it('saves and restores the city; without a city a saved city falls back to the forest', () => {
+    const m = make();
+    m.restore({ scene: 'city' });
+    expect(m.inCity).toBe(true);
+    const g = m.cityGate()!;
+    expect(m.update(g.x, g.z)).toBeNull(); // a reload next to the gate does not fire it
+    const bare = new SceneManager(T, () => ({ x: 0, z: 0 }));
+    bare.restore({ scene: 'city' });
+    expect(bare.scene).toBe('forest');
+    expect(bare.cityGate()).toBeUndefined();
   });
 
   it('validation refuses a map with no way back to the forest or gates off the map', () => {

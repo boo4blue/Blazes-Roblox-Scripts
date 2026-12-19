@@ -1,5 +1,5 @@
 // Headless check of Phase C (npm run build first): the glowing road gate at the forest edge takes the
-// human to the mini world map (fast walking there), a gate not open yet only says so, and the forest gate
+// human to the mini world map (fast walking there), New Hope City's gate is on the map, and the forest gate
 // on the map brings them back. Writes tests/e2e/shots/wm*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -132,15 +132,11 @@ try {
   if (!(fast > 8)) problems.push(`not fast on the map: ${fast.toFixed(2)} m in 2 s`);
   await shot('wm3-map-walking');
 
-  // 3. New Hope City's gate is not open yet.
+  // 3. New Hope City's gate (open since Phase D; going in is tests/e2e/city.mjs, a shut gate is unit-tested).
   const cg = d?.gates?.new_hope ?? b.gates.new_hope;
   await standBefore(cg.x, cg.z, 9, Math.atan2(0 - cg.z, 6000 - cg.x));
   await wait(800);
   await shot('wm4-city-gate');
-  await page.evaluate(([x, z]) => { const p = window.__tree.player; p.x = x; p.z = z; }, [cg.x, cg.z]);
-  const shut = await until(async () => (/New Hope City · Opens soon/.test(await toastText()) ? true : null), 8000);
-  if (!shut) problems.push(`no "opens soon" toast: "${await toastText()}"`);
-  if ((await D()).scene !== 'map') problems.push('a shut gate moved the human');
 
   // 4. Back through the forest gate on the map.
   const fgm = (await D()).gates.forest;

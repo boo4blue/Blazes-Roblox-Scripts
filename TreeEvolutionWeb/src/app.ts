@@ -164,6 +164,9 @@ import { WorldItemView } from './world/worldItemView';
 import { WORLD_MAP } from './data/worldMapTypes';
 import { SceneManager, type SceneStep } from './game/sceneManager';
 import { WorldMapScene } from './world/worldMapScene';
+import { CITY } from './data/cityTypes';
+import { buildCityLayout, cityCollide } from './world/city/cityLayout';
+import { CityScene } from './world/city/cityScene';
 import { RoadGate } from './world/roadGate';
 import { HumanCharacter, type HumanApi } from './game/human/humanState';
 import { HumanBody } from './world/humanBody';
@@ -289,6 +292,8 @@ export class TreeGame {
   /** Phase C: forest or world map for the player's human (game/sceneManager.ts). */
   private scenes!: SceneManager;
   private worldMap!: WorldMapScene;
+  /** Phase D: New Hope City, its own scene (world/city/). */
+  private cityScene!: CityScene;
   private roadGate!: RoadGate;
   private playerLink!: PlayerLink;
   private playerEye: () => boolean = () => false;
@@ -925,7 +930,7 @@ export class TreeGame {
       tuning: BEAST.Possession,
       joystick: { radius: GROWTH.Input.JoystickRadius, deadzone: GROWTH.Input.JoystickDeadzone },
       look: () => ({ degreesPerScreenHeight: t.Camera.DegreesPerScreenHeight, sensitivity: this.rig.sensitivity, invertY: this.rig.invertY }),
-      ground: (x, z) => (this.viewingMap ? this.worldMap.ground() : this.forest.ground(x, z)),
+      ground: (x, z) => (this.viewingMap ? this.worldMap.ground() : this.viewingCity ? this.cityScene.ground(x, z) : this.forest.ground(x, z)),
       body: bodyOf,
       host: {
         mana: () => this.resources.get('Mana'),
@@ -1698,15 +1703,18 @@ export class TreeGame {
     this.human.addTo(this.scene);
     // Playing as a human (main menu / Settings): the player's own human, same rules as the villager.
     // Phase C: the road gate at the forest edge and the mini world map (its own scene, far from the forest).
-    this.scenes = new SceneManager(WORLD_MAP, () => ({ x: trunk[0], z: trunk[2] }));
+    // Phase D: the map's New Hope City gate leads into the city.
+    const cityLayout = buildCityLayout(CITY);
+    this.scenes = new SceneManager(WORLD_MAP, () => ({ x: trunk[0], z: trunk[2] }), { t: CITY, gate: cityLayout.gate });
     this.worldMap = new WorldMapScene(WORLD_MAP);
+    this.cityScene = new CityScene(CITY, cityLayout, WORLD_MAP.ForestGate);
     this.roadGate = new RoadGate(WORLD_MAP.ForestGate);
     const fg = this.scenes.forestGate();
     this.roadGate.place(fg.x, this.forest.ground(fg.x, fg.z), fg.z, Math.atan2(trunk[2] - fg.z, trunk[0] - fg.x));
     this.scene.add(this.roadGate.group);
     this.player = new HumanCharacter(HUMAN, {
       ...humanApi,
-      worldRadius: () => (this.scenes.onMap ? 0 : WORLD.Walk.Radius),
+      worldRadius: () => (this.scenes.onMap || this.scenes.inCity ? 0 : WORLD.Walk.Radius),
       speedScale: () => this.scenes.speedScale(),
     });
     this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.playerGround(x, z));
@@ -1744,7 +1752,7 @@ export class TreeGame {
     // Connected underground phase 2: she walks the walk space; the control camera follows her down.
     const walk = this.limbs.walk;
     this.spirit.under.walk = walk;
-    this.possession.setSpace({ air: (x, y, z) => this.viewingMap || walk.air(x, y, z), isUnder: (x, y, z) => !this.viewingMap && ((this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z)) }); // the world map has no underground
+    this.possession.setSpace({ air: (x, y, z) => this.viewingAway || walk.air(x, y, z), isUnder: (x, y, z) => !this.viewingAway && ((this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z)) }); // the world map and the city have no underground
     const lightAt = new THREE.Vector3();
     this.limbs.underLight = () => {
       if (this.possession.steeringSpirit && this.spirit.host < 0) return this.spirit.under.under ? this.spiritBody.focus(lightAt) : null;
@@ -3411,7 +3419,7 @@ export class TreeGame {
     }
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.updatePlayerItems(c.realDt, c.realTime);
-    if (!this.viewingMap) this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
+    if (!this.viewingAway) this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
     this.drinking.tick();
     this.fallen.tick();
     this.skillTree.tick(this.forest.interactables, c.worldTime);
@@ -3507,6 +3515,7 @@ export class TreeGame {
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
     if (this.viewingMap) this.gfx.render(this.worldMap.scene, this.camera);
+    else if (this.viewingCity) this.gfx.render(this.cityScene.scene, this.camera);
     else {
       this.followShadows();
       this.gfx.render(this.scene, this.camera);
@@ -3582,25 +3591,42 @@ export class TreeGame {
     return this.scenes.onMap && this.possession.steeringHuman;
   }
 
+  /** The camera shows New Hope City: steering the player's human while they are in it. */
+  private get viewingCity(): boolean {
+    return this.scenes.inCity && this.possession.steeringHuman;
+  }
+
+  /** The camera shows a scene other than the forest. */
+  private get viewingAway(): boolean {
+    return this.viewingMap || this.viewingCity;
+  }
+
   /** Ground under the player's human in their current scene. */
   private playerGround(x: number, z: number): number {
+    if (this.scenes.inCity) return this.cityScene.ground(x, z);
     return this.scenes.onMap ? this.worldMap.ground() : this.forest.ground(x, z);
   }
 
   /** The player's body lives in the scene the human is in. */
   private placePlayerBody(): void {
-    (this.scenes.onMap ? this.worldMap.scene : this.scene).add(this.playerBody.group);
+    (this.scenes.onMap ? this.worldMap.scene : this.scenes.inCity ? this.cityScene.scene : this.scene).add(this.playerBody.group);
   }
 
   private updateScenes(realDt: number): void {
     this.roadGate.update(realDt);
     if (this.viewingMap) this.worldMap.update(realDt);
+    if (this.viewingCity) this.cityScene.update(realDt, this.dayClock.daylight().colorMix);
     const p = this.player;
     if (!p.present) return;
     if (this.scenes.onMap) {
       const c = this.scenes.clamp(p.x, p.z);
       p.x = c.x;
       p.z = c.z;
+    } else if (this.scenes.inCity) {
+      const [ox, oz] = CITY.Origin;
+      const c = cityCollide(this.cityScene.layout, CITY, p.x - ox, p.z - oz, CITY.HumanRadius);
+      p.x = ox + c.x;
+      p.z = oz + c.z;
     }
     if (!this.possession.steeringHuman) return; // gates work only while you walk the human
     const step = this.scenes.update(p.x, p.z);
@@ -3618,7 +3644,8 @@ export class TreeGame {
     p.z = step.z;
     p.heading = step.heading;
     this.placePlayerBody();
-    this.toast.show(step.scene === 'map' ? `${step.banner} · ×${WORLD_MAP.SpeedMultiplier} speed` : step.banner, WORLD_MAP.BannerSeconds);
+    const fast = step.scene === 'map' ? WORLD_MAP.SpeedMultiplier : step.scene === 'city' ? CITY.SpeedMultiplier : 0;
+    this.toast.show(fast ? `${step.banner} · ×${fast} speed` : step.banner, step.scene === 'city' ? CITY.BannerSeconds : WORLD_MAP.BannerSeconds);
     this.saveNow();
   }
 
@@ -3626,7 +3653,9 @@ export class TreeGame {
     const p = this.player;
     const fg = this.scenes.forestGate();
     const gates = Object.fromEntries(WORLD_MAP.Areas.map((a) => [a.Id, this.scenes.mapGate(a)]));
-    return { scene: this.scenes.scene, viewingMap: this.viewingMap, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale() };
+    const [ox, oz] = CITY.Origin;
+    const city = { gate: this.scenes.cityGate(), origin: { x: ox, z: oz }, doors: this.cityScene.layout.doors.map((d) => ({ id: d.id, x: ox + d.x, z: oz + d.z })), night: this.cityScene.night, buildings: this.cityScene.layout.buildings.length, signs: this.cityScene.layout.signs.length };
+    return { scene: this.scenes.scene, viewingMap: this.viewingMap, viewingCity: this.viewingCity, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale(), city };
   }
 
   // ---- Phase B: the player human's items and HUD Vision

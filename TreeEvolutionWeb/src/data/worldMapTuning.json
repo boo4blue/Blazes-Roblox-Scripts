@@ -31,8 +31,8 @@
       "Centre": [45, -20],
       "Size": 20,
       "GateOffset": [-17, 7],
-      "Enterable": false,
-      "Note": "Opens soon",
+      "Enterable": true,
+      "Note": "Tokyo-style city",
       "Color": "#c9a46a"
     }
   ],

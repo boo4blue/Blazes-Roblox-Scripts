@@ -1,0 +1,143 @@
+{
+  "Origin": [9000, 0],
+  "SpeedMultiplier": 1.6,
+  "ArriveOffset": 6,
+  "HumanRadius": 0.35,
+  "Grid": {
+    "BlocksX": 6,
+    "BlocksZ": 6,
+    "BlockSize": 30,
+    "StreetWidth": 8,
+    "AvenueWidth": 16,
+    "Avenues": [3],
+    "Sidewalk": 2.6,
+    "SidewalkHeight": 0.15,
+    "AlleyWidth": 3,
+    "LotMin": 7,
+    "LotMax": 12,
+    "LotGap": 0.25
+  },
+  "Heights": {
+    "CentreMin": 26,
+    "CentreMax": 64,
+    "EdgeMin": 7,
+    "EdgeMax": 22,
+    "ShopChance": 0.22,
+    "ShopMin": 4,
+    "ShopMax": 8,
+    "FloorHeight": 3.2,
+    "WindowSpacing": 2.4
+  },
+  "Gate": {
+    "OutFromEdge": 10,
+    "TriggerRadius": 1.6,
+    "RearmDistance": 4,
+    "Color": "#ff5fa8"
+  },
+  "MainBuildings": [
+    {
+      "Id": "konbini",
+      "Name": "Lumen Mart",
+      "Kind": "Convenience store",
+      "Block": [2, 2],
+      "Width": 11,
+      "Depth": 12,
+      "Height": 4.5,
+      "Color": "#f4f1e8",
+      "SignColor": "#3fd8ff",
+      "SignText": "LUMEN MART 24H"
+    },
+    {
+      "Id": "ramen",
+      "Name": "Hoshi Ramen",
+      "Kind": "Ramen shop",
+      "Block": [3, 2],
+      "Width": 9,
+      "Depth": 10,
+      "Height": 5,
+      "Color": "#7a3b2a",
+      "SignColor": "#ff4a3d",
+      "SignText": "HOSHI ラーメン"
+    },
+    {
+      "Id": "hunter",
+      "Name": "Hunter Association",
+      "Kind": "Guild hall · training grounds · fighting ring",
+      "Block": [3, 3],
+      "Width": 20,
+      "Depth": 16,
+      "Height": 28,
+      "Color": "#2f3a4a",
+      "SignColor": "#ffc24a",
+      "SignText": "HUNTER ASSOCIATION"
+    }
+  ],
+  "Neon": {
+    "Colors": ["#ff3d7f", "#3fd8ff", "#ffcf3f", "#7dff6a", "#b76bff", "#ff7a2f", "#ffffff"],
+    "Words": ["ラーメン", "カラオケ", "居酒屋", "ゲーム", "薬", "喫茶", "寿司", "ホテル", "本屋", "電気", "古着", "焼肉", "24H", "BAR", "CAFE", "GAME", "KARAOKE", "SUSHI", "BOOKS", "NOODLE", "ARCADE", "HOTEL", "居酒屋 月", "星", "夢", "ネオン"],
+    "VerticalChance": 0.55,
+    "ShopSignChance": 0.7,
+    "MaxSigns": 170,
+    "DayBrightness": 0.8,
+    "NightBrightness": 1.9
+  },
+  "Street": {
+    "LampSpacing": 16,
+    "LampHeight": 5.5,
+    "VendingChance": 0.35
+  },
+  "Look": {
+    "Asphalt": "#2b2d33",
+    "Sidewalk": "#8d8a86",
+    "Marking": "#e8e6e0",
+    "Lamp": "#ffe3a8",
+    "Vending": ["#e83a3a", "#2a8be8", "#f2f2f2"],
+    "Facades": ["#c9c4bc", "#9aa0a8", "#d8cfc2", "#6d7480", "#b9a892", "#e3e0da", "#4d5560", "#a88f7a"],
+    "DaySky": "#a8c4dc",
+    "NightSky": "#12142a",
+    "FogNear": 60,
+    "FogFar": 240,
+    "DayLight": 1.5,
+    "NightLight": 0.35,
+    "WindowDay": 0.05,
+    "WindowNight": 1.3,
+    "LitWindows": 0.55
+  },
+  "Signs": {
+    "StandOff": 0.5,
+    "FaceGap": 0.05,
+    "Vertical": { "Width": 1.3, "Height": 4.6, "MinBuilding": 10, "CornerInset": 0.08, "LowestTop": 4, "TopSpread": 8, "RoofGap": 1 },
+    "Shop": { "Height": 1.1, "Y": 3.6, "MaxWidth": 6, "Fill": 0.8 },
+    "Main": { "Height": 1.6, "Fill": 0.85, "TopGap": 0.6, "AboveShop": 0.4 }
+  },
+  "Props": {
+    "MainDoorOut": 1.2,
+    "Curb": 0.5,
+    "VendingOut": 0.45,
+    "VendingSpan": [0.2, 0.8],
+    "LampPole": 0.08,
+    "LampHead": [0.5, 0.2, 0.5],
+    "VendingSize": [0.9, 1.8, 0.7],
+    "DoorSize": [2.2, 2.7],
+    "DoorInset": 0.03
+  },
+  "Markings": {
+    "Y": 0.012,
+    "ZebraStripe": 0.6,
+    "ZebraGap": 0.6,
+    "ZebraDepth": 3,
+    "DashLength": 3,
+    "DashGap": 3,
+    "DashWidth": 0.18
+  },
+  "Render": {
+    "GroundMargin": 60,
+    "WindowCells": 8,
+    "WindowCellPx": 32,
+    "WindowRect": [0.18, 0.22, 0.64, 0.56],
+    "LampGlow": [0.5, 1.2],
+    "DoorGlow": [0.8, 0.8],
+    "SunOffset": [80, 160, 50]
+  },
+  "BannerSeconds": 2.5
+}
