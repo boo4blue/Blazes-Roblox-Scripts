@@ -2546,6 +2546,23 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   - Cost: Elder Grove aerial 396k → 496k triangles, Monkey Crown 462k → 551k; `maxTrianglesNear` 600 (at 10 m),
     new `maxTrianglesNearTall` 1400 (at 17 m). Checked: unit tests (clusterPlan, budgets), `stylizedLook.mjs`
     TAG=leafsize, `world.mjs` OK.
+- **Tree shading, light and shadows** (user, 2026-12-19: "make shading and lighting and shadows and anything else for
+  them"; picked all four of: inner leaves darker, whole-crown shading, ground shadow under trees, dappled light):
+  - Inner leaves darker: `treeShapes.ts clumpCards` bakes each cluster's colour × (`TreeShape.aoDeep` 0.7 at the
+    clump's inner edge → 1 outside) × (1 − `aoUnder` 0.28 × how much it sits under the crown's middle).
+  - Whole-crown shading: `finish()` writes a new vec4 `crown` attribute (xyz the crown middle = the tree's leaf axis,
+    w 0); `render/foliageShader.ts` blends the clump sphere normal towards the crown sphere by
+    `FoliageLook.crownNormals` 0.5. **Quirk:** models without the attribute read w = 1 (WebGL's default generic
+    value) = off, so grass / plants / other foliage are unchanged; giant wood writes w 1 explicitly.
+  - Dappled light: in the foliage `RE_Direct`, on crown leaves only, the sun's shadow factor (lit colour ÷ the
+    unshadowed sun colour uniform, sun found by direction) lowers the light ramp (`FoliageLook.dappleStrength` 0.85),
+    so other leaves' shadows become the cool raised crown shade (sun spots) instead of plain dark. Needs real
+    shadows (Medium / High, out in the open world).
+  - Ground shadow: new `world/terrain/treeGroundShadow.ts` (`TreeGroundShadows`: instanced soft discs, tilted to
+    the slope, alpha (1 − r²)^1.6). `worldDecor.ts` adds one per near tree (radius × height per kind,
+    `TreeGroundShadow.radius`); scattered tree lists now carry the ground slope (**`TREE_STRIDE` 7 → 9**: +gx, gz).
+    `areaDecor.ts` adds them for the giants. Opacity 0.5, 0.25 while trees cast real shadows (`setShadows`).
+  - Checked: unit tests 692, `stylizedLook.mjs` TAG=light / light2 (day, night), `world.mjs` OK.
 - NOT converted (on purpose): silkhollow dead trees (no leaves), the player's own tree.
 - Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),
   `stylizedLook.mjs` TAG=cards / cards2 (canopy, trees, wide, day + night), `world.mjs` OK.

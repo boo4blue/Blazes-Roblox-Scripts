@@ -235,6 +235,10 @@ export const TreeShape = {
   leafMinClusters: 3, // per clump, however small
   leafMaxClusterScale: 12, // at most this × the base clusters per clump (giant crowns: cards somewhat bigger past it)
   leafSizeBuckets: 3, // forest trees: near models built at this many heights per kind (log-spaced over the kind's range)
+  // Baked leaf shade (user, 2026-12-19, "Inner leaves darker"): brightness of a cluster at the clump's inner edge
+  // (rising to 1 at its outside), and how much darker a cluster gets on the crown's underside (× how much it faces down).
+  aoDeep: 0.7,
+  aoUnder: 0.28,
   // Each card is a cluster of 3 squares through one centre (user, 2026-12-19): two upright ones crossing at
   // cardCross radians, and one lying sideways through the middle of both.
   cardCross: Math.PI / 2,
@@ -261,6 +265,9 @@ export const TreeShape = {
  *  volume, not facets), a rim light, and a warm glow through the leaves when the sun is behind them. */
 export const FoliageLook = {
   sphereNormals: 0.9, // 0 mesh normals .. 1 fully spherical per clump
+  crownNormals: 0.5, // scenery-tree leaves: 0 clump spheres only .. 1 one sphere round the whole crown (user: whole-crown shading)
+  // Dappled light (user, 2026-12-19): how far other leaves' shadows push a leaf into the crown's shade (0 none, 1 fully).
+  dappleStrength: 0.85,
   rampEdge: 0.5, // half-lambert value where light turns to shade
   rampSoftness: 0.12, // crisp cel step (0.24 = softer)
   shadeLevel: 0.28, // the shaded side keeps this much of the sun
@@ -930,4 +937,16 @@ export const EvolutionGlowLook = {
   moteAlpha: 0.75,
   color: 0x9dffb4, // pale green life-light
   burstColor: 0xfff0a0, // warm gold at the top
+};
+
+/** Soft dark patches on the ground under trees (world/terrain/treeGroundShadow.ts; user, 2026-12-19). */
+export const TreeGroundShadow = {
+  radius: { conifer: 0.2, broadleaf: 0.3, dead: 0.12 } as const, // × the tree's height
+  giantRadius: 0.32, // Elder Grove giants: × their size
+  opacity: 0.5, // darkest, under the trunk
+  opacityWithShadows: 0.25, // while the trees cast real shadows (Medium / High out in the open world)
+  color: [0.04, 0.08, 0.06] as const, // a cool dark green, like the leaf shade
+  falloff: 1.6, // alpha = (1 - r²)^falloff from the middle to the rim
+  lift: 0.06, // m above the ground (plus a depth offset)
+  texturePx: 64,
 };

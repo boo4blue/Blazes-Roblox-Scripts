@@ -48,13 +48,16 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 interface PartLook {
   leaf: 0 | 1;
   clump?: THREE.Vector3;
+  /** The whole tree's crown centre (leaves): the shader blends leaf normals towards it too (FoliageLook.crownNormals). */
+  crown?: THREE.Vector3;
   colour: (p: THREE.Vector3, out: THREE.Vector3) => [number, number, number];
 }
 
 const tmpP = new THREE.Vector3();
 const tmpO = new THREE.Vector3();
 
-/** Non-indexed, normals kept, uv dropped (unless keepUv); adds color, wind, leaf, clump. */
+/** Non-indexed, normals kept, uv dropped (unless keepUv); adds color, wind, leaf, clump, crown (xyz the crown
+ *  centre, w 0 = use it; 1 = none, which is also what a model without the attribute reads). */
 function finish(g: THREE.BufferGeometry, look: PartLook, keepUv = false): THREE.BufferGeometry {
   const geo = g.index ? g.toNonIndexed() : g;
   if (!keepUv && geo.getAttribute('uv')) geo.deleteAttribute('uv');
@@ -64,6 +67,8 @@ function finish(g: THREE.BufferGeometry, look: PartLook, keepUv = false): THREE.
   const wind = new Float32Array(n);
   const leaf = new Float32Array(n).fill(look.leaf);
   const clump = new Float32Array(n * 3);
+  const crown = new Float32Array(n * 4);
+  const cr = look.crown;
   const c = look.clump ?? new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     tmpP.fromBufferAttribute(p, i);
@@ -74,11 +79,13 @@ function finish(g: THREE.BufferGeometry, look: PartLook, keepUv = false): THREE.
     col.set(rgb, i * 3);
     wind[i] = Math.pow(clamp01(tmpP.y), 1.5);
     clump.set([c.x, c.y, c.z], i * 3);
+    crown.set(cr ? [cr.x, cr.y, cr.z, 0] : [0, 0, 0, 1], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('wind', new THREE.BufferAttribute(wind, 1));
   geo.setAttribute('leaf', new THREE.BufferAttribute(leaf, 1));
   geo.setAttribute('clump', new THREE.BufferAttribute(clump, 3));
+  geo.setAttribute('crown', new THREE.BufferAttribute(crown, 4));
   return geo;
 }
 
@@ -440,7 +447,9 @@ export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number,
 
 /** Leaf cards spread over (fill = false: on the puff's surface) or through (fill = true: between cardInner and
  *  cardOut × its radius, the canopy when there are no puffs) one clump, facing out from its centre at random
- *  turns; normals point out from the centre so the clump shades as one soft volume. */
+ *  turns; normals point out from the centre so the clump shades as one soft volume. `axis` is the middle of the
+ *  whole crown: leaf normals also lean out from it in the shader, and clusters deep in their clump or on the
+ *  crown's underside are baked darker (TreeShape.aoDeep / aoUnder). */
 function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePalette, rand: () => number, base: number, fill: boolean, metres?: number): THREE.BufferGeometry[] {
   const parts: THREE.BufferGeometry[] = [];
   const { count, card } = metres === undefined ? { count: base, card: s.r * TreeShape.cardSize } : clusterPlan(s.r, base, metres);
@@ -469,7 +478,16 @@ function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePale
       tmpP.fromBufferAttribute(pos, i).sub(s.centre).normalize();
       nor.setXYZ(i, tmpP.x, tmpP.y, tmpP.z);
     }
-    parts.push(finish(g, leafLook(palette, s.centre, axis, y0, 1, rand), true));
+    const look = leafLook(palette, s.centre, axis, y0, 1, rand);
+    look.crown = axis;
+    const part = finish(g, look, true);
+    // Baked shade: deeper in the clump -> darker; on the crown's underside -> darker.
+    const depth = fill ? Math.min(1, Math.max(0, (d / s.r - TreeShape.cardInner) / (TreeShape.cardOut - TreeShape.cardInner))) : 1;
+    const under = Math.max(0, -tmpO.copy(at).sub(axis).normalize().y);
+    const ao = (TreeShape.aoDeep + (1 - TreeShape.aoDeep) * depth) * (1 - TreeShape.aoUnder * under);
+    const col = part.getAttribute('color');
+    for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * ao, col.getY(i) * ao, col.getZ(i) * ao);
+    parts.push(part);
   }
   return parts;
 }
@@ -487,11 +505,11 @@ export function clusterPlan(r: number, base: number, metres: number): { count: n
 
 /** A round crown of leaf card clusters (no puff) for other tree-like models (the Elder Grove giants): clusters
  *  filling a clump at `centre` (`base` of them at the reference size, more for a model drawn `metres` tall),
- *  coloured low → high from height y0, round the trunk axis at x = z = 0. Merged, with uv, leaf and clump
+ *  coloured low → high from height y0, shaded round the whole crown's centre `crown`. Merged, with uv, leaf and clump
  *  attributes (wind as finish() sets it). */
-export function leafCardCrown(centre: THREE.Vector3, r: number, squash: number, palette: TreePalette, base: number, y0: number, seed: number, metres: number): THREE.BufferGeometry {
+export function leafCardCrown(centre: THREE.Vector3, r: number, squash: number, palette: TreePalette, base: number, y0: number, seed: number, metres: number, crown: THREE.Vector3): THREE.BufferGeometry {
   const rand = rng(seed);
-  const parts = clumpCards({ centre, r, squash }, new THREE.Vector3(0, centre.y, 0), y0, palette, rand, base, true, metres);
+  const parts = clumpCards({ centre, r, squash }, crown, y0, palette, rand, base, true, metres);
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   if (!merged) throw new Error('leaf card crown: parts do not merge');

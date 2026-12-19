@@ -7,8 +7,10 @@
 // whole trees from the base with slow world-space gusts (neighbours move together) plus a leaf flutter.
 //
 // Geometry attributes (world/terrain/treeShapes.ts): `wind` 0 at the base .. 1 at the top, `leaf` 1 on
-// leaves / leaf cards (0 on bark, rocks, grass), `clump` the leaf's clump centre in model space. Models
-// missing `leaf` / `clump` read 0 there and shade as bark. Numbers: FoliageLook / FoliageWind in webTuning.ts.
+// leaves / leaf cards (0 on bark, rocks, grass), `clump` the leaf's clump centre in model space, `crown` (scenery
+// trees) the whole crown's centre in xyz with w 0: leaf normals also lean out from it, and other leaves' shadows
+// turn into the cool crown shade there (dappled light). Models missing `leaf` / `clump` read 0 there and shade as
+// bark; missing `crown` reads w 1 (off). Numbers: FoliageLook / FoliageWind in webTuning.ts.
 import * as THREE from 'three';
 import { FoliageLook, FoliageWind } from '../config/webTuning';
 
@@ -54,8 +56,10 @@ const VERTEX_HEAD = /* glsl */ `
 attribute float wind;
 attribute float leaf;
 attribute vec3 clump;
+attribute vec4 crown;
 uniform float uTime;
 varying float vTeLeaf;
+varying float vTeCrown;
 varying vec3 vTeSphere;
 mat4 teTreeMatrix() {
   #ifdef USE_INSTANCING
@@ -103,8 +107,12 @@ function vertexWind(scale: number): string {
 
 const VERTEX_COLOUR = /* glsl */ `
   vTeLeaf = leaf;
+  vTeCrown = 1.0 - crown.w; // 1 on scenery-tree leaves (crown attribute), 0 elsewhere (missing reads w = 1)
   {
     vec3 te_sn = normalize(position - clump + vec3(0.0, 1e-4, 0.0));
+    // Whole-crown shading: lean the clump's sphere normal out from the middle of the whole crown too.
+    vec3 te_cn = normalize(position - crown.xyz + vec3(0.0, 1e-4, 0.0));
+    te_sn = normalize(mix(te_sn, te_cn, vTeCrown * ${f(FoliageLook.crownNormals)}));
     #ifdef USE_INSTANCING
     te_sn = mat3(instanceMatrix) * te_sn;
     #endif
@@ -143,9 +151,21 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
   float te_r = smoothstep(${f(l.rampEdge - l.rampSoftness)}, ${f(l.rampEdge + l.rampSoftness)}, te_hl);
   float te_leaf = clamp(vTeLeaf, 0.0, 1.0);
   float te_floor = mix(${f(l.barkShadeLevel)}, ${f(l.shadeLevel)}, te_leaf);
-  vec3 te_light = mix(te_floor, 1.0, te_r) * directLight.color * teShadeTint(1.0 - te_r);
+  vec3 te_col = directLight.color;
+  // Dappled light on scenery-tree leaves: the sun's shadow (other leaves' shadows) becomes the same cool, raised
+  // shade as the crown's dark side instead of plain black, so sun spots read through the crown.
+  if (vTeCrown > 0.5 && te_leaf > 0.5) {
+    vec3 te_sd = normalize((viewMatrix * vec4(uTeSunDir, 0.0)).xyz);
+    float te_sunLum = dot(uTeSunColor, vec3(0.299, 0.587, 0.114));
+    if (dot(directLight.direction, te_sd) > 0.999 && te_sunLum > 1e-4) {
+      float te_lit = saturate(dot(directLight.color, vec3(0.299, 0.587, 0.114)) / te_sunLum);
+      te_r *= mix(${f(1 - l.dappleStrength)}, 1.0, te_lit);
+      te_col = uTeSunColor;
+    }
+  }
+  vec3 te_light = mix(te_floor, 1.0, te_r) * te_col * teShadeTint(1.0 - te_r);
   float te_rim = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), ${f(l.rimPower)}) * ${f(l.rimStrength)} * te_r;
-  te_light += directLight.color * te_rim;
+  te_light += te_col * te_rim;
   reflectedLight.directDiffuse += te_light * BRDF_Lambert(material.diffuseColor);
 }
 void RE_IndirectDiffuse_Lambert(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
@@ -171,7 +191,7 @@ export function applyFoliageLook(shader: THREE.WebGLProgramParametersWithUniform
   shader.uniforms.uTeSunDir = foliageUniforms.uTeSunDir;
   shader.uniforms.uTeSunColor = foliageUniforms.uTeSunColor;
   shader.uniforms.uTeShadeTint = foliageUniforms.uTeShadeTint;
-  let fs = 'varying float vTeLeaf;\nvarying vec3 vTeSphere;\nuniform vec3 uTeSunDir;\nuniform vec3 uTeSunColor;\nuniform vec3 uTeShadeTint;\n' + shader.fragmentShader;
+  let fs = 'varying float vTeLeaf;\nvarying float vTeCrown;\nvarying vec3 vTeSphere;\nuniform vec3 uTeSunDir;\nuniform vec3 uTeSunColor;\nuniform vec3 uTeShadeTint;\n' + shader.fragmentShader;
   fs = replaceOnce(fs, '#include <lights_lambert_pars_fragment>', lightingChunk());
   fs = replaceOnce(
     fs,

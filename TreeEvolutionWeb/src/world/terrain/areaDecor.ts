@@ -4,7 +4,8 @@
 // camera moves Trees.RebuildStep m. Silk strands across every ravine and the Glowdeep cave mouth are
 // built once. Numbers in worldTuning.json (Decor, Greenwood.Decor, Areas[].Decor).
 import * as THREE from 'three';
-import { FoliageWind, type QualityLevel } from '../../config/webTuning';
+import { FoliageWind, TreeGroundShadow, type QualityLevel } from '../../config/webTuning';
+import { TreeGroundShadows } from './treeGroundShadow';
 import type { AreaDecorTuning, DecorKindTuning, Rgb, WorldGrid, WorldTuning } from '../../data/worldTypes';
 import { createMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
 import { areaDistance, areaWeights, pickArea, ravineCentre, ravineHalfWidth, rockColor, type Area } from './areas';
@@ -18,7 +19,7 @@ export type DecorKind = 'Boulders' | 'Reeds' | 'Crystals' | 'Giants';
 export const DECOR_KINDS: DecorKind[] = ['Boulders', 'Reeds', 'Crystals', 'Giants'];
 /** Floats per item: x, y, z, size, rotation, r, g, b (instance colour). */
 export const DECOR_STRIDE = 8;
-const SLOPE_STEP = 1.5; // m
+const SLOPE_STEP = 1.5; // m (also the ground slope under a giant, which its ground shadow tilts with)
 const CAPACITY_MARGIN = 1.4;
 const KIND_SALT: Record<DecorKind, number> = { Boulders: 0, Reeds: 20, Crystals: 40, Giants: 60 };
 const STRAND_SALT = 80;
@@ -176,6 +177,8 @@ export class AreaDecor {
   private cull: number[];
   private density: number;
   private last: { x: number; z: number } | null = null;
+  /** Soft dark patches on the ground under the Elder Grove giants (like the forest trees'). */
+  private giantShadows: TreeGroundShadows;
   /** Items left out of the drawing (broken boulders and giants, game/surface/sceneryBreaks.ts). */
   hidden: ((kind: DecorKind, x: number, z: number) => boolean) | null = null;
 
@@ -214,6 +217,9 @@ export class AreaDecor {
       this.group.add(mesh);
       return mesh;
     });
+    const giants = this.meshes[DECOR_KINDS.indexOf('Giants')];
+    this.giantShadows = new TreeGroundShadows(giants.instanceMatrix.count);
+    this.group.add(this.giantShadows.mesh);
     this.buildStrands();
     this.buildWebs();
     this.buildCaveMouth();
@@ -223,6 +229,7 @@ export class AreaDecor {
   setShadows(on: boolean): void {
     this.meshes[DECOR_KINDS.indexOf('Boulders')].castShadow = on && this.shadows;
     this.meshes[DECOR_KINDS.indexOf('Giants')].castShadow = on && this.shadows;
+    this.giantShadows.setRealShadows(on && this.shadows);
   }
 
   /** Items drawn now per kind, for tests. */
@@ -310,6 +317,8 @@ export class AreaDecor {
     const scale = new THREE.Vector3();
     const colour = new THREE.Color();
     for (const mesh of this.meshes) mesh.count = 0;
+    this.giantShadows.begin();
+    const giantKind = DECOR_KINDS.indexOf('Giants');
     const far = Math.max(...this.cull);
     const c = this.grid.chunk;
     const first = (v: number) => Math.floor((v - far + this.grid.coreHalf) / c) * c - this.grid.coreHalf;
@@ -336,10 +345,18 @@ export class AreaDecor {
             mesh.setMatrixAt(mesh.count, m);
             mesh.setColorAt(mesh.count, colour.setRGB(list[k + 5], list[k + 6], list[k + 7]));
             mesh.count++;
+            if (n === giantKind) {
+              const x = list[k];
+              const z = list[k + 2];
+              const gx = (this.land.height(x + SLOPE_STEP, z) - this.land.height(x - SLOPE_STEP, z)) / (2 * SLOPE_STEP);
+              const gz = (this.land.height(x, z + SLOPE_STEP) - this.land.height(x, z - SLOPE_STEP)) / (2 * SLOPE_STEP);
+              this.giantShadows.add(x, this.land.height(x, z), z, sz * TreeGroundShadow.giantRadius, gx, gz);
+            }
           }
         }
       }
     }
+    this.giantShadows.end();
     for (const mesh of this.meshes) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

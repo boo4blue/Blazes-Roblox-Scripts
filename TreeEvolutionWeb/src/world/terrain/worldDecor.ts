@@ -5,7 +5,8 @@
 // the area it falls in (density, conifer / dead share), picked by chance for soft area borders.
 // Numbers in worldTuning.json (Trees, Greenwood, Areas).
 import * as THREE from 'three';
-import { TreeShape, type QualityLevel } from '../../config/webTuning';
+import { TreeGroundShadow, TreeShape, type QualityLevel } from '../../config/webTuning';
+import { TreeGroundShadows } from './treeGroundShadow';
 import type { AreaTreeTuning, WorldGrid, WorldTreeTuning } from '../../data/worldTypes';
 import { leafCardMaterial } from '../../render/materials';
 import { areaWeights, pickArea, treeRules } from './areas';
@@ -15,7 +16,7 @@ import { leafCardTexture, leafyTreeMaterial, treeCards, treeGeometry, variantCou
 import type { Land } from './worldHeight';
 
 /** Floats per tree in a chunk's list: x, y, z, height, rotation, kind (0 conifer, 1 broadleaf, 2 dead), tint. */
-export const TREE_STRIDE = 7;
+export const TREE_STRIDE = 9; // x, y, z, height, yaw, kind, tint, ground slope dy/dx, dy/dz
 const SLOPE_STEP = 1.5; // m, for the ground normal under a tree
 const CAPACITY_MARGIN = 1.3;
 const KINDS: TreeKind[] = ['conifer', 'broadleaf', 'dead'];
@@ -71,7 +72,7 @@ export function scatterTrees(
       const h = hMin + (hMax - hMin) * hash2(i, j, t.Seed + 4);
       const rot = hash2(i, j, t.Seed + 5) * Math.PI * 2;
       const tint = t.Tint[0] + (t.Tint[1] - t.Tint[0]) * hash2(i, j, t.Seed + 6);
-      out.push(x, y - t.Sink, z, h, rot, kind, tint);
+      out.push(x, y - t.Sink, z, h, rot, kind, tint, gx, gz);
     }
   }
   return new Float32Array(out);
@@ -108,6 +109,8 @@ export class WorldTrees {
   private cards: (THREE.InstancedMesh | null)[][];
   private near: number;
   private cull: number;
+  /** Soft dark patches on the ground under the near trees. */
+  private groundShadows: TreeGroundShadows;
   private density: number;
   private last: { x: number; z: number } | null = null;
   /** Trees left out of the drawing (broken ones, game/surface/sceneryBreaks.ts). */
@@ -150,6 +153,8 @@ export class WorldTrees {
         instanced(treeGeometry(kind, 'far', t, v), material, capacityFor('far', n)),
       ]);
     });
+    this.groundShadows = new TreeGroundShadows(Math.ceil(Math.PI * this.near * this.near * perArea * CAPACITY_MARGIN));
+    this.group.add(this.groundShadows.mesh);
     this.cards = KINDS.map((kind) => {
       const n = variantCount(kind);
       return Array.from({ length: n }, (_, v) => {
@@ -166,6 +171,7 @@ export class WorldTrees {
    *  low sun would put the whole clearing in their shade. */
   setShadows(on: boolean): void {
     for (const kind of this.meshes) for (const rows of kind) for (let r = 0; r < rows.length - 1; r++) rows[r].castShadow = on && this.shadows;
+    this.groundShadows.setRealShadows(on && this.shadows);
   }
 
   /** Trees drawn now, for tests. */
@@ -263,6 +269,7 @@ export class WorldTrees {
     const up = new THREE.Vector3(0, 1, 0);
     const all = [...this.meshes.flat(2), ...this.cards.flat().filter((m): m is THREE.InstancedMesh => m !== null)];
     for (const mesh of all) mesh.count = 0;
+    this.groundShadows.begin();
     const c = this.grid.chunk;
     const first = (v: number) => Math.floor((v - this.cull + this.grid.coreHalf) / c) * c - this.grid.coreHalf;
     for (let z0 = first(camZ); z0 <= camZ + this.cull; z0 += c) {
@@ -285,6 +292,7 @@ export class WorldTrees {
           mesh.setMatrixAt(mesh.count, m);
           mesh.setColorAt(mesh.count, tint);
           mesh.count++;
+          if (near) this.groundShadows.add(list[k], list[k + 1] + this.t.Sink, list[k + 2], h * TreeGroundShadow.radius[KINDS[kind]], list[k + 7], list[k + 8]);
           const cards = near ? this.cards[kind][variant] : null;
           if (cards && cards.count < cards.instanceMatrix.count) {
             cards.setMatrixAt(cards.count, m);
@@ -294,6 +302,7 @@ export class WorldTrees {
         }
       }
     }
+    this.groundShadows.end();
     for (const mesh of all) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

@@ -47,6 +47,7 @@ const GIANT_CROWN: [number, number, number, number][] = [
   [-0.06, 0.86, 0.12, 0.17],
 ];
 const GIANT_WIND = 0.12;
+const GIANT_CROWN_CENTRE = new THREE.Vector3(0, 0.72, 0); // the whole crown's middle (leaf normals lean out from it)
 const GIANT_CROWN_LOW = 0.45; // the crown's colour runs low -> high from this height up
 const STRAND_SIDES = 4;
 // Cave mouth (× its radius): the rock outcrop it is cut into, the arch and the dark opening.
@@ -141,9 +142,10 @@ function giantCardCrown(wood: THREE.BufferGeometry[], trunk: Rgb, lo: Rgb, hi: R
     w.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
     w.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(n), 1));
     w.setAttribute('clump', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    w.setAttribute('crown', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1), 4)); // w 1: no crown
   }
   const crowns = GIANT_CROWN.map(([x, y, z, r], k) => {
-    const c = leafCardCrown(new THREE.Vector3(x, y, z), r, 0.8, { trunk, low: lo, high: hi }, TreeShape.giantCardsPerBlob, GIANT_CROWN_LOW, 977 + k * 131, metres);
+    const c = leafCardCrown(new THREE.Vector3(x, y, z), r, 0.8, { trunk, low: lo, high: hi }, TreeShape.giantCardsPerBlob, GIANT_CROWN_LOW, 977 + k * 131, metres, GIANT_CROWN_CENTRE);
     const p = c.getAttribute('position');
     const wind = c.getAttribute('wind') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) wind.setX(i, GIANT_WIND * Math.min(1, Math.max(0, (p.getY(i) - GIANT_CROWN_LOW) / (1 - GIANT_CROWN_LOW))));
