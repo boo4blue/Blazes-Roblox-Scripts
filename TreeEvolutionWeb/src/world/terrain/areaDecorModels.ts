@@ -9,6 +9,8 @@ import { hash2 } from './noise2';
 import { paint } from './treeModels';
 import { stylizeRock } from './rockStyle';
 import { lowFoliage } from './groundCoverModels';
+import { leafCardCrown } from './treeShapes';
+import { TreeShape } from '../../config/webTuning';
 
 const WHITE: Rgb = [1, 1, 1];
 const BOULDER_JITTER = 0.18; // of the radius, per corner
@@ -45,6 +47,7 @@ const GIANT_CROWN: [number, number, number, number][] = [
   [-0.06, 0.86, 0.12, 0.17],
 ];
 const GIANT_WIND = 0.12;
+const GIANT_CROWN_LOW = 0.45; // the crown's colour runs low -> high from this height up
 const STRAND_SIDES = 4;
 // Cave mouth (× its radius): the rock outcrop it is cut into, the arch and the dark opening.
 const OUTCROP = { back: 1.2, across: 2.4, up: 1.9, along: 1.6, jitter: 0.32 };
@@ -118,6 +121,7 @@ export function giantGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
     parts.push(paint(r, g.TrunkColor, g.TrunkColor, 0, 1, 0));
   }
   const [lo, hi] = g.CrownColors;
+  if (!TreeShape.leafPuffs) return giantCardCrown(parts, g.TrunkColor, lo, hi);
   for (const [x, y, z, r] of GIANT_CROWN) {
     const b = new THREE.IcosahedronGeometry(r, 1);
     b.scale(1, 0.8, 1);
@@ -125,6 +129,26 @@ export function giantGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
     parts.push(paint(b, lo, hi, 0.45, 1, GIANT_WIND));
   }
   return finish(parts);
+}
+
+/** The giant's crown made only of leaf card clusters (TreeShape.leafPuffs off, like the scenery trees; draw it with
+ *  leafyTreeMaterial()). The wood gets the attributes the cards carry: uv at the leaf picture's opaque centre (the
+ *  shadow pass alpha-tests it), leaf 0 and no clump. Wind stays the giant's own gentle sway. */
+function giantCardCrown(wood: THREE.BufferGeometry[], trunk: Rgb, lo: Rgb, hi: Rgb): THREE.BufferGeometry {
+  for (const w of wood) {
+    const n = w.getAttribute('position').count;
+    w.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
+    w.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(n), 1));
+    w.setAttribute('clump', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  }
+  const crowns = GIANT_CROWN.map(([x, y, z, r], k) => {
+    const c = leafCardCrown(new THREE.Vector3(x, y, z), r, 0.8, { trunk, low: lo, high: hi }, TreeShape.giantCardsPerBlob, GIANT_CROWN_LOW, 977 + k * 131);
+    const p = c.getAttribute('position');
+    const wind = c.getAttribute('wind') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) wind.setX(i, GIANT_WIND * Math.min(1, Math.max(0, (p.getY(i) - GIANT_CROWN_LOW) / (1 - GIANT_CROWN_LOW))));
+    return c;
+  });
+  return finish([...wood, ...crowns]);
 }
 
 /** A unit strand along +y (0..1), radius 1: instances scale it to (radius, length, radius). */

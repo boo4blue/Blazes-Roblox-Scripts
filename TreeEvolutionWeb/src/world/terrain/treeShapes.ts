@@ -471,6 +471,18 @@ function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePale
   return parts;
 }
 
+/** A round crown of leaf card clusters (no puff) for other tree-like models (the Elder Grove giants): `count`
+ *  clusters filling a clump at `centre`, coloured low → high between heights y0 and y1, round the trunk axis at
+ *  x = z = 0. Merged, with uv, leaf and clump attributes (wind as finish() sets it). */
+export function leafCardCrown(centre: THREE.Vector3, r: number, squash: number, palette: TreePalette, count: number, y0: number, seed: number): THREE.BufferGeometry {
+  const rand = rng(seed);
+  const parts = clumpCards({ centre, r, squash }, new THREE.Vector3(0, centre.y, 0), y0, palette, rand, count, true);
+  const merged = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  if (!merged) throw new Error('leaf card crown: parts do not merge');
+  return merged;
+}
+
 /** Fringe leaf cards around a near tree's puffs (TreeShape.cardQualities), matching buildTree's clumps; null for
  *  dead trees and when the trees are made only of cards (TreeShape.leafPuffs off: buildTree has them already). */
 export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePalette): THREE.BufferGeometry | null {

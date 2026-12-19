@@ -225,6 +225,7 @@ export const TreeShape = {
   cardsPerClump: 6, // leaf cards wrapping each leaf puff (when leafPuffs is on)
   cardsPerClumpFill: 8, // card clusters filling each near clump when there is no puff behind them
   farCards: 6, // card clusters filling a far tree's one canopy clump
+  giantCardsPerBlob: 8, // card clusters filling each of an Elder Grove giant's 5 crown blobs
   // Each card is a cluster of 3 squares through one centre (user, 2026-12-19): two upright ones crossing at
   // cardCross radians, and one lying sideways through the middle of both.
   cardCross: Math.PI / 2,

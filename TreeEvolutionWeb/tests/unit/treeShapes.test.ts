@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { TreeShape } from '../../src/config/webTuning';
 import { buildLeafCards, buildTree, leafCardTexture, variantCount, type ShapeKind, type TreePalette } from '../../src/world/terrain/treeShapes';
 import { treeVariant } from '../../src/world/terrain/worldDecor';
+import { giantGeometry } from '../../src/world/terrain/areaDecorModels';
+import type { WorldDecorTuning } from '../../src/data/worldTypes';
 
 const palette: TreePalette = { trunk: [0.12, 0.08, 0.05], low: [0.04, 0.12, 0.06], high: [0.2, 0.32, 0.07] };
 const KINDS: ShapeKind[] = ['conifer', 'broadleaf', 'dead'];
@@ -90,5 +92,21 @@ describe('tree shapes', () => {
     const seen = new Set<number>();
     for (let i = 0; i < 200; i++) seen.add(treeVariant(i * 7.3, i * -3.1, 4));
     expect(seen.size).toBe(4);
+  });
+
+  it('gives the Elder Grove giants a leaf-card crown when trees are made only of cards', () => {
+    const decor = { Giants: { TrunkColor: [0.2, 0.15, 0.1], CrownColors: [[0.1, 0.2, 0.1], [0.3, 0.4, 0.2]] } } as unknown as WorldDecorTuning;
+    const g = giantGeometry(decor);
+    const leaf = g.getAttribute('leaf');
+    if (TreeShape.leafPuffs) {
+      expect(leaf).toBeFalsy();
+      return;
+    }
+    expect(g.getAttribute('uv')).toBeTruthy();
+    let leaves = 0;
+    for (let i = 0; i < leaf.count; i++) leaves += leaf.getX(i);
+    expect(leaves).toBeGreaterThan(0); // cards
+    expect(leaves).toBeLessThan(leaf.count); // and wood
+    expect(tris(g)).toBeLessThanOrEqual(TreeShape.maxTrianglesNear);
   });
 });

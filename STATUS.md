@@ -2524,8 +2524,13 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   - Cost: ~9% fewer frames in the headless test browser; `world.mjs` hare walks lengthened 5 → 7 s and 2.5 → 3.5 s
     (same distance thresholds). Checked: unit tests (coverage 10–65%, centre opaque), texture dump,
     `stylizedLook.mjs` TAG=cluster, `world.mjs` OK.
-- NOT converted (on purpose / later): silkhollow dead trees (no leaves), areaDecor Giants (still puff geometry with
-  `sceneryTreeMaterial`), the player's own tree.
+- **Elder Grove giants converted (23:09 hourly session, 2026-12-19):** `areaDecorModels.ts giantGeometry()` builds
+  each of the 5 crown blobs from `treeShapes.ts leafCardCrown()` (`TreeShape.giantCardsPerBlob` 8 clusters, squash
+  0.8) when `leafPuffs` is off; the trunk + roots get uv 0.5 / leaf 0 / clump 0 so they merge with the cards and
+  stay solid in the shadow pass. Crown wind stays the giant's gentle `GIANT_WIND` 0.12 (not the scenery trees'
+  sway). `areaDecor.ts` draws Giants with `leafyTreeMaterial()`. Unit test in `treeShapes.test.ts`; checked in
+  `world.mjs` shot `wa7-elder-grove`.
+- NOT converted (on purpose): silkhollow dead trees (no leaves), the player's own tree.
 - Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),
   `stylizedLook.mjs` TAG=cards / cards2 (canopy, trees, wide, day + night), `world.mjs` OK.
 

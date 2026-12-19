@@ -6,12 +6,13 @@
 import * as THREE from 'three';
 import { FoliageWind, type QualityLevel } from '../../config/webTuning';
 import type { AreaDecorTuning, DecorKindTuning, Rgb, WorldGrid, WorldTuning } from '../../data/worldTypes';
-import { createMaterial, sceneryTreeMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
+import { createMaterial, rockMaterial, sharedMaterial } from '../../render/materials';
 import { areaDistance, areaWeights, pickArea, ravineCentre, ravineHalfWidth, rockColor, type Area } from './areas';
 import { boulderGeometry, caveMouthGeometry, crystalGeometry, giantGeometry, reedGeometry, strandGeometry, webGeometry } from './areaDecorModels';
 import { hash2 } from './noise2';
 import { rectDistance } from './terrainPatches';
 import type { Land } from './worldHeight';
+import { leafyTreeMaterial } from './treeModels';
 
 export type DecorKind = 'Boulders' | 'Reeds' | 'Crystals' | 'Giants';
 export const DECOR_KINDS: DecorKind[] = ['Boulders', 'Reeds', 'Crystals', 'Giants'];
@@ -196,7 +197,7 @@ export class AreaDecor {
       Boulders: rockMaterial(),
       Reeds: createMaterial('foliage', false, true, FoliageWind.groundCoverScale, true).material, // stylised, like the grass
       Crystals: sharedMaterial('emissive'),
-      Giants: sceneryTreeMaterial(),
+      Giants: leafyTreeMaterial(), // leaf cards only, like the scenery trees
     };
     // Capacity: the busiest area's density over the whole cull circle.
     const maxRule = (k: DecorKind) => Math.max(t.Greenwood.Decor[k], ...t.Areas.map((a) => a.Decor[k]));
