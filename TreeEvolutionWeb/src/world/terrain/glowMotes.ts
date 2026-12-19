@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { GlowMoteTuning } from '../../data/worldTypes';
 import { sharedUniforms } from '../../render/materials';
 import { SeededRandom } from '../random';
+import { DISPLAY_COLOR_GLSL } from '../../render/displayColor';
 
 const DRIFT = 0.6; // m around the resting spot
 const BOB = 0.35; // m up and down
@@ -52,7 +53,7 @@ export function createGlowMotes(spots: [number, number, number][], g: GlowMoteTu
         vGlow = blink * (1.0 - smoothstep(fogNear, fogFar, -mv.z));
         gl_PointSize = uScale * uSize / max(-mv.z, 0.1);
       }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
       uniform vec3 uColor;
       uniform vec3 fogColor;
       varying float vGlow;
@@ -61,7 +62,7 @@ export function createGlowMotes(spots: [number, number, number][], g: GlowMoteTu
         if (r > 1.0) discard;
         float night = mix(1.8, 0.7, clamp(dot(fogColor, vec3(0.333)) * 2.0, 0.0, 1.0));
         float a = smoothstep(1.0, 0.0, r) * vGlow * night;
-        gl_FragColor = vec4(uColor * a, a);
+        gl_FragColor = vec4(teDisplayToScene(uColor * a), a);
       }`,
   });
   material.uniforms.uTime = sharedUniforms.uTime;

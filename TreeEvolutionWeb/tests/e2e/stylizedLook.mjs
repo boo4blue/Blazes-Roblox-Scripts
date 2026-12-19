@@ -32,7 +32,9 @@ const problems = [];
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await context.newPage();
+let fxSteppedDown = false; // the headless browser is slow: auto quality may drop bloom before holdQuality is set
 page.on('console', (m) => {
+  if (/\[quality\].*bloom off/.test(m.text())) fxSteppedDown = true;
   if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
   if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
 });
@@ -75,6 +77,9 @@ try {
   }
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });
   await page.evaluate(() => { window.__tree.gfx.holdQuality = true; });
+  // Step 5: "Bloom & colour grade" is on by default at every quality (unless auto quality already dropped it).
+  if (!fxSteppedDown && !(await page.evaluate(() => window.__tree.gfx.bloomOn))) problems.push('bloom & colour grade is off by default');
+  await page.evaluate(() => window.__tree.gfx.setPostFx(true)); // shots show the default look
   await page.touchscreen.tap(400, 300);
   await wait(6000);
   const times = [['day', 300], ['night', 900]];
@@ -98,6 +103,16 @@ try {
       await wait(1500);
       await shot(`look-${process.env.TAG ?? 'now'}-${label}-${v.name}`);
     }
+  }
+  // The Settings switch turns bloom & colour grade off and on live.
+  if (!only || only.includes('postfx')) {
+    await page.evaluate(() => window.__tree.gfx.setPostFx(false));
+    await wait(1500);
+    if (await page.evaluate(() => window.__tree.gfx.bloomOn)) problems.push('post FX still on after switching it off');
+    await shot(`look-${process.env.TAG ?? 'now'}-night-nofx`);
+    await page.evaluate(() => window.__tree.gfx.setPostFx(true));
+    await wait(1500);
+    if (!(await page.evaluate(() => window.__tree.gfx.bloomOn))) problems.push('post FX did not come back on');
   }
 } catch (e) {
   problems.push(`exception: ${e.stack ?? e}`);

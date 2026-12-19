@@ -21,6 +21,15 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
 /** Galaxy Note 10 class phones start here; the auto step-down lowers it if needed. */
 export const DEFAULT_QUALITY: QualityLevel = 'medium';
 
+/** Colour grade after tone mapping (render/colorGrade.ts), part of "Bloom & colour grade" in Settings: the
+ *  tutorial's final touch, a little more colour and a little less contrast for a soft, painted look. */
+export const ColorGrade = {
+  saturation: 1.15, // × colour away from grey (1 = unchanged)
+  contrast: 0.92, // × distance from mid grey (1 = unchanged, < 1 = flatter)
+  midGrey: 0.5, // display value contrast pivots around
+  lift: 0.015, // added to the darkest shadows (fades out by mid grey), so night shade never crushes to black
+};
+
 export const AutoQuality = {
   sampleSeconds: 4, // average frame time over this window
   stepDownBelowFps: 26, // average below this -> lower resolution / quality

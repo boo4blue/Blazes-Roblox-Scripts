@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Render } from '../config/webTuning';
 import { UE_TO_M } from '../wasm/coreBridge';
 import { SeededRandom } from './random';
+import { DISPLAY_COLOR_GLSL } from '../render/displayColor';
 
 const DRIFT = 0.4; // m
 const BOB = 0.3; // m
@@ -58,7 +59,7 @@ export function createMoteField(count: number, radiusCm: number, seed: number, g
         gl_PointSize = uScale * size / max(-mv.z, 0.1);
         vColor = color;
       }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
       uniform float uStrength;
       varying vec3 vColor;
       void main() {
@@ -66,7 +67,7 @@ export function createMoteField(count: number, radiusCm: number, seed: number, g
         float r = length(d) * 2.0;
         if (r > 1.0) discard;
         float a = smoothstep(1.0, 0.0, r);
-        gl_FragColor = vec4(vColor * uStrength * a, a);
+        gl_FragColor = vec4(teDisplayToScene(vColor * uStrength * a), a);
       }`,
   });
   const points = new THREE.Points(g, material);

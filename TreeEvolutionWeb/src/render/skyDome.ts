@@ -4,6 +4,7 @@
 // shader on the dome, so it runs on every quality. Numbers: `SkyLook` in webTuning.ts.
 import * as THREE from 'three';
 import { SkyLook, Twilight } from '../config/webTuning';
+import { DISPLAY_COLOR_GLSL } from './displayColor';
 
 export interface SkyUniforms {
   top: { value: THREE.Color };
@@ -30,7 +31,7 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
-const fragmentShader = /* glsl */ `
+const fragmentShader = DISPLAY_COLOR_GLSL + /* glsl */ `
 uniform vec3 top; uniform vec3 horizon; uniform vec3 fogColor;
 uniform vec3 sunDir; uniform vec3 sunColor; uniform float time;
 uniform float cloudCover; uniform vec3 cloudColor; uniform vec3 cloudShade; uniform vec3 haze; uniform float stars;
@@ -83,7 +84,7 @@ void main() {
     }
   }
   c = mix(fogColor, c, smoothstep(-0.02, 0.18, d.y));
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(teDisplayToScene(c), 1.0);
 }`;
 
 export function createSkyDome(uniforms: SkyUniforms): THREE.Mesh {

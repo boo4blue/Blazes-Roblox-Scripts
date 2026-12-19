@@ -7,6 +7,7 @@ import { AreaFallLook, Render, type QualityLevel } from '../config/webTuning';
 import type { Atmosphere } from '../render/atmosphere';
 import { areaWeights, type Area } from './terrain/areas';
 import { SeededRandom } from './random';
+import { DISPLAY_COLOR_GLSL } from '../render/displayColor';
 
 const SEED = 0x1eaf;
 
@@ -152,7 +153,7 @@ export class AreaFall {
           vSquash = 0.35 + 0.65 * abs(cos(spin));
           vMix = look.x;
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
         uniform vec3 uColA, uColB;
         uniform float uGlow, uRound, uLight, uStrength;
         varying float vMix, vAngle, vSquash, vAlpha;
@@ -167,7 +168,7 @@ export class AreaFall {
           float a = mix(smoothstep(1.0, 0.75, r), smoothstep(1.0, 0.0, r), uRound) * vAlpha;
           vec3 col = mix(uColA, uColB, vMix);
           float lit = mix(uLight, uStrength, uGlow);
-          gl_FragColor = vec4(col * lit, a * mix(0.9, 0.75, uGlow));
+          gl_FragColor = vec4(teDisplayToScene(col * lit), a * mix(0.9, 0.75, uGlow));
         }`,
     });
     this.points = new THREE.Points(g, material);

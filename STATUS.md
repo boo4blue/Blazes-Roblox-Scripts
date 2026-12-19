@@ -2494,6 +2494,29 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - Already stylised before this step: the player's tree / saplings, helper trees, branch leaves, giants.
 - Still to do in step 4: landmark plants / other props if any remain on plain materials.
 
+#### Step 5 — DONE 2026-12-19 (22:09 session)
+- **Bloom & colour grade on every quality**, with a Settings switch "Bloom & colour grade" (`#settings-postfx`,
+  saved as `SettingsSave.postFx`, missing = on; applies live via `GameRenderer.setPostFx`, no reload).
+  `render/bloom.ts` takes `full`: ambient occlusion + god rays stay High-only; Low/Medium get RenderPass → bloom →
+  OutputPass → grade. Auto quality still drops the whole chain first when the frame rate is low.
+- New `render/colorGrade.ts`: last pass, display space: saturation × `ColorGrade.saturation` 1.15, contrast ×
+  `ColorGrade.contrast` 0.92 around `midGrey` 0.5, small shadow `lift` 0.015 (numbers in webTuning.ts `ColorGrade`).
+- **Bug found and fixed (was already wrong on High):** the post chain washed the picture out (pale sky without its
+  blue, milky distance fog). Cause: shaders that write a finished screen colour (sky dome, soft mist, motes, leaf
+  fall, spirit river, x-ray glow) and three.js's fog mix (fog_fragment runs *after* tone mapping + sRGB) were tone
+  mapped and sRGB-encoded a second time by OutputPass. New `render/displayColor.ts`: `teDisplayToScene()` applies
+  the inverse of ACES + sRGB when there is no `TONE_MAPPING` define (i.e. inside the post chain), wrapped around those
+  shaders' outputs, and `installFogDisplayColor()` patches `ShaderChunk.fog_fragment` / `fog_pars_fragment` once
+  (GameRenderer constructor). `landmarks/glowMaterial.ts` copies the fog mix and calls it too.
+- **Intentional quirks:** blended pixels (mist, motes) are close, not exact, through the chain (blending happens in
+  linear there). Fogged materials with `toneMapped: false` (city neon / lamps) get the inverse fog colour on direct
+  renders too (slightly darker fog on them) — accepted, tiny.
+- Tests: `tests/unit/colorGrade.test.ts`, `tests/unit/displayColor.test.ts` (ACES+sRGB round trip);
+  `tests/e2e/stylizedLook.mjs` now also checks the chain is on by default, switches it off and on live, and saves
+  `look-<TAG>-night-nofx.png`.
+- Known, NOT caused by this step: `tests/e2e/visuals.mjs` step 9 "bloom is off on High" fails before and after —
+  the slow headless browser trips auto quality before the test sets `holdQuality` (test timing; not fixed here).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

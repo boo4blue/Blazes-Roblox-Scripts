@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { AutoQuality, QUALITY_PRESETS, Render, type QualityLevel } from '../config/webTuning';
 import { FX } from '../data/fxTypes';
 import { Bloom } from './bloom';
+import { installFogDisplayColor } from './displayColor';
 import type { SunSource } from './godRays';
 
 export class GameRenderer {
@@ -17,8 +18,10 @@ export class GameRenderer {
   private sunSource: () => SunSource | null = () => null;
   onShadowsChanged: (enabled: boolean, mapSize: number) => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement, readonly quality: QualityLevel) {
+  /** postFx: "Bloom & colour grade" from Settings (on by default; render/bloom.ts). */
+  constructor(canvas: HTMLCanvasElement, readonly quality: QualityLevel, postFx = true) {
     this.preset = QUALITY_PRESETS[quality];
+    installFogDisplayColor(); // same fog colour with and without the post chain
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.preset.antialias, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -27,17 +30,30 @@ export class GameRenderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
-    if (quality === 'high') this.bloom = new Bloom(this.renderer, FX.Bloom, () => this.sunSource());
+    this.setPostFx(postFx);
   }
 
-  /** Where the god rays point (High only): the sky dome's sun, or null when it is hidden. */
+  /** Bloom & colour grade on / off (Settings). Ambient occlusion and god rays come with it on High only. */
+  setPostFx(on: boolean): void {
+    if (on === (this.bloom !== null)) return;
+    if (on) {
+      this.bloom = new Bloom(this.renderer, FX.Bloom, () => this.sunSource(), this.quality === 'high');
+      const size = this.renderer.getSize(new THREE.Vector2());
+      this.bloom.setSize(size.x, size.y, this.pixelRatio);
+    } else {
+      this.bloom?.dispose();
+      this.bloom = null;
+    }
+  }
+
+  /** Where the god rays point (High with bloom on): the sky dome's sun, or null when it is hidden. */
   setSunSource(source: () => SunSource | null): void {
     this.sunSource = source;
   }
 
   /** God ray strength last frame (0 = off or no bloom), for tests. */
   get godRayStrength(): number {
-    return this.bloom?.godRays.lastStrength ?? 0;
+    return this.bloom?.godRays?.lastStrength ?? 0;
   }
 
   get bloomOn(): boolean {

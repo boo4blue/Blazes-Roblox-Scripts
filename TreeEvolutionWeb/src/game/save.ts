@@ -51,6 +51,8 @@ export interface SettingsSave {
   sensitivity: number;
   invertY: boolean;
   quality: QualityLevel;
+  /** "Bloom & colour grade" (render/bloom.ts); missing in older saves = on. */
+  postFx?: boolean;
   /** DragLook.settingsVersion the invertY choice was made under; an older one is reset to not inverted. */
   lookVersion?: number;
 }

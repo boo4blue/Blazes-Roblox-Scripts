@@ -1,5 +1,5 @@
 // Settings (port of USettingsPanelWidget, plus web-only rows): look sensitivity with its numeric
-// value, invert Y, graphics quality and reset save. Tapping outside the panel closes it. A second tab,
+// value, invert Y, bloom & colour grade, graphics quality and reset save. Tapping outside the panel closes it. A second tab,
 // Dev, holds the dev tools (ui/devPanel.ts), built by the caller.
 import type { QualityLevel } from '../config/webTuning';
 import { Ui } from '../config/webTuning';
@@ -16,6 +16,8 @@ const RESET_ARM_SECONDS = 3;
 export interface SettingsHandlers {
   sensitivity(v: number): void;
   invertY(v: boolean): void;
+  /** Bloom & colour grade on / off (applies at once). */
+  postFx(on: boolean): void;
   quality(q: QualityLevel): void;
   resetSave(): void;
   closed(): void;
@@ -31,6 +33,7 @@ export class SettingsPanel {
   private slider: HTMLInputElement;
   private value: HTMLElement;
   private toggle: HTMLButtonElement;
+  private fxToggle: HTMLButtonElement;
   private seg: HTMLButtonElement[] = [];
   private reset: HTMLButtonElement;
   private resetTimer = 0;
@@ -92,6 +95,19 @@ export class SettingsPanel {
       const on = !this.toggle.classList.contains('on');
       this.toggle.classList.toggle('on', on);
       this.h.invertY(on);
+    });
+
+    const fxRow = el('div', 's-row', main);
+    const fxLabel = el('div', 's-label', fxRow);
+    el('div', '', fxLabel, 'Bloom & colour grade');
+    el('div', 's-note', fxLabel, 'Glow and soft colours · off is faster');
+    this.fxToggle = el('button', 'toggle', fxRow);
+    this.fxToggle.id = 'settings-postfx';
+    this.fxToggle.setAttribute('aria-label', 'Bloom and colour grade');
+    onTap(this.fxToggle, () => {
+      const on = !this.fxToggle.classList.contains('on');
+      this.fxToggle.classList.toggle('on', on);
+      this.h.postFx(on);
     });
 
     const qRow = el('div', 's-row', main);
@@ -158,6 +174,7 @@ export class SettingsPanel {
     this.slider.value = String(s.sensitivity);
     this.value.textContent = `${s.sensitivity.toFixed(2)}x`;
     this.toggle.classList.toggle('on', s.invertY);
+    this.fxToggle.classList.toggle('on', s.postFx !== false);
     for (const b of this.seg) b.classList.toggle('on', b.dataset.q === s.quality);
     const r = this.h.role?.();
     for (const b of this.roleBtns) b.classList.toggle('on', !!r && b.dataset.role === (r.role === 'tree' ? 'tree' : r.gender));

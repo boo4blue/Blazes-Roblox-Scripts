@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { LandmarksTuning } from '../../data/worldTypes';
 import { sharedUniforms } from '../../render/materials';
 import type { Stream } from './waterBodies';
+import { DISPLAY_COLOR_GLSL } from '../../render/displayColor';
 
 type RiverTuning = LandmarksTuning['Glowdeep']['River'];
 
@@ -115,7 +116,7 @@ export function createSpiritRiver(stream: Stream, r: RiverTuning, ground: (x: nu
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
       uniform float uTime;
       uniform vec3 uColor;
       uniform float uGlow;
@@ -143,7 +144,7 @@ export function createSpiritRiver(stream: Stream, r: RiverTuning, ground: (x: nu
           #endif
           lvl *= 1.0 - fogF;
         #endif
-        gl_FragColor = vec4(uColor * lvl * night, 1.0);
+        gl_FragColor = vec4(teDisplayToScene(uColor * lvl * night), 1.0);
       }`,
   });
   material.uniforms.uTime = sharedUniforms.uTime;

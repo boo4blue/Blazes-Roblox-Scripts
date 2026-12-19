@@ -8,6 +8,7 @@
 // HUD's X-ray button / the X key (app.ts); it is not saved. Numbers: XrayLook (webTuning.ts).
 import * as THREE from 'three';
 import { XrayLook as L } from '../../config/webTuning';
+import { DISPLAY_COLOR_GLSL } from '../../render/displayColor';
 
 const f = (n: number) => n.toFixed(4);
 
@@ -33,7 +34,7 @@ function ghostMaterial(): THREE.ShaderMaterial {
         vNormalW = normalize(mat3(modelMatrix) * normal);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
       uniform vec3 uColor; uniform vec3 uCentre; uniform float uOpacity;
       varying vec3 vWorld; varying vec3 vNormalW; varying float vLid;
       void main() {
@@ -44,7 +45,7 @@ function ghostMaterial(): THREE.ShaderMaterial {
         float d = length(vWorld.xz - uCentre.xz);
         a *= 1.0 - smoothstep(${f(L.radius * L.fadeStart)}, ${f(L.radius)}, d);
         a *= mix(1.0, ${f(L.deepDim)}, clamp((uCentre.y - vWorld.y) / ${f(L.dimDepth)}, 0.0, 1.0));
-        gl_FragColor = vec4(uColor * a * uOpacity, 1.0);
+        gl_FragColor = vec4(teDisplayToScene(uColor * a * uOpacity), 1.0);
       }`,
   });
 }

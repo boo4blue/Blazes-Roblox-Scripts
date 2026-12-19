@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { MistTuning } from '../../data/worldTypes';
 import { sharedUniforms } from '../../render/materials';
+import { DISPLAY_COLOR_GLSL } from '../../render/displayColor';
 
 export interface MistSpot {
   x: number;
@@ -70,7 +71,7 @@ export function createMist(spots: MistSpot[], m: MistTuning, seed: number): THRE
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: DISPLAY_COLOR_GLSL + /* glsl */ `
       uniform vec3 uColor;
       uniform float uOpacity;
       uniform float uDrift;
@@ -94,7 +95,7 @@ export function createMist(spots: MistSpot[], m: MistTuning, seed: number): THRE
         a *= smoothstep(${NEAR_FADE[0].toFixed(1)}, ${NEAR_FADE[1].toFixed(1)}, distance(cameraPosition, vWorld));
         if (a < 0.004) discard;
         float light = clamp(dot(fogColor, vec3(0.333)) * 1.6, 0.08, 1.0);
-        gl_FragColor = vec4(uColor * light, a);
+        gl_FragColor = vec4(teDisplayToScene(uColor * light), a);
         #include <fog_fragment>
       }`,
   });

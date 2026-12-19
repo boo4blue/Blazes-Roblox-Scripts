@@ -15,7 +15,7 @@ export function fogShareGlowMaterial(fogShare: number): THREE.Material {
         #else
           float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
         #endif
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * ${share});
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, teDisplayToScene(fogColor), fogFactor * ${share}); // render/displayColor.ts
       #endif`,
     );
   };

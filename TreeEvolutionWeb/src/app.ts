@@ -209,7 +209,8 @@ export function resolveSettings(data: DataStore): SettingsSave {
   const quality: QualityLevel = s.quality && s.quality in QUALITY_PRESETS ? s.quality : DEFAULT_QUALITY;
   const sens = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : cam.DefaultSensitivity;
   const invertY = s.lookVersion === DragLook.settingsVersion ? !!s.invertY : false; // an older rule's toggle is reset
-  return { quality, invertY, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
+  const postFx = s.postFx !== false; // on unless turned off
+  return { quality, invertY, postFx, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
 }
 
 export class TreeGame {
@@ -414,7 +415,7 @@ export class TreeGame {
     paralysis.now = () => this.clock.worldTime;
 
     installFogCurve(); // before any material compiles
-    this.gfx = new GameRenderer(canvas, this.settings.quality);
+    this.gfx = new GameRenderer(canvas, this.settings.quality, this.settings.postFx !== false);
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
     const atmosphere = (this.atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance));
     atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
@@ -540,6 +541,11 @@ export class TreeGame {
       invertY: (v) => {
         this.rig.invertY = v;
         this.settings.invertY = v;
+      },
+      postFx: (on) => {
+        this.settings.postFx = on;
+        this.gfx.setPostFx(on);
+        writeSettings(this.settings);
       },
       quality: (q) => {
         this.settings.quality = q;
