@@ -224,8 +224,18 @@ export const TreeShape = {
   cardsPerClump: 6, // leaf cards wrapping each leaf puff
   cardSize: 1.35, // × the puff radius
   cardOut: 0.95, // cards sit this far out on the puff (× its radius)
-  cardLeaves: 14, // leaves drawn into the card texture
-  cardBlurPx: 2, // alpha blur radius of the card texture (soft, rounded outlines)
+  cardLeaves: 16, // leaves drawn into the card texture, fanning out from its centre like a sprig
+  cardTexturePx: 128, // card texture size (square)
+  cardBlurPx: 1, // alpha blur radius (keeps the alpha-cut outline smooth without rounding the tips off)
+  cardLeafLength: [0.24, 0.34] as const, // leaf length range (× the card)
+  cardCoverEvery: 4, // every Nth leaf starts behind the centre and covers it
+  cardLeafWidth: [0.075, 0.1] as const, // leaf half-width range at its widest (× the card)
+  cardLeafTone: [0.8, 1.0] as const, // per-leaf brightness (the texture multiplies the leaf colour)
+  cardVein: 0.14, // extra brightness along each leaf's midrib
+  cardVeinWidth: 0.12, // midrib half-width (× the leaf's half-width there)
+  cardBaseShade: 0.82, // leaf brightness at its stalk end, rising to full by a third of the way out
+  cardRimShade: 0.82, // brightness on each leaf's outer rim (overlapping leaves read apart)
+  cardRim: 0.22, // rim width (× the leaf's half-width there)
 };
 
 /** Stylised foliage shading for every tree (render/foliageShader.ts): a soft two-tone ramp on half-lambert

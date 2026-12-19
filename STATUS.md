@@ -2492,7 +2492,20 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - **Intentional:** cover vertex colours × `GroundCoverLook.colourScale` 0.7 — the foliage light is brighter than plain
   Lambert, and at 1.0 the tufts popped out pale yellow against the ground. Lower it to blend more, raise to pop more.
 - Already stylised before this step: the player's tree / saplings, helper trees, branch leaves, giants.
-- Still to do in step 4: landmark plants / other props if any remain on plain materials.
+- Step 4 sweep (23:00): the core's own low plants (wasm static 'foliage' meshes: grass, ferns, bushes in the forest
+  chunks, `render/meshAdapter.ts staticMesh`) now use one shared stylised material too; world-space meshes have no
+  plant origin, so each vertex's sphere centre is straight below it (normals lean up) and colours × colourScale.
+  Left plain on purpose: spider webs (`areaDecor.ts`, not plants).
+
+#### Leaf texture improved (user request, 2026-12-19 23:00)
+- `treeShapes.ts leafCardTexture()` rewritten: 128 px (`TreeShape.cardTexturePx`); a sprig of 16 pointed leaves
+  (rounded base, widest a third out, pointed tip) fanning out from the centre, every 4th starting behind it so the
+  centre has no hole (`cardCoverEvery`); light alpha blur (1 px) so alpha-cut tips stay sharp. The grey colour (it
+  multiplies the leaf colour, so tree colours are unchanged on average) paints each leaf's own shade
+  (`cardLeafTone` 0.8–1), a lighter midrib (`cardVein`), a darker stalk end (`cardBaseShade`) and rim
+  (`cardRimShade`) so overlapping leaves read apart. Clear pixels keep a mid tone (no dark mipmap halo).
+- Checked: texture dump + `stylizedLook.mjs` canopy shots (canopy edges read as leaf sprigs instead of blobs).
+- Artifact republished 2026-12-19 22:42 (user said "Deploy it"): version 1797720176-2bcc (steps 1–5 + city).
 
 #### Step 5 — DONE 2026-12-19 (22:09 session)
 - **Bloom & colour grade on every quality**, with a Settings switch "Bloom & colour grade" (`#settings-postfx`,

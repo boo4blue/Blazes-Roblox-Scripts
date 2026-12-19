@@ -471,40 +471,62 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
   return merged;
 }
 
-/** White leaf-cluster silhouettes in the alpha channel (64², a clear border so mipmaps never bleed). The
- *  alpha is blurred (the tutorial's soft-leaf trick) so the alpha test cuts rounded, fluffy outlines. */
+/** A leaf sprig for the leaf cards (TreeShape.card*, a clear border so mipmaps never bleed): pointed leaves
+ *  fanning out from the centre in the alpha channel (lightly blurred so the alpha test cuts smooth outlines),
+ *  and in the grey colour, which multiplies the leaf colour, each leaf's own shade, a lighter midrib, a darker
+ *  stalk end and rim (overlapping leaves read apart). */
 let leafTexture: THREE.DataTexture | null = null;
 export function leafCardTexture(): THREE.DataTexture {
   if (leafTexture) return leafTexture;
-  const size = 64;
-  const pad = 4;
+  const T = TreeShape;
+  const size = T.cardTexturePx;
+  const pad = Math.round(size / 16);
   const data = new Uint8Array(size * size * 4);
   const rand = rng(4242);
-  const leaves: { x: number; y: number; a: number; l: number; w: number }[] = [];
-  for (let i = 0; i < TreeShape.cardLeaves; i++) {
-    leaves.push({ x: 0.22 + rand() * 0.56, y: 0.22 + rand() * 0.56, a: rand() * Math.PI, l: 0.15 + rand() * 0.07, w: 0.08 + rand() * 0.04 });
+  const lerp = (r: readonly [number, number], k: number) => r[0] + (r[1] - r[0]) * k;
+  // A sprig: leaves start near the card centre and point outwards (golden-angle spread), each a different shade.
+  const leaves: { x: number; y: number; a: number; l: number; w: number; tone: number }[] = [];
+  for (let i = 0; i < T.cardLeaves; i++) {
+    const dir = i * 2.39996 + (rand() - 0.5) * 0.5;
+    // Every few leaves start behind the centre, so their widest part covers where the stalks meet (no hole).
+    const from = i % TreeShape.cardCoverEvery === 0 ? -0.1 - rand() * 0.04 : 0.03 + rand() * 0.08;
+    leaves.push({
+      x: 0.5 + Math.cos(dir) * from,
+      y: 0.5 + Math.sin(dir) * from,
+      a: dir + (rand() - 0.5) * 0.6,
+      l: lerp(T.cardLeafLength, rand()),
+      w: lerp(T.cardLeafWidth, rand()),
+      tone: lerp(T.cardLeafTone, rand()),
+    });
   }
   let alpha = new Float32Array(size * size);
+  const tone = new Float32Array(size * size).fill(lerp(T.cardLeafTone, 0.5)); // under clear pixels too: no dark halo in mipmaps
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
-      let a = 0;
       for (const L of leaves) {
+        // Later leaves lie on top. Leaf shape along its length s (0 stalk .. 1 tip): rounded base, widest
+        // a third of the way out, pointed tip (half-width ∝ sqrt(s)(1 - s), scaled so its widest is L.w).
         const dx = u - L.x;
         const dy = v - L.y;
-        const along = dx * Math.cos(L.a) + dy * Math.sin(L.a);
-        const across = -dx * Math.sin(L.a) + dy * Math.cos(L.a);
-        // A rounded leaf: width narrows towards both tips.
-        const t = along / L.l;
-        if (Math.abs(t) < 1 && Math.abs(across) < L.w * Math.sqrt(1 - t * t)) a = 1;
+        const sAlong = (dx * Math.cos(L.a) + dy * Math.sin(L.a)) / L.l;
+        if (sAlong <= 0 || sAlong >= 1) continue;
+        const half = L.w * 2.598 * Math.sqrt(sAlong) * (1 - sAlong);
+        const across = Math.abs(-dx * Math.sin(L.a) + dy * Math.cos(L.a));
+        if (across >= half) continue;
+        const k = across / half; // 0 on the midrib .. 1 at the rim
+        let c = L.tone * (T.cardBaseShade + (1 - T.cardBaseShade) * Math.min(1, sAlong * 3));
+        if (k < T.cardVeinWidth && sAlong < 0.9) c += T.cardVein;
+        if (k > 1 - T.cardRim) c *= T.cardRimShade;
+        alpha[y * size + x] = 1;
+        tone[y * size + x] = Math.min(1, c);
       }
-      alpha[y * size + x] = a;
     }
   }
-  // Box blur (separable, a few passes ≈ gaussian).
-  const r = TreeShape.cardBlurPx;
-  for (let pass = 0; pass < 2 * (r > 0 ? 1 : 0); pass++) {
+  // Box blur of the alpha only (separable); the shading stays crisp.
+  const r = T.cardBlurPx;
+  for (let pass = 0; pass < (r > 0 ? 2 : 0); pass++) {
     const next = new Float32Array(size * size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -525,7 +547,7 @@ export function leafCardTexture(): THREE.DataTexture {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i] = data[i + 1] = data[i + 2] = Math.round(tone[y * size + x] * 255);
       const inside = x >= pad && y >= pad && x < size - pad && y < size - pad;
       data[i + 3] = inside ? Math.round(alpha[y * size + x] * 255) : 0;
     }
