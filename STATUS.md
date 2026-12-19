@@ -2606,6 +2606,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-19 15:10 · 2363b0b · 1797197316-eacc (15:09 session; the 14:09 publish also waited on an unanswered approval prompt; artifact publishing is paused until the user approves one)
 - 2026-12-19 17:10 · e096d3c · 1797197316-eacc (16:09 + 17:09 firings handled as one session; HEAD has Phase D steps 1–2; artifact still pre-city, publishing paused on approval)
 - 2026-12-19 22:07 · 7fcd62b · 1797197316-eacc (18:09–21:09 firings arrived together and are handled as one session; HEAD has stylised-look steps 1–2; artifact still pre-city, publishing paused on approval)
+- 2026-12-19 22:17 · 53e681d · 1797197316-eacc (22:09 firing; HEAD has stylised-look steps 1–4 part 1; artifact publishing still paused on approval)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
