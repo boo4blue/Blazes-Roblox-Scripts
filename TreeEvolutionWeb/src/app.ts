@@ -3533,13 +3533,14 @@ export class TreeGame {
     }
   }
 
-  /** Web open world: the sun's shadow box goes with the camera once it leaves the clearing. */
+  /** Web open world: the sun's shadow box goes with the camera once it leaves the clearing. The Greenwood trees cast
+   *  shadows everywhere (on the clearing too since 2026-12-19); the areas' decor only out in the open world. */
   private followShadows(): void {
     const s = WORLD.Shadows;
     const [x, z] = shadowCentre(this.camera.position.x, this.camera.position.z, s.FollowBeyond, s.Snap);
     const home = x === 0 && z === 0;
     this.atmosphere.centreShadows(x, home ? 0 : this.forest.ground(x, z), z);
-    this.forest.trees.setShadows(!home);
+    this.forest.trees.setShadows(true);
     this.forest.decor.setShadows(!home);
   }
 

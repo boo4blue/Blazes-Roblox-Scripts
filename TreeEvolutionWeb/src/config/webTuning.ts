@@ -43,7 +43,7 @@ export const Render = {
   nearPlane: 0.05, // metres; the camera sits a few cm from the sapling's leaves
   referenceAspect: 16 / 9, // Unreal FOVs are horizontal at 16:9 (MaintainYFOV); converted to vertical with this
   toneMappingExposure: 1.0,
-  shadowRadiusM: 22, // half-size of the sun's shadow box around the sapling
+  shadowRadiusM: 34, // half-size of the sun's shadow box around the sapling (was 22; 34 lets the forest edge shade the clearing)
   shadowBias: -0.0004,
   shadowNormalBias: 0.02,
   sunDistanceM: 60,
@@ -949,4 +949,18 @@ export const TreeGroundShadow = {
   falloff: 1.6, // alpha = (1 - r²)^falloff from the middle to the rim
   lift: 0.06, // m above the ground (plus a depth offset)
   texturePx: 64,
+};
+
+/** A few shade trees inside the clearing, around (never over) the sapling (world/terrain/clearingShadeTrees.ts; user,
+ *  2026-12-19: 3–4 trees, 6–14 m away, mostly broadleaf). Drawn as Greenwood trees. */
+export const ClearingShadeTrees = {
+  count: 4,
+  conifers: 1, // of count; the rest are broadleaf
+  radius: [6, 14] as const, // m from the sapling
+  spacing: 7, // m, at least, between two of them
+  minAngle: 55, // degrees, at least, between two of them as seen from the sapling (spread all round)
+  keepAway: 1.2, // m beyond a pond's or a prop's own radius (room for the trunk; pickups may sit under a crown)
+  height: { broadleaf: [8, 11], conifer: [9.5, 12.5] } as const, // m (inside the forest's ranges)
+  seed: 31,
+  tries: 600, // random spots tried before giving up on the rest
 };

@@ -2557,7 +2557,18 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   - Dappled light: in the foliage `RE_Direct`, on crown leaves only, the sun's shadow factor (lit colour ÷ the
     unshadowed sun colour uniform, sun found by direction) lowers the light ramp (`FoliageLook.dappleStrength` 0.85),
     so other leaves' shadows become the cool raised crown shade (sun spots) instead of plain dark. Needs real
-    shadows (Medium / High, out in the open world).
+    shadows (Medium / High; on the clearing too since the next entry).
+- **Clearing shade** (user, 2026-12-19: "the area near the main tree does not see the shadows of the trees … add a few
+  trees inside that area … not directly above the sapling"; answers: 3–4 trees, 6–14 m away, enlarge the shadow box,
+  mostly broadleaf):
+  - Greenwood trees now cast real shadows on the clearing too (`app.ts followShadows`: `trees.setShadows(true)`), and
+    `Render.shadowRadiusM` is 34 m (was 22) so the forest edge's shadows reach in. Areas' decor is unchanged.
+  - `world/terrain/clearingShadeTrees.ts planShadeTrees`: 4 trees (1 conifer, 3 broadleaf; `ClearingShadeTrees` in
+    webTuning.ts) on a fixed seed, 6–14 m from the sapling, ≥ 7 m and ≥ 55° apart, `keepAway` 1.2 m beyond any pond's
+    or non-creature prop's radius and off the walls/gardens. Today they stand at 7.6, 8.4, 13 and 13.2 m.
+  - `WorldTrees` takes them as `extra` TREE_STRIDE rows merged into their chunk's list, so they are drawn, shaded,
+    ground-shadowed and breakable (limbs) exactly like forest trees. Not saved: the spots come from the seed.
+  - Checks: tests/unit/clearingShadeTrees.test.ts; stylizedLook.mjs has `clearing` (angled) and `top` views.
   - Ground shadow: new `world/terrain/treeGroundShadow.ts` (`TreeGroundShadows`: instanced soft discs, tilted to
     the slope, alpha (1 − r²)^1.6). `worldDecor.ts` adds one per near tree (radius × height per kind,
     `TreeGroundShadow.radius`); scattered tree lists now carry the ground slope (**`TREE_STRIDE` 7 → 9**: +gx, gz).
@@ -2941,8 +2952,10 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
   `tuning.json` (parity file).
 - Open world: fog uses a split curve (haze to `Render.fogHaze` by `fogHazeFraction` of the way, then solid at
   the draw distance, 700 / 560 / 420 m by quality) so the clearing keeps its haze with a far draw distance.
-- Open world: the sun's shadow box follows the camera only beyond 16 m from the centre (snapped to 4 m);
-  Greenwood trees cast shadows only then (on the clearing the low sun would shade it all).
+- Open world: the sun's shadow box follows the camera only beyond 16 m from the centre (snapped to 4 m). Its
+  half-size is `Render.shadowRadiusM` 34 m (was 22) so the forest edge shades the clearing. Greenwood trees cast
+  shadows everywhere, the clearing included (user, 2026-12-19; before, only away from it). The areas' decor
+  (boulders, giants) still casts only away from the clearing.
 - Open world: the frame runs `forest.update` -> `possession.updateCamera` -> `forest.updateView(camera)`;
   view work (terrain LOD, trees, culling) must use the final camera, not the crown.
 - Open world: area fog runs after the lighting and the underground fog each frame and scales `fog.near/far`

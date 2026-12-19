@@ -124,6 +124,8 @@ export class WorldTrees {
     quality: QualityLevel,
     private shadows: boolean,
     private keepClear: ClearSpot[] = [],
+    /** Fixed trees added to the scatter (TREE_STRIDE rows, e.g. the clearing's shade trees). */
+    private extra: Float32Array = new Float32Array(0),
   ) {
     this.near = t.NearDistance[quality];
     this.cull = t.CullDistance[quality];
@@ -167,8 +169,7 @@ export class WorldTrees {
     });
   }
 
-  /** Near trees cast shadows only while the shadow box is out in the open world: on the clearing the
-   *  low sun would put the whole clearing in their shade. */
+  /** Near trees cast shadows on Medium / High (also on the clearing since 2026-12-19: the user wants their shade). */
   setShadows(on: boolean): void {
     for (const kind of this.meshes) for (const rows of kind) for (let r = 0; r < rows.length - 1; r++) rows[r].castShadow = on && this.shadows;
     this.groundShadows.setRealShadows(on && this.shadows);
@@ -184,6 +185,19 @@ export class WorldTrees {
     let list = this.chunks.get(key);
     if (!list) {
       list = scatterTrees(this.t, this.greenwood, this.land, x0, z0, this.grid.chunk, this.density, this.keepClear);
+      const c = this.grid.chunk;
+      const mine: number[] = [];
+      for (let k = 0; k < this.extra.length; k += TREE_STRIDE) {
+        const x = this.extra[k];
+        const z = this.extra[k + 2];
+        if (x >= x0 && x < x0 + c && z >= z0 && z < z0 + c) for (let f = 0; f < TREE_STRIDE; f++) mine.push(this.extra[k + f]);
+      }
+      if (mine.length) {
+        const both = new Float32Array(list.length + mine.length);
+        both.set(list);
+        both.set(mine, list.length);
+        list = both;
+      }
       this.chunks.set(key, list);
     }
     return list;

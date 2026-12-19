@@ -34,6 +34,7 @@ import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
 import { TerrainChunks } from './terrain/terrainChunks';
 import { WorldTrees, type ClearSpot } from './terrain/worldDecor';
+import { planShadeTrees, type AvoidSpot } from './terrain/clearingShadeTrees';
 import { createLand } from './terrain/worldHeight';
 
 /** Decor kinds thinned out on weaker quality presets (they never affect prop positions). */
@@ -109,7 +110,14 @@ export class Forest {
     this.clearing = new ClearingLandmarks(WORLD, land, stream);
     this.elderGrove = new ElderGroveLandmarks(WORLD, land);
     const keepClear: ClearSpot[] = [...(cave ? [[cave.x, cave.z, WORLD.Decor.CaveMouth.KeepClear] as ClearSpot] : []), ...this.clearing.clearSpots, ...this.elderGrove.clearSpots];
-    this.trees = new WorldTrees(WORLD.Trees, WORLD.Greenwood.Trees, land, grid, level, quality.shadows, keepClear);
+    // A few shade trees inside the clearing, off its ponds and props (clearingShadeTrees.ts).
+    const avoid: AvoidSpot[] = [
+      ...core.ponds().map((p): AvoidSpot => [p.x, p.z, p.radius]),
+      ...placements.filter((p) => !isCreature(p.kind)).map((p): AvoidSpot => [p.position[0], p.position[2], p.radius]),
+      ...keepClear,
+    ];
+    const shade = planShadeTrees(WORLD.Trees, land, avoid);
+    this.trees = new WorldTrees(WORLD.Trees, WORLD.Greenwood.Trees, land, grid, level, quality.shadows, keepClear, shade);
     this.root.add(this.trees.group);
     this.areas = land.areas;
     this.decor = new AreaDecor(WORLD, land, grid, level, quality.shadows);

@@ -87,6 +87,8 @@ try {
     { name: 'trees', at: [40, 60, 4], look: [80, 20, 6] },
     { name: 'canopy', at: [0, 4, 2], look: [0, 40, 6] },
     { name: 'wide', at: [40, 60, 14], look: [-260, -300, 60] },
+    { name: 'clearing', at: [16, 16, 9], look: [0, 0, 0] },
+    { name: 'top', at: [2, 3, 110], look: [0, 0, 0] },
   ];
   for (const [label, sec] of times) {
     await page.evaluate((sec) => {
