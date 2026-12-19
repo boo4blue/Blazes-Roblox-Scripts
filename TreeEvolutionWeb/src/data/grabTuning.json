@@ -1,0 +1,29 @@
+{
+	"_comment": "Grab / Carry / Drop / Choke for vines and branches (game/growth/limbGrab.ts, user 2026-12-12). A limb can Grab a creature when its grip Strength >= the creature's Weight x max(MinLevelRatio, creature level / your level). Strength = Strength[kind] x (base thickness / start thickness)^ThicknessExponent x limbs in its combined pile x (1 + Strong Grip). Your level: the tree's rank tier mapped through areaLifeTuning Tame.TreeTierLevels.",
+	"Strength": {
+		"vine": 3,
+		"branch": 2
+	},
+	"ThicknessExponent": 0.6,
+	"Weights": {
+		"animal_hare": 1,
+		"animal_glowmoth": 0.3,
+		"area_toad": 2,
+		"area_beetle": 1.5,
+		"area_spider": 2.5,
+		"area_monkey": 4,
+		"area_hawk": 3,
+		"area_wolf": 7,
+		"area_boar": 9
+	},
+	"BossWeightScale": 5,
+	"DefaultWeight": 3,
+	"MinLevelRatio": 0.25,
+	"StrugglePerSecond": 0.25,
+	"ChokeDamagePerSecond": 2,
+	"ChokeStrengthRef": 3,
+	"ChokeHitSeconds": 0.5,
+	"ChokeEnergyPerSecond": 0.8,
+	"HangBelow": 0.15,
+	"ExtraReach": 0.4
+}

@@ -1,0 +1,183 @@
+{
+	"_comment": "Mutations (Advanced Tree Evolution part 3, web only). A mutation is discovered when every Reveal counter (play record, speciesTuning.json counters) is reached, then bought with Evolution + rare materials; it stays for this life (rebirth clears). No limit on how many. Each one bought raises the Evolution price of the next by CostGrowthPerOwned (x(1 + 0.25 per mutation owned)). MinTier: lowest Tier rank; Paths: only for a tree whose species is on one of these paths (hybrids count both); Excludes: cannot be held together (list both ways). Effects use the upgrade effect names; Perks the species perk names. Negative = drawback.",
+	"CostGrowthPerOwned": 0.25,
+	"Categories": ["Root", "Trunk", "Branch", "Leaf", "Heart", "Sensory"],
+	"Rarities": ["Common", "Uncommon", "Rare", "Legendary"],
+	"Mutations": [
+		{
+			"Id": "probing_rootlets", "Category": "Root", "Name": "Probing Rootlets", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "Fine hair-roots feel ahead of the tips.",
+			"Reveal": [{ "Counter": "RootMetres", "At": 20 }],
+			"Effects": [{ "Effect": "RootReach", "Value": 0.1 }, { "Effect": "BranchGrowSpeed", "Value": -0.05 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "ironroot", "Category": "Root", "Name": "Ironroot", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": ["questing_roots"],
+			"Description": "Roots harden like old iron: tough, but they stretch less.",
+			"Reveal": [{ "Counter": "RootMetres", "At": 60 }],
+			"Effects": [{ "Effect": "TaprootHealth", "Value": 0.3 }, { "Effect": "Ironbark", "Value": 0.05 }, { "Effect": "RootReach", "Value": -0.05 }],
+			"Cost": { "Evolution": 1, "Materials": { "AncientSeed": 1 } }
+		},
+		{
+			"Id": "questing_roots", "Category": "Root", "Name": "Questing Roots", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": ["ironroot"],
+			"Description": "Restless roots that split into an extra tip, thin and easily hurt.",
+			"Reveal": [{ "Counter": "NutrientsAbsorbed", "At": 150 }],
+			"Effects": [{ "Effect": "RootTips", "Value": 1 }, { "Effect": "TaprootHealth", "Value": -0.2 }],
+			"Cost": { "Evolution": 1, "Materials": { "AncientSeed": 1 } }
+		},
+		{
+			"Id": "maw_roots", "Category": "Root", "Name": "Maw Roots", "Rarity": "Rare", "MinTier": 1, "Paths": ["predator"], "Excludes": [],
+			"Description": "Root tips open into small mouths that drink from what they hold.",
+			"Reveal": [{ "Counter": "TreeKills", "At": 15 }],
+			"Effects": [{ "Effect": "DrainBonus", "Value": 0.25 }, { "Effect": "DrainMana", "Value": 0.5 }, { "Effect": "EnergyRegen", "Value": -0.1 }],
+			"Cost": { "Evolution": 2, "Materials": { "BeastCore": 2 } }
+		},
+		{
+			"Id": "stone_bark", "Category": "Trunk", "Name": "Stone Bark", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": ["supple_bark"],
+			"Description": "Bark thickens into stony plates. Harder to hurt, slower to grow.",
+			"Reveal": [{ "Counter": "NutrientsAbsorbed", "At": 80 }],
+			"Effects": [{ "Effect": "Ironbark", "Value": 0.1 }, { "Effect": "BranchGrowSpeed", "Value": -0.1 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "supple_bark", "Category": "Trunk", "Name": "Supple Bark", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": ["stone_bark"],
+			"Description": "Soft, sappy bark that heals fast but bruises easily.",
+			"Reveal": [{ "Counter": "WaterAbsorbed", "At": 80 }],
+			"Effects": [{ "Effect": "LimbRegen", "Value": 0.3 }, { "Effect": "Ironbark", "Value": -0.05 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "hollow_heartwood", "Category": "Trunk", "Name": "Hollow Heartwood", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": [],
+			"Description": "The trunk hollows into a great store; it mends more slowly.",
+			"Reveal": [{ "Counter": "DecayAbsorbed", "At": 40 }],
+			"Effects": [{ "Effect": "Capacity", "Value": 20 }, { "Effect": "LimbRegen", "Value": -0.1 }],
+			"Cost": { "Evolution": 1, "Materials": { "AbyssalFragment": 1 } }
+		},
+		{
+			"Id": "pillar_trunk", "Category": "Trunk", "Name": "Pillar Trunk", "Rarity": "Rare", "MinTier": 1, "Paths": ["worldroot"], "Excludes": [],
+			"Description": "The trunk swells into a living pillar that pulls deep water up.",
+			"Reveal": [{ "Counter": "RootMetres", "At": 120 }],
+			"Effects": [{ "Effect": "Capacity", "Value": 40 }, { "Effect": "TaprootDepth", "Value": 0.1 }, { "Effect": "EnergyRegen", "Value": -0.1 }],
+			"Cost": { "Evolution": 2, "Materials": { "AncientSeed": 2 } }
+		},
+		{
+			"Id": "forked_boughs", "Category": "Branch", "Name": "Forked Boughs", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "Branches fork again and again: one more branch tip.",
+			"Reveal": [{ "Counter": "BranchMetres", "At": 20 }],
+			"Effects": [{ "Effect": "BranchTips", "Value": 1 }, { "Effect": "EnergyRegen", "Value": -0.05 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "eager_shoots", "Category": "Branch", "Name": "Eager Shoots", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "Shoots race toward the light, spending what the tree stores.",
+			"Reveal": [{ "Counter": "BranchMetres", "At": 40 }],
+			"Effects": [{ "Effect": "BranchGrowSpeed", "Value": 0.2 }, { "Effect": "Capacity", "Value": -5 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "barbed_boughs", "Category": "Branch", "Name": "Barbed Boughs", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": [],
+			"Description": "Hooked barbs that numb what they strike.",
+			"Reveal": [{ "Counter": "Hits", "At": 30 }],
+			"Effects": [{ "Effect": "ParalyseSeconds", "Value": 0.5 }, { "Effect": "AttackDamage", "Value": 0.15 }, { "Effect": "EnergyRegen", "Value": -0.05 }],
+			"Cost": { "Evolution": 1, "Materials": { "BeastCore": 1 } }
+		},
+		{
+			"Id": "orchard_boughs", "Category": "Branch", "Name": "Orchard Boughs", "Rarity": "Rare", "MinTier": 1, "Paths": ["sacred"], "Excludes": [],
+			"Description": "Heavy, blossoming boughs: fruit ripens far sooner.",
+			"Reveal": [{ "Counter": "Befriended", "At": 3 }],
+			"Effects": [{ "Effect": "AttackDamage", "Value": -0.15 }],
+			"Perks": { "FruitGrowth": 0.5 },
+			"Cost": { "Evolution": 2, "Materials": { "SpiritCore": 2 } }
+		},
+		{
+			"Id": "broad_leaves", "Category": "Leaf", "Name": "Broad Leaves", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": ["silver_leaves"],
+			"Description": "Wide green leaves drink the sun.",
+			"Reveal": [{ "Counter": "WaterAbsorbed", "At": 60 }],
+			"Effects": [{ "Effect": "EnergyRegen", "Value": 0.15 }, { "Effect": "ManaRegen", "Value": -0.1 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "silver_leaves", "Category": "Leaf", "Name": "Silver Leaves", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": ["broad_leaves"],
+			"Description": "Pale leaves that catch magic instead of light.",
+			"Reveal": [{ "Counter": "ManaAbsorbed", "At": 100 }],
+			"Effects": [{ "Effect": "ManaRegen", "Value": 0.2 }, { "Effect": "EnergyRegen", "Value": -0.1 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "razor_edges", "Category": "Leaf", "Name": "Razor Edges", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": [],
+			"Description": "Leaf edges harden to blades; the aura grows less gentle.",
+			"Reveal": [{ "Counter": "SkillsUsed", "At": 10 }],
+			"Effects": [{ "Effect": "AttackDamage", "Value": 0.2 }],
+			"Perks": { "FriendHeal": -0.25 },
+			"Cost": { "Evolution": 1, "Materials": { "BeastCore": 1 } }
+		},
+		{
+			"Id": "lumen_canopy", "Category": "Leaf", "Name": "Lumen Canopy", "Rarity": "Rare", "MinTier": 1, "Paths": ["spirit"], "Excludes": [],
+			"Description": "The crown glows softly; the aura spreads wider.",
+			"Reveal": [{ "Counter": "CrystalMana", "At": 150 }],
+			"Effects": [{ "Effect": "SpiritField", "Value": 1 }, { "Effect": "ManaRegen", "Value": 0.2 }, { "Effect": "Capacity", "Value": -10 }],
+			"Cost": { "Evolution": 2, "Materials": { "SpiritCore": 3 } }
+		},
+		{
+			"Id": "steady_heart", "Category": "Heart", "Name": "Steady Heart", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "A slow, strong heartbeat of sap.",
+			"Reveal": [{ "Counter": "Brews", "At": 2 }],
+			"Effects": [{ "Effect": "TaprootHealth", "Value": 0.2 }, { "Effect": "LimbRegen", "Value": 0.15 }, { "Effect": "AttackDamage", "Value": -0.1 }],
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "kindred_heart", "Category": "Heart", "Name": "Kindred Heart", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": ["hungry_heart"],
+			"Description": "Creatures feel the tree's warmth and trust it sooner.",
+			"Reveal": [{ "Counter": "Befriended", "At": 2 }],
+			"Effects": [{ "Effect": "AttackDamage", "Value": -0.15 }],
+			"Perks": { "BondTrust": 1 },
+			"Cost": { "Evolution": 1, "Materials": { "SpiritCore": 1 } }
+		},
+		{
+			"Id": "hungry_heart", "Category": "Heart", "Name": "Hungry Heart", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": ["kindred_heart"],
+			"Description": "A heart that wants more. Creatures sense it.",
+			"Reveal": [{ "Counter": "TreeKills", "At": 10 }],
+			"Effects": [{ "Effect": "DrainBonus", "Value": 0.2 }, { "Effect": "DrainMana", "Value": 0.5 }],
+			"Perks": { "BondTrust": -1 },
+			"Cost": { "Evolution": 1, "Materials": { "BeastCore": 1 } }
+		},
+		{
+			"Id": "ancient_heart", "Category": "Heart", "Name": "Ancient Heart", "Rarity": "Legendary", "MinTier": 2, "Paths": [], "Excludes": [],
+			"Description": "The heart of a tree far older than this one wakes inside it.",
+			"Reveal": [{ "Counter": "Brews", "At": 5 }],
+			"Effects": [{ "Effect": "SeedNurture", "Value": 1 }, { "Effect": "Capacity", "Value": 20 }, { "Effect": "LimbRegen", "Value": 0.2 }, { "Effect": "BranchGrowSpeed", "Value": -0.15 }],
+			"Cost": { "Evolution": 3, "Materials": { "AncientSeed": 2, "SpiritCore": 2 } }
+		},
+		{
+			"Id": "tremor_sense", "Category": "Sensory", "Name": "Tremor Sense", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "Roots feel footsteps through the ground.",
+			"Reveal": [{ "Counter": "RootMetres", "At": 40 }],
+			"Effects": [{ "Effect": "EnergyRegen", "Value": -0.05 }],
+			"Perks": { "SenseRange": 0.25 },
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "keen_buds", "Category": "Sensory", "Name": "Keen Buds", "Rarity": "Common", "MinTier": 0, "Paths": [], "Excludes": [],
+			"Description": "Buds that turn toward any movement.",
+			"Reveal": [{ "Counter": "BranchMetres", "At": 30 }],
+			"Effects": [{ "Effect": "ParalyseSeconds", "Value": 0.2 }, { "Effect": "Capacity", "Value": -5 }],
+			"Perks": { "SenseRange": 0.25 },
+			"Cost": { "Evolution": 0.5, "Materials": {} }
+		},
+		{
+			"Id": "mana_sight", "Category": "Sensory", "Name": "Mana Sight", "Rarity": "Uncommon", "MinTier": 1, "Paths": [], "Excludes": [],
+			"Description": "The tree sees the glow of magic in all living things.",
+			"Reveal": [{ "Counter": "CrystalMana", "At": 60 }],
+			"Effects": [{ "Effect": "ManaRegen", "Value": 0.1 }, { "Effect": "DrainMana", "Value": 0.3 }, { "Effect": "RootReach", "Value": -0.05 }],
+			"Cost": { "Evolution": 1, "Materials": { "ElementalShard": 1 } }
+		},
+		{
+			"Id": "hunters_sense", "Category": "Sensory", "Name": "Hunter's Sense", "Rarity": "Rare", "MinTier": 1, "Paths": ["predator"], "Excludes": [],
+			"Description": "Every heartbeat nearby is a target.",
+			"Reveal": [{ "Counter": "HighTierKills", "At": 3 }],
+			"Effects": [{ "Effect": "AttackDamage", "Value": 0.2 }, { "Effect": "ManaRegen", "Value": -0.15 }],
+			"Perks": { "SenseRange": 0.5 },
+			"Cost": { "Evolution": 2, "Materials": { "BeastCore": 3 } }
+		}
+	]
+}

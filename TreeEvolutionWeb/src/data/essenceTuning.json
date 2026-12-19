@@ -1,0 +1,70 @@
+{
+	"Essence": {
+		"Capacity": 10,
+		"StartAmount": 1,
+		"RegenPerDay": 1,
+		"BrewCost": [
+			{ "Resource": "NatureEnergy", "Amount": 15 },
+			{ "Resource": "Mana", "Amount": 10 },
+			{ "Resource": "Water", "Amount": 10 }
+		],
+		"BrewAmount": 1
+	},
+	"HealTree": {
+		"Cost": 1,
+		"YearsPerUse": 1,
+		"MaxYearsPerLife": 5
+	},
+	"Bond": {
+		"FeedCost": 1,
+		"TrustToBefriend": 3,
+		"EvolveLevels": 1
+	},
+	"SpiritFruit": {
+		"UnlockTier": 1,
+		"PourCost": 2,
+		"SpiritBranchGrowSeconds": 1200,
+		"LureRadius": 30,
+		"StealLevels": 2,
+		"YearsPerFruit": 1,
+		"MaxYearsPerLife": 20,
+		"EnergyRegen": 0.05,
+		"AttackDamage": 0.05,
+		"Capacity": 5,
+		"Radius": 0.11
+	},
+	"Pond": {
+		"DripCost": 1,
+		"DripAmount": 1,
+		"DrainPerSecond": 0.01,
+		"XpPerLevel": 100,
+		"XpBase": 2,
+		"XpPerEssence": 0.2,
+		"HealFractionPerSecond": 0.05,
+		"LureRadius": 25,
+		"VisitMinSeconds": 120,
+		"VisitMaxSeconds": 240,
+		"DrinkMinSeconds": 10,
+		"DrinkMaxSeconds": 30,
+		"TravelTimeoutSeconds": 60,
+		"EdgeGap": 0.45,
+		"DrinkReach": 0.35,
+		"GlowFullEssence": 10
+	},
+	"Fruit": {
+		"NormalTrust": 1,
+		"SpiritTrust": 2,
+		"HareReachHeight": 0.5,
+		"EatDistance": 0.6,
+		"GroundLureRadius": 14,
+		"RotDays": 1,
+		"FallGravity": 9.8,
+		"PickRadius": 0.35,
+		"PickMaxDistance": 40,
+		"BloomGrowDays": 2,
+		"BloomEssencePerDay": 2,
+		"BloomCapacity": 5,
+		"BloomRootReach": 0.9,
+		"BloomConnectPerSecond": 0.02
+	}
+}

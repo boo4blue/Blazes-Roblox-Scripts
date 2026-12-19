@@ -1,0 +1,89 @@
+{
+	"TierScale": [1.0, 1.6, 2.4],
+	"StoragePerTier": [0, 10, 20],
+	"TierBranchesAdd": [0, 1, 2],
+	"TierRootsAdd": [0, 1, 2],
+	"MaxBranches": 16,
+	"MaxRoots": 16,
+	"Stage2": { "HeightScale": 1.12, "GirthScale": 1.15, "AddonCountScale": 1.6 },
+	"Paths": [
+		{
+			"Path": "spirit", "HeightScale": 1.1, "GirthScale": 0.9, "BranchesAdd": 2, "RootsAdd": 0,
+			"BarkTint": [0.85, 0.92, 1.05], "LeafTint": [0.75, 1.0, 1.2],
+			"Addons": [{ "Kind": "motes", "Count": 14, "Size": 0.016, "Color": [0.25, 0.42, 0.45] }]
+		},
+		{
+			"Path": "predator", "HeightScale": 1.0, "GirthScale": 1.05, "BranchesAdd": 1, "RootsAdd": 0,
+			"BarkTint": [0.72, 0.6, 0.6], "LeafTint": [0.85, 0.75, 0.55],
+			"Addons": [{ "Kind": "thorns", "Count": 26, "Size": 0.05, "Color": [0.32, 0.2, 0.18] }]
+		},
+		{
+			"Path": "worldroot", "HeightScale": 0.95, "GirthScale": 1.35, "BranchesAdd": 0, "RootsAdd": 4,
+			"BarkTint": [0.95, 0.85, 0.72], "LeafTint": [0.9, 1.0, 0.8],
+			"Addons": [{ "Kind": "buttresses", "Count": 5, "Size": 0.07, "Color": [0.42, 0.32, 0.22] }]
+		},
+		{
+			"Path": "sacred", "HeightScale": 1.05, "GirthScale": 1.0, "BranchesAdd": 1, "RootsAdd": 0,
+			"BarkTint": [1.05, 1.0, 0.95], "LeafTint": [1.0, 1.1, 0.95],
+			"Addons": [{ "Kind": "blossoms", "Count": 22, "Size": 0.03, "Color": [0.42, 0.3, 0.36] }]
+		},
+		{
+			"Path": "abyssal", "HeightScale": 1.0, "GirthScale": 1.1, "BranchesAdd": 0, "RootsAdd": 1,
+			"BarkTint": [0.6, 0.5, 0.65], "LeafTint": [0.7, 0.55, 0.85],
+			"Addons": []
+		},
+		{
+			"Path": "elemental", "HeightScale": 1.05, "GirthScale": 1.0, "BranchesAdd": 1, "RootsAdd": 0,
+			"BarkTint": [0.9, 0.9, 0.95], "LeafTint": [0.95, 0.95, 1.1],
+			"Addons": []
+		}
+	],
+	"Mutations": [
+		{ "Mutation": "questing_roots", "RootsAdd": 3 },
+		{ "Mutation": "stone_bark", "BarkTint": [0.75, 0.78, 0.8], "Addons": [{ "Kind": "plates", "Count": 12, "Size": 0.06, "Color": [0.55, 0.56, 0.58] }] },
+		{ "Mutation": "pillar_trunk", "HeightScale": 1.1, "GirthScale": 1.25 },
+		{ "Mutation": "forked_boughs", "BranchesAdd": 3 },
+		{ "Mutation": "barbed_boughs", "Addons": [{ "Kind": "thorns", "Count": 16, "Size": 0.04, "Color": [0.4, 0.3, 0.22] }] },
+		{ "Mutation": "orchard_boughs", "Addons": [{ "Kind": "blossoms", "Count": 14, "Size": 0.04, "Color": [0.42, 0.14, 0.1] }] },
+		{ "Mutation": "broad_leaves", "LeafTint": [0.8, 0.95, 0.7] },
+		{ "Mutation": "silver_leaves", "LeafTint": [1.25, 1.3, 1.3] },
+		{ "Mutation": "lumen_canopy", "Addons": [{ "Kind": "motes", "Count": 18, "Size": 0.014, "Color": [0.45, 0.42, 0.22] }] },
+		{ "Mutation": "ancient_heart", "Addons": [{ "Kind": "heartglow", "Count": 1, "Size": 0.05, "Color": [0.45, 0.33, 0.15] }] }
+	],
+	"Transition": {
+		"GrowSeconds": 2.0,
+		"OrbitSeconds": 4.0,
+		"OrbitTurns": 0.5,
+		"OrbitDistancePerHeight": 2.1,
+		"OrbitMinDistance": 2.6,
+		"OrbitRiseFraction": 0.5,
+		"LookAtHeightFraction": 0.5,
+		"CameraBlendSmoothing": 0.12,
+		"CameraSizeSmoothing": 0.35,
+		"CameraFollowsSize": 0.85,
+		"MoteBobMetres": 0.04,
+		"MoteBobSpeed": 1.6
+	},
+	"Preview": {
+		"AutoSpinDegPerSecond": 18,
+		"SpinResumeSeconds": 2.5,
+		"DragDegPerPixel": 0.4,
+		"PitchMinDeg": -5,
+		"PitchMaxDeg": 50,
+		"StartPitchDeg": 14,
+		"ZoomMin": 0.6,
+		"ZoomMax": 1.8,
+		"WheelZoomPerNotch": 0.1,
+		"FieldOfViewDeg": 35,
+		"FrameDistancePerHeight": 2.3,
+		"FrameMinDistance": 0.9,
+		"LookAtHeightFraction": 0.52,
+		"FrameSmoothingSeconds": 0.25,
+		"GroundRadiusPerHeight": 0.55,
+		"GroundColor": [0.09, 0.12, 0.07],
+		"AmbientIntensity": 1.1,
+		"SunIntensity": 2.2,
+		"RimIntensity": 0.8,
+		"MaxPixelRatio": 2
+	}
+}
