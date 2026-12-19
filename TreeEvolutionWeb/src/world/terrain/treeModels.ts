@@ -41,9 +41,10 @@ function paletteFor(kind: TreeKind, t: WorldTreeTuning): TreePalette {
   return { trunk: t.TrunkColor, low, high };
 }
 
-/** A scenery tree model (variant 0 .. variantCount(kind) - 1; landmarks use variant 0). */
-export function treeGeometry(kind: TreeKind, detail: TreeDetail, t: WorldTreeTuning, variant = 0): THREE.BufferGeometry {
-  return buildTree(kind, detail, variant, paletteFor(kind, t));
+/** A scenery tree model (variant 0 .. variantCount(kind) - 1; landmarks use variant 0), built for a tree drawn
+ *  `metres` tall so its leaves are the same size as every other tree's (treeShapes.ts buildTree). */
+export function treeGeometry(kind: TreeKind, detail: TreeDetail, t: WorldTreeTuning, variant = 0, metres?: number): THREE.BufferGeometry {
+  return buildTree(kind, detail, variant, paletteFor(kind, t), metres);
 }
 
 /** Leaf cards for a near tree of this variant (TreeShape.cardQualities), or null (dead trees). */

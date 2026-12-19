@@ -295,7 +295,7 @@ function broadleafLayout(variant: number, detail: ShapeDetail): BroadleafLayout 
   return { trunk, radii, fork, clumps, limbs };
 }
 
-function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette): THREE.BufferGeometry[] {
+function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette, metres?: number): THREE.BufferGeometry[] {
   const rand = rng(seedOf('broadleaf', variant) + 5);
   const L = broadleafLayout(variant, detail);
   const sides = TreeShape.trunkSides[detail];
@@ -311,7 +311,7 @@ function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette): THREE.
   const axis = new THREE.Vector3(L.fork.x, 0.68, L.fork.z);
   for (const c of L.clumps) {
     if (!TreeShape.leafPuffs) {
-      parts.push(...clumpCards(c, axis, 0.45, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true));
+      parts.push(...clumpCards(c, axis, 0.45, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true, detail === 'far' ? undefined : metres));
       continue;
     }
     const g = clumpGeometry(c.r, c.squash, rand);
@@ -357,7 +357,7 @@ function coniferTiers(variant: number, detail: ShapeDetail): { tiers: Tier[]; le
 /** A tier's puff centre (follows the trunk's lean). */
 const tierCentre = (t: Tier, lean: THREE.Vector2) => new THREE.Vector3(lean.x * t.y0 * t.y0, t.y0, lean.y * t.y0 * t.y0);
 
-function conifer(variant: number, detail: ShapeDetail, p: TreePalette): THREE.BufferGeometry[] {
+function conifer(variant: number, detail: ShapeDetail, p: TreePalette, metres?: number): THREE.BufferGeometry[] {
   const { tiers, lean, rand } = coniferTiers(variant, detail);
   const parts: THREE.BufferGeometry[] = [];
   const r0 = CONIFER_TRUNK_RADIUS * (0.9 + rand() * 0.2);
@@ -372,7 +372,7 @@ function conifer(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Bu
     const c = tierCentre(t, lean);
     const squash = detail === 'far' ? TreeShape.farConiferSquash : TreeShape.coniferSquash;
     if (!TreeShape.leafPuffs) {
-      parts.push(...clumpCards({ centre: c, r: t.r, squash }, axis, CONIFER_FIRST - 0.1, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true));
+      parts.push(...clumpCards({ centre: c, r: t.r, squash }, axis, CONIFER_FIRST - 0.1, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true, detail === 'far' ? undefined : metres));
       continue;
     }
     const g = clumpGeometry(t.r, squash, rand);
@@ -420,9 +420,11 @@ function dead(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Buffe
   return parts;
 }
 
-/** One tree model (merged; 1 m tall, base at the origin). */
-export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number, palette: TreePalette): THREE.BufferGeometry {
-  const parts = kind === 'conifer' ? conifer(variant, detail, palette) : kind === 'broadleaf' ? broadleaf(variant, detail, palette) : dead(variant, detail, palette);
+/** One tree model (merged; 1 m tall, base at the origin). `metres`: the height it is drawn at, so its leaf cards
+ *  come out TreeShape.leafCardMetres across whatever the tree's size (bigger trees get more clusters, not bigger
+ *  leaves; near detail only, far trees keep their few big cards). Default TreeShape.leafRefHeight. */
+export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number, palette: TreePalette, metres = TreeShape.leafRefHeight): THREE.BufferGeometry {
+  const parts = kind === 'conifer' ? conifer(variant, detail, palette, metres) : kind === 'broadleaf' ? broadleaf(variant, detail, palette, metres) : dead(variant, detail, palette);
   if (detail === 'near') parts.push(...groundBits(rng(seedOf(kind, variant) + 99)));
   // Leaf cards carry uvs; everything else points at the leaf picture's opaque centre (the shadow pass alpha-tests
   // the whole tree, so bark must sample an opaque texel; the main pass only applies the picture to leaves).
@@ -439,10 +441,11 @@ export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number,
 /** Leaf cards spread over (fill = false: on the puff's surface) or through (fill = true: between cardInner and
  *  cardOut × its radius, the canopy when there are no puffs) one clump, facing out from its centre at random
  *  turns; normals point out from the centre so the clump shades as one soft volume. */
-function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePalette, rand: () => number, count: number, fill: boolean): THREE.BufferGeometry[] {
+function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePalette, rand: () => number, base: number, fill: boolean, metres?: number): THREE.BufferGeometry[] {
   const parts: THREE.BufferGeometry[] = [];
+  const { count, card } = metres === undefined ? { count: base, card: s.r * TreeShape.cardSize } : clusterPlan(s.r, base, metres);
   for (let k = 0; k < count; k++) {
-    const size = s.r * TreeShape.cardSize * (0.8 + rand() * 0.4);
+    const size = card * (0.8 + rand() * 0.4);
     // A cluster of 3 squares through one centre: two upright, crossing at cardCross, and one lying sideways
     // through the middle of both, so the leaves show from every side.
     const sq = [new THREE.PlaneGeometry(size, size), new THREE.PlaneGeometry(size, size), new THREE.PlaneGeometry(size, size)];
@@ -471,12 +474,24 @@ function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePale
   return parts;
 }
 
-/** A round crown of leaf card clusters (no puff) for other tree-like models (the Elder Grove giants): `count`
- *  clusters filling a clump at `centre`, coloured low → high between heights y0 and y1, round the trunk axis at
- *  x = z = 0. Merged, with uv, leaf and clump attributes (wind as finish() sets it). */
-export function leafCardCrown(centre: THREE.Vector3, r: number, squash: number, palette: TreePalette, count: number, y0: number, seed: number): THREE.BufferGeometry {
+/** How many card clusters fill a clump of radius r (model units) on a tree drawn `metres` tall, and their card
+ *  size, so a card is TreeShape.leafCardMetres across in the world: the clusters grow with the clump's area
+ *  instead of the cards growing (user, 2026-12-19). Capped at leafMaxClusterScale × base (very big crowns then
+ *  get somewhat bigger cards) and at least leafMinClusters. */
+export function clusterPlan(r: number, base: number, metres: number): { count: number; card: number } {
+  const natural = r * TreeShape.cardSize; // the card size at `base` clusters
+  const want = TreeShape.leafCardMetres / metres;
+  const count = Math.round(Math.min(base * TreeShape.leafMaxClusterScale, Math.max(TreeShape.leafMinClusters, base * (natural / want) ** 2)));
+  return { count, card: Math.max(want, natural / Math.sqrt(count / base)) };
+}
+
+/** A round crown of leaf card clusters (no puff) for other tree-like models (the Elder Grove giants): clusters
+ *  filling a clump at `centre` (`base` of them at the reference size, more for a model drawn `metres` tall),
+ *  coloured low → high from height y0, round the trunk axis at x = z = 0. Merged, with uv, leaf and clump
+ *  attributes (wind as finish() sets it). */
+export function leafCardCrown(centre: THREE.Vector3, r: number, squash: number, palette: TreePalette, base: number, y0: number, seed: number, metres: number): THREE.BufferGeometry {
   const rand = rng(seed);
-  const parts = clumpCards({ centre, r, squash }, new THREE.Vector3(0, centre.y, 0), y0, palette, rand, count, true);
+  const parts = clumpCards({ centre, r, squash }, new THREE.Vector3(0, centre.y, 0), y0, palette, rand, base, true, metres);
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   if (!merged) throw new Error('leaf card crown: parts do not merge');

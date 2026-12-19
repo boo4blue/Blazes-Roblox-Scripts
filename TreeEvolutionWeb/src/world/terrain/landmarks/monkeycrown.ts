@@ -84,7 +84,7 @@ export class MonkeyCrownLandmarks {
       if (Math.hypot(x - (a.cx + fx * ct.ThroneGap), z - (a.cz + fz * ct.ThroneGap)) < ct.ThroneGap) continue;
       spots.push([x, z, h]);
     }
-    const trees = new THREE.InstancedMesh(treeGeometry('broadleaf', 'near', t.Trees), leafyTreeMaterial(), Math.max(1, spots.length));
+    const trees = new THREE.InstancedMesh(treeGeometry('broadleaf', 'near', t.Trees, 0, ((ct.Height[0] + ct.Height[1]) / 2) * ct.Spread) /* leaf size: the stretched width */, leafyTreeMaterial(), Math.max(1, spots.length));
     const mat = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();

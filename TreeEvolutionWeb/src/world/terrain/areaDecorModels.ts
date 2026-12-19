@@ -121,7 +121,7 @@ export function giantGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
     parts.push(paint(r, g.TrunkColor, g.TrunkColor, 0, 1, 0));
   }
   const [lo, hi] = g.CrownColors;
-  if (!TreeShape.leafPuffs) return giantCardCrown(parts, g.TrunkColor, lo, hi);
+  if (!TreeShape.leafPuffs) return giantCardCrown(parts, g.TrunkColor, lo, hi, (g.Size[0] + g.Size[1]) / 2);
   for (const [x, y, z, r] of GIANT_CROWN) {
     const b = new THREE.IcosahedronGeometry(r, 1);
     b.scale(1, 0.8, 1);
@@ -133,8 +133,9 @@ export function giantGeometry(t: WorldDecorTuning): THREE.BufferGeometry {
 
 /** The giant's crown made only of leaf card clusters (TreeShape.leafPuffs off, like the scenery trees; draw it with
  *  leafyTreeMaterial()). The wood gets the attributes the cards carry: uv at the leaf picture's opaque centre (the
- *  shadow pass alpha-tests it), leaf 0 and no clump. Wind stays the giant's own gentle sway. */
-function giantCardCrown(wood: THREE.BufferGeometry[], trunk: Rgb, lo: Rgb, hi: Rgb): THREE.BufferGeometry {
+ *  shadow pass alpha-tests it), leaf 0 and no clump. Wind stays the giant's own gentle sway. Built at the giants'
+ *  average size (`metres`) so the leaves match the other trees' (up to the cluster cap). */
+function giantCardCrown(wood: THREE.BufferGeometry[], trunk: Rgb, lo: Rgb, hi: Rgb, metres: number): THREE.BufferGeometry {
   for (const w of wood) {
     const n = w.getAttribute('position').count;
     w.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
@@ -142,7 +143,7 @@ function giantCardCrown(wood: THREE.BufferGeometry[], trunk: Rgb, lo: Rgb, hi: R
     w.setAttribute('clump', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   }
   const crowns = GIANT_CROWN.map(([x, y, z, r], k) => {
-    const c = leafCardCrown(new THREE.Vector3(x, y, z), r, 0.8, { trunk, low: lo, high: hi }, TreeShape.giantCardsPerBlob, GIANT_CROWN_LOW, 977 + k * 131);
+    const c = leafCardCrown(new THREE.Vector3(x, y, z), r, 0.8, { trunk, low: lo, high: hi }, TreeShape.giantCardsPerBlob, GIANT_CROWN_LOW, 977 + k * 131, metres);
     const p = c.getAttribute('position');
     const wind = c.getAttribute('wind') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) wind.setX(i, GIANT_WIND * Math.min(1, Math.max(0, (p.getY(i) - GIANT_CROWN_LOW) / (1 - GIANT_CROWN_LOW))));

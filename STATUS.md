@@ -2530,6 +2530,22 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   stay solid in the shadow pass. Crown wind stays the giant's gentle `GIANT_WIND` 0.12 (not the scenery trees'
   sway). `areaDecor.ts` draws Giants with `leafyTreeMaterial()`. Unit test in `treeShapes.test.ts`; checked in
   `world.mjs` shot `wa7-elder-grove`.
+- **Same leaf size on every tree** (user, 2026-12-19: "Bigger trees have bigger leafs fix that instead just add
+  more leaf clusters for them"): near-detail leaf cards are `TreeShape.leafCardMetres` 2.0 m across in the world
+  (±20% jitter). `treeShapes.ts clusterPlan(r, base, metres)` gives each clump `base × (natural card / wanted
+  card)²` clusters (at least `leafMinClusters` 3, at most `leafMaxClusterScale` 12 × base; past the cap the cards
+  grow instead). `buildTree(…, metres = leafRefHeight 10)`; far models unchanged (few big cards, too far to see).
+  - Forest trees (`worldDecor.ts`): near models are built in `leafSizeBuckets` 3 log-spaced height buckets per
+    kind (`bucketHeight`, `nearRow`); mesh rows are now [near bucket 0..2, far]. Leaf size varies ±~11% inside a
+    bucket. Dead trees: one bucket.
+  - Landmarks built at their own average height: Mistveil bent pines, Hawk Cliffs bent trees, Monkey Crown trees
+    (height × Spread, their stretched width). Elder Grove giants at the average `Decor.Giants.Size` (48 m) — they hit
+    the cluster cap, so their cards are ~1.9× the target (the cap keeps them ~2.9k triangles each).
+  - **Quirk:** Seed Nurture helper trees (1 m) keep the default 10 m build on purpose: true 2 m cards would be bigger
+    than the tree.
+  - Cost: Elder Grove aerial 396k → 496k triangles, Monkey Crown 462k → 551k; `maxTrianglesNear` 600 (at 10 m),
+    new `maxTrianglesNearTall` 1400 (at 17 m). Checked: unit tests (clusterPlan, budgets), `stylizedLook.mjs`
+    TAG=leafsize, `world.mjs` OK.
 - NOT converted (on purpose): silkhollow dead trees (no leaves), the player's own tree.
 - Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),
   `stylizedLook.mjs` TAG=cards / cards2 (canopy, trees, wide, day + night), `world.mjs` OK.

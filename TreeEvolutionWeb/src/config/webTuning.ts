@@ -192,7 +192,8 @@ export const AmbientOcclusion = {
 export const TreeShape = {
   variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
   deadVariants: 2,
-  maxTrianglesNear: 480, // budget checked by the unit test (raised for the 3-square leaf card clusters)
+  maxTrianglesNear: 600, // budget checked by the unit test, at leafRefHeight (3-square leaf card clusters)
+  maxTrianglesNearTall: 1400, // the same at 17 m, the tallest forest tree (more clusters, same leaf size)
   maxTrianglesFar: 48,
   trunkSides: { near: 6, far: 3 },
   flare: 2.3, // root flare radius × the trunk radius at the ground
@@ -225,7 +226,15 @@ export const TreeShape = {
   cardsPerClump: 6, // leaf cards wrapping each leaf puff (when leafPuffs is on)
   cardsPerClumpFill: 8, // card clusters filling each near clump when there is no puff behind them
   farCards: 6, // card clusters filling a far tree's one canopy clump
-  giantCardsPerBlob: 8, // card clusters filling each of an Elder Grove giant's 5 crown blobs
+  giantCardsPerBlob: 8, // card clusters filling each of an Elder Grove giant's 5 crown blobs (at the reference size)
+  // Same leaf size on every tree (user, 2026-12-19: "Bigger trees have bigger leafs fix that instead just add more
+  // leaf clusters for them"): near-detail leaf cards are this many metres across in the world (± the 20% jitter);
+  // a bigger tree gets more clusters per clump (treeShapes.ts clusterPlan).
+  leafCardMetres: 2.0,
+  leafRefHeight: 10, // m: the tree height cardsPerClumpFill was tuned at (buildTree's default)
+  leafMinClusters: 3, // per clump, however small
+  leafMaxClusterScale: 12, // at most this × the base clusters per clump (giant crowns: cards somewhat bigger past it)
+  leafSizeBuckets: 3, // forest trees: near models built at this many heights per kind (log-spaced over the kind's range)
   // Each card is a cluster of 3 squares through one centre (user, 2026-12-19): two upright ones crossing at
   // cardCross radians, and one lying sideways through the middle of both.
   cardCross: Math.PI / 2,

@@ -92,7 +92,7 @@ export class HawkCliffsLandmarks {
     const bt = hc.BentTrees;
     const br = rngFor(seed, 52);
     const treeSpots = scatterInArea(a, bt.Count, br, bt.From, (x, z) => flatEnough(land.height, x, z, bt.MinNy) && land.height(x, z) > this.topHeight - ns.RimDrop);
-    const trees = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), leafyTreeMaterial(), Math.max(1, treeSpots.length));
+    const trees = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees, 0, (bt.Height[0] + bt.Height[1]) / 2), leafyTreeMaterial(), Math.max(1, treeSpots.length));
     const bend = windBend(bt.WindDeg, bt.Lean);
     const local = new THREE.Matrix4();
     treeSpots.forEach(([x, z], i) => {

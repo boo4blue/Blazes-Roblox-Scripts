@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TreeShape } from '../../src/config/webTuning';
-import { buildLeafCards, buildTree, leafCardTexture, variantCount, type ShapeKind, type TreePalette } from '../../src/world/terrain/treeShapes';
+import { buildLeafCards, buildTree, clusterPlan, leafCardTexture, variantCount, type ShapeKind, type TreePalette } from '../../src/world/terrain/treeShapes';
 import { treeVariant } from '../../src/world/terrain/worldDecor';
 import { giantGeometry } from '../../src/world/terrain/areaDecorModels';
 import type { WorldDecorTuning } from '../../src/data/worldTypes';
@@ -15,6 +15,7 @@ describe('tree shapes', () => {
       for (let v = 0; v < variantCount(kind); v++) {
         expect(tris(buildTree(kind, 'near', v, palette))).toBeLessThanOrEqual(TreeShape.maxTrianglesNear);
         expect(tris(buildTree(kind, 'far', v, palette))).toBeLessThanOrEqual(TreeShape.maxTrianglesFar);
+        expect(tris(buildTree(kind, 'near', v, palette, 17))).toBeLessThanOrEqual(TreeShape.maxTrianglesNearTall);
       }
     }
   });
@@ -95,7 +96,7 @@ describe('tree shapes', () => {
   });
 
   it('gives the Elder Grove giants a leaf-card crown when trees are made only of cards', () => {
-    const decor = { Giants: { TrunkColor: [0.2, 0.15, 0.1], CrownColors: [[0.1, 0.2, 0.1], [0.3, 0.4, 0.2]] } } as unknown as WorldDecorTuning;
+    const decor = { Giants: { Size: [38, 58], TrunkColor: [0.2, 0.15, 0.1], CrownColors: [[0.1, 0.2, 0.1], [0.3, 0.4, 0.2]] } } as unknown as WorldDecorTuning;
     const g = giantGeometry(decor);
     const leaf = g.getAttribute('leaf');
     if (TreeShape.leafPuffs) {
@@ -107,6 +108,19 @@ describe('tree shapes', () => {
     for (let i = 0; i < leaf.count; i++) leaves += leaf.getX(i);
     expect(leaves).toBeGreaterThan(0); // cards
     expect(leaves).toBeLessThan(leaf.count); // and wood
-    expect(tris(g)).toBeLessThanOrEqual(TreeShape.maxTrianglesNear);
+    // Crown: 5 blobs, at most leafMaxClusterScale × the base clusters each, 3 squares (6 triangles) per cluster.
+    expect(tris(g)).toBeLessThanOrEqual(5 * TreeShape.giantCardsPerBlob * TreeShape.leafMaxClusterScale * 6 + 200);
+  });
+
+  it('keeps leaf cards the same size in the world: bigger trees get more clusters, not bigger cards', () => {
+    const small = clusterPlan(0.15, 8, 8);
+    const big = clusterPlan(0.15, 8, 14);
+    expect(big.count).toBeGreaterThan(small.count);
+    expect(small.card * 8).toBeCloseTo(TreeShape.leafCardMetres, 1);
+    expect(big.card * 14).toBeCloseTo(TreeShape.leafCardMetres, 1);
+    // Past the cap the cards grow instead of the clusters running away.
+    const huge = clusterPlan(0.2, 8, 200);
+    expect(huge.count).toBe(8 * TreeShape.leafMaxClusterScale);
+    expect(huge.card * 200).toBeGreaterThan(TreeShape.leafCardMetres);
   });
 });

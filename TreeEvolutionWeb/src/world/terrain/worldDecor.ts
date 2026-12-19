@@ -21,7 +21,6 @@ const CAPACITY_MARGIN = 1.3;
 const KINDS: TreeKind[] = ['conifer', 'broadleaf', 'dead'];
 const AREA_SALT = 7; // hash offsets for the area pick and the dead-tree roll
 const DEAD_SALT = 8;
-const DETAILS: TreeDetail[] = ['near', 'far'];
 const VARIANT_MARGIN = 1.6; // variants are picked by hash, so one can get more than its share nearby
 const VARIANT_SALT = 9.17;
 
@@ -78,10 +77,32 @@ export function scatterTrees(
   return new Float32Array(out);
 }
 
+/** A kind's height range (m). */
+function heightRange(t: WorldTreeTuning, kind: TreeKind): readonly [number, number] {
+  return kind === 'conifer' ? t.ConiferHeight : kind === 'broadleaf' ? t.BroadleafHeight : t.DeadHeight;
+}
+
+/** Near-model size buckets for a kind (dead trees have no leaves: one). */
+const bucketCount = (kind: TreeKind) => (kind === 'dead' ? 1 : TreeShape.leafSizeBuckets);
+
+/** The height bucket b of B is built at: the middle of its slice of the range, log-spaced. */
+export function bucketHeight([lo, hi]: readonly [number, number], b: number, B: number): number {
+  return lo * (hi / lo) ** ((b + 0.5) / B);
+}
+
+/** The near row (size bucket) a tree `h` m tall is drawn with. */
+export function nearRow(t: WorldTreeTuning, kind: number, h: number): number {
+  const k = KINDS[kind];
+  const B = bucketCount(k);
+  const [lo, hi] = heightRange(t, k);
+  return Math.min(B - 1, Math.max(0, Math.floor((B * Math.log(h / lo)) / Math.log(hi / lo))));
+}
+
 export class WorldTrees {
   readonly group = new THREE.Group();
   private chunks = new Map<string, Float32Array>();
-  /** [kind][variant][detail] */
+  /** [kind][variant][row]: rows 0 .. buckets - 1 are the near model built at each size bucket's height (same leaf
+   *  size on every tree, TreeShape.leafCardMetres), the last row the far model. */
   private meshes: THREE.InstancedMesh[][][];
   /** [kind][variant] leaf cards on near trees (High only; none for dead trees). */
   private cards: (THREE.InstancedMesh | null)[][];
@@ -123,7 +144,11 @@ export class WorldTrees {
     };
     this.meshes = KINDS.map((kind) => {
       const n = variantCount(kind);
-      return Array.from({ length: n }, (_, v) => DETAILS.map((detail) => instanced(treeGeometry(kind, detail, t, v), material, capacityFor(detail, n))));
+      const B = bucketCount(kind);
+      return Array.from({ length: n }, (_, v) => [
+        ...Array.from({ length: B }, (_, b) => instanced(treeGeometry(kind, 'near', t, v, bucketHeight(heightRange(t, kind), b, B)), material, capacityFor('near', n))),
+        instanced(treeGeometry(kind, 'far', t, v), material, capacityFor('far', n)),
+      ]);
     });
     this.cards = KINDS.map((kind) => {
       const n = variantCount(kind);
@@ -140,7 +165,7 @@ export class WorldTrees {
   /** Near trees cast shadows only while the shadow box is out in the open world: on the clearing the
    *  low sun would put the whole clearing in their shade. */
   setShadows(on: boolean): void {
-    for (const kind of this.meshes) for (const row of kind) row[0].castShadow = on && this.shadows;
+    for (const kind of this.meshes) for (const rows of kind) for (let r = 0; r < rows.length - 1; r++) rows[r].castShadow = on && this.shadows;
   }
 
   /** Trees drawn now, for tests. */
@@ -207,7 +232,7 @@ export class WorldTrees {
       const h = list[k + 3];
       const m = new THREE.Matrix4().compose(new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), list[k + 4]), new THREE.Vector3(h, h, h));
       const tint = new THREE.Color().setScalar(list[k + 6]);
-      for (const src of [this.meshes[kind][variant][0], this.cards[kind][variant]]) {
+      for (const src of [this.meshes[kind][variant][nearRow(this.t, kind, h)], this.cards[kind][variant]]) {
         if (!src) continue;
         const one = new THREE.InstancedMesh(src.geometry, src.material, 1);
         one.setMatrixAt(0, m);
@@ -251,9 +276,10 @@ export class WorldTrees {
           const kind = list[k + 5];
           const variant = treeVariant(list[k], list[k + 2], this.meshes[kind].length);
           const near = d < this.near;
-          const mesh = this.meshes[kind][variant][near ? 0 : 1];
-          if (mesh.count >= mesh.instanceMatrix.count) continue;
           const h = list[k + 3];
+          const rows = this.meshes[kind][variant];
+          const mesh = rows[near ? nearRow(this.t, kind, h) : rows.length - 1];
+          if (mesh.count >= mesh.instanceMatrix.count) continue;
           m.compose(pos.set(list[k], list[k + 1], list[k + 2]), q.setFromAxisAngle(up, list[k + 4]), scale.set(h, h, h));
           tint.setScalar(list[k + 6]);
           mesh.setMatrixAt(mesh.count, m);
