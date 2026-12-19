@@ -2508,6 +2508,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-19 12:12 · 18c66fb · 1797197316-eacc (worker was down 2026-12-13 15:09 → 12-19 12:09; those hourly sessions collapsed into this one; HEAD includes another session's model library 9a39205..18c66fb)
 - 2026-12-19 13:10 · c398bd5 · 1797197316-eacc (13:09 session; HEAD has Phase D step 1 (New Hope City); the artifact still serves the pre-city build until this hour's republish)
 - 2026-12-19 14:10 · 696b03e · 1797197316-eacc (14:09 session; the 13:09 artifact publish waited on an approval prompt nobody answered, so the artifact is still pre-city; the website (docs/) has the city)
+- 2026-12-19 15:10 · 2363b0b · 1797197316-eacc (15:09 session; the 14:09 publish also waited on an unanswered approval prompt; artifact publishing is paused until the user approves one)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
