@@ -1,11 +1,12 @@
-// Organic low-poly scenery tree shapes, 1 m tall (instances scale them). Each kind has a few seeded
-// variants: trunks taper, wander a little and flare into roots at the ground; broadleaf canopies are
-// separate squashed, rotated, lumpy clumps sitting on visible branches with gaps between them; conifers
-// are star-edged drooping tiers; dead trees have bent bare limbs. Near models carry small rocks and grass
+// Stylised scenery tree shapes (the fluffy leaf-card style), 1 m tall (instances scale them). Each kind has
+// a few seeded variants: trunks taper, wander a little and flare into roots at the ground; broadleaf
+// canopies are a cloud of round overlapping leaf puffs on short branches; conifers are a stack of
+// squashed round puffs shrinking to a small top puff; dead trees have bent bare limbs. Every puff shades as
+// one soft ball (render/foliageShader.ts) and, on High and Medium, is wrapped in alpha-cut leaf cards. Near models carry small rocks and grass
 // blades at the foot (grounding). Leaf vertices are coloured cool and dark low / inside the canopy, warm
 // and light on top, each clump a little different. Attributes for render/foliageShader.ts: colour, `wind`
 // (0 at the base .. 1 at the top), `leaf` (1 on leaves), `clump` (the leaf's clump centre). Leaf cards
-// (High only) fringe the same clumps, from the same seed. Numbers: TreeShape in webTuning.ts.
+// (High and Medium) fringe the same clumps, from the same seed. Numbers: TreeShape in webTuning.ts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TreeShape } from '../../config/webTuning';
@@ -166,9 +167,10 @@ function leafLook(p: TreePalette, centre: THREE.Vector3, axis: THREE.Vector3, y0
   };
 }
 
-/** A lumpy squashed clump of leaves (an icosahedron with jittered corners), rotated. */
+/** A round leaf puff, rotated, corners pushed in / out a little: a dodecahedron (round from every side at 36
+ *  triangles, no pointed tip like a bare icosahedron; the sphere normals and leaf cards hide its facets). */
 function clumpGeometry(r: number, squash: number, rand: () => number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 0);
+  const g = new THREE.DodecahedronGeometry(1, 0);
   const p = g.getAttribute('position');
   const jitter = new Map<string, number>();
   for (let i = 0; i < p.count; i++) {
@@ -181,7 +183,7 @@ function clumpGeometry(r: number, squash: number, rand: () => number): THREE.Buf
     p.setXYZ(i, p.getX(i) * s * r, p.getY(i) * s * r * squash, p.getZ(i) * s * r);
   }
   g.rotateY(rand() * Math.PI * 2);
-  g.rotateX((rand() * 2 - 1) * 0.25);
+  g.rotateX((rand() * 2 - 1) * 0.2);
   g.computeVertexNormals();
   return g;
 }
@@ -233,9 +235,9 @@ interface BroadleafLayout {
   clumps: Clump[];
 }
 
-const BROADLEAF_TRUNK_RADIUS = 0.032;
-const BROADLEAF_FORK = 0.5; // fork height (fraction)
-const BROADLEAF_TOP = 0.82; // the top clump's centre
+const BROADLEAF_TRUNK_RADIUS = 0.034;
+const BROADLEAF_FORK = 0.45; // fork height (fraction)
+const BROADLEAF_TOP = 0.7; // the top puff's centre
 
 interface Branch {
   from: THREE.Vector3;
@@ -243,53 +245,52 @@ interface Branch {
   radius: number;
 }
 
+const DEG = Math.PI / 180;
+const dirOf = (yaw: number, tilt: number) => new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw));
+
 function broadleafLayout(variant: number, detail: ShapeDetail): BroadleafLayout & { limbs: Branch[] } {
   const rand = rng(seedOf('broadleaf', variant));
-  const lean = new THREE.Vector2((rand() * 2 - 1) * 0.04, (rand() * 2 - 1) * 0.04);
-  const forkY = BROADLEAF_FORK + (rand() * 2 - 1) * 0.06;
+  const lean = new THREE.Vector2((rand() * 2 - 1) * 0.05, (rand() * 2 - 1) * 0.05);
+  const forkY = BROADLEAF_FORK + (rand() * 2 - 1) * 0.04;
   const heights = detail === 'near' ? [0, 0.05, forkY * 0.55, forkY] : [0, forkY];
   const trunk = spine(heights, lean, rand);
   const r0 = BROADLEAF_TRUNK_RADIUS * (0.9 + rand() * 0.25);
   const radii = detail === 'near' ? [r0 * TreeShape.flare, r0 * 1.2, r0 * 0.95, r0 * 0.75] : [r0, r0 * 0.75];
   const fork = trunk[trunk.length - 1].clone();
-  const gap = TreeShape.canopyGap;
+  const full = TreeShape.canopyGap;
+  const sq = TreeShape.puffSquash;
   const clumps: Clump[] = [];
   const limbs: Branch[] = [];
+  // The big top puff over the fork.
+  const top = new THREE.Vector3(fork.x * 1.15, BROADLEAF_TOP + rand() * 0.04, fork.z * 1.15);
+  clumps.push({ centre: top, r: (0.21 + rand() * 0.03) * full, squash: sq });
   if (detail === 'far') {
-    clumps.push({ centre: new THREE.Vector3(fork.x, BROADLEAF_TOP - 0.1, fork.z), r: 0.27 * gap, squash: 0.75 });
-    clumps.push({ centre: new THREE.Vector3(fork.x + 0.1, 0.6, fork.z - 0.05), r: 0.2 * gap, squash: 0.75 });
+    // One big puff for the whole canopy (cheap: far trees are most of the forest).
+    clumps[0] = { centre: new THREE.Vector3(top.x, 0.66, top.z), r: TreeShape.farPuff * full, squash: sq };
     return { trunk, radii, fork, clumps, limbs };
   }
-  const deg = Math.PI / 180;
   const rBranch = radii[radii.length - 1];
-  // Leader on top.
-  const top = new THREE.Vector3(fork.x * 1.2, BROADLEAF_TOP + rand() * 0.04, fork.z * 1.2);
-  limbs.push({ from: fork.clone(), to: top.clone().lerp(fork, 0.35), radius: rBranch * 0.8 });
-  clumps.push({ centre: top, r: (0.17 + rand() * 0.04) * gap, squash: 0.78 });
-  // Primaries: 35-55 deg from upright, spread around, each ending in a clump.
+  limbs.push({ from: fork.clone(), to: top.clone().lerp(fork, 0.4), radius: rBranch * 0.8 });
+  // Side puffs on short branches, spread around; a filler puff between each pair (one cloud, few gaps).
   const start = rand() * Math.PI * 2;
-  const tips: { at: THREE.Vector3; yaw: number; tilt: number }[] = [];
-  for (let k = 0; k < TreeShape.branches; k++) {
-    const yaw = start + (k / TreeShape.branches) * Math.PI * 2 + (rand() * 2 - 1) * 0.3;
+  const n = TreeShape.branches;
+  const ends: THREE.Vector3[] = [];
+  for (let k = 0; k < n; k++) {
+    const yaw = start + (k / n) * Math.PI * 2 + (rand() * 2 - 1) * 0.3;
     const [a0, a1] = TreeShape.branchAngleDeg;
-    const tilt = (a0 + (a1 - a0) * rand()) * deg;
     const [l0, l1] = TreeShape.branchLength;
-    const len = l0 + (l1 - l0) * rand();
-    const from = fork.clone().add(new THREE.Vector3(0, -0.03 - rand() * 0.04, 0));
-    const to = from.clone().add(new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).multiplyScalar(len));
-    limbs.push({ from, to, radius: rBranch * 0.9 });
-    clumps.push({ centre: to.clone(), r: (0.12 + rand() * 0.05) * gap, squash: 0.7 + rand() * 0.15 });
-    tips.push({ at: from.clone().lerp(to, 0.5), yaw, tilt });
+    const from = fork.clone().add(new THREE.Vector3(0, -0.02 - rand() * 0.03, 0));
+    const to = from.clone().addScaledVector(dirOf(yaw, (a0 + (a1 - a0) * rand()) * DEG), l0 + (l1 - l0) * rand());
+    limbs.push({ from, to, radius: rBranch * 0.85 });
+    clumps.push({ centre: to.clone(), r: (0.15 + rand() * 0.04) * full, squash: sq });
+    ends.push(to);
   }
-  // Twigs fork off the primaries' middles, leaning further out, each with a smaller clump.
-  for (let k = 0; k < Math.min(TreeShape.twigs, tips.length); k++) {
-    const t = tips[k];
-    const yaw = t.yaw + (rand() < 0.5 ? -1 : 1) * (0.5 + rand() * 0.4);
-    const tilt = Math.min(t.tilt + TreeShape.twigAngleDeg * deg, 80 * deg);
-    const len = 0.13 + rand() * 0.05;
-    const to = t.at.clone().add(new THREE.Vector3(Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)).multiplyScalar(len));
-    limbs.push({ from: t.at.clone(), to, radius: rBranch * 0.5 });
-    clumps.push({ centre: to.clone(), r: (0.09 + rand() * 0.03) * gap, squash: 0.72 });
+  for (let k = 0; k < Math.min(TreeShape.twigs, n); k++) {
+    const a = ends[k];
+    const b = ends[(k + 1) % n];
+    const mid = a.clone().lerp(b, 0.5).lerp(top, 0.35);
+    const out = new THREE.Vector3(mid.x - fork.x, 0, mid.z - fork.z).normalize().multiplyScalar(0.05);
+    clumps.push({ centre: mid.add(out), r: (0.13 + rand() * 0.03) * full, squash: sq });
   }
   return { trunk, radii, fork, clumps, limbs };
 }
@@ -324,77 +325,50 @@ interface Tier {
 }
 
 const CONIFER_TRUNK_RADIUS = 0.026;
-const CONIFER_FIRST = 0.2; // the lowest tier's base
-const CONIFER_LAST = 0.72; // the top tier's base
+const CONIFER_FIRST = 0.22; // the lowest puff's centre
+const CONIFER_LAST = 0.84; // the highest tier's centre (a small tip puff sits above)
 
 function coniferTiers(variant: number, detail: ShapeDetail): { tiers: Tier[]; lean: THREE.Vector2; rand: () => number } {
   const rand = rng(seedOf('conifer', variant));
   const lean = new THREE.Vector2((rand() * 2 - 1) * 0.025, (rand() * 2 - 1) * 0.025);
   const n = TreeShape.coniferTiers[detail];
-  const first = CONIFER_FIRST + (rand() * 2 - 1) * 0.04;
+  const first = CONIFER_FIRST + (rand() * 2 - 1) * 0.03;
   const tiers: Tier[] = [];
+  if (detail === 'far') {
+    // One tall puff (cheap: far trees are most of the forest); y0 is its centre, r its width.
+    const y = (first + CONIFER_LAST) / 2;
+    return { tiers: [{ y0: y, y1: y, r: TreeShape.farPuff * (0.92 + rand() * 0.16), twist: 0 }], lean, rand };
+  }
   for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1);
     const y0 = first + (CONIFER_LAST - first) * f;
-    const y1 = i === n - 1 ? 1 : y0 + (1 - y0) * (0.55 - f * 0.1);
-    const r = (0.25 - f * 0.17) * (0.9 + rand() * 0.2) * (detail === 'far' ? 1.05 : 1);
-    tiers.push({ y0, y1, r, twist: rand() * Math.PI * 2 });
+    const r = (0.24 - f * 0.15) * (0.92 + rand() * 0.16);
+    tiers.push({ y0, y1: y0, r, twist: rand() * Math.PI * 2 });
   }
+  const last = tiers[tiers.length - 1];
+  if (detail === 'near') tiers.push({ y0: last.y0 + last.r * 0.7, y1: last.y0 + last.r * 0.7, r: last.r * 0.55, twist: rand() * Math.PI * 2 });
   return { tiers, lean, rand };
 }
+
+/** A tier's puff centre (follows the trunk's lean). */
+const tierCentre = (t: Tier, lean: THREE.Vector2) => new THREE.Vector3(lean.x * t.y0 * t.y0, t.y0, lean.y * t.y0 * t.y0);
 
 function conifer(variant: number, detail: ShapeDetail, p: TreePalette): THREE.BufferGeometry[] {
   const { tiers, lean, rand } = coniferTiers(variant, detail);
   const parts: THREE.BufferGeometry[] = [];
   const r0 = CONIFER_TRUNK_RADIUS * (0.9 + rand() * 0.2);
-  const heights = detail === 'near' ? [0, 0.04, 0.32, 0.85] : [0, 0.6];
+  const heights = detail === 'near' ? [0, 0.04, 0.32, 0.78] : [0, 0.6]; // the top stays inside the puffs
   const radii = detail === 'near' ? [r0 * TreeShape.flare, r0 * 1.15, r0 * 0.8, r0 * 0.35] : [r0, r0 * 0.5];
   const trunkSpine = spine(heights, lean, rand);
   const bark = barkLook(p, rand);
   parts.push(finish(tube(trunkSpine, radii, TreeShape.trunkSides[detail], detail === 'near' ? TreeShape.flareFlutes : 0), bark));
   if (detail === 'near') parts.push(...roots(trunkSpine[0], radii[1], bark, rand));
-  const sides = TreeShape.coniferSides[detail];
-  const at = (y: number) => new THREE.Vector2(lean.x * y * y, lean.y * y * y);
+  const axis = new THREE.Vector3(0, 0.55, 0);
   for (const t of tiers) {
-    const h = t.y1 - t.y0;
-    const base = at(t.y0);
-    const tip = at(t.y1);
-    const pos: number[] = [];
-    // Skirt ring (jagged, drooping), shoulder ring, tip.
-    for (let j = 0; j < sides; j++) {
-      const a = (j / sides) * Math.PI * 2 + t.twist;
-      const jag = detail === 'near' ? 1 + (rand() * 2 - 1) * TreeShape.coniferJag : 1;
-      pos.push(base.x + Math.cos(a) * t.r * jag, t.y0 - TreeShape.coniferDroop * jag * (detail === 'near' ? 1 : 0.5), base.y + Math.sin(a) * t.r * jag);
-    }
-    const shoulder = detail === 'near';
-    if (shoulder) {
-      for (let j = 0; j < sides; j++) {
-        const a = ((j + 0.5) / sides) * Math.PI * 2 + t.twist;
-        const y = t.y0 + h * 0.38;
-        const m = at(y);
-        pos.push(m.x + Math.cos(a) * t.r * 0.62, y, m.y + Math.sin(a) * t.r * 0.62);
-      }
-    }
-    pos.push(tip.x, t.y1, tip.y);
-    const tipIndex = pos.length / 3 - 1;
-    const index: number[] = [];
-    for (let j = 0; j < sides; j++) {
-      const a = j;
-      const b = (j + 1) % sides;
-      if (shoulder) {
-        const sa = sides + j;
-        const sb = sides + ((j + 1) % sides);
-        index.push(a, sa, b, b, sa, sb, sa, tipIndex, sb);
-      } else {
-        index.push(a, tipIndex, b);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    const centre = new THREE.Vector3(base.x, t.y0 + h * 0.3, base.y);
-    parts.push(finish(g, leafLook(p, centre, new THREE.Vector3(centre.x, t.y0 + h * 0.5, centre.z), CONIFER_FIRST - 0.05, 1, rand)));
+    const c = tierCentre(t, lean);
+    const g = clumpGeometry(t.r, detail === 'far' ? TreeShape.farConiferSquash : TreeShape.coniferSquash, rand);
+    g.translate(c.x, c.y, c.z);
+    parts.push(finish(g, leafLook(p, c, axis, CONIFER_FIRST - 0.1, 1, rand)));
   }
   return parts;
 }
@@ -448,7 +422,7 @@ export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number,
   return merged;
 }
 
-/** Leaf cards around a near tree's canopy (High only), matching buildTree's clumps; null for dead trees. */
+/** Leaf cards around a near tree's canopy (High and Medium), matching buildTree's clumps; null for dead trees. */
 export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePalette): THREE.BufferGeometry | null {
   if (kind === 'dead') return null;
   const rand = rng(seedOf(kind, variant) + 777);
@@ -462,9 +436,9 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
     y0 = 0.45;
   } else {
     const { tiers, lean } = coniferTiers(variant, 'near');
-    for (const t of tiers) spots.push({ centre: new THREE.Vector3(lean.x * t.y0 * t.y0, t.y0 + (t.y1 - t.y0) * 0.3, lean.y * t.y0 * t.y0), r: t.r, squash: 0.4 });
-    axis = new THREE.Vector3(0, 0.6, 0);
-    y0 = CONIFER_FIRST - 0.05;
+    for (const t of tiers) spots.push({ centre: tierCentre(t, lean), r: t.r, squash: TreeShape.coniferSquash });
+    axis = new THREE.Vector3(0, 0.55, 0);
+    y0 = CONIFER_FIRST - 0.1;
   }
   const parts: THREE.BufferGeometry[] = [];
   for (const s of spots) {
@@ -472,12 +446,14 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
       const size = s.r * TreeShape.cardSize * (0.8 + rand() * 0.4);
       const g = new THREE.PlaneGeometry(size, size);
       // Out on the clump's surface, facing roughly outwards, tilted.
-      const a = rand() * Math.PI * 2;
-      const up = kind === 'conifer' ? -0.15 + rand() * 0.3 : -0.3 + rand() * 0.9;
+      // Spread evenly over the puff (golden-angle spiral, jittered), fewer underneath.
+      const t = (k + 0.5) / TreeShape.cardsPerClump;
+      const a = k * 2.39996 + rand() * 0.6;
+      const up = 1 - 1.7 * t + (rand() * 2 - 1) * 0.1;
       const out = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
       g.lookAt(out);
       g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(out, rand() * Math.PI));
-      const at = s.centre.clone().add(new THREE.Vector3(out.x * s.r * 0.75, out.y * s.r * s.squash * 0.75, out.z * s.r * 0.75));
+      const at = s.centre.clone().add(new THREE.Vector3(out.x * s.r * TreeShape.cardOut, out.y * s.r * s.squash * TreeShape.cardOut, out.z * s.r * TreeShape.cardOut));
       g.translate(at.x, at.y, at.z);
       // Shade as part of the clump: normals point out from its centre.
       const pos = g.getAttribute('position');
@@ -495,7 +471,8 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
   return merged;
 }
 
-/** White leaf-cluster silhouettes in the alpha channel (64², a clear border so mipmaps never bleed). */
+/** White leaf-cluster silhouettes in the alpha channel (64², a clear border so mipmaps never bleed). The
+ *  alpha is blurred (the tutorial's soft-leaf trick) so the alpha test cuts rounded, fluffy outlines. */
 let leafTexture: THREE.DataTexture | null = null;
 export function leafCardTexture(): THREE.DataTexture {
   if (leafTexture) return leafTexture;
@@ -504,14 +481,12 @@ export function leafCardTexture(): THREE.DataTexture {
   const data = new Uint8Array(size * size * 4);
   const rand = rng(4242);
   const leaves: { x: number; y: number; a: number; l: number; w: number }[] = [];
-  for (let i = 0; i < 11; i++) {
-    leaves.push({ x: 0.2 + rand() * 0.6, y: 0.2 + rand() * 0.6, a: rand() * Math.PI, l: 0.16 + rand() * 0.08, w: 0.07 + rand() * 0.03 });
+  for (let i = 0; i < TreeShape.cardLeaves; i++) {
+    leaves.push({ x: 0.22 + rand() * 0.56, y: 0.22 + rand() * 0.56, a: rand() * Math.PI, l: 0.15 + rand() * 0.07, w: 0.08 + rand() * 0.04 });
   }
+  let alpha = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      if (x < pad || y < pad || x >= size - pad || y >= size - pad) continue;
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
       let a = 0;
@@ -520,11 +495,39 @@ export function leafCardTexture(): THREE.DataTexture {
         const dy = v - L.y;
         const along = dx * Math.cos(L.a) + dy * Math.sin(L.a);
         const across = -dx * Math.sin(L.a) + dy * Math.cos(L.a);
-        // A pointed leaf: width narrows towards both tips.
+        // A rounded leaf: width narrows towards both tips.
         const t = along / L.l;
-        if (Math.abs(t) < 1 && Math.abs(across) < L.w * (1 - t * t)) a = 255;
+        if (Math.abs(t) < 1 && Math.abs(across) < L.w * Math.sqrt(1 - t * t)) a = 1;
       }
-      data[i + 3] = a;
+      alpha[y * size + x] = a;
+    }
+  }
+  // Box blur (separable, a few passes ≈ gaussian).
+  const r = TreeShape.cardBlurPx;
+  for (let pass = 0; pass < 2 * (r > 0 ? 1 : 0); pass++) {
+    const next = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        let n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = pass === 0 ? x + k : x;
+          const yy = pass === 0 ? y : y + k;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          sum += alpha[yy * size + xx];
+          n++;
+        }
+        next[y * size + x] = sum / n;
+      }
+    }
+    alpha = next;
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      const inside = x >= pad && y >= pad && x < size - pad && y < size - pad;
+      data[i + 3] = inside ? Math.round(alpha[y * size + x] * 255) : 0;
     }
   }
   leafTexture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);

@@ -79,7 +79,7 @@ try {
   const times = [['day', 300], ['night', 900]];
   const views = [
     { name: 'trees', at: [40, 60, 4], look: [80, 20, 6] },
-    { name: 'canopy', at: [6, -20, 2], look: [0, 30, 6] },
+    { name: 'canopy', at: [0, 4, 2], look: [0, 40, 6] },
     { name: 'wide', at: [40, 60, 14], look: [-260, -300, 60] },
     { name: 'rocks', at: [-60, 40, 3], look: [-90, 70, 0] },
   ];

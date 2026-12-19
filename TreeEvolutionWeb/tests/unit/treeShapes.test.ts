@@ -49,13 +49,18 @@ describe('tree shapes', () => {
     const pos = g.getAttribute('position');
     const leaf = g.getAttribute('leaf');
     let ground = 0;
-    let up = 0;
+    let lo = Infinity;
+    let hi = -Infinity;
     for (let i = 0; i < pos.count; i++) {
       if (leaf.getX(i) > 0.5) continue;
       const r = Math.hypot(pos.getX(i), pos.getZ(i));
       if (pos.getY(i) === 0 && r < 0.09) ground = Math.max(ground, r);
-      if (Math.abs(pos.getY(i) - 0.32) < 0.03) up = Math.max(up, r);
+      if (Math.abs(pos.getY(i) - 0.32) < 0.03) {
+        lo = Math.min(lo, pos.getX(i));
+        hi = Math.max(hi, pos.getX(i));
+      }
     }
+    const up = (hi - lo) / 2; // the trunk's radius there (it wanders off the axis by design)
     expect(ground).toBeGreaterThan(up * 1.8);
   });
 

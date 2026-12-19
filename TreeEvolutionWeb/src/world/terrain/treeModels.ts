@@ -44,7 +44,7 @@ export function treeGeometry(kind: TreeKind, detail: TreeDetail, t: WorldTreeTun
   return buildTree(kind, detail, variant, paletteFor(kind, t));
 }
 
-/** Leaf cards for a near tree of this variant (High only), or null (dead trees). */
+/** Leaf cards for a near tree of this variant (TreeShape.cardQualities), or null (dead trees). */
 export function treeCards(kind: TreeKind, t: WorldTreeTuning, variant = 0): THREE.BufferGeometry | null {
   return buildLeafCards(kind, variant, paletteFor(kind, t));
 }

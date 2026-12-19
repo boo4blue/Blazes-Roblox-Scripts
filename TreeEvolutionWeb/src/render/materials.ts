@@ -173,7 +173,7 @@ export function sceneryTreeMaterial(): THREE.Material {
   return occluding.material;
 }
 
-/** Alpha-cut leaf cards fringing near tree canopies (High only): the same look, plus the leaf texture. */
+/** Alpha-cut leaf cards fringing near tree canopies (TreeShape.cardQualities): the same look, plus the leaf texture. */
 let cards: TreeMaterial | null = null;
 export function leafCardMaterial(texture: THREE.Texture): THREE.Material {
   if (!cards) {

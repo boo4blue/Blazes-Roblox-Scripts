@@ -2445,6 +2445,32 @@ Quirks (intentional, do not "fix"):
   fighting it until the anger runs out (Brain.RetaliateSeconds, renewed by each of her hits) or it dies.
 - Steering her manually ignores Passive: the player's own skill taps always work.
 
+### Stylised look from the tree tutorial (user 2026-12-19: video youtu.be/0_lkryX-CgM; "Do coloured shade and upward normals on all trees also do his trees … do everything in the video", then "Get rid of the existing trees and replace them with the new style dont add crates and fences use the ideas he talks about to make them better and use that for other things Go") — APPROVED, IN PROGRESS
+Plan (steps, in order; each its own commit): 1 coloured shade + upward leaf normals; 2 replace every tree with the
+tutorial style (fluffy leaf-card puffs); 3 his ideas on rocks (flat-faced lumpy stones, lighter painted edges, grass
+caps); 4 the same ideas on other things (bushes, grass, ferns, ground cover, landmarks); 5 colour grade (+saturation,
+−contrast) + bloom on every quality with a Settings on/off switch. NO crates or fences (REJECTED.md). Shade colour:
+user did not pick; teal by day, moon-blue by night (assumption, stated to the user).
+#### Step 1 — DONE 2026-12-19 (commit 4cae3d3)
+- `render/foliageShader.ts`: `teShadeTint()` tints the shaded side and the sky fill of every stylised material
+  towards `uTeShadeTint` (leaves fully, bark × `barkShadeTint`), brightness kept; leaf normals lean up by `upNormal`
+  after the clump rounding. `setFoliageShadeNight(night)` is called by `render/dayNightLighting.ts` each frame.
+- Numbers: `FoliageLook.shadeTintDay / shadeTintNight / shadeTintStrength / barkShadeTint / upNormal` (webTuning.ts).
+- e2e `tests/e2e/stylizedLook.mjs` (look-<TAG>-day|night-trees|canopy|wide|rocks.png; HIGH=1 for High).
+#### Step 2 — DONE 2026-12-19
+- `world/terrain/treeShapes.ts` rewritten: broadleaf = a cloud of round leaf puffs (big top puff, side puffs on
+  short branches, filler puffs between); conifer = round puffs stacked up the trunk + a small tip puff. Puffs are
+  dodecahedra (36 tris, no pointed tip); the far LOD is ONE puff per tree (tall for conifers) because far trees are
+  most of the forest. Leaf cards: 6 per puff, spread by a golden-angle spiral, card texture alpha blurred
+  (`cardBlurPx`) so the alpha test cuts rounded fluffy outlines. Cards now draw on High AND Medium
+  (`TreeShape.cardQualities`); Low has puffs only.
+- The wasm core's own forest ring (old faceted trees at 17.5–52 m, non-stylised material) is switched off in
+  `forestDirector.ts` (`CORE_TREES_REPLACED` → layout BroadleafTrees / ConiferTrees = 0; tuning.json untouched);
+  the Greenwood trees now start at `worldTuning.json Trees.Inner` 18 m (was 56) and fill that ring.
+- Cost (headless, clearing start view, Medium): 508k triangles vs 431k before. `tests/e2e/world.mjs` hare walk
+  lengthened 3 s → 5 s (the headless browser runs ~4 fps; the check is only "it passes 15 m").
+- Quirks (intentional): far trees are a single puff; dead trees keep their bare-limb shape (no leaves to restyle).
+
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.
 - **User override:** these sessions build without asking (bugs, polish AND new mechanics), choosing sensible defaults

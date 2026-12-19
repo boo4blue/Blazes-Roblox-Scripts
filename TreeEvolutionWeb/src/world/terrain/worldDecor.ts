@@ -5,7 +5,7 @@
 // the area it falls in (density, conifer / dead share), picked by chance for soft area borders.
 // Numbers in worldTuning.json (Trees, Greenwood, Areas).
 import * as THREE from 'three';
-import type { QualityLevel } from '../../config/webTuning';
+import { TreeShape, type QualityLevel } from '../../config/webTuning';
 import type { AreaTreeTuning, WorldGrid, WorldTreeTuning } from '../../data/worldTypes';
 import { leafCardMaterial, sceneryTreeMaterial } from '../../render/materials';
 import { areaWeights, pickArea, treeRules } from './areas';
@@ -106,7 +106,7 @@ export class WorldTrees {
     this.density = t.Density[quality];
     const perArea = (t.Chance * this.density) / (t.Spacing * t.Spacing);
     const material = sceneryTreeMaterial();
-    const cardMaterial = quality === 'high' ? leafCardMaterial(leafCardTexture()) : null;
+    const cardMaterial = (TreeShape.cardQualities as readonly QualityLevel[]).includes(quality) ? leafCardMaterial(leafCardTexture()) : null;
     const instanced = (geometry: THREE.BufferGeometry, mat: THREE.Material, capacity: number) => {
       const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

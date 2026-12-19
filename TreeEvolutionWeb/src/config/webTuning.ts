@@ -183,7 +183,7 @@ export const AmbientOcclusion = {
 export const TreeShape = {
   variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
   deadVariants: 2,
-  maxTrianglesNear: 280, // budget checked by the unit test
+  maxTrianglesNear: 400, // budget checked by the unit test (round leaf puffs)
   maxTrianglesFar: 48,
   trunkSides: { near: 6, far: 3 },
   flare: 2.3, // root flare radius × the trunk radius at the ground
@@ -194,25 +194,29 @@ export const TreeShape = {
   rootDepth: 0.03, // how far below the ground its tip goes (anchors on slopes)
   rootHeight: 0.07, // where on the trunk a root starts
   branches: 3, // primary broadleaf branches, each ending in a clump
-  branchAngleDeg: [35, 55] as const, // primary branches lean this far from upright
-  branchLength: [0.2, 0.28] as const,
-  twigs: 2, // secondary branches forking off primaries, each ending in a smaller clump
+  branchAngleDeg: [42, 60] as const, // primary branches lean this far from upright
+  branchLength: [0.15, 0.2] as const,
+  twigs: 2, // filler puffs between neighbouring side puffs (one cloud of leaves)
   twigAngleDeg: 30, // extra lean of a twig away from its primary
-  canopyGap: 1.0, // clump radius × this: lower = more sky through the canopy (0.8 ≈ 25 % gaps)
-  clumpJitter: 0.12, // share each clump vertex is pushed in / out (lumpy, not spheres)
+  canopyGap: 1.0, // puff radius × this: lower = more sky through the canopy
+  puffSquash: 0.82, // broadleaf puffs' height / width
+  coniferSquash: 0.78, // conifer tier puffs' height / width
+  clumpJitter: 0.1, // share each puff vertex is pushed in / out (lumpy, not spheres)
   clumpShadeInner: 0.62, // vertex colour × this on the canopy's inner side (cool and dark inside)
   clumpHueJitter: 0.05, // per-clump colour wobble
-  coniferTiers: { near: 5, far: 2 },
-  coniferSides: { near: 7, far: 5 },
-  coniferDroop: 0.05, // how far a tier's skirt hangs below its base
-  coniferJag: 0.22, // share the skirt points stick out / in (star-shaped tiers)
-  broadleafClumps: { near: 6, far: 2 },
+  coniferTiers: { near: 6, far: 1 }, // near: round puffs stacked up the trunk plus a small tip puff
+  farPuff: 0.27, // far trees: one puff this wide (× the height) for the whole canopy
+  farConiferSquash: 1.5, // far conifers' one puff is this much taller than wide
   rocks: 2, // small rocks baked at the foot of near trees
   grassBlades: 6, // grass blades baked at the foot of near trees
   rockColor: [0.32, 0.31, 0.29] as const,
   grassColor: [0.16, 0.3, 0.08] as const,
-  cardsPerClump: 3, // leaf cards (High only) fringing each broadleaf clump / conifer tier
-  cardSize: 1.5, // × the clump radius
+  cardQualities: ['high', 'medium'] as const, // graphics qualities that draw the leaf cards (Low: puffs only)
+  cardsPerClump: 6, // leaf cards wrapping each leaf puff
+  cardSize: 1.35, // × the puff radius
+  cardOut: 0.95, // cards sit this far out on the puff (× its radius)
+  cardLeaves: 14, // leaves drawn into the card texture
+  cardBlurPx: 2, // alpha blur radius of the card texture (soft, rounded outlines)
 };
 
 /** Stylised foliage shading for every tree (render/foliageShader.ts): a soft two-tone ramp on half-lambert

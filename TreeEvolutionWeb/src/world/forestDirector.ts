@@ -38,6 +38,7 @@ import { createLand } from './terrain/worldHeight';
 
 /** Decor kinds thinned out on weaker quality presets (they never affect prop positions). */
 const THINNED_DECOR: LayoutKey[] = ['GrassClumps', 'SmallFerns', 'TinyFlowerPatches'];
+const CORE_TREES_REPLACED: LayoutKey[] = ['BroadleafTrees', 'ConiferTrees'];
 
 interface CulledChunk {
   object: THREE.Object3D;
@@ -90,6 +91,9 @@ export class Forest {
     const values = {} as Record<LayoutKey, number>;
     for (const key of Object.keys(w) as (keyof typeof w)[]) (values as Record<string, number>)[key] = w[key];
     for (const key of THINNED_DECOR) values[key] = Math.round(w[key] * quality.grassFraction);
+    // The core's own forest ring (its old faceted tree shapes) is replaced by the stylised Greenwood trees,
+    // which now start at WORLD.Trees.Inner (worldDecor.ts): the core places none.
+    for (const key of CORE_TREES_REPLACED) values[key] = 0;
     const placements = core.generateLayout(values);
     // ':areas1': the open world's area animals arrived (step C part 4): older saves start over once.
     this.layoutSignature = `${w.Seed}:${placements.length}:areas1`;

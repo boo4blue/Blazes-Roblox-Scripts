@@ -205,7 +205,7 @@ const walk = async (ms) => {
 await placeOut(12);
 await wait(600);
 await placeOut(12);
-await walk(3000);
+await walk(5000); // long enough at the headless browser's few frames a second (it only has to pass 15 m)
 const out1 = await fromCentre();
 console.log(`hare ${out1.toFixed(1)} m from the centre after walking out`);
 if (!(out1 > 15)) problems.push(`possessed hare stopped at the clearing edge: ${out1.toFixed(1)} m`);
