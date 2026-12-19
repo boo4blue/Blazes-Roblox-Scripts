@@ -2465,6 +2465,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-13 03:06 · 7dfff9e · 1797122897-0f8f (Spirit Passive toggle + Phase C hour)
 - 2026-12-13 08:10 · 6b88164 · 1797132563-dbb5 (worker was down 03:35–08:09; the 04:09–08:09 sessions collapsed into this one; work = Phase C world map)
 - 2026-12-13 14:09 · 999970a · 1797170576-ea11 (after Phase C; Phase D waits on user answers)
+- 2026-12-19 12:12 · 18c66fb · 1797197316-eacc (worker was down 2026-12-13 15:09 → 12-19 12:09; those hourly sessions collapsed into this one; HEAD includes another session's model library 9a39205..18c66fb)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
