@@ -11,6 +11,7 @@ import type { ForestGateTuning } from '../../data/worldMapTypes';
 import { RoadGate } from '../roadGate';
 import { FACE_DIR, cityGround, rng, type Building, type CityLayout, type Rect } from './cityLayout';
 import { NeonSigns } from './neonSigns';
+import { CityCrowdView } from './cityCrowdView';
 
 function windowTextures(t: CityTuning, seed: number): { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture } {
   const n = t.Render.WindowCells;
@@ -112,6 +113,9 @@ export class CityScene {
   private lampMat: THREE.MeshBasicMaterial;
   private doorMat: THREE.MeshBasicMaterial;
   private signs: NeonSigns;
+  /** Phase D step 3: pedestrians on the sidewalks. */
+  readonly crowd: CityCrowdView;
+  private time = 0;
   private daySky: THREE.Color;
   private nightSky: THREE.Color;
   private sky = new THREE.Color();
@@ -204,6 +208,10 @@ export class CityScene {
       this.root.add(door);
     }
 
+    // Pedestrians.
+    this.crowd = new CityCrowdView(t, layout, sw);
+    this.root.add(this.crowd.group);
+
     // The gate out to the world map, facing into the city.
     this.gate = new RoadGate(gateTuning, t.Gate.Color, t.Gate.TriggerRadius);
     this.gate.place(layout.gate.x, 0, layout.gate.z, Math.PI / 2);
@@ -274,7 +282,9 @@ export class CityScene {
     const L = this.t.Look;
     const night = Math.min(1, Math.max(0, 1 - colorMix));
     this.night = night;
+    this.time += dt;
     this.gate.update(dt);
+    this.crowd.update(this.time, night);
     this.sky.copy(this.daySky).lerp(this.nightSky, night);
     (this.scene.fog as THREE.Fog).color.copy(this.sky);
     const light = L.DayLight + (L.NightLight - L.DayLight) * night;

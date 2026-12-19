@@ -178,6 +178,25 @@ export interface CityTuning {
     BannerSize: [number, number, number];
     BannerBelowCeiling: number;
   };
+  /** Phase D step 3: pedestrians walking loops on the sidewalk round their block. */
+  Crowd: {
+    Count: number; // walkers by day
+    NightShare: number; // × Count at full night
+    Speed: [number, number]; // m/s, min / max
+    Lane: [number, number]; // m in from the block edge (the sidewalk), min / max
+    BodyRadius: number; // shoulders
+    WaistRadius: number;
+    LegRadius: [number, number]; // hips, feet (both legs as one column)
+    ClockwiseShare: number;
+    BodyHeight: number; // torso, standing on the legs
+    LegHeight: number;
+    HeadRadius: number;
+    Bob: number; // m up and down per step
+    StepHz: number;
+    Clothes: string[];
+    Skin: string[];
+    Legs: string;
+  };
   BannerSeconds: number;
 }
 
@@ -231,6 +250,11 @@ export function validateCityTuning(t: CityTuning): CityTuning {
   const hunterRoom = R.List.find((q) => q.Id === 'hunter');
   if (hunterRoom && Math.abs(h.RingCentre[0]) + h.Ring[0] / 2 > hunterRoom.Width / 2) fail('Hunter.Ring does not fit the hall');
   if (!t.Konbini.ShelfColors.length) fail('Konbini.ShelfColors must not be empty');
+  const C = t.Crowd;
+  if (!(C.Count >= 0 && C.NightShare >= 0 && C.NightShare <= 1)) fail('Crowd.Count / NightShare');
+  if (!(C.Speed[0] > 0 && C.Speed[1] >= C.Speed[0])) fail('Crowd.Speed');
+  if (!(C.Lane[0] > 0 && C.Lane[1] >= C.Lane[0] && C.Lane[1] < g.Sidewalk)) fail('Crowd.Lane must stay on the sidewalk');
+  if (!C.Clothes.length || !C.Skin.length) fail('Crowd colours must not be empty');
   return t;
 }
 

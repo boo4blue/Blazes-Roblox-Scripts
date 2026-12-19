@@ -112,6 +112,9 @@ try {
   const gate = d.city.gate;
   if (Math.hypot(d.x - gate.x, d.z - gate.z) > 6.5) problems.push(`did not arrive by the city gate: ${JSON.stringify(d)}`);
   console.log(`city: ${d.city.buildings} buildings, ${d.city.signs} signs`);
+  const dayCrowd = (await until(async () => { const v = await D(); return v.city.crowd > 0 ? v : null; }, 5000))?.city.crowd ?? 0;
+  console.log(`crowd by day: ${dayCrowd}`);
+  if (!(dayCrowd > 100)) problems.push(`too few pedestrians by day: ${dayCrowd}`);
   await look(Math.PI / 2); // up the central avenue (+z)
   await wait(2500);
   await shot('city1-arrival-day');
@@ -184,6 +187,8 @@ try {
   await wait(2500);
   const n = await D();
   if (!(n.city.night > 0.9)) problems.push(`city is not night at 900 s: ${n.city.night}`);
+  console.log(`crowd at night: ${n.city.crowd}`);
+  if (!(n.city.crowd > 0 && n.city.crowd < dayCrowd)) problems.push(`night crowd should be smaller: ${n.city.crowd} vs ${dayCrowd}`);
   await shot('city4-centre-night');
   await standBefore(hunter.x, hunter.z, 14, Math.atan2(hunter.z - o.z, hunter.x - o.x) + Math.PI);
   await wait(2000);

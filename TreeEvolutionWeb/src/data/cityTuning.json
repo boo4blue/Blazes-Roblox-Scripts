@@ -220,5 +220,23 @@
     "BannerSize": [2.4, 4, 0.08],
     "BannerBelowCeiling": 5
   },
+  "Crowd": {
+    "Count": 260,
+    "NightShare": 0.4,
+    "Speed": [0.9, 1.6],
+    "Lane": [0.8, 1.9],
+    "BodyRadius": 0.2,
+    "WaistRadius": 0.17,
+    "LegRadius": [0.14, 0.12],
+    "ClockwiseShare": 0.5,
+    "BodyHeight": 1.05,
+    "LegHeight": 0.55,
+    "HeadRadius": 0.14,
+    "Bob": 0.04,
+    "StepHz": 1.8,
+    "Clothes": ["#2b2f3a", "#e8e4dc", "#5a6b8c", "#8c3b3b", "#3b6b4a", "#c9a46a", "#1d1d22", "#d86fa0", "#4fa3c9"],
+    "Skin": ["#f1d3b8", "#e0b48f", "#c18d64", "#8d5a3b"],
+    "Legs": "#22232a"
+  },
   "BannerSeconds": 2.5
 }

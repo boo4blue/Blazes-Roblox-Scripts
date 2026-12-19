@@ -3679,7 +3679,7 @@ export class TreeGame {
     const fg = this.scenes.forestGate();
     const gates = Object.fromEntries(WORLD_MAP.Areas.map((a) => [a.Id, this.scenes.mapGate(a)]));
     const [ox, oz] = CITY.Origin;
-    const city = { gate: this.scenes.cityGate(), origin: { x: ox, z: oz }, doors: this.cityScene.layout.doors.map((d) => ({ id: d.id, x: ox + d.x, z: oz + d.z })), night: this.cityScene.night, room: this.scenes.room, roomExit: this.scenes.room ? this.scenes.roomExit(this.scenes.room) : null, buildings: this.cityScene.layout.buildings.length, signs: this.cityScene.layout.signs.length };
+    const city = { gate: this.scenes.cityGate(), origin: { x: ox, z: oz }, doors: this.cityScene.layout.doors.map((d) => ({ id: d.id, x: ox + d.x, z: oz + d.z })), night: this.cityScene.night, crowd: this.cityScene.crowd.shown, room: this.scenes.room, roomExit: this.scenes.room ? this.scenes.roomExit(this.scenes.room) : null, buildings: this.cityScene.layout.buildings.length, signs: this.cityScene.layout.signs.length };
     return { scene: this.scenes.scene, viewingMap: this.viewingMap, viewingCity: this.viewingCity, viewingRoom: this.viewingRoom, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale(), city };
   }
 

@@ -2406,6 +2406,24 @@ walkable but have no shopping / activities yet (step 4 Hunter activities wait on
 Quirks (intentional): rooms are always lit (no day / night inside). The ring mat is solid: you walk round it, not
 into it (fights are step 4). Nothing to buy or eat yet. Rooms keep no state.
 
+#### Phase D step 3a — DONE 2026-12-19 (city crowd; 16:09 + 17:09 hourly session)
+Defaults chosen without asking: pedestrians are moving scenery: each walks loops on the sidewalk round its own
+block (own lane, own speed, either way round); they do not collide with you or each other; all are out by day,
+`NightShare` of them at full night. Named NPCs and the weekly calendar for the main buildings are step 3b.
+- `cityTuning.json` + `cityTypes.ts`: `Crowd` (Count 260, NightShare 0.4, Speed 0.9–1.6 m/s, Lane 0.8–1.9 m in
+  from the block edge = on the sidewalk, clear of lamps at the curb and vending machines by the shop fronts;
+  body / waist / leg / head sizes, step bob and rate, ClockwiseShare, clothes / skin / leg colours). Validation: lanes
+  stay on the sidewalk, speeds and shares in range.
+- `src/world/city/cityCrowd.ts` (pure, fixed seed: the same people for everyone): `buildCrowd`, `crowdOut(night)`,
+  `walkerAt(layout, walker, time)` (position + heading on the block loop).
+- `src/world/city/cityCrowdView.ts`: three InstancedMeshes (legs, coat, head) = three draw calls for the whole
+  crowd; `update(time, night)` moves them, bobs each step and shows only those who are out. `cityScene.ts` owns it
+  and updates it with its own clock; `debugScene().city.crowd` = walkers shown.
+- Tests: `tests/unit/cityCrowd.test.ts` (5: deterministic, ranges, always on own lane and never inside a building,
+  speed + heading, fewer at night, validation); `tests/e2e/city.mjs` checks 260 by day and fewer (104) at night.
+Quirks (intentional): pedestrians walk through you and each other, and never cross roads (they loop their own
+block). The crowd clock is the city scene's own (it only moves while you are in the city).
+
 #### Spirit Passive switch — DONE 2026-12-13
 User: "add a toggle to turn the spirit to passive and not kill everything it keeps killing all the monsters".
 Cause: `spiritBrain.trySkills()` auto-cast Spirit Bolt every time it was ready, in every mode.
