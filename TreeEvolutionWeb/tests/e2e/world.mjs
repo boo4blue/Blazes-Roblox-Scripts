@@ -205,7 +205,7 @@ const walk = async (ms) => {
 await placeOut(12);
 await wait(600);
 await placeOut(12);
-await walk(5000); // long enough at the headless browser's few frames a second (it only has to pass 15 m)
+await walk(7000); // long enough at the headless browser's few frames a second (it only has to pass 15 m; card-only trees cost a few frames)
 const out1 = await fromCentre();
 console.log(`hare ${out1.toFixed(1)} m from the centre after walking out`);
 if (!(out1 > 15)) problems.push(`possessed hare stopped at the clearing edge: ${out1.toFixed(1)} m`);
@@ -213,7 +213,7 @@ await shot('w7-hare-leaves-clearing');
 await placeOut(230);
 await wait(1500);
 await placeOut(230);
-await walk(2500);
+await walk(3500);
 const out2 = await fromCentre();
 const tc = await page.evaluate(() => window.__tree.forest.terrain.counts);
 console.log(`hare ${out2.toFixed(1)} m out in the Greenwood; terrain ${JSON.stringify(tc)}`);

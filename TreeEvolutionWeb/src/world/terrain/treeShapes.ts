@@ -443,7 +443,13 @@ function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePale
   const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < count; k++) {
     const size = s.r * TreeShape.cardSize * (0.8 + rand() * 0.4);
-    const g = new THREE.PlaneGeometry(size, size);
+    // A cluster of 3 squares through one centre: two upright, crossing at cardCross, and one lying sideways
+    // through the middle of both, so the leaves show from every side.
+    const sq = [new THREE.PlaneGeometry(size, size), new THREE.PlaneGeometry(size, size), new THREE.PlaneGeometry(size, size)];
+    sq[1].rotateY(TreeShape.cardCross);
+    sq[2].rotateX(Math.PI / 2);
+    const g = mergeGeometries(sq)!;
+    sq.forEach((q) => q.dispose());
     // Spread evenly round the clump (golden-angle spiral, jittered), fewer underneath.
     const t = (k + 0.5) / count;
     const a = k * 2.39996 + rand() * 0.6;
@@ -492,10 +498,10 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
   return merged;
 }
 
-/** A leaf sprig for the leaf cards (TreeShape.card*, a clear border so mipmaps never bleed): pointed leaves
- *  fanning out from the centre in the alpha channel (lightly blurred so the alpha test cuts smooth outlines),
- *  and in the grey colour, which multiplies the leaf colour, each leaf's own shade, a lighter midrib, a darker
- *  stalk end and rim (overlapping leaves read apart). */
+/** The leaf picture for the leaf cards (TreeShape.card*, a clear border so mipmaps never bleed): many small
+ *  pointed leaves at random spots and angles with bare gaps between, in the alpha channel (lightly blurred so the
+ *  alpha test cuts smooth outlines), and in the grey colour, which multiplies the leaf colour, each leaf's own
+ *  shade, a lighter midrib and a darker stalk end. */
 let leafTexture: THREE.DataTexture | null = null;
 export function leafCardTexture(): THREE.DataTexture {
   if (leafTexture) return leafTexture;
@@ -505,27 +511,26 @@ export function leafCardTexture(): THREE.DataTexture {
   const data = new Uint8Array(size * size * 4);
   const rand = rng(4242);
   const lerp = (r: readonly [number, number], k: number) => r[0] + (r[1] - r[0]) * k;
-  // A sprig: leaves start near the card centre and point outwards (golden-angle spread), each a different shade.
+  // A bunch of small leaves at random spots and angles, each a different shade. A leaf lies wholly inside the clear
+  // border (no straight cut edges) and its base keeps a distance from the others' (bare gaps all round).
   const leaves: { x: number; y: number; a: number; l: number; w: number; tone: number }[] = [];
-  for (let i = 0; i < T.cardLeaves; i++) {
-    const dir = i * 2.39996 + (rand() - 0.5) * 0.5;
-    // Every few leaves start behind the centre, so their widest part covers where the stalks meet (no hole).
-    const from = i % TreeShape.cardCoverEvery === 0 ? -0.1 - rand() * 0.04 : 0.03 + rand() * 0.08;
-    const x0 = 0.5 + Math.cos(dir) * from;
-    const y0 = 0.5 + Math.sin(dir) * from;
-    const a = dir + (rand() - 0.5) * 0.6;
-    // Shorten a leaf whose tip would cross the clear border (a straight cut edge reads as a line).
-    const edge = pad / size + 1 / size;
-    const reach = (p: number, d: number) => (d > 0 ? (1 - edge - p) / d : d < 0 ? (edge - p) / d : Infinity);
-    const maxL = Math.min(reach(x0, Math.cos(a)), reach(y0, Math.sin(a)));
-    leaves.push({
-      x: x0,
-      y: y0,
-      a,
-      l: Math.min(lerp(T.cardLeafLength, rand()), maxL),
-      w: lerp(T.cardLeafWidth, rand()),
-      tone: lerp(T.cardLeafTone, rand()),
-    });
+  const edge = pad / size + 2 / size;
+  for (let tries = 0; leaves.length < T.cardLeaves && tries < T.cardLeaves * 60; tries++) {
+    const l = lerp(T.cardLeafLength, rand());
+    const w = lerp(T.cardLeafWidth, rand());
+    const a = rand() * Math.PI * 2;
+    // The first leaf lies across the very centre: wood samples it (uv 0.5, 0.5) in the shadow pass, so it must be opaque.
+    const first = leaves.length === 0;
+    const x = first ? 0.5 - Math.cos(a) * l * 0.4 : edge + w + rand() * (1 - 2 * (edge + w));
+    const y = first ? 0.5 - Math.sin(a) * l * 0.4 : edge + w + rand() * (1 - 2 * (edge + w));
+    const tx = x + Math.cos(a) * l;
+    const ty = y + Math.sin(a) * l;
+    if (tx < edge + w || ty < edge + w || tx > 1 - edge - w || ty > 1 - edge - w) continue;
+    // Inside a circle, so a card never shows as a square of leaves.
+    const rMax = 0.5 - edge - w;
+    if (Math.hypot(x - 0.5, y - 0.5) > rMax || Math.hypot(tx - 0.5, ty - 0.5) > rMax) continue;
+    if (leaves.some((o) => Math.hypot(o.x - x, o.y - y) < T.cardLeafGap * Math.max(l, o.l))) continue;
+    leaves.push({ x, y, a, l, w, tone: lerp(T.cardLeafTone, rand()) });
   }
   let alpha = new Float32Array(size * size);
   const tone = new Float32Array(size * size).fill(lerp(T.cardLeafTone, 0.5)); // under clear pixels too: no dark halo in mipmaps

@@ -192,7 +192,7 @@ export const AmbientOcclusion = {
 export const TreeShape = {
   variants: 4, // shapes per kind (conifer, broadleaf); dead trees use deadVariants
   deadVariants: 2,
-  maxTrianglesNear: 400, // budget checked by the unit test (round leaf puffs)
+  maxTrianglesNear: 480, // budget checked by the unit test (raised for the 3-square leaf card clusters)
   maxTrianglesFar: 48,
   trunkSides: { near: 6, far: 3 },
   flare: 2.3, // root flare radius × the trunk radius at the ground
@@ -223,17 +223,21 @@ export const TreeShape = {
   cardQualities: ['high', 'medium'] as const, // with leaf puffs on: qualities that add the fringe cards (Low: puffs only)
   leafPuffs: false, // false: no green puff meshes, every canopy is made only of leaf cards (user, 2026-12-19)
   cardsPerClump: 6, // leaf cards wrapping each leaf puff (when leafPuffs is on)
-  cardsPerClumpFill: 16, // cards filling each near clump when there is no puff behind them
-  farCards: 14, // cards filling a far tree's one canopy clump
+  cardsPerClumpFill: 8, // card clusters filling each near clump when there is no puff behind them
+  farCards: 6, // card clusters filling a far tree's one canopy clump
+  // Each card is a cluster of 3 squares through one centre (user, 2026-12-19): two upright ones crossing at
+  // cardCross radians, and one lying sideways through the middle of both.
+  cardCross: Math.PI / 2,
   cardInner: 0.3, // cards sit between this and cardOut × the clump radius from its centre (a full, see-through-free volume)
   cardSize: 1.35, // × the puff radius
   cardOut: 0.95, // cards sit this far out on the puff (× its radius)
-  cardLeaves: 16, // leaves drawn into the card texture, fanning out from its centre like a sprig
-  cardTexturePx: 128, // card texture size (square)
+  // Leaf picture (user, 2026-12-19): a bunch of small leaves at random spots and angles, with bare gaps all round.
+  cardLeaves: 60, // small leaves scattered over the card texture
+  cardLeafGap: 0.55, // a new leaf's base must be at least this × its length from every other leaf's base (leaves gaps)
+  cardTexturePx: 256, // card texture size (square)
   cardBlurPx: 1, // alpha blur radius (keeps the alpha-cut outline smooth without rounding the tips off)
-  cardLeafLength: [0.24, 0.34] as const, // leaf length range (× the card)
-  cardCoverEvery: 4, // every Nth leaf starts behind the centre and covers it
-  cardLeafWidth: [0.075, 0.1] as const, // leaf half-width range at its widest (× the card)
+  cardLeafLength: [0.09, 0.15] as const, // leaf length range (× the card)
+  cardLeafWidth: [0.025, 0.04] as const, // leaf half-width range at its widest (× the card)
   cardLeafTone: [0.8, 1.0] as const, // per-leaf brightness (the texture multiplies the leaf colour)
   cardVein: 0.14, // extra brightness along each leaf's midrib
   cardVeinWidth: 0.12, // midrib half-width (× the leaf's half-width there)

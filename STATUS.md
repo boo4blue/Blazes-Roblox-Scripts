@@ -2511,6 +2511,19 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   the clear border (no straight cut edges), and cards fade out as they turn edge-on to the camera
   (`FoliageLook.cardEdgeFade` [0.12, 0.35] on |cos view angle|, face normal from screen derivatives) so side-on cards
   never show as thin streaks.
+- **3-square clusters + small-leaf picture** (user, 2026-12-19: "Instead 3 put inside each other so 1 will be
+  flipped side ways and in the middle of the other 2 that are different sides also improve the leafs so its a bunch
+  of small leaves and there are spots without leaves all around and they are in random position on the texture"):
+  - `clumpCards` builds each card as 3 squares through one centre: two upright crossing at `cardCross` (90°) and
+    one lying sideways through the middle of both, then turned/spun as before. Counts dropped to keep the cost:
+    `cardsPerClumpFill` 8, `farCards` 6; `maxTrianglesNear` raised 400 → 480 (far stays ≤ 48).
+  - `leafCardTexture()`: 256 px; up to `cardLeaves` 60 small leaves (`cardLeafLength` 0.09–0.15, `cardLeafWidth`
+    0.025–0.04) at random spots and angles inside a circle (no square-shaped cards), each base kept
+    `cardLeafGap` × its length from the others (bare gaps all round). **Quirk:** the first leaf always lies across
+    the exact centre, because wood samples uv (0.5, 0.5) in the shadow pass and needs it opaque.
+  - Cost: ~9% fewer frames in the headless test browser; `world.mjs` hare walks lengthened 5 → 7 s and 2.5 → 3.5 s
+    (same distance thresholds). Checked: unit tests (coverage 10–65%, centre opaque), texture dump,
+    `stylizedLook.mjs` TAG=cluster, `world.mjs` OK.
 - NOT converted (on purpose / later): silkhollow dead trees (no leaves), areaDecor Giants (still puff geometry with
   `sceneryTreeMaterial`), the player's own tree.
 - Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),

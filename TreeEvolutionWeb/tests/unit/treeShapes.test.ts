@@ -77,7 +77,9 @@ describe('tree shapes', () => {
     const data = tex.image.data as Uint8Array;
     const size = tex.image.width;
     for (let x = 0; x < size; x++) expect(data[x * 4 + 3]).toBe(0); // clear top row
-    expect(data.filter((_, i) => i % 4 === 3 && data[i] > 0).length).toBeGreaterThan(size * size * 0.1);
+    const covered = data.filter((_, i) => i % 4 === 3 && data[i] > 0).length / (size * size);
+    expect(covered).toBeGreaterThan(0.1);
+    expect(covered).toBeLessThan(0.65); // small scattered leaves with bare gaps between
     // Wood samples the centre (uv 0.5, 0.5) in the shadow pass: it must be opaque.
     const c = Math.floor(size / 2);
     for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) expect(data[((c + dy) * size + c + dx) * 4 + 3]).toBe(255);
