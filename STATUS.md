@@ -2378,6 +2378,34 @@ the world map is unchanged (huts). `neonSigns.ts` keeps its canvas-atlas sizes (
 code constants: they are texture layout, not tuning; the layout seed is a code constant on purpose (same city for
 everyone).
 
+#### Phase D step 2 — DONE 2026-12-19 (doors + the three rooms; 15:09 hourly session)
+Defaults chosen without asking (the user approved the plan; "entering a building loads its own room"): each room is
+its own scene; you walk in through the glowing door and out through a lit exit door inside; rooms are furnished and
+walkable but have no shopping / activities yet (step 4 Hunter activities wait on the user).
+- `cityTuning.json` + `cityTypes.ts`: `Doors` (trigger 1.2 m, re-arm 3 m, ArriveOut 2.4 m in front of the door),
+  `Rooms` (Origin [12000, 0], exit trigger 1.0 m, re-arm 2.2 m, ArriveIn 2.6 m, WallInset, door size, light /
+  ambient, lamp, trim, and `List`: per room size, floor / wall / trim / light colours, `Bright` × light — the
+  Hunter hall is 2.6), `Konbini`, `Ramen`, `Hunter` (every furniture size, colour and spacing). Validation: every
+  main building has a room big enough to arrive in, door / exit distances, the ring fits the hall.
+- `src/world/city/interiors/roomLayout.ts` (pure): `Prop` boxes, `roomOf`, `roomExit`, `roomArrive`, `roomProps`
+  (dispatches to the building files), `roomCollide` (walls + solid props), `box()`.
+  `convenienceStore.ts` (Lumen Mart: 3 shelf rows with coloured goods bands, a glowing fridge wall, the till counter
+  by the door), `ramenShop.ts` (Hoshi Ramen: wooden bar, 6 stools, kitchen counter, 4 red lanterns),
+  `hunterAssociation.ts` (reception desk, raised ring with 4 posts and 3 ropes a side, 4 training dummies, 2 guild
+  banners). `roomScene.ts`: the room's THREE.Scene (box seen from inside, trim stripe, ceiling point light, lit exit
+  door `exit-<id>`, props merged per colour; unlit for glow props), `collide()`, `ground()` = 0.
+- `sceneManager.ts`: SceneId adds `room` + `room` id; `CityLink.doors` (from `cityLink(CITY, layout)`); in the city
+  the nearest door within Doors.TriggerRadius loads its room (banner = the building's name); everything in the city
+  stays shut after arriving until you are RearmDistance from the gate and every door; the room exit goes back out
+  ArriveOut in front of that building's door, facing the street; `cityDoor()`, `roomExit()`; save `{scene:'room',
+  room}` (an unknown room falls back to the forest; a reload never fires the exit); ×1.6 speed in rooms too.
+- `app.ts`: rooms are built the first time you go in (`rooms` map); `viewingRoom`; render / ground / body / collision
+  / camera ground for rooms; `debugScene().city.room` + `roomExit`.
+- Tests: `tests/unit/cityRooms.test.ts` (8), `tests/e2e/city.mjs` step 3b (each door → room shot
+  `city-room-<id>.png`, walk into the furniture, exit back next to the door).
+Quirks (intentional): rooms are always lit (no day / night inside). The ring mat is solid: you walk round it, not
+into it (fights are step 4). Nothing to buy or eat yet. Rooms keep no state.
+
 #### Spirit Passive switch — DONE 2026-12-13
 User: "add a toggle to turn the spirit to passive and not kill everything it keeps killing all the monsters".
 Cause: `spiritBrain.trySkills()` auto-cast Spirit Bolt every time it was ready, in every mode.

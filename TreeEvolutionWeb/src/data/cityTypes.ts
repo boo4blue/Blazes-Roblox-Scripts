@@ -104,7 +104,93 @@ export interface CityTuning {
     DoorGlow: [number, number];
     SunOffset: [number, number, number];
   };
+  /** Phase D step 2: a main building's glowing door loads its room. */
+  Doors: { TriggerRadius: number; RearmDistance: number; ArriveOut: number };
+  Rooms: {
+    Origin: [number, number]; // every room is its own scene centred here
+    ExitTrigger: number;
+    ExitRearm: number;
+    ArriveIn: number; // m in from the entrance wall you appear at
+    WallInset: number; // the human stays this far from the walls
+    DoorSize: [number, number];
+    Light: number;
+    Ambient: number;
+    LampDrop: number; // m below the ceiling
+    LampRange: number; // × the room's longest side
+    TrimHeight: number;
+    TrimAboveDoor: number;
+    Background: number; // × the wall colour, behind the open door frame
+    List: RoomTuning[];
+  };
+  Konbini: {
+    ShelfRows: number;
+    ShelfSize: [number, number, number];
+    ShelfGap: number;
+    ShelfColors: string[];
+    Counter: [number, number, number];
+    FridgeWall: [number, number, number];
+    Fridge: string;
+    Shelf: string;
+    ShelfShiftZ: number;
+    Goods: { First: number; Step: number; Height: number; Bands: number };
+    CounterFromWall: number;
+    CounterFromDoor: number;
+  };
+  Ramen: {
+    Bar: [number, number, number];
+    BarFromBack: number;
+    Stools: number;
+    StoolRadius: number;
+    StoolHeight: number;
+    Kitchen: [number, number, number];
+    Lanterns: number;
+    Lantern: string;
+    Wood: string;
+    KitchenColor: string;
+    StoolColor: string;
+    StoolGap: number;
+    LanternSize: number;
+    LanternLength: number;
+    LanternDrop: number;
+  };
+  Hunter: {
+    Desk: [number, number, number];
+    DeskFromBack: number;
+    Ring: [number, number, number];
+    RingCentre: [number, number];
+    RingPosts: number;
+    Ropes: number;
+    Rope: string;
+    Mat: string;
+    Dummies: number;
+    DummySpot: [number, number];
+    DummySpacing: number;
+    DummySize: [number, number];
+    Dummy: string;
+    Banner: string;
+    DeskColor: string;
+    PostColor: string;
+    PostHeight: number;
+    RopeThickness: number;
+    ArmSpan: number;
+    ArmThickness: number;
+    ArmAt: number;
+    BannerSize: [number, number, number];
+    BannerBelowCeiling: number;
+  };
   BannerSeconds: number;
+}
+
+export interface RoomTuning {
+  Id: MainBuildingId;
+  Width: number;
+  Depth: number;
+  Height: number;
+  Floor: string;
+  Wall: string;
+  Trim: string;
+  LightColor: string;
+  Bright: number; // × Rooms.Light and Rooms.Ambient (a big hall needs more)
 }
 
 export function validateCityTuning(t: CityTuning): CityTuning {
@@ -132,6 +218,19 @@ export function validateCityTuning(t: CityTuning): CityTuning {
   const wr = t.Render.WindowRect;
   if (!(wr[0] + wr[2] <= 1 && wr[1] + wr[3] <= 1)) fail('Render.WindowRect must fit in its cell');
   if (!(t.Markings.ZebraStripe > 0 && t.Markings.DashLength > 0)) fail('Markings sizes');
+  const D = t.Doors;
+  if (!(D.RearmDistance > D.TriggerRadius && D.ArriveOut > D.TriggerRadius)) fail('Doors distances');
+  const R = t.Rooms;
+  if (!(R.ExitRearm > R.ExitTrigger && R.ArriveIn > R.ExitTrigger + R.WallInset)) fail('Rooms exit distances');
+  for (const m of t.MainBuildings) {
+    const room = R.List.find((q) => q.Id === m.Id);
+    if (!room) fail(`${m.Id}: no room in Rooms.List`);
+    else if (!(room.Depth > 2 * R.ArriveIn && room.Width > R.DoorSize[0] + 2 * R.WallInset)) fail(`${m.Id}: room too small`);
+  }
+  const h = t.Hunter;
+  const hunterRoom = R.List.find((q) => q.Id === 'hunter');
+  if (hunterRoom && Math.abs(h.RingCentre[0]) + h.Ring[0] / 2 > hunterRoom.Width / 2) fail('Hunter.Ring does not fit the hall');
+  if (!t.Konbini.ShelfColors.length) fail('Konbini.ShelfColors must not be empty');
   return t;
 }
 

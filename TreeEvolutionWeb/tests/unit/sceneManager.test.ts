@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_MAP, validateWorldMapTuning, type WorldMapTuning } from '../../src/data/worldMapTypes';
 import { CITY } from '../../src/data/cityTypes';
-import { SceneManager, CITY_AREA } from '../../src/game/sceneManager';
+import { SceneManager, CITY_AREA, cityLink } from '../../src/game/sceneManager';
 import { buildCityLayout } from '../../src/world/city/cityLayout';
 
 const T = WORLD_MAP;
 const G = T.ForestGate;
 const LAYOUT = buildCityLayout(CITY);
-const make = (t: WorldMapTuning = T) => new SceneManager(t, () => ({ x: 0, z: 0 }), { t: CITY, gate: LAYOUT.gate });
+const make = (t: WorldMapTuning = T) => new SceneManager(t, () => ({ x: 0, z: 0 }), cityLink(CITY, LAYOUT));
 
 describe('scene manager', () => {
   it('the forest gate sits Distance from the trunk at AngleDeg', () => {

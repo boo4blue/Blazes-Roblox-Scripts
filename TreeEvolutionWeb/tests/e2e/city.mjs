@@ -1,6 +1,7 @@
 // Headless check of Phase D step 1 (npm run build first): from the world map, New Hope City's gate takes the
 // human into the city (its own scene, faster walking), buildings push them out, the city follows the game's
-// day / night clock (screenshots by day and by night) and the city gate takes them back to the map.
+// day / night clock (screenshots by day and by night), each main building's door loads its room (and its exit
+// leads back out), and the city gate takes them back to the map.
 // Writes tests/e2e/shots/city*.png; exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -132,7 +133,6 @@ try {
 
   // 3. A building pushes the human out: put her in the middle of the Hunter Association.
   const hunter = d.city.doors.find((q) => q.id === 'hunter');
-  await page.evaluate(([x, z]) => { const p = window.__tree.player; p.x = x; p.z = z; }, [hunter.x, hunter.z]);
   await standBefore(hunter.x, hunter.z, 14, Math.atan2(hunter.z - o.z, hunter.x - o.x) + Math.PI);
   await wait(2000);
   await shot('city3-hunter-day');
@@ -148,6 +148,34 @@ try {
   const lx = pushed.x - 9000;
   const lz = pushed.z;
   if (lx > lot.b.x0 && lx < lot.b.x1 && lz > lot.b.z0 && lz < lot.b.z1) problems.push(`not pushed out of the Hunter Association: ${lx}, ${lz}`);
+
+  // 3b. Phase D step 2: each main building's glowing door loads its room; its exit leads back to the street.
+  for (const id of ['konbini', 'ramen', 'hunter']) {
+    const door = d.city.doors.find((q) => q.id === id);
+    await page.evaluate(() => { const p = window.__tree.player; p.x = 9000; p.z = 0; }); // the centre: re-arm
+    await wait(600);
+    await put(door.x, door.z);
+    const inRoom = await until(async () => { const v = await D(); return v.scene === 'room' && v.city.room === id ? v : null; }, 8000);
+    if (!inRoom) { problems.push(`${id}: door did not load the room: ${JSON.stringify(await D())}`); continue; }
+    if (!inRoom.viewingRoom) problems.push(`${id}: not viewing the room`);
+    await look(Math.PI / 2); // into the room
+    await wait(2000);
+    await shot(`city-room-${id}`);
+    // Walk into the furniture: pushed out, still inside the walls.
+    const ex = inRoom.city.roomExit;
+    await page.keyboard.down('w');
+    await wait(2500);
+    await page.keyboard.up('w');
+    const walked = await D();
+    if (walked.scene !== 'room') problems.push(`${id}: walking inside left the room`);
+    // Back out through the exit door.
+    await put(ex.x, ex.z + 4);
+    await wait(600);
+    await put(ex.x, ex.z);
+    const back = await until(async () => { const v = await D(); return v.scene === 'city' ? v : null; }, 8000);
+    if (!back) problems.push(`${id}: exit did not go back to the city`);
+    else if (Math.hypot(back.x - door.x, back.z - door.z) > 3) problems.push(`${id}: not back by its door: ${JSON.stringify(back)}`);
+  }
 
   // 4. Night: the same views with lit windows and neon.
   await setTime(900);

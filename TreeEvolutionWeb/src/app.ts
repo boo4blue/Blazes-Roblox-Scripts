@@ -162,11 +162,13 @@ import { ItemDrag, type SlotKey } from './ui/itemDrag';
 import { VisionMenu } from './ui/visionMenu';
 import { WorldItemView } from './world/worldItemView';
 import { WORLD_MAP } from './data/worldMapTypes';
-import { SceneManager, type SceneStep } from './game/sceneManager';
+import { SceneManager, cityLink, type SceneStep } from './game/sceneManager';
 import { WorldMapScene } from './world/worldMapScene';
 import { CITY } from './data/cityTypes';
 import { buildCityLayout, cityCollide } from './world/city/cityLayout';
 import { CityScene } from './world/city/cityScene';
+import { RoomScene } from './world/city/interiors/roomScene';
+import type { MainBuildingId } from './data/cityTypes';
 import { RoadGate } from './world/roadGate';
 import { HumanCharacter, type HumanApi } from './game/human/humanState';
 import { HumanBody } from './world/humanBody';
@@ -294,6 +296,8 @@ export class TreeGame {
   private worldMap!: WorldMapScene;
   /** Phase D: New Hope City, its own scene (world/city/). */
   private cityScene!: CityScene;
+  /** Phase D step 2: main building rooms, each its own scene, built the first time you go in. */
+  private rooms = new Map<MainBuildingId, RoomScene>();
   private roadGate!: RoadGate;
   private playerLink!: PlayerLink;
   private playerEye: () => boolean = () => false;
@@ -930,7 +934,7 @@ export class TreeGame {
       tuning: BEAST.Possession,
       joystick: { radius: GROWTH.Input.JoystickRadius, deadzone: GROWTH.Input.JoystickDeadzone },
       look: () => ({ degreesPerScreenHeight: t.Camera.DegreesPerScreenHeight, sensitivity: this.rig.sensitivity, invertY: this.rig.invertY }),
-      ground: (x, z) => (this.viewingMap ? this.worldMap.ground() : this.viewingCity ? this.cityScene.ground(x, z) : this.forest.ground(x, z)),
+      ground: (x, z) => (this.viewingMap ? this.worldMap.ground() : this.viewingCity ? this.cityScene.ground(x, z) : this.viewingRoom ? this.roomScene()!.ground() : this.forest.ground(x, z)),
       body: bodyOf,
       host: {
         mana: () => this.resources.get('Mana'),
@@ -1705,7 +1709,7 @@ export class TreeGame {
     // Phase C: the road gate at the forest edge and the mini world map (its own scene, far from the forest).
     // Phase D: the map's New Hope City gate leads into the city.
     const cityLayout = buildCityLayout(CITY);
-    this.scenes = new SceneManager(WORLD_MAP, () => ({ x: trunk[0], z: trunk[2] }), { t: CITY, gate: cityLayout.gate });
+    this.scenes = new SceneManager(WORLD_MAP, () => ({ x: trunk[0], z: trunk[2] }), cityLink(CITY, cityLayout));
     this.worldMap = new WorldMapScene(WORLD_MAP);
     this.cityScene = new CityScene(CITY, cityLayout, WORLD_MAP.ForestGate);
     this.roadGate = new RoadGate(WORLD_MAP.ForestGate);
@@ -1714,7 +1718,7 @@ export class TreeGame {
     this.scene.add(this.roadGate.group);
     this.player = new HumanCharacter(HUMAN, {
       ...humanApi,
-      worldRadius: () => (this.scenes.onMap || this.scenes.inCity ? 0 : WORLD.Walk.Radius),
+      worldRadius: () => (this.scenes.onMap || this.scenes.inCity || this.scenes.inRoom ? 0 : WORLD.Walk.Radius),
       speedScale: () => this.scenes.speedScale(),
     });
     this.playerBody = new HumanBody(HUMAN, SPIRIT.Anim, (x, z) => this.playerGround(x, z));
@@ -3516,6 +3520,7 @@ export class TreeGame {
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
     if (this.viewingMap) this.gfx.render(this.worldMap.scene, this.camera);
     else if (this.viewingCity) this.gfx.render(this.cityScene.scene, this.camera);
+    else if (this.viewingRoom) this.gfx.render(this.roomScene()!.scene, this.camera);
     else {
       this.followShadows();
       this.gfx.render(this.scene, this.camera);
@@ -3596,20 +3601,35 @@ export class TreeGame {
     return this.scenes.inCity && this.possession.steeringHuman;
   }
 
+  /** The camera shows a main building's room: steering the player's human while they are in it. */
+  private get viewingRoom(): boolean {
+    return this.scenes.inRoom && this.possession.steeringHuman;
+  }
+
   /** The camera shows a scene other than the forest. */
   private get viewingAway(): boolean {
-    return this.viewingMap || this.viewingCity;
+    return this.viewingMap || this.viewingCity || this.viewingRoom;
+  }
+
+  /** The room the player's human is in (built on first use), if any. */
+  private roomScene(): RoomScene | null {
+    const id = this.scenes.room;
+    if (!this.scenes.inRoom || !id) return null;
+    let r = this.rooms.get(id);
+    if (!r) this.rooms.set(id, (r = new RoomScene(CITY, id)));
+    return r;
   }
 
   /** Ground under the player's human in their current scene. */
   private playerGround(x: number, z: number): number {
     if (this.scenes.inCity) return this.cityScene.ground(x, z);
+    if (this.scenes.inRoom) return this.roomScene()!.ground();
     return this.scenes.onMap ? this.worldMap.ground() : this.forest.ground(x, z);
   }
 
   /** The player's body lives in the scene the human is in. */
   private placePlayerBody(): void {
-    (this.scenes.onMap ? this.worldMap.scene : this.scenes.inCity ? this.cityScene.scene : this.scene).add(this.playerBody.group);
+    (this.scenes.onMap ? this.worldMap.scene : this.scenes.inCity ? this.cityScene.scene : this.scenes.inRoom ? this.roomScene()!.scene : this.scene).add(this.playerBody.group);
   }
 
   private updateScenes(realDt: number): void {
@@ -3627,6 +3647,10 @@ export class TreeGame {
       const c = cityCollide(this.cityScene.layout, CITY, p.x - ox, p.z - oz, CITY.HumanRadius);
       p.x = ox + c.x;
       p.z = oz + c.z;
+    } else if (this.scenes.inRoom) {
+      const c = this.roomScene()!.collide(p.x, p.z, CITY.HumanRadius);
+      p.x = c.x;
+      p.z = c.z;
     }
     if (!this.possession.steeringHuman) return; // gates work only while you walk the human
     const step = this.scenes.update(p.x, p.z);
@@ -3645,7 +3669,8 @@ export class TreeGame {
     p.heading = step.heading;
     this.placePlayerBody();
     const fast = step.scene === 'map' ? WORLD_MAP.SpeedMultiplier : step.scene === 'city' ? CITY.SpeedMultiplier : 0;
-    this.toast.show(fast ? `${step.banner} · ×${fast} speed` : step.banner, step.scene === 'city' ? CITY.BannerSeconds : WORLD_MAP.BannerSeconds);
+    const cityish = step.scene === 'city' || step.scene === 'room';
+    this.toast.show(fast ? `${step.banner} · ×${fast} speed` : step.banner, cityish ? CITY.BannerSeconds : WORLD_MAP.BannerSeconds);
     this.saveNow();
   }
 
@@ -3654,8 +3679,8 @@ export class TreeGame {
     const fg = this.scenes.forestGate();
     const gates = Object.fromEntries(WORLD_MAP.Areas.map((a) => [a.Id, this.scenes.mapGate(a)]));
     const [ox, oz] = CITY.Origin;
-    const city = { gate: this.scenes.cityGate(), origin: { x: ox, z: oz }, doors: this.cityScene.layout.doors.map((d) => ({ id: d.id, x: ox + d.x, z: oz + d.z })), night: this.cityScene.night, buildings: this.cityScene.layout.buildings.length, signs: this.cityScene.layout.signs.length };
-    return { scene: this.scenes.scene, viewingMap: this.viewingMap, viewingCity: this.viewingCity, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale(), city };
+    const city = { gate: this.scenes.cityGate(), origin: { x: ox, z: oz }, doors: this.cityScene.layout.doors.map((d) => ({ id: d.id, x: ox + d.x, z: oz + d.z })), night: this.cityScene.night, room: this.scenes.room, roomExit: this.scenes.room ? this.scenes.roomExit(this.scenes.room) : null, buildings: this.cityScene.layout.buildings.length, signs: this.cityScene.layout.signs.length };
+    return { scene: this.scenes.scene, viewingMap: this.viewingMap, viewingCity: this.viewingCity, viewingRoom: this.viewingRoom, x: p.x, z: p.z, present: p.present, steering: this.possession.steeringHuman, forestGate: fg, gates, speed: this.scenes.speedScale(), city };
   }
 
   // ---- Phase B: the player human's items and HUD Vision

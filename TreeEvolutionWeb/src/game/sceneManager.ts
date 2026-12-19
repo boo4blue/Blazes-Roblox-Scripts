@@ -7,10 +7,17 @@
 // Phase D: the map's New Hope City gate leads into the city (its own scene around CITY.Origin); the city's gate
 // leads back out to the map. The city gate uses the city's own Gate radius / rearm distance and ArriveOffset.
 // Pure logic: app.ts moves the human, switches the rendered scene and shows the banners.
-import type { CityTuning } from '../data/cityTypes';
+import type { CityTuning, MainBuildingId } from '../data/cityTypes';
+import { FACE_DIR, type CityLayout } from '../world/city/cityLayout';
+import { roomArrive, roomExit, roomOf } from '../world/city/interiors/roomLayout';
 import type { MapArea, WorldMapTuning } from '../data/worldMapTypes';
 
-export type SceneId = 'forest' | 'map' | 'city';
+export type SceneId = 'forest' | 'map' | 'city' | 'room';
+
+/** The city link from a built city layout. */
+export function cityLink(t: CityTuning, l: CityLayout): CityLink {
+  return { t, gate: l.gate, doors: l.doors.map((d) => ({ id: d.id, x: d.x, z: d.z, dir: FACE_DIR[d.face] })) };
+}
 
 /** The map area whose gate leads into the city. */
 export const CITY_AREA = 'new_hope';
@@ -19,14 +26,17 @@ export const CITY_AREA = 'new_hope';
 export interface CityLink {
   t: CityTuning;
   gate: { x: number; z: number };
+  /** Main buildings' door triggers (city-local) and the way each faces (out of the building). */
+  doors: { id: MainBuildingId; x: number; z: number; dir: [number, number] }[];
 }
 
 export interface SceneSave {
   scene: SceneId;
+  room?: MainBuildingId;
 }
 
 export type SceneStep =
-  | { kind: 'enter'; scene: SceneId; x: number; z: number; heading: number; banner: string }
+  | { kind: 'enter'; scene: SceneId; x: number; z: number; heading: number; banner: string; room?: MainBuildingId }
   | { kind: 'closed'; area: MapArea };
 
 interface Spot {
@@ -36,6 +46,8 @@ interface Spot {
 
 export class SceneManager {
   scene: SceneId = 'forest';
+  /** Which main building's room, while scene is 'room'. */
+  room: MainBuildingId | null = null;
   /** False right after going through a gate (or being told one is shut) until the human walks away. */
   private armed = true;
 
@@ -53,10 +65,14 @@ export class SceneManager {
     return this.scene === 'city';
   }
 
+  get inRoom(): boolean {
+    return this.scene === 'room';
+  }
+
   /** × speed for the human in the current scene. */
   speedScale(): number {
     if (this.onMap) return this.t.SpeedMultiplier;
-    if (this.inCity && this.city) return this.city.t.SpeedMultiplier;
+    if ((this.inCity || this.inRoom) && this.city) return this.city.t.SpeedMultiplier;
     return 1;
   }
 
@@ -65,6 +81,22 @@ export class SceneManager {
     if (!this.city) return undefined;
     const [ox, oz] = this.city.t.Origin;
     return { x: ox + this.city.gate.x, z: oz + this.city.gate.z };
+  }
+
+  /** A main building's door trigger (world coordinates). */
+  cityDoor(id: MainBuildingId): Spot | undefined {
+    const d = this.city?.doors.find((q) => q.id === id);
+    if (!d) return undefined;
+    const [ox, oz] = this.city!.t.Origin;
+    return { x: ox + d.x, z: oz + d.z };
+  }
+
+  /** The exit door's trigger inside a room (world coordinates). */
+  roomExit(id: MainBuildingId): Spot | undefined {
+    if (!this.city) return undefined;
+    const e = roomExit(this.city.t, roomOf(this.city.t, id));
+    const [ox, oz] = this.city.t.Rooms.Origin;
+    return { x: ox + e.x, z: oz + e.z };
   }
 
   /** The scene an area's map gate leads to, if it is open and built. */
@@ -95,14 +127,29 @@ export class SceneManager {
   /** Call every frame with the human's position; returns a move to make, if any. */
   update(x: number, z: number): SceneStep | null {
     const G = this.t.ForestGate;
-    if (this.inCity && this.city) {
-      const C = this.city.t.Gate;
-      const g = this.cityGate()!;
-      const d = Math.hypot(x - g.x, z - g.z);
+    if (this.inRoom && this.city && this.room) {
+      const R = this.city.t.Rooms;
+      const e = this.roomExit(this.room)!;
+      const d = Math.hypot(x - e.x, z - e.z);
       if (!this.armed) {
-        if (d >= C.RearmDistance) this.armed = true;
+        if (d >= R.ExitRearm) this.armed = true;
         return null;
       }
+      if (d > R.ExitTrigger) return null;
+      return this.outOfRoom();
+    }
+    if (this.inCity && this.city) {
+      const C = this.city.t.Gate;
+      const D = this.city.t.Doors;
+      const g = this.cityGate()!;
+      const d = Math.hypot(x - g.x, z - g.z);
+      const doors = this.city.doors.map((q) => ({ q, d: Math.hypot(x - this.cityDoor(q.id)!.x, z - this.cityDoor(q.id)!.z) }));
+      if (!this.armed) {
+        if (d >= C.RearmDistance && doors.every((o) => o.d >= D.RearmDistance)) this.armed = true;
+        return null;
+      }
+      const door = doors.find((o) => o.d <= D.TriggerRadius);
+      if (door) return this.intoRoom(door.q.id);
       if (d > C.TriggerRadius) return null;
       this.scene = 'map';
       this.armed = false;
@@ -150,6 +197,29 @@ export class SceneManager {
     return { kind: 'enter', scene: 'forest', ...at, banner: near.a.Name };
   }
 
+  private intoRoom(id: MainBuildingId): SceneStep {
+    const T = this.city!.t;
+    const a = roomArrive(T, roomOf(T, id));
+    const [ox, oz] = T.Rooms.Origin;
+    this.scene = 'room';
+    this.room = id;
+    this.armed = false;
+    const name = T.MainBuildings.find((m) => m.Id === id)!.Name;
+    return { kind: 'enter', scene: 'room', room: id, x: ox + a.x, z: oz + a.z, heading: a.heading, banner: name };
+  }
+
+  /** Out of the room onto the street, ArriveOut in front of the building's door, facing away from it. */
+  private outOfRoom(): SceneStep {
+    const L = this.city!;
+    const door = L.doors.find((q) => q.id === this.room)!;
+    const at = this.cityDoor(door.id)!;
+    const o = L.t.Doors.ArriveOut;
+    this.scene = 'city';
+    this.room = null;
+    this.armed = false;
+    return { kind: 'enter', scene: 'city', x: at.x + door.dir[0] * o, z: at.z + door.dir[1] * o, heading: Math.atan2(door.dir[1], door.dir[0]), banner: 'New Hope City' };
+  }
+
   /** `o` m from `gate` towards `toward`, facing that way. */
   private away(gate: Spot, toward: Spot, o: number): { x: number; z: number; heading: number } {
     let dx = toward.x - gate.x;
@@ -177,11 +247,13 @@ export class SceneManager {
   }
 
   toSave(): SceneSave {
-    return { scene: this.scene };
+    return this.scene === 'room' && this.room ? { scene: 'room', room: this.room } : { scene: this.scene };
   }
 
   restore(s: SceneSave | undefined): void {
-    this.scene = s?.scene === 'map' ? 'map' : s?.scene === 'city' && this.city ? 'city' : 'forest';
+    const room = s?.scene === 'room' && this.city?.doors.some((d) => d.id === s.room) ? s.room! : null;
+    this.scene = s?.scene === 'map' ? 'map' : s?.scene === 'city' && this.city ? 'city' : room ? 'room' : 'forest';
+    this.room = room;
     this.armed = false; // a reload next to a gate must not send the human through it
   }
 }
