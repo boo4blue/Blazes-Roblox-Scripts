@@ -235,6 +235,13 @@ export const FoliageLook = {
   saturationJitter: 0.12,
   valueJitter: 0.14,
   cardAlphaTest: 0.45,
+  // Coloured shade (the canopy-light trick from the stylised-tree tutorial, done in the shader): the
+  // shaded side and the sky fill are tinted towards a cool colour instead of only getting darker.
+  shadeTintDay: [0.55, 0.85, 1.0] as const, // teal-blue
+  shadeTintNight: [0.45, 0.55, 1.0] as const, // moonlit blue
+  shadeTintStrength: 0.55, // 0 = plain darker shade .. 1 = fully the tint colour in deep shade
+  barkShadeTint: 0.4, // × shadeTintStrength on bark (leaves get the full amount)
+  upNormal: 0.45, // leaf normals lean up by this (fluffy, lit from the top) after the clump rounding
 };
 
 /** Tree wind (render/foliageShader.ts): the whole tree bends from its base with slow world-space gusts

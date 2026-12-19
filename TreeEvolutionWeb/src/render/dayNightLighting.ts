@@ -6,6 +6,7 @@ import { Render } from '../config/webTuning';
 import type { AtmosphereTuning, DayNightTuning, LinearColor } from '../data/types';
 import type { DaylightState } from '../game/dayNight';
 import type { Atmosphere } from './atmosphere';
+import { setFoliageShadeNight } from './foliageShader';
 
 const DEG = Math.PI / 180;
 const NIGHT_GROUND_BOUNCE_SCALE = 0.3; // ground bounce colour at night, relative to day
@@ -68,5 +69,6 @@ export class DayNightLighting {
     (this.scene.fog as THREE.Fog).color.copy(sky.fogColor.value);
     sky.top.value.copy(this.nightSkyTop).lerp(this.daySkyTop, m);
     sky.horizon.value.copy(this.nightSkyHorizon).lerp(this.daySkyHorizon, m);
+    setFoliageShadeNight(1 - m); // the leaves' shade tint follows the clock too
   }
 }
