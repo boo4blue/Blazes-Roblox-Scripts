@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { TreeShape, type QualityLevel } from '../../config/webTuning';
 import type { AreaTreeTuning, WorldGrid, WorldTreeTuning } from '../../data/worldTypes';
-import { leafCardMaterial, sceneryTreeMaterial } from '../../render/materials';
+import { leafCardMaterial } from '../../render/materials';
 import { areaWeights, pickArea, treeRules } from './areas';
 import { hash2 } from './noise2';
 import { rectDistance } from './terrainPatches';
-import { leafCardTexture, treeCards, treeGeometry, variantCount, type TreeDetail, type TreeKind } from './treeModels';
+import { leafCardTexture, leafyTreeMaterial, treeCards, treeGeometry, variantCount, type TreeDetail, type TreeKind } from './treeModels';
 import type { Land } from './worldHeight';
 
 /** Floats per tree in a chunk's list: x, y, z, height, rotation, kind (0 conifer, 1 broadleaf, 2 dead), tint. */
@@ -105,7 +105,7 @@ export class WorldTrees {
     this.cull = t.CullDistance[quality];
     this.density = t.Density[quality];
     const perArea = (t.Chance * this.density) / (t.Spacing * t.Spacing);
-    const material = sceneryTreeMaterial();
+    const material = leafyTreeMaterial(); // made only of leaf cards unless TreeShape.leafPuffs
     const cardMaterial = (TreeShape.cardQualities as readonly QualityLevel[]).includes(quality) ? leafCardMaterial(leafCardTexture()) : null;
     const instanced = (geometry: THREE.BufferGeometry, mat: THREE.Material, capacity: number) => {
       const mesh = new THREE.InstancedMesh(geometry, mat, capacity);

@@ -41,7 +41,7 @@ describe('tree shapes', () => {
       if (pos.getY(i) <= 0.001) expect(wind.getX(i)).toBe(0);
     }
     expect(leaves).toBeGreaterThan(0);
-    expect(minLeafY).toBeGreaterThan(0.3); // a clear trunk under the canopy
+    expect(minLeafY).toBeGreaterThan(0.25); // a clear trunk under the canopy (card corners hang a little lower than puffs did)
   });
 
   it('flares the trunk into roots at the ground', () => {
@@ -66,13 +66,21 @@ describe('tree shapes', () => {
 
   it('has leaf cards for leafy kinds only, with uvs, and a padded leaf texture', () => {
     expect(buildLeafCards('dead', 0, palette)).toBeNull();
-    const cards = buildLeafCards('broadleaf', 0, palette);
-    expect(cards?.getAttribute('uv')).toBeTruthy();
+    if (TreeShape.leafPuffs) {
+      expect(buildLeafCards('broadleaf', 0, palette)?.getAttribute('uv')).toBeTruthy();
+    } else {
+      // Canopies are made only of cards, inside buildTree: every tree has uvs, near and far.
+      expect(buildLeafCards('broadleaf', 0, palette)).toBeNull();
+      for (const kind of KINDS) for (const detail of ['near', 'far'] as const) expect(buildTree(kind, detail, 0, palette).getAttribute('uv')).toBeTruthy();
+    }
     const tex = leafCardTexture();
     const data = tex.image.data as Uint8Array;
     const size = tex.image.width;
     for (let x = 0; x < size; x++) expect(data[x * 4 + 3]).toBe(0); // clear top row
     expect(data.filter((_, i) => i % 4 === 3 && data[i] > 0).length).toBeGreaterThan(size * size * 0.1);
+    // Wood samples the centre (uv 0.5, 0.5) in the shadow pass: it must be opaque.
+    const c = Math.floor(size / 2);
+    for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) expect(data[((c + dy) * size + c + dx) * 4 + 3]).toBe(255);
   });
 
   it('picks a stable variant per spot, spread over all variants', () => {

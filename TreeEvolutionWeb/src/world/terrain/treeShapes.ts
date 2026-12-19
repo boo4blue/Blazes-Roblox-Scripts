@@ -310,6 +310,10 @@ function broadleaf(variant: number, detail: ShapeDetail, p: TreePalette): THREE.
   }
   const axis = new THREE.Vector3(L.fork.x, 0.68, L.fork.z);
   for (const c of L.clumps) {
+    if (!TreeShape.leafPuffs) {
+      parts.push(...clumpCards(c, axis, 0.45, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true));
+      continue;
+    }
     const g = clumpGeometry(c.r, c.squash, rand);
     g.translate(c.centre.x, c.centre.y, c.centre.z);
     parts.push(finish(g, leafLook(p, c.centre, axis, 0.45, 1, rand)));
@@ -366,7 +370,12 @@ function conifer(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Bu
   const axis = new THREE.Vector3(0, 0.55, 0);
   for (const t of tiers) {
     const c = tierCentre(t, lean);
-    const g = clumpGeometry(t.r, detail === 'far' ? TreeShape.farConiferSquash : TreeShape.coniferSquash, rand);
+    const squash = detail === 'far' ? TreeShape.farConiferSquash : TreeShape.coniferSquash;
+    if (!TreeShape.leafPuffs) {
+      parts.push(...clumpCards({ centre: c, r: t.r, squash }, axis, CONIFER_FIRST - 0.1, p, rand, detail === 'far' ? TreeShape.farCards : TreeShape.cardsPerClumpFill, true));
+      continue;
+    }
+    const g = clumpGeometry(t.r, squash, rand);
     g.translate(c.x, c.y, c.z);
     parts.push(finish(g, leafLook(p, c, axis, CONIFER_FIRST - 0.1, 1, rand)));
   }
@@ -415,6 +424,11 @@ function dead(variant: number, detail: ShapeDetail, p: TreePalette): THREE.Buffe
 export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number, palette: TreePalette): THREE.BufferGeometry {
   const parts = kind === 'conifer' ? conifer(variant, detail, palette) : kind === 'broadleaf' ? broadleaf(variant, detail, palette) : dead(variant, detail, palette);
   if (detail === 'near') parts.push(...groundBits(rng(seedOf(kind, variant) + 99)));
+  // Leaf cards carry uvs; everything else points at the leaf picture's opaque centre (the shadow pass alpha-tests
+  // the whole tree, so bark must sample an opaque texel; the main pass only applies the picture to leaves).
+  for (const g of parts) {
+    if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2).fill(0.5), 2));
+  }
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   if (!merged) throw new Error(`tree ${kind} ${variant}: parts do not merge`);
@@ -422,9 +436,39 @@ export function buildTree(kind: ShapeKind, detail: ShapeDetail, variant: number,
   return merged;
 }
 
-/** Leaf cards around a near tree's canopy (High and Medium), matching buildTree's clumps; null for dead trees. */
+/** Leaf cards spread over (fill = false: on the puff's surface) or through (fill = true: between cardInner and
+ *  cardOut × its radius, the canopy when there are no puffs) one clump, facing out from its centre at random
+ *  turns; normals point out from the centre so the clump shades as one soft volume. */
+function clumpCards(s: Clump, axis: THREE.Vector3, y0: number, palette: TreePalette, rand: () => number, count: number, fill: boolean): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < count; k++) {
+    const size = s.r * TreeShape.cardSize * (0.8 + rand() * 0.4);
+    const g = new THREE.PlaneGeometry(size, size);
+    // Spread evenly round the clump (golden-angle spiral, jittered), fewer underneath.
+    const t = (k + 0.5) / count;
+    const a = k * 2.39996 + rand() * 0.6;
+    const up = 1 - 1.7 * t + (rand() * 2 - 1) * 0.1;
+    const out = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
+    g.lookAt(out);
+    g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(out, rand() * Math.PI));
+    const d = s.r * (fill ? TreeShape.cardInner + (TreeShape.cardOut - TreeShape.cardInner) * Math.sqrt(rand()) : TreeShape.cardOut);
+    const at = s.centre.clone().add(new THREE.Vector3(out.x * d, out.y * d * s.squash, out.z * d));
+    g.translate(at.x, at.y, at.z);
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    for (let i = 0; i < pos.count; i++) {
+      tmpP.fromBufferAttribute(pos, i).sub(s.centre).normalize();
+      nor.setXYZ(i, tmpP.x, tmpP.y, tmpP.z);
+    }
+    parts.push(finish(g, leafLook(palette, s.centre, axis, y0, 1, rand), true));
+  }
+  return parts;
+}
+
+/** Fringe leaf cards around a near tree's puffs (TreeShape.cardQualities), matching buildTree's clumps; null for
+ *  dead trees and when the trees are made only of cards (TreeShape.leafPuffs off: buildTree has them already). */
 export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePalette): THREE.BufferGeometry | null {
-  if (kind === 'dead') return null;
+  if (kind === 'dead' || !TreeShape.leafPuffs) return null;
   const rand = rng(seedOf(kind, variant) + 777);
   const spots: Clump[] = [];
   let axis: THREE.Vector3;
@@ -441,30 +485,7 @@ export function buildLeafCards(kind: ShapeKind, variant: number, palette: TreePa
     y0 = CONIFER_FIRST - 0.1;
   }
   const parts: THREE.BufferGeometry[] = [];
-  for (const s of spots) {
-    for (let k = 0; k < TreeShape.cardsPerClump; k++) {
-      const size = s.r * TreeShape.cardSize * (0.8 + rand() * 0.4);
-      const g = new THREE.PlaneGeometry(size, size);
-      // Out on the clump's surface, facing roughly outwards, tilted.
-      // Spread evenly over the puff (golden-angle spiral, jittered), fewer underneath.
-      const t = (k + 0.5) / TreeShape.cardsPerClump;
-      const a = k * 2.39996 + rand() * 0.6;
-      const up = 1 - 1.7 * t + (rand() * 2 - 1) * 0.1;
-      const out = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
-      g.lookAt(out);
-      g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(out, rand() * Math.PI));
-      const at = s.centre.clone().add(new THREE.Vector3(out.x * s.r * TreeShape.cardOut, out.y * s.r * s.squash * TreeShape.cardOut, out.z * s.r * TreeShape.cardOut));
-      g.translate(at.x, at.y, at.z);
-      // Shade as part of the clump: normals point out from its centre.
-      const pos = g.getAttribute('position');
-      const nor = g.getAttribute('normal');
-      for (let i = 0; i < pos.count; i++) {
-        tmpP.fromBufferAttribute(pos, i).sub(s.centre).normalize();
-        nor.setXYZ(i, tmpP.x, tmpP.y, tmpP.z);
-      }
-      parts.push(finish(g, leafLook(palette, s.centre, axis, y0, 1, rand), true));
-    }
-  }
+  for (const s of spots) parts.push(...clumpCards(s, axis, y0, palette, rand, TreeShape.cardsPerClump, false));
   const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   merged.computeBoundingSphere();
@@ -490,11 +511,18 @@ export function leafCardTexture(): THREE.DataTexture {
     const dir = i * 2.39996 + (rand() - 0.5) * 0.5;
     // Every few leaves start behind the centre, so their widest part covers where the stalks meet (no hole).
     const from = i % TreeShape.cardCoverEvery === 0 ? -0.1 - rand() * 0.04 : 0.03 + rand() * 0.08;
+    const x0 = 0.5 + Math.cos(dir) * from;
+    const y0 = 0.5 + Math.sin(dir) * from;
+    const a = dir + (rand() - 0.5) * 0.6;
+    // Shorten a leaf whose tip would cross the clear border (a straight cut edge reads as a line).
+    const edge = pad / size + 1 / size;
+    const reach = (p: number, d: number) => (d > 0 ? (1 - edge - p) / d : d < 0 ? (edge - p) / d : Infinity);
+    const maxL = Math.min(reach(x0, Math.cos(a)), reach(y0, Math.sin(a)));
     leaves.push({
-      x: 0.5 + Math.cos(dir) * from,
-      y: 0.5 + Math.sin(dir) * from,
-      a: dir + (rand() - 0.5) * 0.6,
-      l: lerp(T.cardLeafLength, rand()),
+      x: x0,
+      y: y0,
+      a,
+      l: Math.min(lerp(T.cardLeafLength, rand()), maxL),
       w: lerp(T.cardLeafWidth, rand()),
       tone: lerp(T.cardLeafTone, rand()),
     });

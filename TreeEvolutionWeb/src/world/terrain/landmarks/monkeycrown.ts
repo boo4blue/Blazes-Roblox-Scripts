@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb, WorldTuning } from '../../../data/worldTypes';
-import { sceneryTreeMaterial, sharedMaterial } from '../../../render/materials';
+import { sharedMaterial } from '../../../render/materials';
 import type { Area } from '../areas';
 import { hash2 } from '../noise2';
-import { paint, treeGeometry } from '../treeModels';
+import { leafyTreeMaterial, paint, treeGeometry } from '../treeModels';
 import type { Land } from '../worldHeight';
 import { taperedTube } from './mire';
 import { rngFor } from './place';
@@ -84,7 +84,7 @@ export class MonkeyCrownLandmarks {
       if (Math.hypot(x - (a.cx + fx * ct.ThroneGap), z - (a.cz + fz * ct.ThroneGap)) < ct.ThroneGap) continue;
       spots.push([x, z, h]);
     }
-    const trees = new THREE.InstancedMesh(treeGeometry('broadleaf', 'near', t.Trees), sceneryTreeMaterial(), Math.max(1, spots.length));
+    const trees = new THREE.InstancedMesh(treeGeometry('broadleaf', 'near', t.Trees), leafyTreeMaterial(), Math.max(1, spots.length));
     const mat = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();

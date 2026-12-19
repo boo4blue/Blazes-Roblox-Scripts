@@ -2497,6 +2497,25 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   plant origin, so each vertex's sphere centre is straight below it (normals lean up) and colours × colourScale.
   Left plain on purpose: spider webs (`areaDecor.ts`, not plants).
 
+#### Card-only trees (user, 2026-12-19: "Remove the normal green model and do the leaves completely with the pictures", then "Remove the lines on the edges")
+- `TreeShape.leafPuffs: false` (webTuning.ts): scenery trees no longer build the green puff meshes. `treeShapes.ts`
+  `broadleaf()` / `conifer()` fill each clump's volume with leaf cards instead (`clumpCards`, `cardsPerClumpFill` 16,
+  radius from `cardInner` 0.3 out to the clump edge); far detail uses `farCards` 14 big cards. Every quality,
+  Low included. `leafPuffs: true` brings the old puffs + fringe cards back.
+- Material: `materials.ts cardTreeMaterial()` = shared occluding stylised tree material + `withLeafPicture()` (map +
+  alpha test only where `vTeLeaf > 0.5`, so bark stays solid). `treeModels.ts leafyTreeMaterial()` picks it; used by
+  worldDecor, mistveil, hawkcliffs, monkeycrown; helper trees use `withLeafPicture` on their own material.
+- **Intentional quirk:** wood parts get uv (0.5, 0.5), an opaque texel, because three's shadow depth material copies
+  `map` + `alphaTest` and would otherwise cut holes in trunk shadows. `buildTree` fills missing uvs with 0.5.
+- "No lines": the leaf picture has no dark rim any more (`cardRimShade` 1), leaf tips are shortened so they never hit
+  the clear border (no straight cut edges), and cards fade out as they turn edge-on to the camera
+  (`FoliageLook.cardEdgeFade` [0.12, 0.35] on |cos view angle|, face normal from screen derivatives) so side-on cards
+  never show as thin streaks.
+- NOT converted (on purpose / later): silkhollow dead trees (no leaves), areaDecor Giants (still puff geometry with
+  `sceneryTreeMaterial`), the player's own tree.
+- Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),
+  `stylizedLook.mjs` TAG=cards / cards2 (canopy, trees, wide, day + night), `world.mjs` OK.
+
 #### Leaf texture improved (user request, 2026-12-19 23:00)
 - `treeShapes.ts leafCardTexture()` rewritten: 128 px (`TreeShape.cardTexturePx`); a sprig of 16 pointed leaves
   (rounded base, widest a third out, pointed tip) fanning out from the centre, every 4th starting behind it so the

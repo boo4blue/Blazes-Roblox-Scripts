@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rgb, WorldTuning } from '../../../data/worldTypes';
-import { sceneryTreeMaterial, sharedMaterial, rockMaterial } from '../../../render/materials';
+import { sharedMaterial, rockMaterial } from '../../../render/materials';
 import type { Area } from '../areas';
 import { hash2 } from '../noise2';
-import { paint, treeGeometry } from '../treeModels';
+import { leafyTreeMaterial, paint, treeGeometry } from '../treeModels';
 import type { Land } from '../worldHeight';
 import { cragGeometry } from './mistveil';
 import { areaPoint, flatEnough, rngFor, scatterInArea, windBend } from './place';
@@ -92,7 +92,7 @@ export class HawkCliffsLandmarks {
     const bt = hc.BentTrees;
     const br = rngFor(seed, 52);
     const treeSpots = scatterInArea(a, bt.Count, br, bt.From, (x, z) => flatEnough(land.height, x, z, bt.MinNy) && land.height(x, z) > this.topHeight - ns.RimDrop);
-    const trees = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), sceneryTreeMaterial(), Math.max(1, treeSpots.length));
+    const trees = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), leafyTreeMaterial(), Math.max(1, treeSpots.length));
     const bend = windBend(bt.WindDeg, bt.Lean);
     const local = new THREE.Matrix4();
     treeSpots.forEach(([x, z], i) => {

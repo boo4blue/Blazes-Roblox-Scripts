@@ -220,8 +220,12 @@ export const TreeShape = {
   grassBlades: 6, // grass blades baked at the foot of near trees
   rockColor: [0.32, 0.31, 0.29] as const,
   grassColor: [0.16, 0.3, 0.08] as const,
-  cardQualities: ['high', 'medium'] as const, // graphics qualities that draw the leaf cards (Low: puffs only)
-  cardsPerClump: 6, // leaf cards wrapping each leaf puff
+  cardQualities: ['high', 'medium'] as const, // with leaf puffs on: qualities that add the fringe cards (Low: puffs only)
+  leafPuffs: false, // false: no green puff meshes, every canopy is made only of leaf cards (user, 2026-12-19)
+  cardsPerClump: 6, // leaf cards wrapping each leaf puff (when leafPuffs is on)
+  cardsPerClumpFill: 16, // cards filling each near clump when there is no puff behind them
+  farCards: 14, // cards filling a far tree's one canopy clump
+  cardInner: 0.3, // cards sit between this and cardOut × the clump radius from its centre (a full, see-through-free volume)
   cardSize: 1.35, // × the puff radius
   cardOut: 0.95, // cards sit this far out on the puff (× its radius)
   cardLeaves: 16, // leaves drawn into the card texture, fanning out from its centre like a sprig
@@ -234,7 +238,7 @@ export const TreeShape = {
   cardVein: 0.14, // extra brightness along each leaf's midrib
   cardVeinWidth: 0.12, // midrib half-width (× the leaf's half-width there)
   cardBaseShade: 0.82, // leaf brightness at its stalk end, rising to full by a third of the way out
-  cardRimShade: 0.82, // brightness on each leaf's outer rim (overlapping leaves read apart)
+  cardRimShade: 1, // brightness on each leaf's outer rim; 1 = no outline (user: no lines on the edges)
   cardRim: 0.22, // rim width (× the leaf's half-width there)
 };
 
@@ -258,6 +262,9 @@ export const FoliageLook = {
   saturationJitter: 0.12,
   valueJitter: 0.14,
   cardAlphaTest: 0.45,
+  // Picture-leaf cards fade out as they turn edge-on to the camera (|cos| of the view angle: fully gone below
+  // the first, fully shown above the second), so side-on cards never show as thin lines.
+  cardEdgeFade: [0.12, 0.35] as const,
   // Coloured shade (the canopy-light trick from the stylised-tree tutorial, done in the shader): the
   // shaded side and the sky fill are tinted towards a cool colour instead of only getting darker.
   shadeTintDay: [0.55, 0.85, 1.0] as const, // teal-blue

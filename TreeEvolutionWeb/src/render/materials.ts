@@ -174,6 +174,49 @@ export function sceneryTreeMaterial(): THREE.Material {
   return occluding.material;
 }
 
+/** Adds the leaf picture to a stylised foliage material, on leaves only (`leaf` attribute, render/foliageShader.ts):
+ *  the picture multiplies the leaf colour and its alpha cuts the card's outline. Bark and other wood skip both in
+ *  the main pass; in the shadow pass three.js alpha-tests everything, so wood points its uvs at an opaque texel
+ *  (treeShapes.ts buildTree). */
+export function withLeafPicture(tm: TreeMaterial, texture: THREE.Texture): THREE.Material {
+  const m = tm.material as THREE.MeshLambertMaterial;
+  m.map = texture;
+  m.alphaTest = FoliageLook.cardAlphaTest;
+  const base = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    const gate = (chunk: string, after = '') => {
+      const inc = `#include <${chunk}>`;
+      if (!shader.fragmentShader.includes(inc)) throw new Error(`leaf picture: missing ${inc}`);
+      shader.fragmentShader = shader.fragmentShader.replace(inc, `if (vTeLeaf > 0.5) {\n${inc}\n${after}}`);
+    };
+    // Edge-on fade: the card's true face normal from screen derivatives (the shading normal is the clump's
+    // sphere normal), so a card turning side-on thins away instead of drawing a line.
+    const [lo, hi] = FoliageLook.cardEdgeFade;
+    gate(
+      'map_fragment',
+      `vec3 teCardN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\n` +
+        `diffuseColor.a *= smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, abs(dot(teCardN, normalize(vViewPosition))));\n`,
+    );
+    gate('alphatest_fragment');
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key()}-leafpic`;
+  m.needsUpdate = true;
+  return m;
+}
+
+/** Scenery trees made only of leaf cards (TreeShape.leafPuffs off): the occluding stylised tree material plus the
+ *  leaf picture. One shared instance. */
+let cardTrees: TreeMaterial | null = null;
+export function cardTreeMaterial(texture: THREE.Texture): THREE.Material {
+  if (!cardTrees) {
+    cardTrees = createMaterial('foliage', true, true);
+    withLeafPicture(cardTrees, texture);
+  }
+  return cardTrees.material;
+}
+
 /** Alpha-cut leaf cards fringing near tree canopies (TreeShape.cardQualities): the same look, plus the leaf texture. */
 let cards: TreeMaterial | null = null;
 export function leafCardMaterial(texture: THREE.Texture): THREE.Material {

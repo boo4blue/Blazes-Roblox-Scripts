@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { stylizeRock } from '../rockStyle';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldTuning } from '../../../data/worldTypes';
-import { sceneryTreeMaterial, rockMaterial } from '../../../render/materials';
+import { rockMaterial } from '../../../render/materials';
 import type { Area } from '../areas';
 import { createGlowMotes, type GlowMotes } from '../glowMotes';
 import { valleyMist } from '../mistBanks';
 import { hash2 } from '../noise2';
 import { createMist } from '../softMist';
-import { paint, treeGeometry } from '../treeModels';
+import { leafyTreeMaterial, paint, treeGeometry } from '../treeModels';
 import type { Land } from '../worldHeight';
 import { flatEnough, rngFor, scatterInArea, windBend } from './place';
 
@@ -61,7 +61,7 @@ export class MistveilLandmarks {
     const pr = rngFor(seed, 22);
     const bp = m.BentPines;
     const pineSpots = scatterInArea(a, bp.Count, pr, bp.From, (x, z) => flatEnough(land.height, x, z, bp.MinNy));
-    const pines = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), sceneryTreeMaterial(), Math.max(1, pineSpots.length));
+    const pines = new THREE.InstancedMesh(treeGeometry('conifer', 'near', t.Trees), leafyTreeMaterial(), Math.max(1, pineSpots.length));
     const bend = windBend(bp.WindDeg, bp.Lean);
     const local = new THREE.Matrix4();
     pineSpots.forEach(([x, z], i) => {

@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import type { WorldTreeTuning } from '../../data/worldTypes';
 import { buildLeafCards, buildTree, leafCardTexture, variantCount, type TreePalette } from './treeShapes';
+import { TreeShape } from '../../config/webTuning';
+import { cardTreeMaterial, sceneryTreeMaterial } from '../../render/materials';
 
 export type TreeKind = 'conifer' | 'broadleaf' | 'dead';
 export type TreeDetail = 'near' | 'far';
@@ -47,6 +49,12 @@ export function treeGeometry(kind: TreeKind, detail: TreeDetail, t: WorldTreeTun
 /** Leaf cards for a near tree of this variant (TreeShape.cardQualities), or null (dead trees). */
 export function treeCards(kind: TreeKind, t: WorldTreeTuning, variant = 0): THREE.BufferGeometry | null {
   return buildLeafCards(kind, variant, paletteFor(kind, t));
+}
+
+/** The material for leafy scenery trees from treeGeometry: made only of leaf cards (TreeShape.leafPuffs off) or
+ *  puffs. Dead trees can use either. */
+export function leafyTreeMaterial(): THREE.Material {
+  return TreeShape.leafPuffs ? sceneryTreeMaterial() : cardTreeMaterial(leafCardTexture());
 }
 
 export { variantCount, leafCardTexture };

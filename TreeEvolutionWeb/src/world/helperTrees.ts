@@ -3,10 +3,10 @@
 // brightens once grown, as it starts giving regen). Rebuilt when SeedNurture.version changes; scale and
 // sway every frame.
 import * as THREE from 'three';
-import { FoliageWind, HelperTreeLook as L } from '../config/webTuning';
+import { FoliageWind, HelperTreeLook as L, TreeShape } from '../config/webTuning';
 import type { SeedNurture } from '../game/seedNurture';
-import { createMaterial } from '../render/materials';
-import { buildTree, type TreePalette } from './terrain/treeShapes';
+import { createMaterial, withLeafPicture } from '../render/materials';
+import { buildTree, leafCardTexture, type TreePalette } from './terrain/treeShapes';
 
 function palette(crown: number): TreePalette {
   const c = new THREE.Color(crown);
@@ -21,7 +21,9 @@ export class HelperTreesView {
   private built = -1;
   /** [growing, grown][variant] */
   private treeGeo = [L.crownColor, L.grownCrownColor].map((c) => Array.from({ length: L.variants }, (_, v) => buildTree('conifer', 'near', v, palette(c))));
-  private treeMat = createMaterial('foliage', false, true, FoliageWind.helperScale).material;
+  private treeMat = TreeShape.leafPuffs
+    ? createMaterial('foliage', false, true, FoliageWind.helperScale).material
+    : withLeafPicture(createMaterial('foliage', false, true, FoliageWind.helperScale), leafCardTexture()); // canopies are leaf cards
   private seedGeo = new THREE.SphereGeometry(L.seedRadius, 8, 6);
   private seedMat = new THREE.MeshLambertMaterial({ color: L.seedColor });
 
