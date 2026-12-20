@@ -2670,6 +2670,13 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - Tests: `tests/unit/colorGrade.test.ts`, `tests/unit/displayColor.test.ts` (ACES+sRGB round trip);
   `tests/e2e/stylizedLook.mjs` now also checks the chain is on by default, switches it off and on live, and saves
   `look-<TAG>-night-nofx.png`.
+- **Bloom haze fix (2026-12-20, 14:09 session):** in the eye view (the default start view) the sapling's own sunlit
+  leaves right under the camera passed the bloom threshold (0.85) and smeared into a pale haze over the bottom third
+  of the screen, milking the whole frame (on every quality since bloom went to all qualities on 12-19). Bloom
+  `Threshold` (fxTuning.json) 0.85 -> 1.15: sunlit surfaces no longer bloom; glows, motes, the sun and additive
+  effects still do. Compared 1.0 (still hazy) and 1.15 (clear) side by side. Checked: qualityBoot.mjs, HIGH=1
+  dayNightShots.mjs (sun halo kept, god rays 0.70 at midday; night motes still glow, slightly tighter). Test:
+  fx.test.ts (threshold > 1). Leaves themselves are unchanged (still pale; that is the sapling's look).
 - ~~Known: `tests/e2e/visuals.mjs` step 9 "bloom is off on High" fails~~ — FIXED 2026-12-20 (13:09 session, test only).
   Step 9 now notes the "[quality] … bloom off" console line (as stylizedLook.mjs does), turns bloom back on, and also
   checks the High chain (`gfx.bloomOn && gfx.dofOn`). Two more test-timing failures found and fixed on the same run:

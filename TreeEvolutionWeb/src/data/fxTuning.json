@@ -21,7 +21,7 @@
 	"Bloom": {
 		"Strength": 0.7,
 		"Radius": 0.4,
-		"Threshold": 0.85
+		"Threshold": 1.15
 	},
 	"HitFlash": {
 		"Seconds": 0.25,

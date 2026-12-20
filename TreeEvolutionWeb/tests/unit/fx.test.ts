@@ -43,6 +43,9 @@ const recipe = (o: Partial<ParticleRecipe> = {}): ParticleRecipe => ({
 });
 
 describe('fx tuning', () => {
+  it('bloom only catches glows, not sunlit surfaces (2026-12-20: lit sapling leaves by the eye camera hazed the screen)', () => {
+    expect(FX.Bloom.Threshold).toBeGreaterThan(1);
+  });
   it('the shipped file is valid and every ability with an effect is a real ability', () => {
     expect(() => validateFxTuning(clone())).not.toThrow();
     const ids = BEAST.Abilities.List.map((a) => a.Id as string);
