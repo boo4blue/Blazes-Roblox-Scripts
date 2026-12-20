@@ -2838,6 +2838,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-20 14:09 · c506228 · 1797736833-0891 (13:09's artifact update stalled on the approval prompt too; website current; CI green)
   - 15:02: artifact updated at last → 1797778951-e853 (build 16c3781: grass everywhere, ground grass, depth of field, root arches, start-crash fix, bloom fix). Restore the previous game: 1797736833-0891.
 - 2026-12-20 15:09 · 6431ed8 · 1797778951-e853 (no build this hour: the leaf-style + Graphics tab plan waits for the user's Go)
+- 2026-12-20 18:10 · cded197 · 1797778951-e853 (16:09 and 17:09 firings queued while this session was busy; handled here)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
