@@ -2606,8 +2606,8 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   - Gaps: `minNy` 0.72 → 0.6 (≈53°, only cliffs bare); grass up to the water's edge — patches keep a per-corner wet
     mask (`aWet`) and only blades whose nearest corner is in water are dropped (a patch is skipped only when all 4
     corners are wet, or the middle and ≥ 2 corners); every area at least `minDensity` 0.7 dense (Glowdeep 0.3 → 0.79).
-  - Cost (headless, Medium, clearing view): ~276k → ~326k triangles. Not done yet (next ideas): a grass picture on
-    the terrain past the last ring; auto-thin grass when the frame rate is low.
+  - Cost (headless, Medium, clearing view): ~276k → ~326k triangles. Follow-ups done below: density setting,
+    auto-thin, ground painted as grass.
 - **Settings "Grass density"** (06:09 hourly session; default chosen: 25–100 % in 5 % steps, default 100 %, live):
   slider row `#settings-grass` with its % value (`ui/settingsPanel.ts`), saved as `SettingsSave.grassDensity`
   (missing = 100 %), applied on load in `app.ts`. `GrassField.setAmount()` sets `uTeGrassAmount` (× every density)
@@ -2625,6 +2625,14 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   still wins. Logs `[quality] low frame rate (N fps): grass -> NN%`. Tuning `GrassField.auto`. Tests: grassField
   unit test; new `tests/e2e/grassAuto.mjs` (first step must be the grass, setting stays 100 %; shot grass-auto.png).
   world.mjs hare walk 9 → 12 s (bloom now stays on longer in the slow headless browser).
+- **Ground painted as grass** (09:09 hourly session; the last open piece of "every little piece was grass"):
+  new `render/groundGrassLook.ts` `groundGrassMaterial()` — the terrain's own copy of the surface material (the
+  shared `surface` material of rocks / pads / props is untouched), used by `terrainChunks.ts` (open world) and the
+  core terrain in `forestDirector.ts`. On green ground (vertex colour g beats r and b, `greenSoft`) no steeper than
+  `GrassField.minNy`, the colour moves `strength` 0.6 towards clumps of lighter tips / darker roots plus fine strokes
+  in world space; strokes fade by `fwidth` where they would shimmer. Rock, sand, mud are not green → unchanged.
+  Tuning `GroundGrass` in webTuning.ts. Tests: tests/unit/groundGrassLook.test.ts; stylizedLook TAG=gg (top,
+  trees, wide), world.mjs OK.
 
 #### Leaf blur (user, 2026-12-20: "Add a slight blur to the tree leafs")
 - `treeShapes.ts leafCardTexture`: the grey tone now gets a 2-pass alpha-weighted box blur (`TreeShape.cardToneBlurPx`

@@ -1022,3 +1022,16 @@ export const GrassField = {
   },
   sky: { strength: 0.22, power: 4 }, // grazing views pick up the pale air colour
 };
+
+// The ground under and past the grass field looks like grass too (render/groundGrassLook.ts; user 2026-12-20: "every
+// little piece was grass"): on green ground no steeper than GrassField.minNy, clumps of lighter tips and darker
+// roots plus fine grass strokes, faded where the strokes would shimmer. Rock, sand and mud (not green) are left.
+export const GroundGrass = {
+  strength: 0.6, // how far the ground colour moves to the painted grass
+  greenSoft: 0.04, // ground counts as grassy by how much its green beats red and blue (linear colour), over this much
+  clumpScale: 0.8, // noise per metre: clumps of lighter / darker grass
+  strokeScale: [9, 2.4] as const, // noise per metre across / along the strokes (long thin marks)
+  strokeShare: 0.45, // strokes' share of the pattern (the rest is clumps)
+  tipLift: [1.2, 1.24, 1.0] as const, // lit tips: ground colour × this
+  rootShade: 0.72, // dark roots: ground colour × this
+};

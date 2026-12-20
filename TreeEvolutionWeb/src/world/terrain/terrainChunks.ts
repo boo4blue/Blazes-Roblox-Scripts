@@ -4,7 +4,7 @@
 // come from terrainPatches.ts; numbers from worldTuning.json (Grid).
 import * as THREE from 'three';
 import type { WorldGrid, WorldGridTuning } from '../../data/worldTypes';
-import { sharedMaterial } from '../../render/materials';
+import { groundGrassMaterial } from '../../render/groundGrassLook';
 import type { Land } from './worldHeight';
 import { buildPatch, buildSquareSkirt, chunkKey, selectPatches, skirtDepth, type PatchArrays, type PatchSpec } from './terrainPatches';
 
@@ -22,7 +22,7 @@ function toMesh(a: PatchArrays): THREE.Mesh {
   g.setAttribute('color', new THREE.BufferAttribute(a.colors, 3));
   g.setIndex(new THREE.BufferAttribute(a.indices, 1));
   g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, sharedMaterial('surface'));
+  const mesh = new THREE.Mesh(g, groundGrassMaterial()); // the ground painted as grass
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   return mesh;

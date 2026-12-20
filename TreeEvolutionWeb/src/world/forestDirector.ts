@@ -35,6 +35,7 @@ import { strongestArea, type Area } from './terrain/areas';
 import { TerrainChunks } from './terrain/terrainChunks';
 import { WorldTrees, type ClearSpot } from './terrain/worldDecor';
 import { GrassField, grassFieldOn } from './terrain/grassField';
+import { groundGrassMaterial } from '../render/groundGrassLook';
 import { GrassField as GrassFieldTuning } from '../config/webTuning';
 
 const GRASS_PUSH = GrassFieldTuning.push;
@@ -151,6 +152,7 @@ export class Forest {
     const terrainMesh = core.buildTerrain();
     if (terrainMesh) {
       const terrain = staticMesh(terrainMesh, 'surface');
+      terrain.material = groundGrassMaterial(); // the ground painted as grass (render/groundGrassLook.ts)
       terrain.receiveShadow = true;
       this.root.add(terrain);
     }
