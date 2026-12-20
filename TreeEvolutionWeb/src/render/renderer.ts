@@ -78,6 +78,10 @@ export class GameRenderer {
     this.bloom?.setSize(width, height, this.pixelRatio);
   }
 
+  /** Tried first when the frame rate is low (the game thins its grass): returns what it lowered, or null when it
+   *  cannot lower anything more (then bloom, resolution and shadows step down as before). */
+  onLowFrameRate: (() => string | null) | null = null;
+
   /** Tests only: keep the current quality (the headless browser is always slow). */
   holdQuality = false;
 
@@ -93,7 +97,10 @@ export class GameRenderer {
     this.frameTimes = [];
     this.sampleTime = 0;
     if (1 / avg >= AutoQuality.stepDownBelowFps) return;
-    if (this.bloom) {
+    const lowered = this.onLowFrameRate?.() ?? null;
+    if (lowered) {
+      console.info(`[quality] low frame rate (${(1 / avg).toFixed(0)} fps): ${lowered}`);
+    } else if (this.bloom) {
       this.bloom.dispose();
       this.bloom = null;
       console.info(`[quality] low frame rate (${(1 / avg).toFixed(0)} fps): bloom off`);

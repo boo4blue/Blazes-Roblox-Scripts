@@ -97,4 +97,21 @@ describe('grass field', () => {
     field.setAmount(Number.NaN);
     expect(field.amount).toBe(G.amount.default);
   });
+
+  it('auto quality thins the grass for this session, down to its floor, keeping the setting', () => {
+    const land = createLand(() => 0, WORLD);
+    const field = new GrassField(WORLD, land, () => false, 'medium');
+    field.setAmount(0.8);
+    expect(field.thinForSpeed()).toBe(true);
+    expect(field.effectiveAmount).toBeCloseTo(0.8 - G.auto.step);
+    expect(field.amount).toBe(0.8); // the Settings value is kept
+    let steps = 0;
+    while (field.thinForSpeed()) steps++;
+    expect(steps).toBeLessThan(10);
+    expect(field.effectiveAmount).toBeCloseTo(G.auto.min);
+    expect(field.bladesPerPatch[0]).toBe(Math.ceil(G.blades.medium * G.auto.min));
+    field.setAmount(0.3); // the player can still go lower than the cap
+    expect(field.effectiveAmount).toBe(0.3);
+    expect(field.thinForSpeed()).toBe(false);
+  });
 });

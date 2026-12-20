@@ -83,6 +83,7 @@ export class GrassField {
   private rgb: Rgb = [0, 0, 0];
   private bladeCount = 0;
   private amountNow: number = G.amount.default;
+  private autoCap = 1;
 
   constructor(
     private t: WorldTuning,
@@ -134,14 +135,34 @@ export class GrassField {
   /** Settings "Grass density": 0.25..1 (clamped). Fewer blades are drawn at once: the shader scales the density and
    *  each mesh draws only its first blades (they are ranked, so the ones cut are the ones that would fade first). */
   setAmount(a: number): void {
-    const v = Math.min(G.amount.max, Math.max(G.amount.min, Number.isFinite(a) ? a : G.amount.default));
-    this.amountNow = v;
-    grassFieldUniforms.uTeGrassAmount.value = v;
-    this.meshes.forEach((m, b) => m.geo.setDrawRange(0, Math.ceil(this.bladeCount * MESH_SHARES[b] * v) * VERTS));
+    this.amountNow = Math.min(G.amount.max, Math.max(G.amount.min, Number.isFinite(a) ? a : G.amount.default));
+    this.apply();
   }
 
+  /** The Settings value (what the slider shows). */
   get amount(): number {
     return this.amountNow;
+  }
+
+  /** What is drawn: the Settings value, capped by auto quality's thinning. */
+  get effectiveAmount(): number {
+    return Math.min(this.amountNow, this.autoCap);
+  }
+
+  /** Auto quality (low frame rate): thins the grass by GrassField.auto.step down to auto.min for this session.
+   *  Returns false when it cannot thin any more (or the field is off). */
+  thinForSpeed(): boolean {
+    const now = this.effectiveAmount;
+    if (!this.enabled || now <= G.auto.min + 1e-6) return false;
+    this.autoCap = Math.max(G.auto.min, now - G.auto.step);
+    this.apply();
+    return true;
+  }
+
+  private apply(): void {
+    const v = this.effectiveAmount;
+    grassFieldUniforms.uTeGrassAmount.value = v;
+    this.meshes.forEach((m, b) => m.geo.setDrawRange(0, Math.ceil(this.bladeCount * MESH_SHARES[b] * v) * VERTS));
   }
 
   /** Blades each mesh draws per patch now (for tests). */

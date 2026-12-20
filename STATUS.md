@@ -2616,6 +2616,13 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   counts); stylizedLook.mjs `grassdensity` step (40 % → shows "40%", saved, 20/10/5/3 blades per patch on Medium,
   shot `look-<TAG>-grass-40pct`).
   - Seen, NOT changed: with the spirit's action bar up, the bottom HUD buttons draw over the lower Settings rows.
+- **Auto-thin grass when slow** (07:09 hourly session; defaults chosen: −15 % per step down to 40 %, session only):
+  `GameRenderer.onLowFrameRate` (render/renderer.ts) is tried first at each low-frame-rate step, before bloom →
+  pixel ratio → shadows; app.ts points it at `GrassField.thinForSpeed()`, which lowers a session cap
+  (`effectiveAmount` = min(setting, cap)); the Settings value (`amount`, saved) is untouched, and a lower setting
+  still wins. Logs `[quality] low frame rate (N fps): grass -> NN%`. Tuning `GrassField.auto`. Tests: grassField
+  unit test; new `tests/e2e/grassAuto.mjs` (first step must be the grass, setting stays 100 %; shot grass-auto.png).
+  world.mjs hare walk 9 → 12 s (bloom now stays on longer in the slow headless browser).
 
 #### Leaf blur (user, 2026-12-20: "Add a slight blur to the tree leafs")
 - `treeShapes.ts leafCardTexture`: the grey tone now gets a 2-pass alpha-weighted box blur (`TreeShape.cardToneBlurPx`

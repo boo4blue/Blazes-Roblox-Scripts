@@ -981,6 +981,9 @@ export const GrassField = {
   minDensity: 0.7, // every area's grass is at least this dense (areas' Cover.Grass 0..1 fills the rest)
   // Settings "Grass density" (shown as %): scales every ring's density and how many blades each mesh draws; live.
   amount: { min: 0.25, max: 1, step: 0.05, default: 1 },
+  // Auto quality (render/renderer.ts) thins the grass first when the frame rate is low: −step each time, down to
+  // min; a cap for this session only (the saved setting is kept).
+  auto: { step: 0.15, min: 0.4 },
   fadeRank: 0.1, // blades shrink away over this much of the density before they are dropped (no popping)
   rebuildStep: 1.5, // m the camera moves before the patches are gathered again
   height: [0.22, 0.5] as const, // m, per blade (× the patch's own height factor)
