@@ -979,6 +979,8 @@ export const GrassField = {
   rings: { high: [12, 22, 36, 52, 70], medium: [9, 16, 26, 38, 50], low: [5, 9, 14, 19, 24] } as const,
   farWiden: 1.2, // blades grow this much wider (× their width) towards the last ring, so far grass still covers the ground
   minDensity: 0.7, // every area's grass is at least this dense (areas' Cover.Grass 0..1 fills the rest)
+  // Settings "Grass density" (shown as %): scales every ring's density and how many blades each mesh draws; live.
+  amount: { min: 0.25, max: 1, step: 0.05, default: 1 },
   fadeRank: 0.1, // blades shrink away over this much of the density before they are dropped (no popping)
   rebuildStep: 1.5, // m the camera moves before the patches are gathered again
   height: [0.22, 0.5] as const, // m, per blade (× the patch's own height factor)

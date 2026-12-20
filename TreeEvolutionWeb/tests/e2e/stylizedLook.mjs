@@ -119,6 +119,35 @@ try {
     await wait(1500);
     if (!(await page.evaluate(() => window.__tree.gfx.bloomOn))) problems.push('post FX did not come back on');
   }
+  // Settings "Grass density": the slider shows a %, thins the field live and is saved.
+  if (!only || only.includes('grassdensity')) {
+    const tag = process.env.TAG ?? 'now';
+    await page.evaluate(() => window.__tree.settingsPanel.open(window.__tree.settings));
+    await wait(500);
+    const shown = await page.locator('#settings-grass + .s-value').textContent();
+    if (shown !== '100%') problems.push(`grass density shows ${shown}, expected 100%`);
+    await page.locator('#settings-grass').evaluate((e) => {
+      e.value = '0.4';
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await wait(500);
+    await shot(`look-${tag}-settings-grass`);
+    const after = await page.evaluate(() => ({
+      amount: window.__tree.forest.grass.amount,
+      blades: window.__tree.forest.grass.bladesPerPatch,
+      saved: JSON.parse(localStorage.getItem('tree-evolution.save.v1.settings') ?? '{}').grassDensity,
+      text: document.querySelector('#settings-grass + .s-value')?.textContent,
+    }));
+    console.log('grass density 40%', JSON.stringify(after));
+    if (after.amount !== 0.4 || after.saved !== 0.4 || after.text !== '40%') problems.push(`grass density slider did not apply: ${JSON.stringify(after)}`);
+    await page.evaluate(() => window.__tree.settingsPanel.close());
+    const v = views.find((x) => x.name === 'grass');
+    await putSpirit(v.at[0], v.at[1]);
+    await wait(1000);
+    await freeView(v.at, v.look);
+    await wait(1500);
+    await shot(`look-${tag}-grass-40pct`);
+  }
 } catch (e) {
   problems.push(`exception: ${e.stack ?? e}`);
 }

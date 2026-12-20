@@ -53,6 +53,8 @@ export interface SettingsSave {
   quality: QualityLevel;
   /** "Bloom & colour grade" (render/bloom.ts); missing in older saves = on. */
   postFx?: boolean;
+  /** Settings "Grass density" 0.25..1 (GrassField.amount); missing in older saves = full. */
+  grassDensity?: number;
   /** DragLook.settingsVersion the invertY choice was made under; an older one is reset to not inverted. */
   lookVersion?: number;
 }

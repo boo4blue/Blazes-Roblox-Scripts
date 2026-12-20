@@ -24,6 +24,8 @@ export const grassFieldUniforms = {
   /** Density rings (m): full until x, half by y, a quarter by z, an eighth by w; none by uTeGrassEnd. */
   uTeGrassRings: { value: new THREE.Vector4(10, 20, 30, 40) },
   uTeGrassEnd: { value: 50 },
+  /** Settings "Grass density" (0.25..1): scales the density everywhere. */
+  uTeGrassAmount: { value: 1 },
 };
 
 function vertexHead(): string {
@@ -37,6 +39,7 @@ attribute vec4 aWet;     // water at the four corners (1 = wet), same order as a
 uniform vec4 uTeGrassPush[${MAX_PUSH}];
 uniform vec4 uTeGrassRings;
 uniform float uTeGrassEnd;
+uniform float uTeGrassAmount;
 varying vec3 vTeGrassCol;
 varying float vTeGrassTip;
 varying float vTeGrassGlint;
@@ -82,7 +85,7 @@ function vertexBlade(): string {
     float te_r5 = teGrassHash(te_xz + 97.07);
     // Thinning with distance: blades ranked past the density shrink away, then are gone.
     float te_d = distance(cameraPosition.xz, te_xz);
-    float te_den = teGrassDensity(te_d) * aPatch.z;
+    float te_den = teGrassDensity(te_d) * aPatch.z * uTeGrassAmount;
     float te_keep = 1.0 - smoothstep(te_den - ${f(g.fadeRank)}, te_den, aBlade.z);
     float te_wet = mix(mix(aWet.x, aWet.y, te_uv.x), mix(aWet.z, aWet.w, te_uv.x), te_uv.y);
     te_keep *= step(te_wet, 0.5); // the corner nearest is in water: no blade here
@@ -149,6 +152,7 @@ export function asGrassField(material: THREE.MeshLambertMaterial): THREE.MeshLam
     shader.uniforms.uTeGrassPush = grassFieldUniforms.uTeGrassPush;
     shader.uniforms.uTeGrassRings = grassFieldUniforms.uTeGrassRings;
     shader.uniforms.uTeGrassEnd = grassFieldUniforms.uTeGrassEnd;
+    shader.uniforms.uTeGrassAmount = grassFieldUniforms.uTeGrassAmount;
     shader.uniforms.uTeSunDir = foliageUniforms.uTeSunDir;
     shader.uniforms.uTeSunColor = foliageUniforms.uTeSunColor;
     const rep = (src: string, find: string, by: string) => {

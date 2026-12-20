@@ -1,8 +1,8 @@
 // Settings (port of USettingsPanelWidget, plus web-only rows): look sensitivity with its numeric
-// value, invert Y, bloom & colour grade, graphics quality and reset save. Tapping outside the panel closes it. A second tab,
+// value, invert Y, bloom & colour grade, grass density (%), graphics quality and reset save. Tapping outside the panel closes it. A second tab,
 // Dev, holds the dev tools (ui/devPanel.ts), built by the caller.
 import type { QualityLevel } from '../config/webTuning';
-import { Ui } from '../config/webTuning';
+import { GrassField, Ui } from '../config/webTuning';
 import type { CameraTuning } from '../data/types';
 import type { SettingsSave } from '../game/save';
 import type { Gender } from '../data/playerTypes';
@@ -18,6 +18,8 @@ export interface SettingsHandlers {
   invertY(v: boolean): void;
   /** Bloom & colour grade on / off (applies at once). */
   postFx(on: boolean): void;
+  /** Grass density 0.25..1 (applies at once). */
+  grassDensity(v: number): void;
   quality(q: QualityLevel): void;
   resetSave(): void;
   closed(): void;
@@ -34,6 +36,8 @@ export class SettingsPanel {
   private value: HTMLElement;
   private toggle: HTMLButtonElement;
   private fxToggle: HTMLButtonElement;
+  private grassSlider: HTMLInputElement;
+  private grassValue: HTMLElement;
   private seg: HTMLButtonElement[] = [];
   private reset: HTMLButtonElement;
   private resetTimer = 0;
@@ -110,6 +114,25 @@ export class SettingsPanel {
       this.h.postFx(on);
     });
 
+    const grassRow = el('div', 's-row', main);
+    const grassLabel = el('div', 's-label', grassRow);
+    el('div', '', grassLabel, 'Grass density');
+    el('div', 's-note', grassLabel, 'Fewer blades is faster');
+    const ga = GrassField.amount;
+    this.grassSlider = el('input', 's-slider hit', grassRow);
+    this.grassSlider.id = 'settings-grass';
+    this.grassSlider.type = 'range';
+    this.grassSlider.min = String(ga.min);
+    this.grassSlider.max = String(ga.max);
+    this.grassSlider.step = String(ga.step);
+    this.grassSlider.setAttribute('aria-label', 'Grass density');
+    this.grassValue = el('div', 's-value', grassRow);
+    this.grassSlider.addEventListener('input', () => {
+      const v = Number(this.grassSlider.value);
+      this.grassValue.textContent = `${Math.round(v * 100)}%`;
+      this.h.grassDensity(v);
+    });
+
     const qRow = el('div', 's-row', main);
     el('div', 's-label', qRow, 'Graphics');
     const seg = el('div', 'seg', qRow);
@@ -175,6 +198,9 @@ export class SettingsPanel {
     this.value.textContent = `${s.sensitivity.toFixed(2)}x`;
     this.toggle.classList.toggle('on', s.invertY);
     this.fxToggle.classList.toggle('on', s.postFx !== false);
+    const gd = s.grassDensity ?? GrassField.amount.default;
+    this.grassSlider.value = String(gd);
+    this.grassValue.textContent = `${Math.round(gd * 100)}%`;
     for (const b of this.seg) b.classList.toggle('on', b.dataset.q === s.quality);
     const r = this.h.role?.();
     for (const b of this.roleBtns) b.classList.toggle('on', !!r && b.dataset.role === (r.role === 'tree' ? 'tree' : r.gender));

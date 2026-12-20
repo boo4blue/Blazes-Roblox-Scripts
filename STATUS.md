@@ -2607,7 +2607,15 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
     mask (`aWet`) and only blades whose nearest corner is in water are dropped (a patch is skipped only when all 4
     corners are wet, or the middle and ≥ 2 corners); every area at least `minDensity` 0.7 dense (Glowdeep 0.3 → 0.79).
   - Cost (headless, Medium, clearing view): ~276k → ~326k triangles. Not done yet (next ideas): a grass picture on
-    the terrain past the last ring; a numeric grass-density slider + auto-thin when the frame rate is low.
+    the terrain past the last ring; auto-thin grass when the frame rate is low.
+- **Settings "Grass density"** (06:09 hourly session; default chosen: 25–100 % in 5 % steps, default 100 %, live):
+  slider row `#settings-grass` with its % value (`ui/settingsPanel.ts`), saved as `SettingsSave.grassDensity`
+  (missing = 100 %), applied on load in `app.ts`. `GrassField.setAmount()` sets `uTeGrassAmount` (× every density)
+  and cuts each mesh's draw range to its first ⌈N·share·amount⌉ blades (ranked, so the cut ones are the ones that
+  would fade first; vertex work drops too). Tuning: `GrassField.amount`. Tests: grassField.test.ts (clamping, draw
+  counts); stylizedLook.mjs `grassdensity` step (40 % → shows "40%", saved, 20/10/5/3 blades per patch on Medium,
+  shot `look-<TAG>-grass-40pct`).
+  - Seen, NOT changed: with the spirit's action bar up, the bottom HUD buttons draw over the lower Settings rows.
 
 #### Leaf blur (user, 2026-12-20: "Add a slight blur to the tree leafs")
 - `treeShapes.ts leafCardTexture`: the grey tone now gets a 2-pass alpha-weighted box blur (`TreeShape.cardToneBlurPx`

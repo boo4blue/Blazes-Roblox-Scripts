@@ -81,4 +81,20 @@ describe('grass field', () => {
     low.update(0, 0, true);
     expect(low.counts.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
+
+  it('Settings "Grass density" thins every mesh at once and is clamped', () => {
+    const land = createLand(() => 0, WORLD);
+    const field = new GrassField(WORLD, land, () => false, 'high');
+    const n = G.blades.high;
+    expect(field.bladesPerPatch).toEqual(MESH_SHARES.map((s) => Math.ceil(n * s)));
+    field.setAmount(0.5);
+    expect(field.amount).toBe(0.5);
+    expect(field.bladesPerPatch).toEqual(MESH_SHARES.map((s) => Math.ceil(n * s * 0.5)));
+    field.setAmount(0);
+    expect(field.amount).toBe(G.amount.min);
+    field.setAmount(5);
+    expect(field.amount).toBe(G.amount.max);
+    field.setAmount(Number.NaN);
+    expect(field.amount).toBe(G.amount.default);
+  });
 });

@@ -81,6 +81,8 @@ export class GrassField {
   private last: { x: number; z: number } | null = null;
   private weights: number[];
   private rgb: Rgb = [0, 0, 0];
+  private bladeCount = 0;
+  private amountNow: number = G.amount.default;
 
   constructor(
     private t: WorldTuning,
@@ -95,6 +97,7 @@ export class GrassField {
     grassFieldUniforms.uTeGrassRings.value.set(this.rings[0], this.rings[1], this.rings[2], this.rings[3]);
     grassFieldUniforms.uTeGrassEnd.value = this.rings[4];
     const n = G.blades[quality];
+    this.bladeCount = n;
     const layout = bladeLayout(n);
     const position = new THREE.BufferAttribute(layout.position, 3);
     const blade = new THREE.BufferAttribute(layout.blade, 4);
@@ -126,6 +129,24 @@ export class GrassField {
       this.group.add(mesh);
       this.meshes.push({ geo, attrs });
     }
+  }
+
+  /** Settings "Grass density": 0.25..1 (clamped). Fewer blades are drawn at once: the shader scales the density and
+   *  each mesh draws only its first blades (they are ranked, so the ones cut are the ones that would fade first). */
+  setAmount(a: number): void {
+    const v = Math.min(G.amount.max, Math.max(G.amount.min, Number.isFinite(a) ? a : G.amount.default));
+    this.amountNow = v;
+    grassFieldUniforms.uTeGrassAmount.value = v;
+    this.meshes.forEach((m, b) => m.geo.setDrawRange(0, Math.ceil(this.bladeCount * MESH_SHARES[b] * v) * VERTS));
+  }
+
+  get amount(): number {
+    return this.amountNow;
+  }
+
+  /** Blades each mesh draws per patch now (for tests). */
+  get bladesPerPatch(): number[] {
+    return this.meshes.map((m) => m.geo.drawRange.count / VERTS);
   }
 
   /** Patches drawn now per mesh (all / half / quarter / eighth blades), for tests. */

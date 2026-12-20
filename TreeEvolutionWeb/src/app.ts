@@ -210,7 +210,9 @@ export function resolveSettings(data: DataStore): SettingsSave {
   const sens = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : cam.DefaultSensitivity;
   const invertY = s.lookVersion === DragLook.settingsVersion ? !!s.invertY : false; // an older rule's toggle is reset
   const postFx = s.postFx !== false; // on unless turned off
-  return { quality, invertY, postFx, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
+  const ga = GrassField.amount;
+  const grassDensity = typeof s.grassDensity === 'number' && Number.isFinite(s.grassDensity) ? Math.min(ga.max, Math.max(ga.min, s.grassDensity)) : ga.default;
+  return { quality, invertY, postFx, grassDensity, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
 }
 
 export class TreeGame {
@@ -431,6 +433,7 @@ export class TreeGame {
     };
 
     this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
+    this.forest.grass.setAmount(this.settings.grassDensity ?? GrassField.amount.default); // Settings "Grass density"
     this.scene.add(this.forest.root);
     this.areaFog = new AreaFog(this.scene, atmosphere, this.forest.areas, t.Atmosphere.FogColor);
     this.areaSky = new AreaSky(atmosphere, this.forest.areas);
@@ -545,6 +548,11 @@ export class TreeGame {
       postFx: (on) => {
         this.settings.postFx = on;
         this.gfx.setPostFx(on);
+        writeSettings(this.settings);
+      },
+      grassDensity: (v) => {
+        this.forest.grass.setAmount(v);
+        this.settings.grassDensity = this.forest.grass.amount;
         writeSettings(this.settings);
       },
       quality: (q) => {
