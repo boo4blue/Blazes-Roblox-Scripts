@@ -2694,8 +2694,14 @@ Progress:
 - DONE: player's own tree — world/saplingLeafCards.ts turns each stylizeLeaves clump into a leafCardCrown of picture
   cards (webTuning SaplingLeafCards; unit test saplingLeafCards.test.ts). QUIRK (keep): withNearFade fades cards
   nearer than 0.6–1.4 m from the camera so the eye view from inside the canopy is not a wall of leaves.
-- Forest / area trees already use leaf cards on all qualities. Still to do: branch leaves (growth/limbDecor.ts),
-  world-map preview cones (worldMapScene.ts), far LOD check; then Part 2.
+- DONE: branch leaves — world/growth/leafSprig.ts: each leaf along a grown branch is a small sprig of leaf-picture
+  cards (webTuning BranchLeafCards; drawn instanced by limbDecor.ts, same near-camera fade); test leafSprig.test.ts;
+  limbLook.mjs now also shoots ll-leaves.png (branches grown out, canopy view).
+- DONE: world map — worldMapScene.ts's tiny forest uses the forest's own conifer/broadleaf models (webTuning
+  WorldMapTrees) instead of cones; the middle tree is a 10 m broadleaf (no longer an emissive cone).
+- Forest / area trees already use leaf cards on all qualities (far LOD keeps its simple model). Part 1 complete.
+- Known (not changed): leaf-card shadows are whole quads (no alpha-tested depth material anywhere); candidate for
+  the Graphics tab ("leaf shadows: cut-out").
 Plan:
 - Part 1: leaf-picture canopies on every quality for all trees incl. pines (cone of cards), giants, Monkey Crown,
   Mistveil, Hawk Cliffs, clearing trees, helper trees and the player's branch leaves (default: include; user may keep

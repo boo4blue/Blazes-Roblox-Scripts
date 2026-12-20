@@ -1,5 +1,5 @@
 // Look drags (DragLook; user 2026-12-12 chose drag up = look up): a drag up looks up in every camera — the tree view and roots /
-// branches / vines (the spirit / creature camera uses the same rule, possessionMode). npm run build first. Writes tests/e2e/shots/ll-*.png; exits 1 on any problem.
+// branches / vines (the spirit / creature camera uses the same rule, possessionMode). npm run build first. Writes tests/e2e/shots/ll-*.png (ll-leaves: grown branches' leaf sprigs); exits 1 on any problem.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -95,6 +95,19 @@ try {
     await page.evaluate(() => window.__tree.limbs.exitControl());
     await wait(1200);
   }
+  // Branch leaves (leaf-card sprigs, leafSprig.ts): grow every branch out a few metres, view the tree from outside.
+  await page.evaluate(() => {
+    let k = 0;
+    for (const l of window.__tree.limbs.network.ofKind('branch')) {
+      const a = 0.9 * k++;
+      const dir = l.points[0].clone().set(Math.cos(a), 0.45, Math.sin(a)).normalize();
+      for (let s = 0; s < 30; s++) l.extend(dir, 0.08);
+    }
+    const R = window.__tree.rig;
+    R.restore({ yaw: R.state.yaw, pitch: -12, mode: 'canopy' });
+  });
+  await wait(2000);
+  await shot('ll-leaves');
 } catch (e) {
   problems.push(`exception: ${e.stack ?? e}`);
 }

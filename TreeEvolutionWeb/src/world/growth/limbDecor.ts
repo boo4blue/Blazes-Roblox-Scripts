@@ -1,36 +1,21 @@
-// Leaves along every branch, thorns on Thorn branches, the fruit on Fruit branches and thorn
+// Leaves (leaf-card sprigs, leafSprig.ts) along every branch, thorns on Thorn branches, the fruit on Fruit branches and thorn
 // barriers on the ground, each drawn as one InstancedMesh. Leaf / thorn placement is recomputed
 // only when a branch's shape or type changes.
 import * as THREE from 'three';
-import { FoliageWind, GrowthLook, SaplingFoliage } from '../../config/webTuning';
+import { FoliageWind, GrowthLook } from '../../config/webTuning';
 import type { BranchTuning, BranchTypeTuning } from '../../data/growthTypes';
 import type { Barrier } from '../../game/growth/branchTypes';
 import type { Limb } from '../../game/growth/limb';
 import { isSpirit } from '../../game/growth/spiritFruit';
 import { ESSENCE } from '../../data/essenceTypes';
-import { createMaterial } from '../../render/materials';
+import { createMaterial, withLeafPicture } from '../../render/materials';
+import { leafCardTexture } from '../terrain/treeShapes';
+import { withNearFade } from '../saplingLeafCards';
+import { leafSprigGeometry } from './leafSprig';
 
 const GOLDEN = 2.39996; // radians between successive leaves
 const LEAF_TILT = 0.7; // radians the leaf lifts off the branch
 const FRUIT_HANG = 1.6; // fruit hangs this many fruit radii below the tip
-
-function leafGeometry(size: number): THREE.BufferGeometry {
-  // A pointed leaf blade in the XY plane, base at the origin, pointing along +Y.
-  const w = size * 0.42;
-  const pos = new Float32Array([0, 0, 0, w, size * 0.45, 0, 0, size, 0, -w, size * 0.45, 0]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
-  const c = new THREE.Color(GrowthLook.leafColor);
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array([c.r * 0.7, c.g * 0.7, c.b * 0.7, c.r, c.g, c.b, c.r * 1.1, c.g * 1.1, c.b * 1.1, c.r, c.g, c.b]), 3));
-  g.setAttribute('wind', new THREE.BufferAttribute(new Float32Array([0, 0.6, 1, 0.6]), 1));
-  // Stylised foliage (render/foliageShader.ts): shade each leaf as part of a rounded volume behind it.
-  g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array([1, 1, 1, 1]), 1));
-  const back = -size * SaplingFoliage.branchLeafClumpOffset;
-  g.setAttribute('clump', new THREE.BufferAttribute(new Float32Array([0, size * 0.4, back, 0, size * 0.4, back, 0, size * 0.4, back, 0, size * 0.4, back]), 3));
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  return g;
-}
 
 function coloured(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   const c = new THREE.Color(hex);
@@ -78,7 +63,11 @@ export class LimbDecor {
     private vineLeafSpacing = b.LeafSpacing,
   ) {
     const L = GrowthLook;
-    this.leaves = new THREE.InstancedMesh(leafGeometry(b.LeafSize), createMaterial('foliage', false, true, FoliageWind.branchLeafScale).material, L.maxLeaves);
+    // Leaves: sprigs of leaf-picture cards, the same style as the forest and the tree's own canopy.
+    const leafMat = createMaterial('foliage', false, true, FoliageWind.branchLeafScale);
+    withLeafPicture(leafMat, leafCardTexture());
+    withNearFade(leafMat.material);
+    this.leaves = new THREE.InstancedMesh(leafSprigGeometry(b.LeafSize), leafMat.material, L.maxLeaves);
     this.thorns = new THREE.InstancedMesh(coloured(new THREE.ConeGeometry(0.012, b.ThornLength, 5), L.thornColor), createMaterial('surface').material, L.maxThorns);
     this.fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), L.maxFruit);
     this.barrier = new THREE.InstancedMesh(

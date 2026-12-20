@@ -360,6 +360,21 @@ export const SaplingFoliage = {
   branchLeafClumpOffset: 0.6, // × leaf size: the sphere centre sits this far behind a branch leaf
 };
 
+/** The mini world map's tiny forest (world/worldMapScene.ts): the forest's own trees, in metres. */
+export const WorldMapTrees = {
+  height: 5.2, // a ring tree's height (× jitter)
+  jitter: [0.8, 1.2] as const, // height range, × height
+  bigHeight: 10, // the big tree in the middle
+};
+
+/** The leaves along grown branches as small sprigs of leaf-picture cards (world/growth/leafSprig.ts). */
+export const BranchLeafCards = {
+  cardScale: 2.6, // one card is this × the branch LeafSize across
+  radiusScale: 0.9, // the sprig's cluster radius = this × LeafSize
+  clusters: 1, // base clusters per sprig
+  lift: 0.5, // the sprig's centre sits this × LeafSize out along the leaf direction
+};
+
 /** The player's tree in the leaf-picture style (world/saplingLeafCards.ts, user 2026-12-20: "all the trees ... fix with
  *  the new leaf style"): every leaf clump of the core's tree is drawn as clusters of leaf cards, like the forest. */
 export const SaplingLeafCards = {

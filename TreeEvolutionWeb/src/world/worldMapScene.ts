@@ -1,10 +1,13 @@
 // The mini world map (web only, Phase C): its own THREE.Scene, drawn instead of the forest while the
 // player's human is on it. A flat grass disc (WORLD_MAP.Radius) around WORLD_MAP.Origin, roads from the
-// centre to each area's gate, each area as a small landmark (a tiny forest, a tiny town), a glowing gate
+// centre to each area's gate, each area as a small landmark (a tiny forest of leaf-card trees, a tiny town), a glowing gate
 // ring per area and a floating name label (with "Opens soon" for areas not open yet). Flat ground: y = 0.
 import * as THREE from 'three';
 import type { MapArea, WorldMapTuning } from '../data/worldMapTypes';
 import { RoadGate } from './roadGate';
+import { WorldMapTrees } from '../config/webTuning';
+import { WORLD } from '../data/worldTypes';
+import { leafyTreeMaterial, treeGeometry } from './terrain/treeModels';
 
 export class WorldMapScene {
   readonly scene = new THREE.Scene();
@@ -66,36 +69,40 @@ export class WorldMapScene {
     this.root.add(m);
   }
 
-  /** A tiny forest: cone trees in rings, one big glowing tree in the middle. */
+  /** A tiny forest: rings of the forest's own leaf-card trees (conifers and broadleaves), one big broadleaf in the
+   *  middle (user 2026-12-20: every tree in the new leaf style). Sizes: WorldMapTrees in webTuning.ts. */
   private forest(a: MapArea): void {
     const [cx, cz] = a.Centre;
-    const leaf = new THREE.MeshStandardMaterial({ color: a.Color, roughness: 0.9 });
-    const bark = new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 0.9 });
-    const cone = new THREE.ConeGeometry(1.4, 4, 8);
-    const trunk = new THREE.CylinderGeometry(0.25, 0.3, 1.2, 6);
+    const T = WorldMapTrees;
+    const spots: { kind: 'conifer' | 'broadleaf'; x: number; z: number; h: number }[] = [];
     let n = 0;
     for (let ring = 1; ring <= 3; ring++) {
       const r = (a.Size / 2) * (ring / 3);
       const count = 6 * ring;
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2 + ring * 0.4;
-        const x = cx + Math.cos(ang) * r;
-        const z = cz + Math.sin(ang) * r;
-        const s = 0.8 + 0.4 * (((n++ * 7919) % 13) / 13);
-        const t = new THREE.Mesh(trunk, bark);
-        t.position.set(x, 0.6 * s, z);
-        t.scale.setScalar(s);
-        const c = new THREE.Mesh(cone, leaf);
-        c.position.set(x, (1.2 + 2) * s, z);
-        c.scale.setScalar(s);
-        this.root.add(t, c);
+        const j = ((n * 7919) % 13) / 13;
+        const kind = n++ % 3 === 0 ? 'broadleaf' : 'conifer';
+        spots.push({ kind, x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, h: T.height * (T.jitter[0] + (T.jitter[1] - T.jitter[0]) * j) });
       }
     }
-    const big = new THREE.Mesh(new THREE.ConeGeometry(2.6, 8, 10), new THREE.MeshStandardMaterial({ color: 0x7fd36b, emissive: 0x2f6a24, emissiveIntensity: 0.6 }));
-    big.position.set(cx, 5.2, cz);
-    const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 2, 8), bark);
-    bt.position.set(cx, 1, cz);
-    this.root.add(big, bt);
+    spots.push({ kind: 'broadleaf', x: cx, z: cz, h: T.bigHeight });
+    const material = leafyTreeMaterial();
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const kind of ['conifer', 'broadleaf'] as const) {
+      const mine = spots.filter((s) => s.kind === kind);
+      const mesh = new THREE.InstancedMesh(treeGeometry(kind, 'near', WORLD.Trees, 0, T.height), material, mine.length);
+      mine.forEach((s, i) => {
+        q.setFromAxisAngle(up, i * 2.39996);
+        m.compose(new THREE.Vector3(s.x, 0, s.z), q, new THREE.Vector3(s.h, s.h, s.h));
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+    }
   }
 
   /** A tiny town: a square of houses with roofs and a tall hall in the middle. */
