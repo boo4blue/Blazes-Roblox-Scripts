@@ -2670,8 +2670,12 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - Tests: `tests/unit/colorGrade.test.ts`, `tests/unit/displayColor.test.ts` (ACES+sRGB round trip);
   `tests/e2e/stylizedLook.mjs` now also checks the chain is on by default, switches it off and on live, and saves
   `look-<TAG>-night-nofx.png`.
-- Known, NOT caused by this step: `tests/e2e/visuals.mjs` step 9 "bloom is off on High" fails before and after —
-  the slow headless browser trips auto quality before the test sets `holdQuality` (test timing; not fixed here).
+- ~~Known: `tests/e2e/visuals.mjs` step 9 "bloom is off on High" fails~~ — FIXED 2026-12-20 (13:09 session, test only).
+  Step 9 now notes the "[quality] … bloom off" console line (as stylizedLook.mjs does), turns bloom back on, and also
+  checks the High chain (`gfx.bloomOn && gfx.dofOn`). Two more test-timing failures found and fixed on the same run:
+  the prey hare flees its hostile neighbour during the waits, so `regroup()` puts user and prey back right before
+  Kick / Glow Dust; and Burrow's 4 s of world time takes ~20 s on the slow headless browser (world time is clamped
+  per frame and the full grass field made frames slower), so its wait is 60 s. No game code changed. visuals.mjs OK.
 
 ### Hourly autonomous work sessions (user, 2026-12-05) — run until the user says stop
 - A scheduled task (trig_01EJcLZjoXLdG4q6VMm8rpaq, hourly at :09 UTC) wakes this session to work on the game.

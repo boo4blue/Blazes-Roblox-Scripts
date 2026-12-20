@@ -31,7 +31,9 @@ const problems = [];
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 869, height: 411 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await context.newPage();
+let fxSteppedDown = false; // the slow headless browser can trip auto quality (bloom off) before holdQuality is set
 page.on('console', (m) => {
+  if (/\[quality\].*bloom off/.test(m.text())) fxSteppedDown = true;
   if (/GL Driver Message .*ReadPixels/.test(m.text())) return;
   if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
 });
@@ -106,6 +108,11 @@ const use = (i, id) => page.evaluate(({ i, id }) => {
   g.combat.forget(it);
   return g.abilities.use(it, id);
 }, { i, id });
+// The prey hare flees a hostile neighbour, so put both back right before a targeted ability (kick, glow dust).
+const regroup = async (user, userSpot, prey, preySpot) => {
+  await put(prey, preySpot);
+  await put(user, userSpot);
+};
 const calm = (list) => page.evaluate((list) => { for (const i of list) { const it = window.__tree.forest.interactables[i]; it.heal(); window.__tree.combat.forget(it); } }, list);
 
 try {
@@ -119,6 +126,7 @@ try {
   await shot('v0-scene');
 
   // 1. Kick: sparks + ring at the target, dust at the kicker's feet, a lunge, red flash, "−n" number.
+  await regroup(pet, spots.pet, prey, spots.prey);
   const k = await use(pet, 'kick');
   if (!k.ok) problems.push(`kick: ${k.message}`);
   await wait(120);
@@ -146,7 +154,8 @@ try {
   await use(pet, 'burrow');
   await wait(150);
   await shot('v3-burrow');
-  await page.waitForFunction((i) => !window.__tree.abilities.hidden(window.__tree.forest.interactables[i]), pet, { timeout: 20000 });
+  // 4 s of world time; world time is clamped per frame, so on the slow headless browser this takes ~20 s or more.
+  await page.waitForFunction((i) => !window.__tree.abilities.hidden(window.__tree.forest.interactables[i]), pet, { timeout: 60000 });
   await wait(150);
   await shot('v3b-emerge');
 
@@ -154,6 +163,7 @@ try {
   await place(prey, spots.prey);
   await page.evaluate(({ m, s }) => { const p = window.__tree.forest.props[m]; p.root.position.set(s.x, p.root.position.y, s.z); }, { m: moth, s: spots.prey });
   await wait(300);
+  await regroup(moth, spots.moth, prey, spots.prey);
   const g4 = await use(moth, 'glow_dust');
   if (!g4.ok) problems.push(`glow dust: ${g4.message}`);
   await wait(250);
@@ -199,15 +209,20 @@ try {
 // 9. High quality: bloom on, glow particles bloom.
 try {
   await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ quality: 'high' })), 'tree-evolution.save.v1.settings');
+  fxSteppedDown = false;
   const ids = await setup();
   const v9 = await V();
-  if (!v9.bloom) problems.push('bloom is off on High');
+  // Bloom is on by default; only auto quality (logged "[quality] … bloom off") may have dropped it first.
+  if (!v9.bloom && !fxSteppedDown) problems.push('bloom is off on High');
+  if (!v9.bloom) await page.evaluate(() => window.__tree.gfx.setPostFx(true)); // the shots show the High look
+  if (!(await page.evaluate(() => window.__tree.gfx.bloomOn && window.__tree.gfx.dofOn))) problems.push('High screen effects (bloom + depth of field) did not turn on');
   await place(ids.moth, ids.spots.pet);
   await use(ids.moth, 'lure_light');
   await wait(900);
   await shot('v9-bloom-lure');
   await place(ids.pet, ids.spots.pet);
   await place(ids.prey, ids.spots.prey);
+  await regroup(ids.pet, ids.spots.pet, ids.prey, ids.spots.prey);
   await use(ids.pet, 'kick');
   await wait(120);
   await shot('v9b-bloom-kick');
