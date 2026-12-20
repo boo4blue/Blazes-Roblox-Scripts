@@ -2764,6 +2764,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-19 23:11 · b65a73f · 1797721843-da98 (23:09 firing; HEAD has card-only trees with 3-square clusters + small-leaf picture)
 - 2026-12-20 03:09 · 062ffad · 1797724643-3f46 (00:09 / 01:09 / 02:09 firings arrived together while the grass field was being built; one backup for all three; HEAD has the clearing shade trees + shadows)
 - 2026-12-20 04:09 · 97d46a2 · 1797736833-0891
+- 2026-12-20 05:09 · 2877a90 · 1797736833-0891 (04:09's grass-everywhere artifact update was still waiting for approval when the worker restarted; retried now)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
