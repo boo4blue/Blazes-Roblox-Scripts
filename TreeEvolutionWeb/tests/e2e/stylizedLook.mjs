@@ -71,8 +71,9 @@ const freeView = (at, look) => page.evaluate(({ at, look }) => {
 
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  if (process.env.HIGH) {
-    await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ quality: 'high' })), 'tree-evolution.save.v1.settings');
+  const quality = process.env.QUALITY ?? (process.env.HIGH ? 'high' : null); // QUALITY=low|medium|high, or HIGH=1
+  if (quality) {
+    await page.evaluate(({ k, q }) => localStorage.setItem(k, JSON.stringify({ quality: q })), { k: 'tree-evolution.save.v1.settings', q: quality });
     await page.reload();
   }
   await page.getByText('Tap to start').waitFor({ timeout: 60000 });

@@ -2,20 +2,21 @@
 import { describe, expect, it } from 'vitest';
 import { GrassField as G } from '../../src/config/webTuning';
 import { WORLD } from '../../src/data/worldTypes';
-import { bladeLayout, GrassField, grassFieldOn, patchBucket, ringDensity } from '../../src/world/terrain/grassField';
+import { bladeLayout, GrassField, grassFieldOn, MESH_SHARES, patchBucket, ringDensity } from '../../src/world/terrain/grassField';
 import { createLand } from '../../src/world/terrain/worldHeight';
 
 const rings = G.rings.high;
 
 describe('grass field', () => {
-  it('thins from full to half to a quarter to none, continuously', () => {
+  it('thins from full to half to a quarter to an eighth to none, continuously', () => {
     expect(ringDensity(0, rings)).toBe(1);
     expect(ringDensity(rings[0], rings)).toBeCloseTo(1);
     expect(ringDensity(rings[1], rings)).toBeCloseTo(0.5);
     expect(ringDensity(rings[2], rings)).toBeCloseTo(0.25);
-    expect(ringDensity(rings[3], rings)).toBeCloseTo(0);
+    expect(ringDensity(rings[3], rings)).toBeCloseTo(0.125);
+    expect(ringDensity(rings[4], rings)).toBeCloseTo(0);
     let prev = 1;
-    for (let d = 0; d <= rings[3] + 5; d += 0.25) {
+    for (let d = 0; d <= rings[4] + 5; d += 0.25) {
       const v = ringDensity(d, rings);
       expect(v).toBeLessThanOrEqual(prev + 1e-9);
       prev = v;
@@ -24,11 +25,11 @@ describe('grass field', () => {
 
   it('gives a patch enough blades for where the camera can be before the next regather', () => {
     const slack = G.rebuildStep;
-    const share = [1, 0.5, 0.25];
-    for (let near = 0; near <= rings[3] + 3; near += 0.1) {
+    const share = MESH_SHARES;
+    for (let near = 0; near <= rings[4] + 3; near += 0.1) {
       const b = patchBucket(near, rings, slack);
       if (b < 0) {
-        expect(near).toBeGreaterThan(rings[3]);
+        expect(near).toBeGreaterThan(rings[4]);
         continue;
       }
       // Wherever the camera moves within `slack`, the density at the patch never needs more than the mesh has.
@@ -53,21 +54,31 @@ describe('grass field', () => {
     expect(cells.size).toBeGreaterThanOrEqual(12); // of 16 quarter-cells
   });
 
-  it('is on for High and Medium only, grows on flat dry ground and not in water', () => {
+  it('is on for every quality, grows on dry ground and up to the water, not in it', () => {
     expect(grassFieldOn('high')).toBe(true);
     expect(grassFieldOn('medium')).toBe(true);
-    expect(grassFieldOn('low')).toBe(false);
+    expect(grassFieldOn('low')).toBe(true);
     const land = createLand(() => 0, WORLD);
     const field = new GrassField(WORLD, land, (x) => x > 100, 'high');
     const dry = field.patchAt(10, 10);
     expect(dry).not.toBeNull();
-    expect(dry![10]).toBeGreaterThan(0); // density
-    expect(field.patchAt(60, 0)).toBeNull(); // x 120 m: wet
+    expect(dry![10]).toBeGreaterThanOrEqual(G.minDensity); // density never below the floor
+    expect(Array.from(dry!.slice(12, 16))).toEqual([0, 0, 0, 0]); // no wet corner
+    expect(field.patchAt(60, 0)).toBeNull(); // x 120..122 m: all in water
+    expect(field.patchAt(50, 0)).toBeNull(); // x 100..102: wet in the middle and on one side
+    // A shore patch wet only on its far side (water from x 101.5) keeps its grass, its two wet corners marked.
+    const shore = new GrassField(WORLD, land, (x) => x > 101.5, 'high').patchAt(50, 0);
+    expect(shore).not.toBeNull();
+    expect(Array.from(shore!.slice(12, 16))).toEqual([0, 1, 0, 1]);
     field.update(0, 0, true);
-    const [full, half, quarter] = field.counts;
+    const [full, half, quarter, eighth] = field.counts;
     expect(full).toBeGreaterThan(0);
     expect(half).toBeGreaterThan(full);
     expect(quarter).toBeGreaterThan(0);
-    expect(new GrassField(WORLD, land, () => false, 'low').enabled).toBe(false);
+    expect(eighth).toBeGreaterThan(0);
+    const low = new GrassField(WORLD, land, () => false, 'low');
+    expect(low.enabled).toBe(true);
+    low.update(0, 0, true);
+    expect(low.counts.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 });

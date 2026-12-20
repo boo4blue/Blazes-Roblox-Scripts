@@ -2,9 +2,10 @@
 // camera, built on the GPU (render/grassFieldShader.ts). Each patch stores only its ground (four corner heights, the
 // ground and grass colours, how dense and tall its grass is); the blades come from one shared layout of N blades
 // spread evenly (R2 sequence), so the first half or quarter of them still covers the patch evenly. Patches go to
-// three meshes by distance: all N blades, the first N/2, the first N/4; in between, the shader shrinks away the blades
+// four meshes by distance: all N blades, the first N/2, N/4, N/8; in between, the shader shrinks away the blades
 // ranked past the density at their distance, so nothing pops. Patch ground is worked out once and cached (dropped when
-// far). Up to GrassField.push.max characters bend the blades. High + Medium only (Low keeps the grass tufts).
+// far). Up to GrassField.push.max characters bend the blades. Every quality (2026-12-20: "every little piece grass"):
+// grass up to the water's edge (blades in water are dropped per corner), on slopes up to GrassField.minNy.
 // Numbers: GrassField in webTuning.ts; where grass grows and its colours: worldTuning.json (Areas[].Cover,
 // Greenwood.Cover).
 import * as THREE from 'three';
@@ -22,20 +23,25 @@ const SALT = 911;
 /** Is the grass field drawn at this quality? */
 export const grassFieldOn = (q: QualityLevel) => (G.qualities as readonly string[]).includes(q);
 
-/** Density (0..1) at distance d for rings [full until, half by, quarter by, none by]: as the shader. */
+/** The share of blades each mesh draws (all, half, a quarter, an eighth). */
+export const MESH_SHARES = [1, 0.5, 0.25, 0.125] as const;
+
+/** Density (0..1) at distance d for rings [full until, half by, quarter by, eighth by, none by]: as the shader. */
 export function ringDensity(d: number, r: readonly number[]): number {
   if (d < r[0]) return 1;
   if (d < r[1]) return 1 - 0.5 * ((d - r[0]) / (r[1] - r[0]));
   if (d < r[2]) return 0.5 - 0.25 * ((d - r[1]) / (r[2] - r[1]));
-  return Math.max(0, 0.25 * (1 - (d - r[2]) / (r[3] - r[2])));
+  if (d < r[3]) return 0.25 - 0.125 * ((d - r[2]) / (r[3] - r[2]));
+  return Math.max(0, 0.125 * (1 - (d - r[3]) / (r[4] - r[3])));
 }
 
-/** Which mesh a patch whose nearest point is `near` m away goes to: 0 all blades, 1 half, 2 a quarter, -1 none.
+/** Which mesh a patch whose nearest point is `near` m away goes to: 0 all blades, 1 half, 2 a quarter, 3 an eighth,
+ *  -1 none.
  *  `slack` m is how far the camera may move before the next regather (the patch must still have enough blades). */
 export function patchBucket(near: number, rings: readonly number[], slack: number): number {
-  if (near > rings[3]) return -1;
+  if (near > rings[4]) return -1;
   const d = ringDensity(Math.max(0, near - slack), rings);
-  return d > 0.5 ? 0 : d > 0.25 ? 1 : 2;
+  return d > 0.5 ? 0 : d > 0.25 ? 1 : d > 0.125 ? 2 : 3;
 }
 
 /** The shared blade layout: per vertex `position` (side −1..1 × width, height 0..1, 0) and `aBlade` (u, v, rank,
@@ -71,7 +77,7 @@ export class GrassField {
   readonly extraPushers: [number, number, number, number][] = [];
   private meshes: { geo: THREE.InstancedBufferGeometry; attrs: Record<string, THREE.InstancedBufferAttribute> }[] = [];
   private patches = new Map<number, Float32Array | null>();
-  private rings: readonly number[] = [0, 0, 0, 0];
+  private rings: readonly number[] = [0, 0, 0, 0, 0];
   private last: { x: number; z: number } | null = null;
   private weights: number[];
   private rgb: Rgb = [0, 0, 0];
@@ -85,18 +91,18 @@ export class GrassField {
     this.enabled = grassFieldOn(quality);
     this.weights = new Array<number>(land.areas.length).fill(0);
     if (!this.enabled) return;
-    const q = quality as 'high' | 'medium';
-    this.rings = G.rings[q];
-    grassFieldUniforms.uTeGrassRings.value.set(...(this.rings as [number, number, number, number]));
-    const n = G.blades[q];
+    this.rings = G.rings[quality];
+    grassFieldUniforms.uTeGrassRings.value.set(this.rings[0], this.rings[1], this.rings[2], this.rings[3]);
+    grassFieldUniforms.uTeGrassEnd.value = this.rings[4];
+    const n = G.blades[quality];
     const layout = bladeLayout(n);
     const position = new THREE.BufferAttribute(layout.position, 3);
     const blade = new THREE.BufferAttribute(layout.blade, 4);
     const material = asGrassField(createMaterial('foliage', false, true, FoliageWind.groundCoverScale, true).material as THREE.MeshLambertMaterial);
     const P = G.patchM;
-    const reach = this.rings[3] + P * 2;
+    const reach = this.rings[4] + P * 2;
     const capacity = Math.ceil((Math.PI * reach * reach) / (P * P));
-    for (const share of [1, 0.5, 0.25]) {
+    for (const share of MESH_SHARES) {
       const geo = new THREE.InstancedBufferGeometry();
       geo.setAttribute('position', position);
       geo.setAttribute('aBlade', blade);
@@ -105,6 +111,7 @@ export class GrassField {
         aGround: new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4),
         aGroundCol: new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),
         aGrassCol: new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),
+        aWet: new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4),
       };
       for (const [name, a] of Object.entries(attrs)) {
         a.setUsage(THREE.DynamicDrawUsage);
@@ -121,13 +128,13 @@ export class GrassField {
     }
   }
 
-  /** Patches drawn now per mesh (all / half / quarter blades), for tests. */
+  /** Patches drawn now per mesh (all / half / quarter / eighth blades), for tests. */
   get counts(): number[] {
     return this.meshes.map((m) => m.geo.instanceCount);
   }
 
   /** The cached ground of patch (i, j) (corner at i·P, j·P), or null where no grass grows: h00, h10, h01, h11,
-   *  ground rgb, grass rgb, density, height factor. */
+   *  ground rgb, grass rgb, density, height factor, wet at the four corners (1 = water: blades there are dropped). */
   patchAt(i: number, j: number): Float32Array | null {
     const key = i * 100003 + j;
     let p = this.patches.get(key);
@@ -153,18 +160,24 @@ export class GrassField {
     if (ny < G.minNy) return null;
     const cx = x0 + P / 2;
     const cz = z0 + P / 2;
-    if (this.wet(cx, cz) || this.wet(x0, z0) || this.wet(x0 + P, z0) || this.wet(x0, z0 + P) || this.wet(x0 + P, z0 + P)) return null;
+    const w00 = this.wet(x0, z0) ? 1 : 0;
+    const w10 = this.wet(x0 + P, z0) ? 1 : 0;
+    const w01 = this.wet(x0, z0 + P) ? 1 : 0;
+    const w11 = this.wet(x0 + P, z0 + P) ? 1 : 0;
+    const wetCorners = w00 + w10 + w01 + w11;
+    // Grass up to the water's edge: only patches all in water (or wet in the middle and on two sides) are skipped.
+    if (wetCorners === 4 || (wetCorners >= 2 && this.wet(cx, cz))) return null;
     areaWeights(L.areas, cx, cz, this.weights);
     const picked = pickArea(this.weights, hash2(i, j, SALT + 1));
     const rules: AreaCoverTuning = picked < 0 ? this.t.Greenwood.Cover : L.areas[picked].t.Cover;
-    const density = Math.min(1, rules.Grass);
-    if (density <= 0) return null;
+    if (rules.Grass <= 0) return null;
+    const density = G.minDensity + (1 - G.minDensity) * Math.min(1, rules.Grass);
     const [a, b] = rules.GrassColors;
     const v = hash2(i, j, SALT + 2);
     const ground = L.color(cx, cz, (h00 + h10 + h01 + h11) / 4, ny, this.rgb);
     const glade = L.glade(cx, cz) < this.t.Trees.GladeBelow ? 1.2 : 1;
     const tall = (0.85 + 0.3 * hash2(i, j, SALT + 3)) * glade;
-    return new Float32Array([h00, h10, h01, h11, ground[0], ground[1], ground[2], a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v, density, tall]);
+    return new Float32Array([h00, h10, h01, h11, ground[0], ground[1], ground[2], a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v, density, tall, w00, w10, w01, w11]);
   }
 
   /** Call once the camera has its place: regathers the patches after GrassField.rebuildStep m (or when forced). */
@@ -176,8 +189,8 @@ export class GrassField {
   private gather(camX: number, camZ: number): void {
     this.last = { x: camX, z: camZ };
     const P = G.patchM;
-    const far = this.rings[3];
-    const counts = [0, 0, 0];
+    const far = this.rings[4];
+    const counts = [0, 0, 0, 0];
     const i0 = Math.floor((camX - far) / P);
     const i1 = Math.floor((camX + far) / P);
     const j0 = Math.floor((camZ - far) / P);
@@ -200,6 +213,7 @@ export class GrassField {
         m.attrs.aGround.setXYZW(k, p[0], p[1], p[2], p[3]);
         m.attrs.aGroundCol.setXYZ(k, p[4], p[5], p[6]);
         m.attrs.aGrassCol.setXYZ(k, p[7], p[8], p[9]);
+        m.attrs.aWet.setXYZW(k, p[12], p[13], p[14], p[15]);
         counts[bucket] = k + 1;
       }
     }

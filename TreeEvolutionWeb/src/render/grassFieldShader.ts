@@ -1,7 +1,8 @@
 // The grass field's shader (world/terrain/grassField.ts), patched on top of the stylised foliage material the grass
 // tufts use (render/foliageShader.ts, ground holes and scars included). Every blade is built in the vertex shader from
 // its place in the patch (`aBlade`) and the patch's ground (`aPatch`, `aGround`), so nothing per blade is stored:
-// - thinning: a blade's rank against the density at its distance; blades shrink away before they are dropped;
+// - thinning: a blade's rank against the density at its distance; blades shrink away before they are dropped; far
+//   blades grow wider (farWiden) so the thinned field still covers the ground; blades standing in water (aWet) go;
 // - ground-lit: every blade takes the normal of the ground under it, so the field shades like one painted surface;
 //   colour runs from the ground's own colour at the foot to the area's grass colour at the tip, and far blades turn
 //   into the ground colour;
@@ -20,8 +21,9 @@ const MAX_PUSH = GrassField.push.max;
 /** Characters bending the grass: xyz where they stand, w radius (0 = unused). Written by GrassField each frame. */
 export const grassFieldUniforms = {
   uTeGrassPush: { value: Array.from({ length: MAX_PUSH }, () => new THREE.Vector4(0, 0, 0, 0)) },
-  /** Density rings (m): full until x, half by y, a quarter by z, none by w. */
+  /** Density rings (m): full until x, half by y, a quarter by z, an eighth by w; none by uTeGrassEnd. */
   uTeGrassRings: { value: new THREE.Vector4(10, 20, 30, 40) },
+  uTeGrassEnd: { value: 50 },
 };
 
 function vertexHead(): string {
@@ -31,8 +33,10 @@ attribute vec4 aPatch;   // x0, z0, density 0..1, height factor
 attribute vec4 aGround;  // ground height at (x0,z0), (x0+P,z0), (x0,z0+P), (x0+P,z0+P)
 attribute vec3 aGroundCol;
 attribute vec3 aGrassCol;
+attribute vec4 aWet;     // water at the four corners (1 = wet), same order as aGround
 uniform vec4 uTeGrassPush[${MAX_PUSH}];
 uniform vec4 uTeGrassRings;
+uniform float uTeGrassEnd;
 varying vec3 vTeGrassCol;
 varying float vTeGrassTip;
 varying float vTeGrassGlint;
@@ -47,7 +51,8 @@ float teGrassDensity(float d) {
   if (d < r.x) return 1.0;
   if (d < r.y) return mix(1.0, 0.5, (d - r.x) / (r.y - r.x));
   if (d < r.z) return mix(0.5, 0.25, (d - r.y) / (r.z - r.y));
-  return mix(0.25, 0.0, clamp((d - r.z) / (r.w - r.z), 0.0, 1.0));
+  if (d < r.w) return mix(0.25, 0.125, (d - r.z) / (r.w - r.z));
+  return mix(0.125, 0.0, clamp((d - r.w) / (uTeGrassEnd - r.w), 0.0, 1.0));
 }
 `;
 }
@@ -79,8 +84,11 @@ function vertexBlade(): string {
     float te_d = distance(cameraPosition.xz, te_xz);
     float te_den = teGrassDensity(te_d) * aPatch.z;
     float te_keep = 1.0 - smoothstep(te_den - ${f(g.fadeRank)}, te_den, aBlade.z);
+    float te_wet = mix(mix(aWet.x, aWet.y, te_uv.x), mix(aWet.z, aWet.w, te_uv.x), te_uv.y);
+    te_keep *= step(te_wet, 0.5); // the corner nearest is in water: no blade here
     float te_h = mix(${f(g.height[0])}, ${f(g.height[1])}, te_r1) * aPatch.w * te_keep;
-    float te_w = mix(${f(g.width[0])}, ${f(g.width[1])}, te_r2) * (0.3 + 0.7 * te_keep) * step(0.001, te_keep);
+    float te_w = mix(${f(g.width[0])}, ${f(g.width[1])}, te_r2) * (0.3 + 0.7 * te_keep) * step(0.001, te_keep)
+      * (1.0 + ${f(g.farWiden)} * smoothstep(uTeGrassRings.x, uTeGrassEnd, te_d));
     float te_ang = te_r3 * 6.2832;
     vec2 te_f = vec2(cos(te_ang), sin(te_ang));
     vec2 te_side = vec2(-te_f.y, te_f.x);
@@ -110,7 +118,7 @@ function vertexBlade(): string {
     vec3 te_foot = aGroundCol * ${f(g.footShade)};
     vec3 te_tip = mix(aGrassCol, aGroundCol, ${f(g.groundTint)}) * ${f(g.tipShade)};
     vec3 te_col = mix(te_foot, te_tip, te_hf);
-    vTeGrassCol = mix(te_col, aGroundCol, smoothstep(uTeGrassRings.y, uTeGrassRings.w, te_d) * ${f(g.farToGround)});
+    vTeGrassCol = mix(te_col, aGroundCol, smoothstep(uTeGrassRings.y, uTeGrassEnd, te_d) * ${f(g.farToGround)});
     vTeGrassTip = te_hf;
     vTeGrassGlint = 0.5 + 0.5 * sin(uTime * ${f(w.swayHz * Math.PI * 2 * 1.7)} + te_r5 * 6.2832 + te_gust * 6.0);
   }`;
@@ -140,6 +148,7 @@ export function asGrassField(material: THREE.MeshLambertMaterial): THREE.MeshLam
     base(shader, renderer);
     shader.uniforms.uTeGrassPush = grassFieldUniforms.uTeGrassPush;
     shader.uniforms.uTeGrassRings = grassFieldUniforms.uTeGrassRings;
+    shader.uniforms.uTeGrassEnd = grassFieldUniforms.uTeGrassEnd;
     shader.uniforms.uTeSunDir = foliageUniforms.uTeSunDir;
     shader.uniforms.uTeSunColor = foliageUniforms.uTeSunColor;
     const rep = (src: string, find: string, by: string) => {

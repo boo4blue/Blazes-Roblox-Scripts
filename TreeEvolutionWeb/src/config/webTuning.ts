@@ -971,18 +971,21 @@ export const ClearingShadeTrees = {
  *  ground-lit + ground colour, rolling wind gusts, bends around characters, tip shimmer, dense blades that thin out
  *  with distance; High + Medium, everywhere including the clearing). Low keeps the grass tufts. */
 export const GrassField = {
-  qualities: ['high', 'medium'] as const,
+  // Every quality (user 2026-12-20: "fill up the entire ground with all grass"); Low has short, light rings.
+  qualities: ['high', 'medium', 'low'] as const,
   patchM: 2, // m: blades are laid out per square patch of ground
-  blades: { high: 64, medium: 40 } as const, // per patch at full density
-  // m from the camera: full density until [0], half by [1], a quarter by [2], none by [3]
-  rings: { high: [12, 22, 34, 40], medium: [9, 16, 24, 28] } as const,
+  blades: { high: 80, medium: 48, low: 32 } as const, // per patch at full density
+  // m from the camera: full density until [0], half by [1], a quarter by [2], an eighth by [3], none by [4]
+  rings: { high: [12, 22, 36, 52, 70], medium: [9, 16, 26, 38, 50], low: [5, 9, 14, 19, 24] } as const,
+  farWiden: 1.2, // blades grow this much wider (× their width) towards the last ring, so far grass still covers the ground
+  minDensity: 0.7, // every area's grass is at least this dense (areas' Cover.Grass 0..1 fills the rest)
   fadeRank: 0.1, // blades shrink away over this much of the density before they are dropped (no popping)
   rebuildStep: 1.5, // m the camera moves before the patches are gathered again
   height: [0.22, 0.5] as const, // m, per blade (× the patch's own height factor)
   width: [0.03, 0.05] as const, // m at the foot
   ownLean: [0.05, 0.3] as const, // each blade's own lean at the tip (× its height); the top half leans this much more:
   topLean: 0.6,
-  minNy: 0.72, // no grass on ground steeper than this
+  minNy: 0.6, // no grass on ground steeper than this (about 53°: only cliffs stay bare)
   // Colours (linear): the foot is the ground colour × footShade; the tip is the area's grass colour pulled
   // towards the ground colour by groundTint; far blades turn to the ground colour so the field ends unseen.
   footShade: 0.72,

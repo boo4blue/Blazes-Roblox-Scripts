@@ -2580,9 +2580,8 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 
 #### Grass field — BOTW-style (user, 2026-12-20, video 3eN3h6hV45s; only its title was readable)
 - Answers: all 4 techniques (ground-lit + ground colour, rolling gusts, bends around characters, tip shimmer toward
-  the sun); dense field on **High + Medium**; everywhere, clearing included. **Low keeps the old tufts** (GroundCover
-  grass) and the core's `GrassClumps` count; on High/Medium the field replaces both (`GrassClumps` = 0, GroundCover
-  `noGrass`).
+  the sun); dense field on **High + Medium**; everywhere, clearing included. The field replaces the GroundCover
+  tufts and the core's `GrassClumps` (`GrassClumps` = 0, GroundCover `noGrass`) — on every quality since 04:09 below.
 - `world/terrain/grassField.ts` (`GrassField`): 2 m patches around the camera, one InstancedBufferGeometry; per
   instance aPatch / aGround (4 corner heights) / aGroundCol (land colour) / aGrassCol (area grass colour, glades ×1.2).
   Blade layout per vertex from the R2 sequence, so the first N blades of a patch are spread evenly. Three meshes draw
@@ -2596,7 +2595,19 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   `push.reach`) bend blades away. Tip glint toward the sun uses `teSunLit` (set in the foliage RE_Direct under the
   `TE_SUN_LIT` define, so shadowed blades do not shine). Grazing views blend toward the fog colour (`sky`).
 - All numbers in webTuning.ts `GrassField`. Tests: tests/unit/grassField.test.ts; stylizedLook.mjs views `grass` and
-  `glint`.
+  `glint` (`QUALITY=low|medium|high` picks the quality; `HIGH=1` still works).
+- **Fill every piece of ground** (user 2026-12-20: "fill up the entire ground with all grass. Every little piece was
+  grass"; my questions went unanswered, so the 04:09 hourly session used the recommended defaults: to the horizon,
+  gaps filled, Low gets a field). Research: Ghost of Tsushima GDC 2021 procedural grass, three.js million-blade
+  fields (chunked LOD + ground colour matching), Hexaquo / GPU Gems far-grass LOD.
+  - **Every quality now** (supersedes "Low keeps the old tufts": Low's tufts and core GrassClumps are gone too).
+    Rings are 5 numbers and there is a 4th mesh (N/8 blades): High 80 blades/patch to 70 m, Medium 48 to 50 m,
+    Low 32 to 24 m. Far blades grow up to 2.2× wider (`farWiden` 1.2) so the thinned field still covers the ground.
+  - Gaps: `minNy` 0.72 → 0.6 (≈53°, only cliffs bare); grass up to the water's edge — patches keep a per-corner wet
+    mask (`aWet`) and only blades whose nearest corner is in water are dropped (a patch is skipped only when all 4
+    corners are wet, or the middle and ≥ 2 corners); every area at least `minDensity` 0.7 dense (Glowdeep 0.3 → 0.79).
+  - Cost (headless, Medium, clearing view): ~276k → ~326k triangles. Not done yet (next ideas): a grass picture on
+    the terrain past the last ring; a numeric grass-density slider + auto-thin when the frame rate is low.
 
 #### Leaf blur (user, 2026-12-20: "Add a slight blur to the tree leafs")
 - `treeShapes.ts leafCardTexture`: the grey tone now gets a 2-pass alpha-weighted box blur (`TreeShape.cardToneBlurPx`
