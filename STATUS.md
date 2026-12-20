@@ -2752,6 +2752,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-19 22:17 · 53e681d · 1797197316-eacc (22:09 firing; HEAD has stylised-look steps 1–4 part 1; artifact publishing still paused on approval)
 - 2026-12-19 23:11 · b65a73f · 1797721843-da98 (23:09 firing; HEAD has card-only trees with 3-square clusters + small-leaf picture)
 - 2026-12-20 03:09 · 062ffad · 1797724643-3f46 (00:09 / 01:09 / 02:09 firings arrived together while the grass field was being built; one backup for all three; HEAD has the clearing shade trees + shadows)
+- 2026-12-20 04:09 · 97d46a2 · 1797736833-0891
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
@@ -3105,4 +3106,3 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
   ~470k-triangle static forest every frame is too slow for phones; a fix needs tree positions from the C++ core.
 - Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
   not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.
-- 2026-12-20 04:09 · 97d46a2 · 1797736833-0891
