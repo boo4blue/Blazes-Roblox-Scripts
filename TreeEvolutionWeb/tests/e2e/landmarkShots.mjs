@@ -118,7 +118,7 @@ try {
       { name: 'monkeycrown-peak', at: [th[0] + tf[0] * 200, th[1] + tf[1] * 200, 40], look: [th[0], th[1], 0] },
       { name: 'hawkcliffs-nest', at: [ne[0] - nd[0] * 14 + nd[1] * 5, ne[2] - nd[1] * 14 - nd[0] * 5, 5], look: [ne[0], ne[2], 1] }, // on the top, behind the nest, looking out over the rim
       { name: 'silkhollow-shroud', at: [pale[0] + 3, pale[1] + 20, 5], look: [pale[0], pale[1], pale[2] * 0.6] },
-      { name: 'eldergrove-arch', at: [arch[0] - Math.sin(arch[2]) * 16, arch[1] + Math.cos(arch[2]) * 16, 3], look: [arch[0], arch[1], 3] }, // side-on to the span
+      { name: 'eldergrove-arch', at: [arch[0] - Math.sin(arch[2]) * 11, arch[1] + Math.cos(arch[2]) * 11, 2], look: [arch[0], arch[1], 5] }, // side-on to the span
       { name: 'eldergrove-mushrooms', at: [shroom[0] + 5, shroom[1] + 4, 2], look: [shroom[0], shroom[1], 0.3] },
       { name: 'eldergrove-stones', at: [ring[0] + 24, ring[1] + 18, 6], look: [ring[0], ring[1], 2] },
       { name: 'clearing-walls', at: [wall[0] * 0.45, wall[1] * 0.45, 6], look: [wall[0], wall[1], 8] },

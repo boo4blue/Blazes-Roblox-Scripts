@@ -14,7 +14,8 @@ import { MonkeyCrownLandmarks } from '../../src/world/terrain/landmarks/monkeycr
 import { MireLandmarks } from '../../src/world/terrain/landmarks/mire';
 import { MistveilLandmarks } from '../../src/world/terrain/landmarks/mistveil';
 import { SilkhollowLandmarks } from '../../src/world/terrain/landmarks/silkhollow';
-import { ElderGroveLandmarks } from '../../src/world/terrain/landmarks/eldergrove';
+import { archMoss, ElderGroveLandmarks } from '../../src/world/terrain/landmarks/eldergrove';
+import * as THREE from 'three';
 import { ClearingLandmarks } from '../../src/world/terrain/landmarks/clearing';
 import { valleyMist } from '../../src/world/terrain/mistBanks';
 
@@ -198,6 +199,18 @@ describe('Elder Grove landmarks', () => {
   });
   it('is the same every time', () => {
     expect(new ElderGroveLandmarks(WORLD, land).archAt).toEqual(e.archAt);
+  });
+  it('arches are lit smoothly: moss on top, bark on the sides, darker underneath', () => {
+    const ra = t.RootArches;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 1, 0, 0, 0, -1, 0], 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
+    archMoss(g, ra);
+    const c = g.getAttribute('color');
+    expect([c.getX(0), c.getY(0), c.getZ(0)]).toEqual(ra.Moss.map((v) => expect.closeTo(v, 5))); // top: moss
+    expect(c.getY(1)).toBeGreaterThan(ra.Color[1]); // side: partly mossy (MossFromNy < 0)
+    expect(c.getY(1)).toBeLessThan(ra.Moss[1]);
+    expect(c.getX(2)).toBeCloseTo(ra.Color[0] * ra.UnderShade, 5); // underneath: shaded bark
   });
 });
 

@@ -32,7 +32,9 @@ export class Bloom {
     const w = Math.max(size.x, 1);
     const h = Math.max(size.y, 1);
     // High: the targets carry the scene's depth for the depth of field (each its own depth texture).
-    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: full ? new THREE.DepthTexture(w, h) : undefined });
+    // depthTexture must be null, not undefined, when off: undefined overrides three's null default and the composer's
+    // clone of the target then crashes (Medium / Low would not start).
+    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: full ? new THREE.DepthTexture(w, h) : null });
     this.composer = new EffectComposer(renderer, target);
     if (full) this.composer.renderTarget2.depthTexture = new THREE.DepthTexture(w, h);
     const scenePass = full ? new SceneDepthRenderPass(new THREE.Scene(), new THREE.PerspectiveCamera()) : null;

@@ -233,7 +233,7 @@
 		},
 		"ElderGrove": {
 			"Area": "eldergrove",
-			"RootArches": { "Count": 8, "From": [0.15, 0.85], "Span": [8, 13], "Height": [4, 7], "Radius": [0.45, 0.75], "Strands": 3, "MinNy": 0.85, "Sink": 0.8, "Color": [0.3, 0.22, 0.15], "Moss": [0.2, 0.36, 0.09] },
+			"RootArches": { "Count": 8, "From": [0.15, 0.85], "Span": [12, 19], "Height": [7, 11], "Radius": [0.75, 1.15], "Strands": 4, "MinNy": 0.85, "Sink": 1.1, "Color": [0.3, 0.22, 0.15], "Moss": [0.22, 0.4, 0.1], "MossFromNy": -0.1, "MossBlend": 0.45, "UnderShade": 0.6 },
 			"Mushrooms": { "Clusters": 46, "From": [0.0, 0.95], "PerCluster": [4, 9], "Spread": 1.8, "Size": [0.5, 1.7], "MinNy": 0.8, "StemColor": [0.85, 0.83, 0.74], "CapColors": [[0.2, 0.95, 0.72], [0.45, 0.68, 1.0]], "FogShare": 0.45 },
 			"Spores": { "Count": 240, "Lift": [0.2, 2.6], "Size": 0.18, "Color": [0.5, 1.0, 0.8], "Blink": 0.6 },
 			"Stones": { "Circle": 9, "CircleRadius": 12, "Height": [3.2, 4.8], "Width": [1.2, 1.8], "Scatter": 26, "ScatterSize": [1.5, 3.5], "From": [0.15, 0.95], "Sink": 0.4, "Color": [0.46, 0.46, 0.42], "Moss": [0.2, 0.38, 0.1], "MossFromNy": 0.3 }

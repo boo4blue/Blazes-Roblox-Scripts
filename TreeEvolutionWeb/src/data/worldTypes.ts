@@ -264,8 +264,10 @@ export interface LandmarksTuning {
   ElderGrove: {
     Area: string;
     /** Arches of twisted roots (Strands roots each) Span m across, Height m high, roots Radius m thick at the foot,
-     *  bark below and moss on top, ends Sink m into the ground, on ground at least MinNy flat. */
-    RootArches: { Count: number; From: [number, number]; Span: [number, number]; Height: [number, number]; Radius: [number, number]; Strands: number; MinNy: number; Sink: number; Color: Rgb; Moss: Rgb };
+     *  ends Sink m into the ground, on ground at least MinNy flat. Moss grows on faces turned up more than MossFromNy
+     *  (fully over MossBlend more), so the tops and upper sides are green all along; faces turned down are darkened to
+     *  UnderShade × their colour (the shade under the arch). */
+    RootArches: { Count: number; From: [number, number]; Span: [number, number]; Height: [number, number]; Radius: [number, number]; Strands: number; MinNy: number; Sink: number; Color: Rgb; Moss: Rgb; MossFromNy: number; MossBlend: number; UnderShade: number };
     /** Clusters of glowing mushrooms (Size m tall) within Spread m; the caps glow through fog (they take FogShare of it). */
     Mushrooms: { Clusters: number; From: [number, number]; PerCluster: [number, number]; Spread: number; Size: [number, number]; MinNy: number; StemColor: Rgb; CapColors: [Rgb, Rgb]; FogShare: number };
     /** Glowing spores drifting over the mushrooms. */
@@ -589,6 +591,7 @@ export function validateWorldTuning(t: WorldTuning, coreHalf: number): WorldTuni
   if (!areaIds.has(eg.Area)) fail('Landmarks.ElderGrove.Area');
   const ra = eg.RootArches;
   if (!(ra.Count >= 0 && ra.Strands >= 1 && ra.MinNy >= 0 && ra.MinNy < 1 && ra.Sink >= 0)) fail('Landmarks.ElderGrove.RootArches');
+  if (!(ra.MossFromNy >= -1 && ra.MossFromNy < 1 && ra.MossBlend > 0 && ra.UnderShade > 0 && ra.UnderShade <= 1)) fail('Landmarks.ElderGrove.RootArches moss');
   range(ra.From, 'ElderGrove.RootArches.From');
   range(ra.Span, 'ElderGrove.RootArches.Span', 1);
   range(ra.Height, 'ElderGrove.RootArches.Height', 0.5);

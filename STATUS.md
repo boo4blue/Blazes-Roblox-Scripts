@@ -2931,7 +2931,18 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    Wired in `app.ts` after `areaGrade.apply`. Choices: Glowdeep's motes rise (Speed −0.25); Hawk Cliffs drops
    feathers with wide sway. QUIRK: `sizeScale` 2.4 is deliberate (true-size leaves were specks on a phone), don't
    "fix" it to 1. Tests: `tests/unit/areaFall.test.ts` (4); shots via `tests/e2e/landmarkShots.mjs`.
-9. Bigger, mossier, properly lit root arches in Elder Grove.
+9. ~~Bigger, mossier, properly lit root arches in Elder Grove~~ — done 2026-12-20 (hourly session 11:09).
+   `landmarks/eldergrove.ts`: the lighting fault was `toNonIndexed()` then `computeVertexNormals()`, which gave every
+   face its own flat normal (faceted, blotchy). Now the tube's smooth normals are kept (paint() un-indexes after).
+   New `archMoss()`: moss on faces turned up more than `MossFromNy` -0.1 (fully over `MossBlend` 0.45 more), so tops
+   and upper sides are green the whole way along (it was a height band before); faces turned down darken to
+   `UnderShade` 0.6 (shade under the arch). Bigger: Span 8–13 → 12–19 m, Height 4–7 → 7–11 m, Radius 0.45–0.75 →
+   0.75–1.15 m, Strands 3 → 4, Sink 0.8 → 1.1; rings 6 → 9 sides, 16 → 26 points (≈ 15k triangles for all 8).
+   Numbers: worldTuning.json `Landmarks.ElderGrove.RootArches` (validated in worldTypes.ts). Test: landmarks.test.ts
+   (moss/shade case). Shot: `landmarkShots.mjs eldergrove-arch` (camera moved to 11 m, inside the tree-free circle).
+   **Bug fixed the same session:** 10:09's depth of field passed `depthTexture: undefined` off High, which overrides
+   three's `null` default, so EffectComposer's clone of the target crashed and Medium / Low did not start (the
+   website had that build for an hour; the artifact never got it). Now `null`; world.mjs (Medium) passes.
 10. Tree bark and leaf detail — **covered by the tree / foliage overhaul (Phase A, 2026-12-06)**, built on the user's
    own spec (cohesive, organic, stylised, low poly). User picks: stylised cel foliage (not PBR), leaf cards on High only,
    every tree-like thing (Phase A = scenery trees; Phase B, done 2026-12-06 = the player's own tree (tree_core.wasm

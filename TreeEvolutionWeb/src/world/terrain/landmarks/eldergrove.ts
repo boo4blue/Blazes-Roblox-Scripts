@@ -19,8 +19,8 @@ import { taperedTube } from './mire';
 import { rockBox } from './monkeycrown';
 import { flatEnough, rngFor, scatterInArea } from './place';
 
-const ARCH_POINTS = 16;
-const ARCH_SIDES = 6;
+const ARCH_POINTS = 26;
+const ARCH_SIDES = 9;
 const ARCH_OVERRUN = 0.08; // of the span, each end runs on into the ground
 const ARCH_TWIST = 1.3; // turns the roots make round each other over the arch
 const ARCH_WIND = 0.9; // of a root's radius, how far the roots wind out from the arch's line
@@ -178,7 +178,7 @@ export class ElderGroveLandmarks {
 type ArchTuning = WorldTuning['Landmarks']['ElderGrove']['RootArches'];
 
 /** An arch of ra.Strands roots winding round each other, `span` m across along `yaw`, `height` m high,
- *  middle at (x, z); its feet run on into the ground. Bark below, moss on top. World space. */
+ *  middle at (x, z); its feet run on into the ground. Bark, moss on the faces turned up (archMoss). World space. */
 function archGeometry(land: Land, x: number, z: number, yaw: number, span: number, height: number, radius: number, ra: ArchTuning): THREE.BufferGeometry {
   const dx = Math.cos(yaw);
   const dz = Math.sin(yaw);
@@ -199,13 +199,31 @@ function archGeometry(land: Land, x: number, z: number, yaw: number, span: numbe
       pts.push(new THREE.Vector3(x + dx * along - dz * side, y, z + dz * along + dx * side));
       radii.push(rk * (ARCH_THICK_FOOT - ARCH_THIN_TOP * Math.max(0, Math.sin(Math.PI * u))));
     }
-    const g = taperedTube(pts, radii, ARCH_SIDES).toNonIndexed();
-    g.computeVertexNormals();
-    parts.push(paint(g, ra.Color, ra.Moss, base + height * 0.35, base + height + rk, 0));
+    // Smooth normals from the indexed tube (recomputing them after toNonIndexed lit every face flat).
+    const g = paint(taperedTube(pts, radii, ARCH_SIDES), ra.Color, ra.Color, base, base + height, 0);
+    parts.push(archMoss(g, ra));
   }
   const merged = mergeGeometries(parts);
   if (!merged) throw new Error('elder grove landmarks: arch did not merge');
   return merged;
+}
+
+/** Moss on the faces turned up (the tops and upper sides, all along the arch), the faces turned down darker. */
+export function archMoss(g: THREE.BufferGeometry, ra: Pick<ArchTuning, 'Color' | 'Moss' | 'MossFromNy' | 'MossBlend' | 'UnderShade'>): THREE.BufferGeometry {
+  const n = g.getAttribute('normal') as THREE.BufferAttribute;
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
+  for (let i = 0; i < n.count; i++) {
+    const ny = n.getY(i);
+    const m = Math.min(1, Math.max(0, (ny - ra.MossFromNy) / ra.MossBlend));
+    const shade = 1 - (1 - ra.UnderShade) * Math.max(0, -ny);
+    col.setXYZ(
+      i,
+      (ra.Color[0] + (ra.Moss[0] - ra.Color[0]) * m) * shade,
+      (ra.Color[1] + (ra.Moss[1] - ra.Color[1]) * m) * shade,
+      (ra.Color[2] + (ra.Moss[2] - ra.Color[2]) * m) * shade,
+    );
+  }
+  return g;
 }
 
 /** A mushroom stem 1 m-model (STEM), standing on y = 0. */
