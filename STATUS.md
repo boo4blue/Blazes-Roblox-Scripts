@@ -3105,3 +3105,4 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
   ~470k-triangle static forest every frame is too slow for phones; a fix needs tree positions from the C++ core.
 - Spirit tap-to-act: her storage IS saved (since the storage / HUD pass). Tap-card Feed / fruit gifts use HER distance,
   not the tree's root reach (the tree card still needs root reach). A trip in progress is cancelled by Return / End.
+- 2026-12-20 04:09 · 97d46a2 · 1797736833-0891
