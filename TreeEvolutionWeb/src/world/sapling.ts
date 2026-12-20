@@ -12,6 +12,9 @@ import type { TreeMaterial } from '../render/materials';
 import { dynamicMesh } from '../render/meshAdapter';
 import type { MeshArrays, TreeCoreWasm } from '../wasm/coreBridge';
 import { FoliageWind } from '../config/webTuning';
+import { createMaterial, withLeafPicture } from '../render/materials';
+import { saplingLeafCards, withNearFade } from './saplingLeafCards';
+import { leafCardTexture } from './terrain/treeShapes';
 import { stylizeBark, stylizeLeaves } from './saplingFoliage';
 import { TreeAddons } from './treeAddons';
 
@@ -77,6 +80,18 @@ export class Sapling {
     if (leaves) {
       const mesh = dynamicMesh(leaves, 'foliage', this.materials, FoliageWind.saplingScale);
       stylizeLeaves(mesh.geometry);
+      // Drawn as leaf-picture clusters like the forest (saplingLeafCards.ts); the flat core leaves are not shown.
+      const cards = saplingLeafCards(mesh.geometry, this.seed);
+      if (cards) {
+        mesh.geometry.dispose();
+        mesh.geometry = cards;
+        this.materials.pop()?.material.dispose(); // dynamicMesh's plain leaf material, replaced
+        const tm = createMaterial('foliage', false, true, FoliageWind.saplingScale);
+        withLeafPicture(tm, leafCardTexture());
+        withNearFade(tm.material);
+        this.materials.push(tm);
+        mesh.material = tm.material;
+      }
       mesh.castShadow = true;
       this.body.add(mesh);
     }

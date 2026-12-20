@@ -360,6 +360,19 @@ export const SaplingFoliage = {
   branchLeafClumpOffset: 0.6, // × leaf size: the sphere centre sits this far behind a branch leaf
 };
 
+/** The player's tree in the leaf-picture style (world/saplingLeafCards.ts, user 2026-12-20: "all the trees ... fix with
+ *  the new leaf style"): every leaf clump of the core's tree is drawn as clusters of leaf cards, like the forest. */
+export const SaplingLeafCards = {
+  cardMetres: 0.42, // m across, one leaf card (the forest's are TreeShape.leafCardMetres; a sapling is small)
+  clustersPerClump: 6, // base clusters per clump (more on bigger clumps, as the forest's clusterPlan)
+  radiusPad: 1.1, // a clump's radius = its farthest leaf vertex from the clump centre × this
+  minRadius: 0.1, // m: a clump is at least this round
+  windPower: 1.5, // wind weight = (height / tree height)^this (the forest's finish() uses 1.5)
+  // m from the camera: leaf cards are gone nearer than [0] and whole beyond [1]. The eye view sits in the crown;
+  // without this the cards fill the screen (other views are farther than [1]).
+  nearFade: [0.6, 1.4] as const,
+};
+
 export const Save = {
   storageKey: 'tree-evolution.save.v1',
   intervalSeconds: 5,

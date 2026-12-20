@@ -2684,11 +2684,19 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   Kick / Glow Dust; and Burrow's 4 s of world time takes ~20 s on the slow headless browser (world time is clamped
   per frame and the full grass field made frames slower), so its wait is 60 s. No game code changed. visuals.mjs OK.
 
-### PENDING USER APPROVAL (2026-12-20 15:05): new leaf style on all trees + Graphics tab
+### New leaf style on all trees + Graphics tab (user 2026-12-20 15:05) — APPROVED ("Go" ~15:15), IN PROGRESS
 User: "Ok now do all trees with those leafs style"; answers: all trees are "old and look flat, fix with the new leaf
 style" (forest trees, Elder Grove giants, any others; pines too); instead of a quality pick, "make a whole graphics
 tab in settings ... very customizable and multiple modes and settings with sliders and toggles for everything and
-some presets then custom". Proposed plan (sent, awaiting "Go"; hourly sessions must NOT start it before then):
+some presets then custom". Later: "Make a toggle in graphic settings to blur leafs with a slider on how much 1% to
+100%" + "By default have it on and leaf blur at 15%" (Part 2: live texture LOD bias on the leaf picture).
+Progress:
+- DONE: player's own tree — world/saplingLeafCards.ts turns each stylizeLeaves clump into a leafCardCrown of picture
+  cards (webTuning SaplingLeafCards; unit test saplingLeafCards.test.ts). QUIRK (keep): withNearFade fades cards
+  nearer than 0.6–1.4 m from the camera so the eye view from inside the canopy is not a wall of leaves.
+- Forest / area trees already use leaf cards on all qualities. Still to do: branch leaves (growth/limbDecor.ts),
+  world-map preview cones (worldMapScene.ts), far LOD check; then Part 2.
+Plan:
 - Part 1: leaf-picture canopies on every quality for all trees incl. pines (cone of cards), giants, Monkey Crown,
   Mistveil, Hawk Cliffs, clearing trees, helper trees and the player's branch leaves (default: include; user may keep
   the player's big leaves); dead / Silkhollow pale trees stay bare; far LOD stays cheap but matches colour/lighting.
