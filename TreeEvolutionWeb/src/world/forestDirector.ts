@@ -34,6 +34,10 @@ import { buildWaterView } from './water/waterView';
 import { strongestArea, type Area } from './terrain/areas';
 import { TerrainChunks } from './terrain/terrainChunks';
 import { WorldTrees, type ClearSpot } from './terrain/worldDecor';
+import { GrassField, grassFieldOn } from './terrain/grassField';
+import { GrassField as GrassFieldTuning } from '../config/webTuning';
+
+const GRASS_PUSH = GrassFieldTuning.push;
 import { planShadeTrees, type AvoidSpot } from './terrain/clearingShadeTrees';
 import { createLand } from './terrain/worldHeight';
 
@@ -67,6 +71,8 @@ export class Forest {
   readonly trees: WorldTrees;
   readonly decor: AreaDecor;
   readonly cover: GroundCover;
+  /** Breath-of-the-Wild-style grass blades (High / Medium). */
+  readonly grass: GrassField;
   readonly mire: MireLandmarks;
   readonly mistveil: MistveilLandmarks;
   readonly glowdeep: GlowdeepLandmarks;
@@ -92,6 +98,8 @@ export class Forest {
     const values = {} as Record<LayoutKey, number>;
     for (const key of Object.keys(w) as (keyof typeof w)[]) (values as Record<string, number>)[key] = w[key];
     for (const key of THINNED_DECOR) values[key] = Math.round(w[key] * quality.grassFraction);
+    // The grass field (terrain/grassField.ts) grows the clearing's grass too on High / Medium.
+    if (grassFieldOn(level)) values.GrassClumps = 0;
     // The core's own forest ring (its old faceted tree shapes) is replaced by the stylised Greenwood trees,
     // which now start at WORLD.Trees.Inner (worldDecor.ts): the core places none.
     for (const key of CORE_TREES_REPLACED) values[key] = 0;
@@ -124,7 +132,10 @@ export class Forest {
     this.root.add(this.decor.group);
     const lake = planLake(WORLD.Water, land.areas, ground);
     this.water = new WaterBodies(lake, stream, ground);
-    this.cover = new GroundCover(WORLD, land, (x, z) => this.water.near(x, z, 0) !== null || this.clearing.inGarden(x, z), level);
+    const wet = (x: number, z: number) => this.water.near(x, z, 0) !== null || this.clearing.inGarden(x, z);
+    this.grass = new GrassField(WORLD, land, wet, level);
+    this.root.add(this.grass.group);
+    this.cover = new GroundCover(WORLD, land, wet, level, this.grass.enabled);
     this.root.add(this.cover.group);
     this.mire = new MireLandmarks(WORLD, land, lake);
     this.mistveil = new MistveilLandmarks(WORLD, land);
@@ -318,6 +329,23 @@ export class Forest {
     this.motes.uniforms.uTime.value = worldTime;
   }
 
+  /** Creatures on the ground near the camera, nearest first, as grass pushers (x, feet y, z, radius). */
+  private grassPushers(cam: THREE.Vector3): [number, number, number, number][] {
+    const push = GRASS_PUSH;
+    const out: [number, number, number, number, number][] = [];
+    for (let i = 0; i < this.props.length; i++) {
+      const prop = this.props[i];
+      if (!(prop instanceof Creature) || !prop.root.visible || this.interactables[i].isDormant()) continue;
+      const p = prop.root.position;
+      const d = p.distanceToSquared(cam);
+      if (d > push.reach * push.reach) continue;
+      if (p.y - this.ground(p.x, p.z) > push.feet) continue; // flying
+      out.push([p.x, p.y, p.z, push.radius, d]);
+    }
+    out.sort((a, b) => a[4] - b[4]);
+    return out.map(([x, y, z, r]) => [x, y, z, r]);
+  }
+
   /** Once the camera has its final place this frame (after a possessed creature moved and the camera
    *  followed): distance culling, terrain detail and the trees near it. */
   updateView(camera: THREE.Camera): void {
@@ -326,6 +354,8 @@ export class Forest {
     this.trees.update(cam.x, cam.z);
     this.decor.update(cam.x, cam.z);
     this.cover.update(cam.x, cam.z);
+    this.grass.update(cam.x, cam.z);
+    if (this.grass.enabled) this.grass.setPushers(this.grassPushers(cam));
     for (const c of this.culled) c.object.visible = c.centre.distanceToSquared(cam) < c.cull * c.cull;
     for (let i = 0; i < this.props.length; i++) {
       const prop = this.props[i];

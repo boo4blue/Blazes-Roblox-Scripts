@@ -59,7 +59,7 @@ import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
 import { Toast } from './ui/toast';
-import { DragLook, Ui, XrayLook } from './config/webTuning';
+import { DragLook, GrassField, Ui, XrayLook } from './config/webTuning';
 import type { TreeCoreWasm } from './wasm/coreBridge';
 import { Creature } from './world/creature';
 import { Forest } from './world/forestDirector';
@@ -3429,7 +3429,10 @@ export class TreeGame {
     }
     this.possession.updateCamera(c.realDt); // after the creatures moved: no lag behind the possessed one
     this.updatePlayerItems(c.realDt, c.realTime);
-    if (!this.viewingAway) this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
+    if (!this.viewingAway) {
+      this.setGrassPushers();
+      this.forest.updateView(this.camera); // culling / terrain / trees from where the camera really is
+    }
     this.drinking.tick();
     this.fallen.tick();
     this.skillTree.tick(this.forest.interactables, c.worldTime);
@@ -3531,6 +3534,22 @@ export class TreeGame {
       this.followShadows();
       this.gfx.render(this.scene, this.camera);
     }
+  }
+
+  /** The spirit (in her own body, on the ground) and the humans bend the grass field (terrain/grassField.ts); the
+   *  forest adds the creatures. */
+  private setGrassPushers(): void {
+    const g = this.forest.grass;
+    if (!g.enabled) return;
+    const out = g.extraPushers;
+    out.length = 0;
+    const r = GrassField.push.radius;
+    const ground = this.forest.ground;
+    const s = this.spirit;
+    if (s?.summoned && !s.faded && s.host < 0 && s.liftHeight() < GrassField.push.feet) out.push([s.x, ground(s.x, s.z), s.z, r]);
+    if (this.role.gender && this.player?.present) out.push([this.player.x, ground(this.player.x, this.player.z), this.player.z, r]);
+    const v = this.human?.character;
+    if (v?.present) out.push([v.x, ground(v.x, v.z), v.z, r]);
   }
 
   /** Web open world: the sun's shadow box goes with the camera once it leaves the clearing. The Greenwood trees cast

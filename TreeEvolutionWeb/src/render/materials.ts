@@ -182,6 +182,7 @@ export function withLeafPicture(tm: TreeMaterial, texture: THREE.Texture): THREE
   const m = tm.material as THREE.MeshLambertMaterial;
   m.map = texture;
   m.alphaTest = FoliageLook.cardAlphaTest;
+  m.alphaToCoverage = FoliageLook.cardSoftEdges; // soft leaf outlines with antialiasing (High); a plain cut elsewhere
   const base = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);

@@ -2578,6 +2578,32 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
 - Checked: unit tests (treeShapes test: canopy low point 0.25, uv on every buildTree, texture centre opaque),
   `stylizedLook.mjs` TAG=cards / cards2 (canopy, trees, wide, day + night), `world.mjs` OK.
 
+#### Grass field — BOTW-style (user, 2026-12-20, video 3eN3h6hV45s; only its title was readable)
+- Answers: all 4 techniques (ground-lit + ground colour, rolling gusts, bends around characters, tip shimmer toward
+  the sun); dense field on **High + Medium**; everywhere, clearing included. **Low keeps the old tufts** (GroundCover
+  grass) and the core's `GrassClumps` count; on High/Medium the field replaces both (`GrassClumps` = 0, GroundCover
+  `noGrass`).
+- `world/terrain/grassField.ts` (`GrassField`): 2 m patches around the camera, one InstancedBufferGeometry; per
+  instance aPatch / aGround (4 corner heights) / aGroundCol (land colour) / aGrassCol (area grass colour, glades ×1.2).
+  Blade layout per vertex from the R2 sequence, so the first N blades of a patch are spread evenly. Three meshes draw
+  N, N/2, N/4 blades (density rings `GrassField.rings`); the shader shrinks the highest-ranked blades to nothing near
+  a ring edge (`fadeRank`) so rings fade instead of popping. Patches skip steep (`minNy`), wet and grass-less ground.
+  Rebuilt every `rebuildStep` 1.5 m of camera travel.
+- `render/grassFieldShader.ts asGrassField()`: blades lit with the **ground normal** (no blade normals, no dark
+  back faces), foot → tip colour from ground colour × `footShade` to grass × `tipShade`, far blades fade into the
+  ground colour (`farToGround`; there are no far "painted strip" cards). Wind = the trees' gust field + a rolling
+  ripple + per-blade sway. Up to 8 pushers (`uTeGrassPush`: spirit, player, villager, walking creatures within
+  `push.reach`) bend blades away. Tip glint toward the sun uses `teSunLit` (set in the foliage RE_Direct under the
+  `TE_SUN_LIT` define, so shadowed blades do not shine). Grazing views blend toward the fog colour (`sky`).
+- All numbers in webTuning.ts `GrassField`. Tests: tests/unit/grassField.test.ts; stylizedLook.mjs views `grass` and
+  `glint`.
+
+#### Leaf blur (user, 2026-12-20: "Add a slight blur to the tree leafs")
+- `treeShapes.ts leafCardTexture`: the grey tone now gets a 2-pass alpha-weighted box blur (`TreeShape.cardToneBlurPx`
+  1; the alpha keeps its own 1 px `cardBlurPx`, so cut edges stay where they were). `materials.ts withLeafPicture`
+  sets `alphaToCoverage` (`FoliageLook.cardSoftEdges` true) for softer leaf edges where MSAA is on; three still
+  discards below alphaTest, so without MSAA it looks as before.
+
 #### Leaf texture improved (user request, 2026-12-19 23:00)
 - `treeShapes.ts leafCardTexture()` rewritten: 128 px (`TreeShape.cardTexturePx`); a sprig of 16 pointed leaves
   (rounded base, widest a third out, pointed tip) fanning out from the centre, every 4th starting behind it so the

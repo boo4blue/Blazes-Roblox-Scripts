@@ -90,10 +90,12 @@ export class GroundCover {
     private land: Land,
     private wet: (x: number, z: number) => boolean,
     quality: QualityLevel,
+    /** The grass field (grassField.ts) draws the grass instead: no grass tufts. */
+    noGrass = false,
   ) {
     const gc = t.GroundCover;
     this.density = t.Trees.Density[quality];
-    this.cull = COVER_KINDS.map((k) => gc[k].Cull[quality]);
+    this.cull = COVER_KINDS.map((k) => (noGrass && k === 'Grass' ? -1 : gc[k].Cull[quality]));
     // Stylised foliage lighting and wind (render/foliageShader.ts), front side only: the models carry both
     // faces (groundCoverModels.ts).
     const foliage = createMaterial('foliage', false, true, FoliageWind.groundCoverScale, true).material; // cut by cave mouths, torn away by ground scars
@@ -101,7 +103,8 @@ export class GroundCover {
     const maxRule = (k: CoverKind) => Math.max(t.Greenwood.Cover[k], ...t.Areas.map((a) => a.Cover[k])) * (k === 'Flowers' ? Math.max(1, gc.GladeFlowers) : 1);
     const make = (geometry: THREE.BufferGeometry, n: number, tinted: boolean) => {
       const k = COVER_KINDS[n];
-      const cells = (Math.PI * this.cull[n] * this.cull[n]) / (gc[k].Spacing * gc[k].Spacing);
+      const cull = Math.max(0, this.cull[n]);
+      const cells = (Math.PI * cull * cull) / (gc[k].Spacing * gc[k].Spacing);
       const capacity = Math.max(1, Math.ceil(cells * Math.min(1, maxRule(k)) * this.density * CAPACITY_MARGIN));
       const mesh = new THREE.InstancedMesh(geometry, foliage, capacity);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

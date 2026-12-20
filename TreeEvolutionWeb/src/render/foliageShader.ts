@@ -146,7 +146,18 @@ struct LambertMaterial {
   vec3 diffuseColor;
   float specularStrength;
 };
+#ifdef TE_SUN_LIT
+// How much of the sun reaches this fragment (1 lit .. 0 in shadow), for effects after the lights (grass glint).
+float teSunLit = 1.0;
+#endif
 void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
+  #ifdef TE_SUN_LIT
+  {
+    vec3 te_sd0 = normalize((viewMatrix * vec4(uTeSunDir, 0.0)).xyz);
+    float te_sl0 = dot(uTeSunColor, vec3(0.299, 0.587, 0.114));
+    if (dot(directLight.direction, te_sd0) > 0.999 && te_sl0 > 1e-4) teSunLit = saturate(dot(directLight.color, vec3(0.299, 0.587, 0.114)) / te_sl0);
+  }
+  #endif
   float te_hl = dot(geometryNormal, directLight.direction) * 0.5 + 0.5;
   float te_r = smoothstep(${f(l.rampEdge - l.rampSoftness)}, ${f(l.rampEdge + l.rampSoftness)}, te_hl);
   float te_leaf = clamp(vTeLeaf, 0.0, 1.0);

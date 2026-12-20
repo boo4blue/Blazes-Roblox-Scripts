@@ -250,6 +250,7 @@ export const TreeShape = {
   cardLeafGap: 0.55, // a new leaf's base must be at least this × its length from every other leaf's base (leaves gaps)
   cardTexturePx: 256, // card texture size (square)
   cardBlurPx: 1, // alpha blur radius (keeps the alpha-cut outline smooth without rounding the tips off)
+  cardToneBlurPx: 1, // px box radius (two passes) blurring the leaves' shading too: a slightly soft picture (user 2026-12-20)
   cardLeafLength: [0.09, 0.15] as const, // leaf length range (× the card)
   cardLeafWidth: [0.025, 0.04] as const, // leaf half-width range at its widest (× the card)
   cardLeafTone: [0.8, 1.0] as const, // per-leaf brightness (the texture multiplies the leaf colour)
@@ -283,6 +284,7 @@ export const FoliageLook = {
   saturationJitter: 0.12,
   valueJitter: 0.14,
   cardAlphaTest: 0.45,
+  cardSoftEdges: true, // leaf outlines fade over a pixel where the renderer has antialiasing (alpha to coverage)
   // Picture-leaf cards fade out as they turn edge-on to the camera (|cos| of the view angle: fully gone below
   // the first, fully shown above the second), so side-on cards never show as thin lines.
   cardEdgeFade: [0.12, 0.35] as const,
@@ -963,4 +965,52 @@ export const ClearingShadeTrees = {
   height: { broadleaf: [8, 11], conifer: [9.5, 12.5] } as const, // m (inside the forest's ranges)
   seed: 31,
   tries: 600, // random spots tried before giving up on the rest
+};
+
+/** Breath-of-the-Wild-style grass field (world/terrain/grassField.ts + render/grassFieldShader.ts; user, 2026-12-20:
+ *  ground-lit + ground colour, rolling wind gusts, bends around characters, tip shimmer, dense blades that thin out
+ *  with distance; High + Medium, everywhere including the clearing). Low keeps the grass tufts. */
+export const GrassField = {
+  qualities: ['high', 'medium'] as const,
+  patchM: 2, // m: blades are laid out per square patch of ground
+  blades: { high: 64, medium: 40 } as const, // per patch at full density
+  // m from the camera: full density until [0], half by [1], a quarter by [2], none by [3]
+  rings: { high: [12, 22, 34, 40], medium: [9, 16, 24, 28] } as const,
+  fadeRank: 0.1, // blades shrink away over this much of the density before they are dropped (no popping)
+  rebuildStep: 1.5, // m the camera moves before the patches are gathered again
+  height: [0.22, 0.5] as const, // m, per blade (× the patch's own height factor)
+  width: [0.03, 0.05] as const, // m at the foot
+  ownLean: [0.05, 0.3] as const, // each blade's own lean at the tip (× its height); the top half leans this much more:
+  topLean: 0.6,
+  minNy: 0.72, // no grass on ground steeper than this
+  // Colours (linear): the foot is the ground colour × footShade; the tip is the area's grass colour pulled
+  // towards the ground colour by groundTint; far blades turn to the ground colour so the field ends unseen.
+  footShade: 0.72,
+  tipShade: 1.0,
+  groundTint: 0.35,
+  farToGround: 0.8, // how far towards the ground colour at the last ring
+  wind: {
+    waveLean: 0.32, // tip lean (× height) at a full gust; the gust field is the trees' (FoliageWind gustScale / gustSpeed)
+    baseLean: 0.1, // always leaning a little downwind
+    rippleScale: 0.22, // a faster, smaller wave on top (noise per metre)
+    rippleSpeed: 2.4, // noise units per second
+    rippleLean: 0.1,
+    swayLean: 0.06, // each blade's own sway
+    swayHz: 1.1,
+  },
+  push: {
+    max: 8, // characters that bend the grass at once
+    radius: 0.9, // m around a character (creatures: × their own select radius, at least this)
+    lean: 1.4, // tip lean (× height) right against a character
+    maxLean: 0.85, // never quite flat (total lean, wind + push, is capped here)
+    feet: 0.8, // m: characters higher than this above the ground (flying) do not bend it
+    reach: 30, // m: creatures farther than this from the camera are not looked at
+  },
+  glint: {
+    strength: 0.55, // looking towards the sun, the top part of each blade shines
+    power: 5, // how narrow around the sun's direction
+    tipFrom: 0.45, // shine starts this far up the blade
+    flicker: 0.7, // the shine breaks into strokes that flicker with the blade's sway
+  },
+  sky: { strength: 0.22, power: 4 }, // grazing views pick up the pale air colour
 };

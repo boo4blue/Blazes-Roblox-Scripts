@@ -89,6 +89,8 @@ try {
     { name: 'wide', at: [40, 60, 14], look: [-260, -300, 60] },
     { name: 'clearing', at: [16, 16, 9], look: [0, 0, 0] },
     { name: 'top', at: [2, 3, 110], look: [0, 0, 0] },
+    { name: 'grass', at: [4, -6, 2.2], look: [12, -16, 0.1] },
+    { name: 'glint', at: [40, 40, 1.4], look: [20, 54, 0.4] },
   ];
   for (const [label, sec] of times) {
     await page.evaluate((sec) => {

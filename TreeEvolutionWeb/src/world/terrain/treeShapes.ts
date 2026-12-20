@@ -578,7 +578,7 @@ export function leafCardTexture(): THREE.DataTexture {
     leaves.push({ x, y, a, l, w, tone: lerp(T.cardLeafTone, rand()) });
   }
   let alpha = new Float32Array(size * size);
-  const tone = new Float32Array(size * size).fill(lerp(T.cardLeafTone, 0.5)); // under clear pixels too: no dark halo in mipmaps
+  let tone = new Float32Array(size * size).fill(lerp(T.cardLeafTone, 0.5)); // under clear pixels too: no dark halo in mipmaps
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
@@ -621,6 +621,27 @@ export function leafCardTexture(): THREE.DataTexture {
       }
     }
     alpha = next;
+  }
+  // A slight blur of the shading (weighted by the alpha, so the bare background does not darken leaf edges).
+  const tr = T.cardToneBlurPx;
+  for (let pass = 0; pass < (tr > 0 ? 2 : 0); pass++) {
+    const next = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        let weight = 0;
+        for (let k = -tr; k <= tr; k++) {
+          const xx = pass === 0 ? x + k : x;
+          const yy = pass === 0 ? y : y + k;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          const w = alpha[yy * size + xx];
+          sum += tone[yy * size + xx] * w;
+          weight += w;
+        }
+        next[y * size + x] = weight > 1e-6 ? sum / weight : tone[y * size + x];
+      }
+    }
+    tone = next;
   }
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
