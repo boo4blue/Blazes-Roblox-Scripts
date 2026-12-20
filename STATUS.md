@@ -2685,6 +2685,11 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   version in the artifact's version history, or rebuild from that SHA and republish.
 - Publishing tools are listed as allowed in `.claude/settings.json`, but this session still shows an approval prompt
   for `publish_files`; unattended publishes stall until the user approves.
+- **Start guard (added 2026-12-20 12:09):** any change to rendering, the post chain or quality handling must also pass
+  `node tests/e2e/qualityBoot.mjs` (about 1 min). It starts the game at Low, Medium and High with bloom on, rebuilds
+  the screen-effect chain, checks depth of field is on for High only (`gfx.dofOn`, new getter in renderer.ts), saves
+  qb-<quality>.png and fails on any console error. Verified it catches the 10:09 Medium / Low start crash (bug put back
+  for one run: Low and Medium fail with the clone error; High passes).
 
 Backup log (UTC · commit SHA before the session · artifact version live before the session):
 - 2026-12-05 setup · 14fcdfc · 1796468937-fd1b

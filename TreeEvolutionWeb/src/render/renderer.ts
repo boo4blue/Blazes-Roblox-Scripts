@@ -56,6 +56,10 @@ export class GameRenderer {
     return this.bloom?.godRays?.lastStrength ?? 0;
   }
 
+  /** Depth of field running (High with bloom on; render/depthOfField.ts), for tests. */
+  get dofOn(): boolean {
+    return (this.bloom?.dof ?? null) !== null;
+  }
   get bloomOn(): boolean {
     return this.bloom !== null;
   }
