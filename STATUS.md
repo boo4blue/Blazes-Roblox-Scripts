@@ -2615,7 +2615,9 @@ user did not pick; teal by day, moon-blue by night (assumption, stated to the us
   would fade first; vertex work drops too). Tuning: `GrassField.amount`. Tests: grassField.test.ts (clamping, draw
   counts); stylizedLook.mjs `grassdensity` step (40 % → shows "40%", saved, 20/10/5/3 blades per patch on Medium,
   shot `look-<TAG>-grass-40pct`).
-  - Seen, NOT changed: with the spirit's action bar up, the bottom HUD buttons draw over the lower Settings rows.
+  - Bug (seen 06:09, fixed 08:09): with the spirit's action bar up, the bottom HUD buttons drew over the lower
+    Settings rows — `#settings` had no z-index and is built before the action bar. `ui/style.css`: `#settings`
+    z-index 10 (like `#evo-screen`). Checked: stylizedLook `grassdensity` shot, mainMenu.mjs, dev.mjs.
 - **Auto-thin grass when slow** (07:09 hourly session; defaults chosen: −15 % per step down to 40 %, session only):
   `GameRenderer.onLowFrameRate` (render/renderer.ts) is tried first at each low-frame-rate step, before bloom →
   pixel ratio → shadows; app.ts points it at `GrassField.thinForSpeed()`, which lowers a session cap

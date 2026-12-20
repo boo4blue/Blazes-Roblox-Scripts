@@ -139,7 +139,7 @@ html, body {
 .action.locked .a-detail { color: var(--locked); }
 
 /* Settings */
-#settings { position: absolute; inset: 0; display: none; }
+#settings { position: absolute; inset: 0; display: none; z-index: 10; } /* above the action bar and other HUD panels built after it */
 #settings.open { display: block; }
 #settings .backdrop { position: absolute; inset: 0; background: var(--dim); }
 #settings .panel { width: 760px; padding: 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
