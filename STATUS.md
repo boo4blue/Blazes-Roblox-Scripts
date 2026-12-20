@@ -2985,7 +2985,15 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    Numbers: `EvolutionGlowLook` in webTuning.ts. Tests: `tests/unit/evolutionGlow.test.ts` (4); `tests/e2e/form.mjs` checks
    it plays on the tree during the grow (fo2-growing.png) and is gone when the cinematic ends.
    Quirk: it uses the final tree height, so during the 2 s grow the front can run a little above the still-growing crown.
-12. Depth of field: soft blur in the distance (High only).
+12. ~~Depth of field~~ — done 2026-12-20 (hourly session 10:09). `render/depthOfField.ts`: on High the composer's two
+   targets carry a `DepthTexture` each; `SceneDepthRenderPass` (a RenderPass) remembers which one the scene drew into, and
+   `DepthOfFieldPass` runs straight after it (before GTAO / god rays, which clear that target's depth). Each pixel's blur is
+   smoothstep(start 45 m, end 160 m) of its view distance; 12 golden-angle disc taps up to `maxBlur` 0.0035 of the screen
+   height, each tap weighted by its own blur so sharp near things never smear over the far ones. The sky counts as far.
+   Uses the real scene depth, so grass blades and swaying leaves blur where they are (unlike GTAO's override materials).
+   Off on Medium / Low and gone with the rest of the bloom chain when auto-quality steps down. Numbers: `DepthOfField` in
+   webTuning.ts. Tests: `tests/unit/depthOfField.test.ts` (4); `HIGH=1 TAG=dof stylizedLook.mjs` (wide: far hills soft,
+   near canopy sharp; grass: close grass and trees sharp).
 13. Canopy camera collision while flying a creature.
 - Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
 

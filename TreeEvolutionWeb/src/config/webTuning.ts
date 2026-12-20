@@ -173,6 +173,15 @@ export const GodRays = {
   offScreenFade: 0.6, // fades out as the sun moves this far (clip units) beyond the screen edge
 };
 
+/** Depth of field (render/depthOfField.ts, High quality only, inside the bloom chain, straight after the scene): the far
+ *  distance goes soft. Visual upgrade queue #12. */
+export const DepthOfField = {
+  start: 45, // m from the camera: sharp until here
+  end: 160, // m: full blur from here on (the sky too)
+  maxBlur: 0.0035, // blur radius at full, as a share of the screen height (≈ 2.9 px at 820 px)
+  taps: 12, // samples in a disc (golden-angle spiral)
+};
+
 /** Soft contact shadows (render/ambientOcclusion.ts, High quality only, inside the bloom chain). */
 export const AmbientOcclusion = {
   radius: 1.2, // metres around each pixel that can shade it
