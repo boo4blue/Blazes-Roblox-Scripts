@@ -2864,6 +2864,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
   - 23:12: artifact updated → 1797808375-db1b (build 7e35cb1: leaf-card player tree, branch sprigs, map forest). Restore the previous game: 1797778951-e853. Live hashed names now: characters-DCqOwWXy, fx-CjMxx06T, genshinShader-qK4Hk23D, geo-Dw7WRGE9, index-mXrWbliG, outfits-SE0wcW4m (.js).
 - 2026-12-21 00:10 · 40ece04 · 1797808375-db1b (starting Part 2: Graphics tab)
   - 01:15: artifact updated → 1797815715-add4 (build 9290b17: Graphics tab). Restore the previous game: 1797808375-db1b. Live hashed names: characters-zZureKud, fx-7DqVpt3e, genshinShader-Bz87RMCj, geo-TAbJ_avB, index-1qHxv4rW, outfits-tPQaDEVV (.js), index-D8gnFjF-.css.
+- 2026-12-21 01:16 · 1d5731b · 1797815715-add4 (01:09 firing; continuing Part 2: fps cap + cut-out leaf shadows)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
