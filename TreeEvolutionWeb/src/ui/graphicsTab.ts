@@ -57,6 +57,11 @@ export class GraphicsTab {
       this.baseBtns.push(b);
     }
     this.slider(body, 'resolution', 'Resolution', 'Pixels per screen point · lower is faster', L.resolution, (v) => `${v.toFixed(2)}x`);
+    const caps = L.fpsCaps;
+    this.slider(body, 'fpsCap', 'Frame rate limit', 'Lower saves battery', { min: 0, max: caps.length - 1, step: 1 }, (i) => (caps[i] === 0 ? 'Max' : `${caps[i]}`), {
+      toSlider: (v) => Math.max(0, (caps as readonly number[]).indexOf(v)),
+      fromSlider: (i) => caps[i],
+    }, 'gfx-fps');
     this.toggle(body, 'autoQuality', 'Auto quality', 'Lowers settings when the game slows down');
 
     this.heading(body, 'Shadows');
@@ -66,6 +71,7 @@ export class GraphicsTab {
       toSlider: (v) => Math.max(0, (sizes as readonly number[]).indexOf(v)),
       fromSlider: (i) => sizes[i],
     });
+    this.toggle(body, 'leafShadows', 'Leaf-shaped shadows', 'Off: leaf cards cast square shadows');
 
     this.heading(body, 'Effects');
     this.toggle(body, 'postFx', 'Screen effects', 'Bloom and everything below · off is fastest', 'settings-postfx');

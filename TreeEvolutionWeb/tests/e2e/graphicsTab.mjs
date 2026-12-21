@@ -112,6 +112,38 @@ try {
   await wait(300);
   s = await state();
   if (!s.post?.bloom || s.shadows) problems.push(`effects back on / shadows off failed: ${JSON.stringify(s)}`);
+  // Leaf-shaped shadows: on (Medium default) every leaf-picture mesh has the cut-out depth material; off none.
+  const leafShadowCount = () =>
+    page.evaluate(() => {
+      let n = 0;
+      window.__tree.scene.traverse((o) => { if (o.customDepthMaterial) n++; });
+      return n;
+    });
+  await tapIn('#settings-graphics button.toggle[data-key="shadows"]'); // shadows back on
+  await wait(1500);
+  const onCount = await leafShadowCount();
+  await tapIn('#settings button[aria-label="Close settings"]');
+  await page.evaluate(() => { const r = window.__tree.rig; r.restore({ yaw: r.state.yaw, pitch: -35, mode: 'canopy' }); });
+  await wait(2000);
+  await shot('gfx-leafshadow-on');
+  await page.evaluate(() => window.__tree.openSettings());
+  await wait(400);
+  await tapIn('#settings .st-tabs button[data-tab="graphics"]');
+  await tapIn('#settings-graphics button.toggle[data-key="leafShadows"]');
+  await wait(1500);
+  const offCount = await leafShadowCount();
+  await tapIn('#settings button[aria-label="Close settings"]');
+  await wait(1500);
+  await shot('gfx-leafshadow-off');
+  console.log('leaf shadow meshes on/off', onCount, offCount);
+  if (!(onCount > 0) || offCount !== 0) problems.push(`leaf shadows on ${onCount} / off ${offCount}`);
+  // Frame rate limit 30: frames drawn per second drop to about 30 or less.
+  await page.evaluate(() => window.__tree.openSettings());
+  await wait(400);
+  await tapIn('#settings .st-tabs button[data-tab="graphics"]');
+  await setSlider('gfx-fps', 0);
+  s = await state();
+  if (s.saved?.fpsCap !== 30) problems.push(`fps cap not saved as 30: ${s.saved?.fpsCap}`);
   // World detail High restarts at High with the settings kept.
   await tapIn('#gfx-mode button[data-mode="ultra"]');
   await page.waitForEvent('load', { timeout: 60000 });

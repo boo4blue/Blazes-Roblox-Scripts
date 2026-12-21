@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
+import { frameDue, GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
 
 describe('graphics settings', () => {
   it('every preset is recognised as itself, and leaf blur defaults to on at 15%', () => {
@@ -33,5 +33,16 @@ describe('graphics settings', () => {
     expect(leafBlurBias({ leafBlur: true, leafBlurAmount: 1 })).toBe(GraphicsLimits.leafBlurMaxBias);
     expect(needsFullChain(GRAPHICS_PRESETS.medium)).toBe(false);
     expect(needsFullChain(GRAPHICS_PRESETS.high)).toBe(true);
+  });
+  it('frame rate cap: 0 draws every frame, 30 skips every other 60 Hz frame', () => {
+    expect(frameDue(1, 0)).toBe(true);
+    expect(frameDue(16.7, 30)).toBe(false);
+    expect(frameDue(33.4, 30)).toBe(true);
+    expect(frameDue(16.7, 60)).toBe(true);
+  });
+  it('repairs a bad fps cap and keeps leaf shadows', () => {
+    const g = resolveGraphics({ fpsCap: 50, leafShadows: false }, { quality: 'medium' });
+    expect(g.fpsCap).toBe(GRAPHICS_PRESETS.medium.fpsCap);
+    expect(g.leafShadows).toBe(false);
   });
 });

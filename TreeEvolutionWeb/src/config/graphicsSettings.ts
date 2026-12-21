@@ -33,11 +33,20 @@ export interface GraphicsSettings {
   leafBlurAmount: number;
   /** Lower settings by itself when the frame rate stays low (renderer.ts). */
   autoQuality: boolean;
+  /** Frames per second at most (0 = as fast as the screen). Saves battery. */
+  fpsCap: number;
+  /** Leaf cards cast leaf-shaped shadows (render/leafShadows.ts) instead of squares. */
+  leafShadows: boolean;
 }
 
 export const GraphicsLimits = {
   resolution: { min: 0.5, max: 2, step: 0.05 },
   shadowSizes: [512, 1024, 2048, 4096] as const,
+  fpsCaps: [30, 45, 60, 0] as const, // 0 = no cap
+  /** A frame is drawn when at least this share of the capped frame time has passed (the screen's own timing jitters). */
+  fpsCapSlack: 0.9,
+  /** Seconds between leaf-shadow passes over the scene (render/leafShadows.ts). */
+  leafShadowSyncSeconds: 1,
   bloomStrength: { min: 0, max: 2, step: 0.05 },
   dofStrength: { min: 0.25, max: 3, step: 0.05 },
   grass: { min: 0.25, max: 1, step: 0.05 }, // same range as GrassField.amount
@@ -47,12 +56,13 @@ export const GraphicsLimits = {
 };
 
 const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true };
+// Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
-  low: { ...SHARED, base: 'low', resolution: 1, shadows: false, shadowSize: 512, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 0.5 },
-  medium: { ...SHARED, base: 'medium', resolution: 1.25, shadows: true, shadowSize: 1024, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 1 },
-  high: { ...SHARED, base: 'high', resolution: 1.5, shadows: true, shadowSize: 2048, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1 },
-  ultra: { ...SHARED, base: 'high', resolution: 2, shadows: true, shadowSize: 4096, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1 },
+  low: { ...SHARED, base: 'low', resolution: 1, shadows: false, shadowSize: 512, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 0.5, fpsCap: 30, leafShadows: false },
+  medium: { ...SHARED, base: 'medium', resolution: 1.25, shadows: true, shadowSize: 1024, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 1, fpsCap: 60, leafShadows: true },
+  high: { ...SHARED, base: 'high', resolution: 1.5, shadows: true, shadowSize: 2048, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1, fpsCap: 0, leafShadows: true },
+  ultra: { ...SHARED, base: 'high', resolution: 2, shadows: true, shadowSize: 4096, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1, fpsCap: 0, leafShadows: true },
 };
 
 export const GRAPHICS_MODES: [GraphicsMode, string][] = [
@@ -109,6 +119,8 @@ export function resolveGraphics(
     leafBlur: bool(saved.leafBlur, d.leafBlur),
     leafBlurAmount: clamp(saved.leafBlurAmount, L.leafBlurAmount, d.leafBlurAmount),
     autoQuality: bool(saved.autoQuality, d.autoQuality),
+    fpsCap: (L.fpsCaps as readonly number[]).includes(saved.fpsCap as number) ? (saved.fpsCap as number) : d.fpsCap,
+    leafShadows: bool(saved.leafShadows, d.leafShadows),
   };
 }
 
@@ -120,4 +132,9 @@ export function leafBlurBias(g: Pick<GraphicsSettings, 'leafBlur' | 'leafBlurAmo
 /** Whether the post chain needs the scene's depth (ambient occlusion, god rays or depth of field). */
 export function needsFullChain(g: GraphicsSettings): boolean {
   return g.ambientOcclusion || g.godRays || g.depthOfField;
+}
+
+/** Whether a frame is due `elapsedMs` after the last drawn one under this cap (0 = always). */
+export function frameDue(elapsedMs: number, fpsCap: number): boolean {
+  return fpsCap <= 0 || elapsedMs >= (1000 / fpsCap) * GraphicsLimits.fpsCapSlack;
 }

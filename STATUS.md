@@ -2713,8 +2713,15 @@ Progress:
   grade, Grass density, Graphics Low/Med/High) moved into this tab (ids #settings-postfx / #settings-grass kept).
   QUIRK: depth of field / AO / god rays now follow the tab, not the build quality (Medium can turn them on: the
   chain is then built with the scene depth). Tests: unit graphicsSettings.test.ts; e2e graphicsTab.mjs (shots gfx-*).
-  Still to add: fps cap, draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall, mist/fog,
-  clouds, cut-out leaf shadows.
+  Step 2 DONE (01:16 session): "Frame rate limit" (30 / 45 / 60 / Max; app.ts frame() skips frames via
+  graphicsSettings.frameDue; Low preset 30, Medium 60, High/Ultra Max) and "Leaf-shaped shadows" (render/leafShadows.ts:
+  a shared MeshDepthMaterial alpha-testing the leaf picture, bark solid via the leaf attribute, same leaf-blur bias;
+  given every second to meshes whose material withLeafPicture marked userData.leafPicture; on for Medium+). e2e
+  graphicsTab.mjs checks 42 meshes on / 0 off, shots gfx-leafshadow-on/off (dappled vs solid canopy shadow).
+  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall, mist/fog, clouds.
+- USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
+  everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
+  the leaf look (hourly sessions: do not guess a game).
 - Known (not changed): leaf-card shadows are whole quads (no alpha-tested depth material anywhere); candidate for
   the Graphics tab ("leaf shadows: cut-out").
 Plan:

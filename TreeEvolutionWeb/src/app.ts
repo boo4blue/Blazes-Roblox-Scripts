@@ -58,7 +58,9 @@ import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
-import { leafBlurBias, resolveGraphics } from './config/graphicsSettings';
+import { frameDue, GraphicsLimits, leafBlurBias, resolveGraphics } from './config/graphicsSettings';
+import { syncLeafShadows } from './render/leafShadows';
+import { leafCardTexture } from './world/terrain/treeShapes';
 import { leafPictureBias } from './render/materials';
 import { Toast } from './ui/toast';
 import { DragLook, GrassField, Ui, XrayLook } from './config/webTuning';
@@ -415,6 +417,7 @@ export class TreeGame {
   private saveTimer = 0;
   private saveDisabled = false;
   private lastFrame = 0;
+  private leafShadowWait = 0;
   private running = false;
 
   constructor(private canvas: HTMLCanvasElement, uiParent: HTMLElement, private core: TreeCoreWasm, private data: DataStore) {
@@ -570,6 +573,7 @@ export class TreeGame {
         this.gfx.apply(g);
         this.forest.grass.setAmount(g.grass);
         leafPictureBias.value = leafBlurBias(g);
+        this.leafShadowWait = 0; // re-sync at once
         writeSettings(this.settings);
       },
       resetSave: () => {
@@ -3409,6 +3413,7 @@ export class TreeGame {
   }
 
   private frame(now: number): void {
+    if (!frameDue(now - this.lastFrame, this.settings.graphics!.fpsCap)) return; // Graphics tab "Frame rate limit"
     const raw = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     this.clock.advance(raw);
@@ -3546,6 +3551,13 @@ export class TreeGame {
     this.areaSky.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
+    this.leafShadowWait -= c.realDt;
+    if (this.leafShadowWait <= 0) {
+      // Graphics tab "Leaf-shaped shadows": new trees (areas, a regrown tree) are picked up within a second.
+      this.leafShadowWait = GraphicsLimits.leafShadowSyncSeconds;
+      const shown = this.viewingMap ? this.worldMap.scene : this.viewingCity ? this.cityScene.scene : this.viewingRoom ? this.roomScene()!.scene : this.scene;
+      syncLeafShadows(shown, this.settings.graphics!.leafShadows, leafCardTexture(), leafPictureBias);
+    }
     if (this.viewingMap) this.gfx.render(this.worldMap.scene, this.camera);
     else if (this.viewingCity) this.gfx.render(this.cityScene.scene, this.camera);
     else if (this.viewingRoom) this.gfx.render(this.roomScene()!.scene, this.camera);

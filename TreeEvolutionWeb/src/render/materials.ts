@@ -210,6 +210,7 @@ export function withLeafPicture(tm: TreeMaterial, texture: THREE.Texture): THREE
     shader.uniforms.teLeafBias = leafPictureBias;
     shader.fragmentShader = 'uniform float teLeafBias;\n' + shader.fragmentShader.replace('#include <map_fragment>', mapChunk.replace(sample, 'texture2D( map, vMapUv, teLeafBias )'));
   };
+  m.userData.leafPicture = true; // render/leafShadows.ts gives these meshes cut-out shadows
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}-leafpic`;
   m.needsUpdate = true;
