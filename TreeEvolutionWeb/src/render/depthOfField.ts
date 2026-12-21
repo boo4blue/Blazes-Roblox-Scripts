@@ -35,6 +35,7 @@ function fragment(): string {
     uniform float cameraNear;
     uniform float cameraFar;
     uniform float aspect;
+    uniform float blurScale; // Graphics tab "Depth of field strength" (1 = DepthOfField.maxBlur)
     varying vec2 vUv;
     float teBlur(vec2 uv) {
       float z = texture2D(tDepth, uv).x;
@@ -45,7 +46,7 @@ function fragment(): string {
       vec4 base = texture2D(tDiffuse, vUv);
       float own = teBlur(vUv);
       if (own <= 0.001) { gl_FragColor = base; return; }
-      vec2 radius = vec2(${f(D.maxBlur)} / aspect, ${f(D.maxBlur)}) * own;
+      vec2 radius = vec2(${f(D.maxBlur)} / aspect, ${f(D.maxBlur)}) * own * blurScale;
       vec3 sum = base.rgb;
       float wsum = 1.0;
       for (int i = 0; i < ${D.taps}; i++) {
@@ -74,6 +75,7 @@ export class DepthOfFieldPass extends Pass {
         cameraNear: { value: 0.1 },
         cameraFar: { value: 1000 },
         aspect: { value: 1 },
+        blurScale: { value: 1 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -83,6 +85,11 @@ export class DepthOfFieldPass extends Pass {
       depthWrite: false,
     });
     this.quad = new FullScreenQuad(this.material);
+  }
+
+  /** Blur strength × DepthOfField.maxBlur (Graphics tab; 1 = the tuned look). */
+  set strength(v: number) {
+    this.material.uniforms.blurScale.value = Math.max(0, v);
   }
 
   /** This frame's camera (near / far for the depth, aspect for a round blur). */

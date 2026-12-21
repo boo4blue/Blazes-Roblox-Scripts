@@ -178,6 +178,9 @@ export function sceneryTreeMaterial(): THREE.Material {
  *  the picture multiplies the leaf colour and its alpha cuts the card's outline. Bark and other wood skip both in
  *  the main pass; in the shadow pass three.js alpha-tests everything, so wood points its uvs at an opaque texel
  *  (treeShapes.ts buildTree). */
+/** Mip bias every leaf picture is sampled with (Graphics tab "Leaf blur", config/graphicsSettings.ts leafBlurBias). */
+export const leafPictureBias = { value: 0 };
+
 export function withLeafPicture(tm: TreeMaterial, texture: THREE.Texture): THREE.Material {
   const m = tm.material as THREE.MeshLambertMaterial;
   m.map = texture;
@@ -200,6 +203,12 @@ export function withLeafPicture(tm: TreeMaterial, texture: THREE.Texture): THREE
         `diffuseColor.a *= smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, abs(dot(teCardN, normalize(vViewPosition))));\n`,
     );
     gate('alphatest_fragment');
+    // Leaf blur (Graphics tab): the picture is sampled from a softer mip level, by a shared live bias.
+    const mapChunk = THREE.ShaderChunk.map_fragment;
+    const sample = 'texture2D( map, vMapUv )';
+    if (!mapChunk.includes(sample)) throw new Error('leaf picture: map_fragment changed (no plain map sample)');
+    shader.uniforms.teLeafBias = leafPictureBias;
+    shader.fragmentShader = 'uniform float teLeafBias;\n' + shader.fragmentShader.replace('#include <map_fragment>', mapChunk.replace(sample, 'texture2D( map, vMapUv, teLeafBias )'));
   };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}-leafpic`;

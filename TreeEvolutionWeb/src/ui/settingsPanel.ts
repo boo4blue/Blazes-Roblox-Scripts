@@ -1,8 +1,9 @@
-// Settings (port of USettingsPanelWidget, plus web-only rows): look sensitivity with its numeric
-// value, invert Y, bloom & colour grade, grass density (%), graphics quality and reset save. Tapping outside the panel closes it. A second tab,
-// Dev, holds the dev tools (ui/devPanel.ts), built by the caller.
-import type { QualityLevel } from '../config/webTuning';
-import { GrassField, Ui } from '../config/webTuning';
+// Settings (port of USettingsPanelWidget, plus web-only rows): look sensitivity with its numeric value, invert Y,
+// play as and reset save. Tapping outside the panel closes it. A second tab, Graphics, holds every graphics setting
+// with presets (ui/graphicsTab.ts); a third, Dev, holds the dev tools (ui/devPanel.ts), built by the caller.
+import { Ui } from '../config/webTuning';
+import { resolveGraphics, type GraphicsSettings } from '../config/graphicsSettings';
+import { GraphicsTab } from './graphicsTab';
 import type { CameraTuning } from '../data/types';
 import type { SettingsSave } from '../game/save';
 import type { Gender } from '../data/playerTypes';
@@ -10,17 +11,13 @@ import type { Role, RoleSave } from '../game/role';
 import { el, onTap } from './dom';
 import { createIcon } from './icons';
 
-const QUALITY_LABELS: [QualityLevel, string][] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
 const RESET_ARM_SECONDS = 3;
 
 export interface SettingsHandlers {
   sensitivity(v: number): void;
   invertY(v: boolean): void;
-  /** Bloom & colour grade on / off (applies at once). */
-  postFx(on: boolean): void;
-  /** Grass density 0.25..1 (applies at once). */
-  grassDensity(v: number): void;
-  quality(q: QualityLevel): void;
+  /** Graphics tab: the whole new settings after every change. */
+  graphics(g: GraphicsSettings): void;
   resetSave(): void;
   closed(): void;
   /** Who you play now (main menu choice) and switching it (one save; the panel closes after a switch). */
@@ -28,17 +25,14 @@ export interface SettingsHandlers {
   playAs?(role: Role, gender: Gender): void;
 }
 
-type SettingsTab = 'settings' | 'dev';
+type SettingsTab = 'settings' | 'graphics' | 'dev';
 
 export class SettingsPanel {
   readonly element: HTMLElement;
   private slider: HTMLInputElement;
   private value: HTMLElement;
   private toggle: HTMLButtonElement;
-  private fxToggle: HTMLButtonElement;
-  private grassSlider: HTMLInputElement;
-  private grassValue: HTMLElement;
-  private seg: HTMLButtonElement[] = [];
+  private graphicsTab: GraphicsTab;
   private reset: HTMLButtonElement;
   private resetTimer = 0;
   private roleBtns: HTMLButtonElement[] = [];
@@ -66,15 +60,18 @@ export class SettingsPanel {
 
     const tabRow = el('div', 'seg st-tabs', panel);
     const main = el('div', 'st-tab-body', panel);
+    const gfxBody = el('div', 'st-tab-body st-scroll', panel);
     const devBody = el('div', 'st-tab-body st-dev', panel);
     devBody.id = 'settings-dev';
-    for (const [id, label, body] of [['settings', 'Settings', main], ['dev', 'Dev', devBody]] as [SettingsTab, string, HTMLElement][]) {
+    const tabList: [SettingsTab, string, HTMLElement][] = [['settings', 'Settings', main], ['graphics', 'Graphics', gfxBody], ['dev', 'Dev', devBody]];
+    for (const [id, label, body] of tabList) {
       const b = el('button', '', tabRow, label);
       b.dataset.tab = id;
       onTap(b, () => this.showTab(id));
       this.tabs.set(id, { button: b, body });
     }
     dev?.(devBody);
+    this.graphicsTab = new GraphicsTab(gfxBody, resolveGraphics(undefined), (g) => this.h.graphics(g));
     this.showTab('settings');
 
     const sensRow = el('div', 's-row', main);
@@ -100,48 +97,6 @@ export class SettingsPanel {
       this.toggle.classList.toggle('on', on);
       this.h.invertY(on);
     });
-
-    const fxRow = el('div', 's-row', main);
-    const fxLabel = el('div', 's-label', fxRow);
-    el('div', '', fxLabel, 'Bloom & colour grade');
-    el('div', 's-note', fxLabel, 'Glow and soft colours · off is faster');
-    this.fxToggle = el('button', 'toggle', fxRow);
-    this.fxToggle.id = 'settings-postfx';
-    this.fxToggle.setAttribute('aria-label', 'Bloom and colour grade');
-    onTap(this.fxToggle, () => {
-      const on = !this.fxToggle.classList.contains('on');
-      this.fxToggle.classList.toggle('on', on);
-      this.h.postFx(on);
-    });
-
-    const grassRow = el('div', 's-row', main);
-    const grassLabel = el('div', 's-label', grassRow);
-    el('div', '', grassLabel, 'Grass density');
-    el('div', 's-note', grassLabel, 'Fewer blades is faster');
-    const ga = GrassField.amount;
-    this.grassSlider = el('input', 's-slider hit', grassRow);
-    this.grassSlider.id = 'settings-grass';
-    this.grassSlider.type = 'range';
-    this.grassSlider.min = String(ga.min);
-    this.grassSlider.max = String(ga.max);
-    this.grassSlider.step = String(ga.step);
-    this.grassSlider.setAttribute('aria-label', 'Grass density');
-    this.grassValue = el('div', 's-value', grassRow);
-    this.grassSlider.addEventListener('input', () => {
-      const v = Number(this.grassSlider.value);
-      this.grassValue.textContent = `${Math.round(v * 100)}%`;
-      this.h.grassDensity(v);
-    });
-
-    const qRow = el('div', 's-row', main);
-    el('div', 's-label', qRow, 'Graphics');
-    const seg = el('div', 'seg', qRow);
-    for (const [q, label] of QUALITY_LABELS) {
-      const b = el('button', '', seg, label);
-      b.dataset.q = q;
-      onTap(b, () => !b.classList.contains('on') && this.h.quality(q));
-      this.seg.push(b);
-    }
 
     if (h.role && h.playAs) {
       const roleRow = el('div', 's-row', main);
@@ -197,11 +152,7 @@ export class SettingsPanel {
     this.slider.value = String(s.sensitivity);
     this.value.textContent = `${s.sensitivity.toFixed(2)}x`;
     this.toggle.classList.toggle('on', s.invertY);
-    this.fxToggle.classList.toggle('on', s.postFx !== false);
-    const gd = s.grassDensity ?? GrassField.amount.default;
-    this.grassSlider.value = String(gd);
-    this.grassValue.textContent = `${Math.round(gd * 100)}%`;
-    for (const b of this.seg) b.classList.toggle('on', b.dataset.q === s.quality);
+    this.graphicsTab.show(resolveGraphics(s.graphics, s));
     const r = this.h.role?.();
     for (const b of this.roleBtns) b.classList.toggle('on', !!r && b.dataset.role === (r.role === 'tree' ? 'tree' : r.gender));
     this.disarm();

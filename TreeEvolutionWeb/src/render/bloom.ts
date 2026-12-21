@@ -9,6 +9,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { FxTuning } from '../data/fxTypes';
 import { GodRaysPass, type SunSource } from './godRays';
 import { aimAmbientOcclusion, createAmbientOcclusion } from './ambientOcclusion';
@@ -27,7 +28,7 @@ export class Bloom {
   readonly ao: GTAOPass | null = null;
 
   /** `full`: also ambient occlusion and god rays (High quality). */
-  constructor(renderer: THREE.WebGLRenderer, t: FxTuning['Bloom'], sun: () => SunSource | null, full = true) {
+  constructor(renderer: THREE.WebGLRenderer, private t: FxTuning['Bloom'], sun: () => SunSource | null, full = true) {
     const size = renderer.getSize(new THREE.Vector2());
     const w = Math.max(size.x, 1);
     const h = Math.max(size.y, 1);
@@ -49,9 +50,33 @@ export class Bloom {
       this.godRays = new GodRaysPass(sun);
       this.composer.addPass(this.godRays);
     }
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(Math.max(size.x, 1), Math.max(size.y, 1)), t.Strength, t.Radius, t.Threshold));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(size.x, 1), Math.max(size.y, 1)), t.Strength, t.Radius, t.Threshold);
+    this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
-    this.composer.addPass(createColorGradePass());
+    this.gradePass = createColorGradePass();
+    this.composer.addPass(this.gradePass);
+  }
+
+  private readonly bloomPass: UnrealBloomPass;
+  private readonly gradePass: ShaderPass;
+
+  /** Graphics tab switches, applied at once: bloom strength (× FX.Bloom.Strength, 0 = no bloom), the colour grade,
+   *  and on the full chain ambient occlusion, god rays and depth of field (with its strength). */
+  configure(o: { bloomStrength: number; colorGrade: boolean; ambientOcclusion: boolean; godRays: boolean; depthOfField: boolean; dofStrength: number }): void {
+    this.bloomPass.strength = this.t.Strength * o.bloomStrength;
+    this.bloomPass.enabled = o.bloomStrength > 0;
+    this.gradePass.enabled = o.colorGrade;
+    if (this.ao) this.ao.enabled = o.ambientOcclusion;
+    if (this.godRays) this.godRays.enabled = o.godRays;
+    if (this.dof) {
+      this.dof.enabled = o.depthOfField;
+      this.dof.strength = o.dofStrength;
+    }
+  }
+
+  /** Effects running now, for tests. */
+  get running(): { bloom: boolean; grade: boolean; ao: boolean; godRays: boolean; dof: boolean } {
+    return { bloom: this.bloomPass.enabled, grade: this.gradePass.enabled, ao: !!this.ao?.enabled, godRays: !!this.godRays?.enabled, dof: !!this.dof?.enabled };
   }
 
   setSize(width: number, height: number, pixelRatio: number): void {

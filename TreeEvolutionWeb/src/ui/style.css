@@ -167,6 +167,9 @@ html, body {
 .s-note { font-size: 22px; color: var(--text-dim); margin-top: 6px; }
 /* Settings tabs + Dev tab */
 .st-tabs { margin: 4px 0 8px; align-self: flex-start; width: max-content; }
+.st-scroll { max-height: 640px; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+#settings-graphics .s-row { height: auto; min-height: 104px; padding: 4px 0; }
+.gfx-head { margin: 18px 0 2px; font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .st-dev { max-height: 640px; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .dev-row { min-height: 88px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .dev-label { flex: 1; font-size: 26px; font-weight: 700; }

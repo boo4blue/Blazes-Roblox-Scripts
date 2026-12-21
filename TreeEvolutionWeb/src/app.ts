@@ -58,6 +58,8 @@ import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
+import { leafBlurBias, resolveGraphics } from './config/graphicsSettings';
+import { leafPictureBias } from './render/materials';
 import { Toast } from './ui/toast';
 import { DragLook, GrassField, Ui, XrayLook } from './config/webTuning';
 import type { TreeCoreWasm } from './wasm/coreBridge';
@@ -209,10 +211,16 @@ export function resolveSettings(data: DataStore): SettingsSave {
   const quality: QualityLevel = s.quality && s.quality in QUALITY_PRESETS ? s.quality : DEFAULT_QUALITY;
   const sens = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : cam.DefaultSensitivity;
   const invertY = s.lookVersion === DragLook.settingsVersion ? !!s.invertY : false; // an older rule's toggle is reset
-  const postFx = s.postFx !== false; // on unless turned off
-  const ga = GrassField.amount;
-  const grassDensity = typeof s.grassDensity === 'number' && Number.isFinite(s.grassDensity) ? Math.min(ga.max, Math.max(ga.min, s.grassDensity)) : ga.default;
-  return { quality, invertY, postFx, grassDensity, sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity), lookVersion: DragLook.settingsVersion };
+  const graphics = resolveGraphics(s.graphics, { quality, postFx: s.postFx, grassDensity: s.grassDensity });
+  return {
+    quality: graphics.base,
+    invertY,
+    postFx: graphics.postFx,
+    grassDensity: graphics.grass,
+    graphics,
+    sensitivity: Math.min(Math.max(sens, cam.MinSensitivity), cam.MaxSensitivity),
+    lookVersion: DragLook.settingsVersion,
+  };
 }
 
 export class TreeGame {
@@ -417,10 +425,11 @@ export class TreeGame {
     paralysis.now = () => this.clock.worldTime;
 
     installFogCurve(); // before any material compiles
-    this.gfx = new GameRenderer(canvas, this.settings.quality, this.settings.postFx !== false);
+    this.gfx = new GameRenderer(canvas, this.settings.quality, this.settings.graphics!);
+    leafPictureBias.value = leafBlurBias(this.settings.graphics!); // Graphics tab "Leaf blur"
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
     const atmosphere = (this.atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance));
-    atmosphere.setShadows(preset.shadows, preset.shadowMapSize);
+    atmosphere.setShadows(this.settings.graphics!.shadows, this.settings.graphics!.shadowSize);
     this.dayClock = new DayNightClock(t.DayNight);
     this.lighting = new DayNightLighting(this.scene, atmosphere, t.Atmosphere, t.DayNight);
     this.twilight = new TwilightLook(this.scene, atmosphere);
@@ -433,7 +442,7 @@ export class TreeGame {
     };
 
     this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
-    this.forest.grass.setAmount(this.settings.grassDensity ?? GrassField.amount.default); // Settings "Grass density"
+    this.forest.grass.setAmount(this.settings.graphics!.grass); // Graphics tab "Grass density"
     // Low frame rate: auto quality thins the grass first (this session only; the setting is kept).
     this.gfx.onLowFrameRate = () => (this.forest.grass.thinForSpeed() ? `grass -> ${Math.round(this.forest.grass.effectiveAmount * 100)}%` : null);
     this.scene.add(this.forest.root);
@@ -547,21 +556,21 @@ export class TreeGame {
         this.rig.invertY = v;
         this.settings.invertY = v;
       },
-      postFx: (on) => {
-        this.settings.postFx = on;
-        this.gfx.setPostFx(on);
+      graphics: (g) => {
+        this.settings.graphics = g;
+        this.settings.postFx = g.postFx;
+        this.settings.grassDensity = g.grass;
+        if (g.base !== this.settings.quality) {
+          this.settings.quality = g.base;
+          writeSettings(this.settings);
+          this.saveNow();
+          location.reload(); // antialiasing, draw distance and scenery amounts are fixed when the world is built
+          return;
+        }
+        this.gfx.apply(g);
+        this.forest.grass.setAmount(g.grass);
+        leafPictureBias.value = leafBlurBias(g);
         writeSettings(this.settings);
-      },
-      grassDensity: (v) => {
-        this.forest.grass.setAmount(v);
-        this.settings.grassDensity = this.forest.grass.amount;
-        writeSettings(this.settings);
-      },
-      quality: (q) => {
-        this.settings.quality = q;
-        writeSettings(this.settings);
-        this.saveNow();
-        location.reload(); // antialiasing and grass density are fixed when the world is built
       },
       resetSave: () => {
         this.saveDisabled = true;

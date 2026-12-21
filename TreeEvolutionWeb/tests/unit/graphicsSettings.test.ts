@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
+
+describe('graphics settings', () => {
+  it('every preset is recognised as itself, and leaf blur defaults to on at 15%', () => {
+    for (const [name, g] of Object.entries(GRAPHICS_PRESETS)) {
+      expect(graphicsMode(g)).toBe(name);
+      expect(g.leafBlur).toBe(true);
+      expect(g.leafBlurAmount).toBeCloseTo(0.15);
+    }
+  });
+  it('any change from a preset is custom', () => {
+    expect(graphicsMode({ ...GRAPHICS_PRESETS.high, bloomStrength: 0.5 })).toBe('custom');
+    expect(graphicsMode({ ...GRAPHICS_PRESETS.ultra, shadowSize: 2048, resolution: 1.5 })).toBe('high');
+  });
+  it('an old save without graphics starts from its quality, keeping its bloom switch and grass', () => {
+    const g = resolveGraphics(undefined, { quality: 'low', postFx: false, grassDensity: 0.4 });
+    expect(g.base).toBe('low');
+    expect(g.postFx).toBe(false);
+    expect(g.grass).toBeCloseTo(0.4);
+    expect(resolveGraphics(undefined).base).toBe('medium');
+  });
+  it('clamps and repairs saved values', () => {
+    const g = resolveGraphics({ base: 'nope' as never, resolution: 9, shadowSize: 777, leafBlurAmount: -1, shadows: 'x' as never }, { quality: 'high' });
+    expect(g.base).toBe('high');
+    expect(g.resolution).toBe(GraphicsLimits.resolution.max);
+    expect(g.shadowSize).toBe(GRAPHICS_PRESETS.high.shadowSize);
+    expect(g.leafBlurAmount).toBe(GraphicsLimits.leafBlurAmount.min);
+    expect(g.shadows).toBe(true);
+  });
+  it('leaf blur bias and the depth chain follow the switches', () => {
+    expect(leafBlurBias({ leafBlur: false, leafBlurAmount: 1 })).toBe(0);
+    expect(leafBlurBias({ leafBlur: true, leafBlurAmount: 1 })).toBe(GraphicsLimits.leafBlurMaxBias);
+    expect(needsFullChain(GRAPHICS_PRESETS.medium)).toBe(false);
+    expect(needsFullChain(GRAPHICS_PRESETS.high)).toBe(true);
+  });
+});

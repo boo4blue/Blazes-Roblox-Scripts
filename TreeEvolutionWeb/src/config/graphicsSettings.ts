@@ -1,0 +1,123 @@
+// The Graphics tab's settings (user 2026-12-20: "make a whole graphics tab in settings ... very customizable and
+// multiple modes and settings with sliders and toggles for everything and some presets then custom"; leaf blur
+// "on and leaf blur at 15%" by default). Presets Low / Medium / High / Ultra fill every value; changing any value
+// makes it Custom. `base` is the world build quality (antialiasing, draw distance, scenery amounts): changing it
+// restarts the game; everything else applies at once. All numbers of the tab live here.
+import { DEFAULT_QUALITY, type QualityLevel } from './webTuning';
+
+export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
+export type GraphicsMode = GraphicsPreset | 'custom';
+
+export interface GraphicsSettings {
+  /** World build quality (restart). */
+  base: QualityLevel;
+  /** Max pixels per CSS pixel (capped by the screen's own). */
+  resolution: number;
+  shadows: boolean;
+  /** Shadow map size, px. */
+  shadowSize: number;
+  /** The post chain: bloom and everything after it. Off is fastest. */
+  postFx: boolean;
+  /** × FX.Bloom.Strength. */
+  bloomStrength: number;
+  colorGrade: boolean;
+  ambientOcclusion: boolean;
+  godRays: boolean;
+  depthOfField: boolean;
+  /** × DepthOfField.maxBlur. */
+  dofStrength: number;
+  /** Grass field amount, GrassField.amount range. */
+  grass: number;
+  leafBlur: boolean;
+  /** 0.01 .. 1 of leafBlurMaxBias mip levels. */
+  leafBlurAmount: number;
+  /** Lower settings by itself when the frame rate stays low (renderer.ts). */
+  autoQuality: boolean;
+}
+
+export const GraphicsLimits = {
+  resolution: { min: 0.5, max: 2, step: 0.05 },
+  shadowSizes: [512, 1024, 2048, 4096] as const,
+  bloomStrength: { min: 0, max: 2, step: 0.05 },
+  dofStrength: { min: 0.25, max: 3, step: 0.05 },
+  grass: { min: 0.25, max: 1, step: 0.05 }, // same range as GrassField.amount
+  leafBlurAmount: { min: 0.01, max: 1, step: 0.01 },
+  /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
+  leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
+};
+
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true };
+
+export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
+  low: { ...SHARED, base: 'low', resolution: 1, shadows: false, shadowSize: 512, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 0.5 },
+  medium: { ...SHARED, base: 'medium', resolution: 1.25, shadows: true, shadowSize: 1024, postFx: true, ambientOcclusion: false, godRays: false, depthOfField: false, grass: 1 },
+  high: { ...SHARED, base: 'high', resolution: 1.5, shadows: true, shadowSize: 2048, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1 },
+  ultra: { ...SHARED, base: 'high', resolution: 2, shadows: true, shadowSize: 4096, postFx: true, ambientOcclusion: true, godRays: true, depthOfField: true, grass: 1 },
+};
+
+export const GRAPHICS_MODES: [GraphicsMode, string][] = [
+  ['low', 'Low'],
+  ['medium', 'Medium'],
+  ['high', 'High'],
+  ['ultra', 'Ultra'],
+  ['custom', 'Custom'],
+];
+
+const KEYS = Object.keys(GRAPHICS_PRESETS.low) as (keyof GraphicsSettings)[];
+
+/** The preset these settings equal, or 'custom'. */
+export function graphicsMode(g: GraphicsSettings): GraphicsMode {
+  for (const [p, v] of Object.entries(GRAPHICS_PRESETS) as [GraphicsPreset, GraphicsSettings][]) {
+    if (KEYS.every((k) => v[k] === g[k])) return p;
+  }
+  return 'custom';
+}
+
+const clamp = (v: unknown, r: { min: number; max: number }, d: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, v)) : d;
+const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+
+/** Saved settings made whole and valid. An older save without them starts from its old quality's preset, keeping
+ *  its old "Bloom & colour grade" switch and grass density. */
+export function resolveGraphics(
+  saved: Partial<GraphicsSettings> | undefined,
+  legacy: { quality?: QualityLevel; postFx?: boolean; grassDensity?: number } = {},
+): GraphicsSettings {
+  const q = legacy.quality && legacy.quality in GRAPHICS_PRESETS ? legacy.quality : DEFAULT_QUALITY;
+  const d: GraphicsSettings = { ...GRAPHICS_PRESETS[q] };
+  if (!saved) {
+    if (legacy.postFx === false) d.postFx = false;
+    if (typeof legacy.grassDensity === 'number') d.grass = clamp(legacy.grassDensity, GraphicsLimits.grass, d.grass);
+    return d;
+  }
+  const L = GraphicsLimits;
+  const base = saved.base && ['low', 'medium', 'high'].includes(saved.base) ? saved.base : d.base;
+  const size = (L.shadowSizes as readonly number[]).includes(saved.shadowSize as number) ? (saved.shadowSize as number) : d.shadowSize;
+  return {
+    base,
+    resolution: clamp(saved.resolution, L.resolution, d.resolution),
+    shadows: bool(saved.shadows, d.shadows),
+    shadowSize: size,
+    postFx: bool(saved.postFx, d.postFx),
+    bloomStrength: clamp(saved.bloomStrength, L.bloomStrength, d.bloomStrength),
+    colorGrade: bool(saved.colorGrade, d.colorGrade),
+    ambientOcclusion: bool(saved.ambientOcclusion, d.ambientOcclusion),
+    godRays: bool(saved.godRays, d.godRays),
+    depthOfField: bool(saved.depthOfField, d.depthOfField),
+    dofStrength: clamp(saved.dofStrength, L.dofStrength, d.dofStrength),
+    grass: clamp(saved.grass, L.grass, d.grass),
+    leafBlur: bool(saved.leafBlur, d.leafBlur),
+    leafBlurAmount: clamp(saved.leafBlurAmount, L.leafBlurAmount, d.leafBlurAmount),
+    autoQuality: bool(saved.autoQuality, d.autoQuality),
+  };
+}
+
+/** Texture LOD bias for the leaf picture (0 when leaf blur is off). */
+export function leafBlurBias(g: Pick<GraphicsSettings, 'leafBlur' | 'leafBlurAmount'>): number {
+  return g.leafBlur ? g.leafBlurAmount * GraphicsLimits.leafBlurMaxBias : 0;
+}
+
+/** Whether the post chain needs the scene's depth (ambient occlusion, god rays or depth of field). */
+export function needsFullChain(g: GraphicsSettings): boolean {
+  return g.ambientOcclusion || g.godRays || g.depthOfField;
+}

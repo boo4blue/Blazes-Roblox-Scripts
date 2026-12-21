@@ -1,6 +1,7 @@
 // Phone-local save (localStorage): resources, every object's state (keyed by its layout index),
 // creature positions, settings and camera. Versioned; a save made for a different world layout is
 // ignored rather than applied to the wrong objects.
+import type { GraphicsSettings } from '../config/graphicsSettings';
 import type { SceneSave } from './sceneManager';
 import type { InventorySave } from './items/inventory';
 import type { WorldItemSave } from './items/worldItems';
@@ -55,6 +56,9 @@ export interface SettingsSave {
   postFx?: boolean;
   /** Settings "Grass density" 0.25..1 (GrassField.amount); missing in older saves = full. */
   grassDensity?: number;
+  /** Settings → Graphics (config/graphicsSettings.ts). Missing in older saves: made from quality / postFx /
+   *  grassDensity above, which stay in step with it (quality = graphics.base). */
+  graphics?: GraphicsSettings;
   /** DragLook.settingsVersion the invertY choice was made under; an older one is reset to not inverted. */
   lookVersion?: number;
 }

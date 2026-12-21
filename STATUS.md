@@ -2700,6 +2700,21 @@ Progress:
 - DONE: world map — worldMapScene.ts's tiny forest uses the forest's own conifer/broadleaf models (webTuning
   WorldMapTrees) instead of cones; the middle tree is a 10 m broadleaf (no longer an emissive cone).
 - Forest / area trees already use leaf cards on all qualities (far LOD keeps its simple model). Part 1 complete.
+- Part 2 step 1 DONE (2026-12-21 00:10 session): Settings → Graphics tab (ui/graphicsTab.ts; values, presets, limits
+  and helpers in config/graphicsSettings.ts; saved as SettingsSave.graphics, old saves made from quality/postFx/grass).
+  Presets Low / Medium / High / Ultra + Custom (any change → Custom unless it equals a preset). Rows with numbers:
+  World detail (Low/Med/High build: restarts), Resolution (0.5–2x), Auto quality, Shadows, Shadow detail
+  (512–4096), Screen effects (whole post chain), Bloom (0–200 %), Colour grade, Ambient occlusion, God rays, Depth of
+  field + strength (25–300 %), Grass density, Leaf blur (default ON) + amount 1–100 % (default 15 %).
+  Live: renderer.apply (pixel ratio, shadows + map size, post chain rebuilt only when the depth passes are needed or
+  not), Bloom.configure (pass.enabled / strength), DepthOfFieldPass.strength (uniform blurScale), leaf blur =
+  materials.ts leafPictureBias (mip LOD bias on every leaf picture, max GraphicsLimits.leafBlurMaxBias 2.5 — 4 broke
+  the cards into blobs). Ultra = High build + 2x resolution + 4096 shadows. The old Settings-tab rows (Bloom & colour
+  grade, Grass density, Graphics Low/Med/High) moved into this tab (ids #settings-postfx / #settings-grass kept).
+  QUIRK: depth of field / AO / god rays now follow the tab, not the build quality (Medium can turn them on: the
+  chain is then built with the scene depth). Tests: unit graphicsSettings.test.ts; e2e graphicsTab.mjs (shots gfx-*).
+  Still to add: fps cap, draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall, mist/fog,
+  clouds, cut-out leaf shadows.
 - Known (not changed): leaf-card shadows are whole quads (no alpha-tested depth material anywhere); candidate for
   the Graphics tab ("leaf shadows: cut-out").
 Plan:
