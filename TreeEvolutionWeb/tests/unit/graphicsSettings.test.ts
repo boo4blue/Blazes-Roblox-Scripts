@@ -56,4 +56,9 @@ describe('graphics settings', () => {
     expect(cloudCoverWith(0.42, 1)).toBeCloseTo(0.42);
     expect(cloudCoverWith(0.7, 2)).toBe(1);
   });
+  it('falling leaves: default 100%, clamped', () => {
+    expect(GRAPHICS_PRESETS.medium.leafFall).toBe(1);
+    expect(resolveGraphics({ leafFall: -3 }).leafFall).toBe(0);
+    expect(resolveGraphics({ leafFall: 9 }).leafFall).toBe(GraphicsLimits.leafFall.max);
+  });
 });

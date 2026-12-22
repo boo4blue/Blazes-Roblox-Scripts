@@ -2723,7 +2723,11 @@ Progress:
   right after areaGrade.apply) and `areaMist` toggle (off skips world/areaFog.ts, so the named areas' thick mist and its
   sky tint are gone; the plain distance haze stays, as the horizon blend needs it). Defaults: clouds 1, areaMist on in
   every preset. Tests: graphicsSettings.test.ts (+1), graphicsTab.mjs (clouds 0 % → cover 0, 200 % → 0.84; mist saved).
-  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall.
+- Part 2 step 4 DONE (2026-12-22 22:10 session): Nature → "Falling leaves" slider 0–200 % (`leafFall`, default 1 in every
+  preset): `AreaFall.amountScale` (world/areaFall.ts) multiplies the shown share of the falling leaves / petals / spores
+  pool, capped at the whole pool; 0 hides them. Set each frame in app.ts before areaFall.apply. Tests:
+  graphicsSettings.test.ts (+1), new tests/e2e/leafFall.mjs (Old Jaw Mire: show 0.36 at 100 %, 0.72 at 200 %, hidden at 0 %, saved).
+  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, other particles.
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

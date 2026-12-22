@@ -88,6 +88,8 @@ export class AreaFall {
   };
   private fall = 0;
   private time = 0;
+  /** × the amount that shows (Graphics tab "Falling leaves"; 0 hides them). */
+  amountScale = 1;
 
   constructor(
     scene: THREE.Scene,
@@ -187,7 +189,7 @@ export class AreaFall {
   apply(camera: THREE.Camera, underground: number, dt: number, viewHeightPx: number): void {
     areaWeights(this.areas, camera.position.x, camera.position.z, this.weights);
     const m = mixFall(this.areas, this.weights, underground, this.mix);
-    const show = m.amount * AreaFallLook.qualityShare[this.quality()];
+    const show = Math.min(1, m.amount * AreaFallLook.qualityShare[this.quality()] * this.amountScale);
     this.points.visible = show > 0.001;
     if (!this.points.visible) return;
     this.fall += m.speed * dt;

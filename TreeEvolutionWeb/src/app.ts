@@ -3552,6 +3552,7 @@ export class TreeGame {
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     const skyU = this.atmosphere.sky; // Graphics tab "Clouds" (after the area grade sets the cover)
     if (skyU) skyU.cloudCover.value = cloudCoverWith(skyU.cloudCover.value, this.settings.graphics!.clouds);
+    this.areaFall.amountScale = this.settings.graphics!.leafFall; // Graphics tab "Falling leaves"
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
     this.leafShadowWait -= c.realDt;
     if (this.leafShadowWait <= 0) {

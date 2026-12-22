@@ -41,6 +41,8 @@ export interface GraphicsSettings {
   clouds: number;
   /** The named areas' own thick mist (Mistveil Ridge, Old Jaw Mire...; world/areaFog.ts). Off keeps the plain haze. */
   areaMist: boolean;
+  /** × the falling leaves, petals and spores in the named areas (world/areaFall.ts); 0 = none. */
+  leafFall: number;
 }
 
 export const GraphicsLimits = {
@@ -56,11 +58,12 @@ export const GraphicsLimits = {
   grass: { min: 0.25, max: 1, step: 0.05 }, // same range as GrassField.amount
   leafBlurAmount: { min: 0.01, max: 1, step: 0.01 },
   clouds: { min: 0, max: 2, step: 0.05 },
+  leafFall: { min: 0, max: 2, step: 0.05 },
   /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
   leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
 };
 
-const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true };
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1 };
 // Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
@@ -128,6 +131,7 @@ export function resolveGraphics(
     leafShadows: bool(saved.leafShadows, d.leafShadows),
     clouds: clamp(saved.clouds, L.clouds, d.clouds),
     areaMist: bool(saved.areaMist, d.areaMist),
+    leafFall: clamp(saved.leafFall, L.leafFall, d.leafFall),
   };
 }
 
