@@ -137,6 +137,34 @@ try {
   await shot('gfx-leafshadow-off');
   console.log('leaf shadow meshes on/off', onCount, offCount);
   if (!(onCount > 0) || offCount !== 0) problems.push(`leaf shadows on ${onCount} / off ${offCount}`);
+  // Sky: Clouds 0% clears the sky, 200% fills it; Area mist off is saved.
+  const cover = () => page.evaluate(() => window.__tree.atmosphere.sky.cloudCover.value);
+  const coverDefault = await cover();
+  await page.evaluate(() => { const r = window.__tree.rig; r.restore({ yaw: r.state.yaw, pitch: 30, mode: 'canopy' }); });
+  for (const [v, name] of [[0, 'gfx-clouds-0'], [2, 'gfx-clouds-200']]) {
+    await page.evaluate(() => window.__tree.openSettings());
+    await wait(400);
+    await tapIn('#settings .st-tabs button[data-tab="graphics"]');
+    await setSlider('gfx-clouds', v);
+    await tapIn('#settings button[aria-label="Close settings"]');
+    await wait(1500);
+    await shot(name);
+    const c = await cover();
+    console.log(`cloud cover at ${v * 100}%`, c.toFixed(3), 'default', coverDefault.toFixed(3));
+    if (v === 0 && c !== 0) problems.push(`clouds 0% but cover ${c}`);
+    if (v === 2 && !(c > coverDefault)) problems.push(`clouds 200% cover ${c} not above default ${coverDefault}`);
+  }
+  await page.evaluate(() => window.__tree.openSettings());
+  await wait(400);
+  await tapIn('#settings .st-tabs button[data-tab="graphics"]');
+  await setSlider('gfx-clouds', 1);
+  await tapIn('#gfx-mist');
+  await wait(300);
+  s = await state();
+  if (s.saved?.areaMist !== false || s.saved?.clouds !== 1) problems.push(`mist/clouds not saved: ${JSON.stringify({ m: s.saved?.areaMist, c: s.saved?.clouds })}`);
+  await tapIn('#gfx-mist');
+  await tapIn('#settings button[aria-label="Close settings"]');
+  await wait(500);
   // Frame rate limit 30: frames drawn per second drop to about 30 or less.
   await page.evaluate(() => window.__tree.openSettings());
   await wait(400);

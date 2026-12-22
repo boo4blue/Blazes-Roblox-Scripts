@@ -37,6 +37,10 @@ export interface GraphicsSettings {
   fpsCap: number;
   /** Leaf cards cast leaf-shaped shadows (render/leafShadows.ts) instead of squares. */
   leafShadows: boolean;
+  /** × the sky's cloud cover (0 = clear sky; the result is capped at overcast). */
+  clouds: number;
+  /** The named areas' own thick mist (Mistveil Ridge, Old Jaw Mire...; world/areaFog.ts). Off keeps the plain haze. */
+  areaMist: boolean;
 }
 
 export const GraphicsLimits = {
@@ -51,11 +55,12 @@ export const GraphicsLimits = {
   dofStrength: { min: 0.25, max: 3, step: 0.05 },
   grass: { min: 0.25, max: 1, step: 0.05 }, // same range as GrassField.amount
   leafBlurAmount: { min: 0.01, max: 1, step: 0.01 },
+  clouds: { min: 0, max: 2, step: 0.05 },
   /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
   leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
 };
 
-const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true };
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true };
 // Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
@@ -121,6 +126,8 @@ export function resolveGraphics(
     autoQuality: bool(saved.autoQuality, d.autoQuality),
     fpsCap: (L.fpsCaps as readonly number[]).includes(saved.fpsCap as number) ? (saved.fpsCap as number) : d.fpsCap,
     leafShadows: bool(saved.leafShadows, d.leafShadows),
+    clouds: clamp(saved.clouds, L.clouds, d.clouds),
+    areaMist: bool(saved.areaMist, d.areaMist),
   };
 }
 
@@ -137,4 +144,9 @@ export function needsFullChain(g: GraphicsSettings): boolean {
 /** Whether a frame is due `elapsedMs` after the last drawn one under this cap (0 = always). */
 export function frameDue(elapsedMs: number, fpsCap: number): boolean {
   return fpsCap <= 0 || elapsedMs >= (1000 / fpsCap) * GraphicsLimits.fpsCapSlack;
+}
+
+/** The sky's cloud cover with the Clouds setting applied, 0 .. 1. */
+export function cloudCoverWith(cover: number, clouds: number): number {
+  return Math.min(1, Math.max(0, cover * clouds));
 }

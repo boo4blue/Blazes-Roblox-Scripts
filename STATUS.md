@@ -2718,7 +2718,12 @@ Progress:
   a shared MeshDepthMaterial alpha-testing the leaf picture, bark solid via the leaf attribute, same leaf-blur bias;
   given every second to meshes whose material withLeafPicture marked userData.leafPicture; on for Medium+). e2e
   graphicsTab.mjs checks 42 meshes on / 0 off, shots gfx-leafshadow-on/off (dappled vs solid canopy shadow).
-  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall, mist/fog, clouds.
+- Part 2 step 3 DONE (2026-12-22 16:11 session): new "Sky" section. `clouds` slider 0–200 % (× SkyLook.cloudCover after
+  areaGrade adds the area's clouds, capped at 1; `cloudCoverWith` in config/graphicsSettings.ts; applied in app.ts frame
+  right after areaGrade.apply) and `areaMist` toggle (off skips world/areaFog.ts, so the named areas' thick mist and its
+  sky tint are gone; the plain distance haze stays, as the horizon blend needs it). Defaults: clouds 1, areaMist on in
+  every preset. Tests: graphicsSettings.test.ts (+1), graphicsTab.mjs (clouds 0 % → cover 0, 200 % → 0.84; mist saved).
+  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, particles, leaf fall.
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

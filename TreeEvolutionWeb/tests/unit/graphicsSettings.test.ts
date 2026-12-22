@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameDue, GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
+import { cloudCoverWith, frameDue, GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
 
 describe('graphics settings', () => {
   it('every preset is recognised as itself, and leaf blur defaults to on at 15%', () => {
@@ -44,5 +44,16 @@ describe('graphics settings', () => {
     const g = resolveGraphics({ fpsCap: 50, leafShadows: false }, { quality: 'medium' });
     expect(g.fpsCap).toBe(GRAPHICS_PRESETS.medium.fpsCap);
     expect(g.leafShadows).toBe(false);
+  });
+  it('clouds and area mist: defaults, repair and the cover maths', () => {
+    expect(GRAPHICS_PRESETS.low.clouds).toBe(1);
+    expect(GRAPHICS_PRESETS.ultra.areaMist).toBe(true);
+    const g = resolveGraphics({ clouds: 5, areaMist: 'no' as never }, { quality: 'medium' });
+    expect(g.clouds).toBe(GraphicsLimits.clouds.max);
+    expect(g.areaMist).toBe(true);
+    expect(resolveGraphics({ clouds: 0, areaMist: false }).clouds).toBe(0);
+    expect(cloudCoverWith(0.42, 0)).toBe(0);
+    expect(cloudCoverWith(0.42, 1)).toBeCloseTo(0.42);
+    expect(cloudCoverWith(0.7, 2)).toBe(1);
   });
 });

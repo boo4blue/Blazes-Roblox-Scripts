@@ -86,6 +86,10 @@ export class GraphicsTab {
     this.slider(body, 'grass', 'Grass density', 'Fewer blades is faster', L.grass, pct, undefined, 'settings-grass');
     this.toggle(body, 'leafBlur', 'Leaf blur', 'Softens the leaf pictures');
     this.slider(body, 'leafBlurAmount', 'Leaf blur amount', 'From 1% (crisp) to 100% (very soft)', L.leafBlurAmount, pct, undefined, 'gfx-leafblur');
+
+    this.heading(body, 'Sky');
+    this.slider(body, 'clouds', 'Clouds', '0% is a clear sky', L.clouds, pct, undefined, 'gfx-clouds');
+    this.toggle(body, 'areaMist', 'Area mist', 'Thick mist in misty places like Mistveil Ridge', 'gfx-mist');
     this.refresh();
   }
 

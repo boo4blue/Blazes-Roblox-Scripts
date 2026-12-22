@@ -58,7 +58,7 @@ import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
-import { frameDue, GraphicsLimits, leafBlurBias, resolveGraphics } from './config/graphicsSettings';
+import { cloudCoverWith, frameDue, GraphicsLimits, leafBlurBias, resolveGraphics } from './config/graphicsSettings';
 import { syncLeafShadows } from './render/leafShadows';
 import { leafCardTexture } from './world/terrain/treeShapes';
 import { leafPictureBias } from './render/materials';
@@ -3547,9 +3547,11 @@ export class TreeGame {
 
     // Quality step-down resizes the canvas (which clears it), so it runs before this frame's draw.
     this.gfx.monitor(raw);
-    this.areaFog.apply(this.camera, this.limbs.visuals.atmosphere.blend); // after lighting + underground fog
+    if (this.settings.graphics!.areaMist) this.areaFog.apply(this.camera, this.limbs.visuals.atmosphere.blend); // after lighting + underground fog; Graphics tab "Area mist"
     this.areaSky.apply(this.camera, this.limbs.visuals.atmosphere.blend);
     this.areaGrade.apply(this.camera, this.limbs.visuals.atmosphere.blend);
+    const skyU = this.atmosphere.sky; // Graphics tab "Clouds" (after the area grade sets the cover)
+    if (skyU) skyU.cloudCover.value = cloudCoverWith(skyU.cloudCover.value, this.settings.graphics!.clouds);
     this.areaFall.apply(this.camera, this.limbs.visuals.atmosphere.blend, c.realDt, this.gfx.renderer.domElement.height);
     this.leafShadowWait -= c.realDt;
     if (this.leafShadowWait <= 0) {
