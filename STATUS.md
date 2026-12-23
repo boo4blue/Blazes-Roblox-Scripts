@@ -2894,6 +2894,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
   - 22:18: artifact updated → 1797977887-b332 (build df5aa55: Falling leaves slider). Restore the previous game: 1797974047-1e46. Live hashed names: characters-BfsxGbqo, fx-Ywk78Ma7, genshinShader-BWQQBnhR, geo-BubiMB-I, index-qVhD3SnI, outfits-hsly5Eg_ (.js), index-D8gnFjF-.css.
 - 2026-12-23 02:10 · 256f727 · artifact 1797977887-b332 (hourly session; 4 stacked firings 23:09→02:09 as one; Part 2 step 5: flowers & ferns)
   - 02:32: artifact updated → 1797993150-7732 (build e2b33ce: Flowers & plants slider). Restore the previous game: 1797977887-b332. Live hashed names: characters-D8m2snaa, fx-CtS79Xzw, genshinShader-Cux4mSLN, geo-C2d8bBRY, index-CUoDkD1a, outfits-Bz2zksbh (.js), index-D8gnFjF-.css.
+- 2026-12-23 03:10 · 806a4fc · artifact 1797993150-7732 (hourly session; Part 2 step 6: leaf cards amount / distance)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
