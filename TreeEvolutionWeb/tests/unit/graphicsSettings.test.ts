@@ -72,4 +72,9 @@ describe('graphics settings', () => {
     expect(viewDistanceMetres(560, { viewDistance: 1.5 })).toBe(840);
     expect(viewDistanceMetres(560, { viewDistance: 1 })).toBe(560);
   });
+  it('fireflies & glow: default 100%, clamped to 0..1', () => {
+    expect(GRAPHICS_PRESETS.medium.glowMotes).toBe(1);
+    expect(resolveGraphics({ glowMotes: 3 }).glowMotes).toBe(1);
+    expect(resolveGraphics({ glowMotes: -2 }).glowMotes).toBe(0);
+  });
 });

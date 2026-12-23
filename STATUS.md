@@ -2740,7 +2740,13 @@ Progress:
   `UndergroundAtmosphere.setSurfaceFogFar` (its surface fog reset value). Tree / decor / cover cull distances stay
   per world quality. Tests: graphicsSettings.test.ts (+1), new tests/e2e/viewDistance.mjs (Medium 560 m → 336 / 840 m
   live, saved, used after a reload).
-  Still to add: leaf cards amount/distance, other particles.
+- Part 2 step 7 DONE (2026-12-23 04:10 session): Nature → "Fireflies & glow" slider 0–100 % (`glowMotes`, default 1).
+  world/terrain/glowMotes.ts: shared `glowMoteAmount` uniform for every glow-mote field (Mire fireflies, Mistveil
+  shimmer, Glowdeep, Elder Grove) plus a per-mote `keep` roll from its own SeededRandom (seed ^ 0x6a7e, so the motes'
+  positions / blink are unchanged); motes with keep ≥ amount draw at point size 0. Set at start and live in app.ts.
+  The magic motes (moteField.ts) are NOT thinned: the Mana branch counts them (motesNear) for gameplay.
+  Tests: graphicsSettings.test.ts (+1), new tests/e2e/glowMotes.mjs (4 fields follow 100 / 50 / 0 %, saved).
+  Still to add: leaf cards amount/distance (held while the leaf-style game name is pending), other particles.
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

@@ -1,6 +1,7 @@
 // Wires the systems together and runs the frame loop (the web counterpart of ATreeGameMode +
 // ATreePlayerController + ATreePawn). Each system lives in its own file; this one only connects them.
 import * as THREE from 'three';
+import { glowMoteAmount } from './world/terrain/glowMotes';
 import { DEFAULT_QUALITY, QUALITY_PRESETS, Render, Save as SaveTuning, type QualityLevel } from './config/webTuning';
 import { RESOURCE_IDS } from './core/resourceLedger';
 import { linearToCss, type DataStore } from './data/dataStore';
@@ -448,6 +449,7 @@ export class TreeGame {
     this.forest = new Forest(core, data, this.clock, { ...preset, drawDistance: draw }, this.settings.quality);
     this.forest.grass.setAmount(this.settings.graphics!.grass); // Graphics tab "Grass density"
     this.forest.cover.setAmount(this.settings.graphics!.flowers); // Graphics tab "Flowers & plants"
+    glowMoteAmount.value = this.settings.graphics!.glowMotes; // Graphics tab "Fireflies & glow"
     // Low frame rate: auto quality thins the grass first (this session only; the setting is kept).
     this.gfx.onLowFrameRate = () => (this.forest.grass.thinForSpeed() ? `grass -> ${Math.round(this.forest.grass.effectiveAmount * 100)}%` : null);
     this.scene.add(this.forest.root);
@@ -575,6 +577,7 @@ export class TreeGame {
         this.gfx.apply(g);
         this.forest.grass.setAmount(g.grass);
         this.forest.cover.setAmount(g.flowers);
+        glowMoteAmount.value = g.glowMotes;
         const draw = viewDistanceMetres(QUALITY_PRESETS[g.base].drawDistance, g); // Graphics tab "View distance", live
         this.camera.far = draw * GraphicsLimits.farPerDraw;
         this.camera.updateProjectionMatrix();
