@@ -7,6 +7,8 @@ import type { PossessionTuning } from '../data/beastTypes';
 import { dragToLookDegrees, smoothingAlpha } from '../core/lookMath';
 import { headingDirection } from './growth/growthSteering';
 import { clearOccluder, setOccluder } from '../render/occluder';
+import { CanopyCamera } from '../config/webTuning';
+import { pullOutOfCrowns, type Crown } from './canopyAvoid';
 
 export type ViewMode = 'behind' | 'eye';
 
@@ -44,6 +46,9 @@ export class PossessionCamera {
   /** The walk space (connected underground phase 2): with a body down in the dug spaces the camera is not
    *  held above the ground but pulled in toward it until it is in open space. Null = always over the ground. */
   space: CameraSpace | null = null;
+  /** Tree crowns within a box around the camera line (game/canopyAvoid.ts); the behind camera above ground is
+   *  pulled in toward the creature so it never sits inside one. Null = no crown check. */
+  crowns: ((minX: number, maxX: number, minZ: number, maxZ: number) => Crown[]) | null = null;
 
   constructor(
     private camera: THREE.PerspectiveCamera,
@@ -106,6 +111,10 @@ export class PossessionCamera {
       outPos.copy(pivot).addScaledVector(dir, -t.BehindDistance * k);
       outPos.y += (t.BehindHeight - t.LookHeight) * k;
       if (this.space?.isUnder(target.x, target.y, target.z)) this.pullIn(sp(this.space, pivot) ? pivot : target, outPos);
+      else if (this.crowns) {
+        const crowns = this.crowns(Math.min(pivot.x, outPos.x) - CanopyCamera.reach, Math.max(pivot.x, outPos.x) + CanopyCamera.reach, Math.min(pivot.z, outPos.z) - CanopyCamera.reach, Math.max(pivot.z, outPos.z) + CanopyCamera.reach);
+        pullOutOfCrowns(pivot, outPos, crowns);
+      }
       look = pivot.addScaledVector(dir, LOOK_AHEAD * k);
     }
     if (!this.space?.isUnder(target.x, target.y, target.z)) outPos.y = Math.max(outPos.y, this.ground(outPos.x, outPos.z) + t.AboveGround);

@@ -96,6 +96,11 @@ export class PossessionMode {
     this.cam.space = space;
   }
 
+  /** Tree crowns the behind camera keeps out of (game/canopyAvoid.ts). */
+  setCrowns(crowns: PossessionCamera['crowns']): void {
+    this.cam.crowns = crowns;
+  }
+
   constructor(private d: PossessionModeDeps) {
     this.link = new Possession(d.tuning, d.host);
     this.cam = new PossessionCamera(d.camera, d.tuning.Camera, d.ground);

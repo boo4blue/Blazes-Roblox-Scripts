@@ -2,6 +2,7 @@
 // ATreePlayerController + ATreePawn). Each system lives in its own file; this one only connects them.
 import * as THREE from 'three';
 import { glowMoteAmount } from './world/terrain/glowMotes';
+import { crownOf, type Crown } from './game/canopyAvoid';
 import { DEFAULT_QUALITY, QUALITY_PRESETS, Render, Save as SaveTuning, type QualityLevel } from './config/webTuning';
 import { RESOURCE_IDS } from './core/resourceLedger';
 import { linearToCss, type DataStore } from './data/dataStore';
@@ -1800,6 +1801,18 @@ export class TreeGame {
     const walk = this.limbs.walk;
     this.spirit.under.walk = walk;
     this.possession.setSpace({ air: (x, y, z) => this.viewingAway || walk.air(x, y, z), isUnder: (x, y, z) => !this.viewingAway && ((this.possession.steeringSpirit && this.spirit.host < 0 && this.spirit.under.under) || walk.isUnder(x, y, z)) }); // the world map and the city have no underground
+    // Visual queue 13: the behind camera keeps out of the scenery trees' crowns (broken trees left out).
+    this.possession.setCrowns((x0, x1, z0, z1) => {
+      if (this.viewingAway) return [];
+      const trees = this.forest.trees;
+      const out: Crown[] = [];
+      for (const t of trees.treesIn(x0, x1, z0, z1)) {
+        if (trees.hidden?.(t.x, t.z)) continue;
+        const c = crownOf(t);
+        if (c) out.push(c);
+      }
+      return out;
+    });
     const lightAt = new THREE.Vector3();
     this.limbs.underLight = () => {
       if (this.possession.steeringSpirit && this.spirit.host < 0) return this.spirit.under.under ? this.spiritBody.focus(lightAt) : null;

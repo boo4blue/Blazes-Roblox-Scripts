@@ -2918,6 +2918,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
   - 04:33: artifact updated → 1798000419-e077 (build 4deab85: Fireflies & glow slider). Restore the previous game: 1797995730-700b. Live hashed names: characters-DKiP8eyw, fx-CRhUf3nv, genshinShader-C-jjVCkf, geo-FSCeCm24, index-GIQbtwtJ, outfits-b0uivXLK (.js), index-D8gnFjF-.css.
 - 2026-12-23 05:10 · eef4ac0 · artifact 1798000419-e077 (hourly session; Part 2 step 8: other particles)
   - 05:17: artifact updated → 1798003050-fde6 (build 1e6c779: Effect particles slider). Restore the previous game: 1798000419-e077. Live hashed names: characters-GYOE05Hv, fx-C4XxysF9, genshinShader-Du-Grus3, geo-D6dtw_0_, index-DufvgPCW, outfits-Bu4-M1XO (.js), index-D8gnFjF-.css.
+- 2026-12-23 07:10 · ed9c76a · artifact 1798003050-fde6 (hourly session; 2 stacked firings 06:09→07:09 as one; visual queue 13: canopy camera)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
@@ -3128,8 +3129,16 @@ step-down turns them off first. Numbers go in worldTuning.json / webTuning.ts.
    Off on Medium / Low and gone with the rest of the bloom chain when auto-quality steps down. Numbers: `DepthOfField` in
    webTuning.ts. Tests: `tests/unit/depthOfField.test.ts` (4); `HIGH=1 TAG=dof stylizedLook.mjs` (wide: far hills soft,
    near canopy sharp; grass: close grass and trees sharp).
-13. Canopy camera collision while flying a creature.
-- Camera: collision with forest canopies while flying her (needs tree positions exported from the C++ core).
+13. ~~Canopy camera collision while flying a creature~~ — done 2026-12-23 (hourly session 06:09 + 07:09 stacked). The tree
+   positions come from the JS scatter (`WorldTrees.treesIn`), no core export needed. `game/canopyAvoid.ts`: `crownOf`
+   (conifer sphere at 0.55 h, radius 0.2 h; broadleaf 0.66 h / 0.3 h; dead trees none) and `pullOutOfCrowns` (march
+   24 steps from the look pivot out to the wanted spot, stop before the first crown + 0.4 m margin, never nearer than
+   0.5 m; crowns that already hold the pivot are ignored). `PossessionCamera.crowns` (set via
+   `PossessionMode.setCrowns` in app.ts, broken trees and the world map / city left out) runs it in the behind view
+   above ground (the underground pull-in keeps priority). Applies to every possessed body, flying or not. Numbers:
+   `CanopyCamera` in webTuning.ts. Tests: tests/unit/canopyAvoid.test.ts (4), new tests/e2e/canopyCamera.mjs (a 12 m
+   broadleaf: camera 3.24 m from the crown centre without the check, 4.04 m with it; radius 3.59 m);
+   possession.mjs still passes. Quirk: with minDistance the camera can stay in a crown when the creature hugs it.
 
 ### Queued work (user-approved order, 2026-12-04)
 1. ~~Fruit~~ — done (section above).

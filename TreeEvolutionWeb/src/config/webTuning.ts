@@ -1072,3 +1072,19 @@ export const GroundGrass = {
   tipLift: [1.2, 1.24, 1.0] as const, // lit tips: ground colour × this
   rootShade: 0.72, // dark roots: ground colour × this
 };
+
+/** Possession follow camera vs tree crowns (game/canopyAvoid.ts): each scenery tree's crown is a sphere at
+ *  centre = foot + height × centre, radius = height × radius (per kind); the behind camera is pulled in toward the
+ *  creature until it is outside every crown it would have been inside. Dead trees have no crown. */
+export const CanopyCamera = {
+  conifer: { centre: 0.55, radius: 0.2 },
+  broadleaf: { centre: 0.66, radius: 0.3 },
+  /** Metres kept between the camera and the crown's edge. */
+  margin: 0.4,
+  /** Samples along the creature → camera line. */
+  steps: 24,
+  /** Closest the camera comes to the creature's look point (m), so it never sits inside the body. */
+  minDistance: 0.5,
+  /** Metres added around the camera line when looking up trees (≥ the widest crown radius). */
+  reach: 9,
+};
