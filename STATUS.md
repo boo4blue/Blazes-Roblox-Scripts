@@ -2917,6 +2917,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-23 04:10 · 2372796 · artifact 1797995730-700b (hourly session; Part 2 step 7: fireflies & glow — chosen over leaf cards while the leaf-style game name is pending)
   - 04:33: artifact updated → 1798000419-e077 (build 4deab85: Fireflies & glow slider). Restore the previous game: 1797995730-700b. Live hashed names: characters-DKiP8eyw, fx-CRhUf3nv, genshinShader-C-jjVCkf, geo-FSCeCm24, index-GIQbtwtJ, outfits-b0uivXLK (.js), index-D8gnFjF-.css.
 - 2026-12-23 05:10 · eef4ac0 · artifact 1798000419-e077 (hourly session; Part 2 step 8: other particles)
+  - 05:17: artifact updated → 1798003050-fde6 (build 1e6c779: Effect particles slider). Restore the previous game: 1798000419-e077. Live hashed names: characters-GYOE05Hv, fx-C4XxysF9, genshinShader-Du-Grus3, geo-D6dtw_0_, index-DufvgPCW, outfits-Bu4-M1XO (.js), index-D8gnFjF-.css.
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
