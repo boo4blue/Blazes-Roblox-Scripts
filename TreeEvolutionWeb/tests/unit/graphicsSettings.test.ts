@@ -77,4 +77,9 @@ describe('graphics settings', () => {
     expect(resolveGraphics({ glowMotes: 3 }).glowMotes).toBe(1);
     expect(resolveGraphics({ glowMotes: -2 }).glowMotes).toBe(0);
   });
+  it('effect particles: default 100%, clamped to 25..100%', () => {
+    expect(GRAPHICS_PRESETS.high.effects).toBe(1);
+    expect(resolveGraphics({ effects: 0 }).effects).toBe(0.25);
+    expect(resolveGraphics({ effects: 5 }).effects).toBe(1);
+  });
 });

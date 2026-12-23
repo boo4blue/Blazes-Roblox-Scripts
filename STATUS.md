@@ -2746,7 +2746,12 @@ Progress:
   positions / blink are unchanged); motes with keep ≥ amount draw at point size 0. Set at start and live in app.ts.
   The magic motes (moteField.ts) are NOT thinned: the Mana branch counts them (motesNear) for gameplay.
   Tests: graphicsSettings.test.ts (+1), new tests/e2e/glowMotes.mjs (4 fields follow 100 / 50 / 0 %, saved).
-  Still to add: leaf cards amount/distance (held while the leaf-style game name is pending), other particles.
+- Part 2 step 8 DONE (2026-12-23 05:10 session): Nature → "Effect particles" slider 25–100 % (`effects`, default 1).
+  `Particles.amount` (world/fx/particles.ts) multiplies every recipe's count on top of the quality CountScale; each
+  burst keeps ≥ 1 particle (ParticlePool), and the floor is 25 % (not 0) because effects carry gameplay feedback.
+  Set at start and live in app.ts. Tests: graphicsSettings.test.ts (+1), new tests/e2e/effectParticles.mjs
+  (glow_dust_cloud 27 → 7 particles at 25 %, saved).
+  Still to add: leaf cards amount/distance (held while the leaf-style game name is pending).
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

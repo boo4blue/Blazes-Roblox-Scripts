@@ -85,6 +85,8 @@ export class Particles {
   private plain: Layer;
   private uniforms: { uAtlas: { value: THREE.Texture }; uScale: { value: number }; uMaxSize: { value: number }; uNearFade: { value: THREE.Vector2 } };
   private countScale: number;
+  /** × every effect's particle count (Graphics tab "Effect particles"); each burst keeps at least 1. */
+  amount = 1;
 
   constructor(private t: FxTuning, quality: QualityLevel) {
     this.uniforms = { uAtlas: { value: createSpriteAtlas() }, uScale: { value: 1 }, uMaxSize: { value: t.Particles.MaxSizePx }, uNearFade: { value: new THREE.Vector2(...t.Particles.NearFade) } };
@@ -108,7 +110,7 @@ export class Particles {
   emit(name: string, x: number, y: number, z: number, o: EmitOptions = {}): number {
     const r: ParticleRecipe | undefined = this.t.Recipes[name];
     if (!r) return 0;
-    return (r.Additive ? this.glow : this.plain).pool.emit(r, x, y, z, { ...o, countScale: (o.countScale ?? 1) * this.countScale });
+    return (r.Additive ? this.glow : this.plain).pool.emit(r, x, y, z, { ...o, countScale: (o.countScale ?? 1) * this.countScale * this.amount });
   }
 
   /** Call every frame (real time) with the camera, so sizes in metres become pixels. */

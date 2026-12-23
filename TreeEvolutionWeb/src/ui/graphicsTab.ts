@@ -88,6 +88,7 @@ export class GraphicsTab {
     this.toggle(body, 'leafBlur', 'Leaf blur', 'Softens the leaf pictures');
     this.slider(body, 'leafBlurAmount', 'Leaf blur amount', 'From 1% (crisp) to 100% (very soft)', L.leafBlurAmount, pct, undefined, 'gfx-leafblur');
     this.slider(body, 'flowers', 'Flowers & plants', 'Ground flowers and small plants · fewer is faster', L.flowers, pct, undefined, 'gfx-flowers');
+    this.slider(body, 'effects', 'Effect particles', 'Sparks, dust and bursts from actions · 25% keeps the effects readable', L.effects, pct, undefined, 'gfx-effects');
     this.slider(body, 'glowMotes', 'Fireflies & glow', 'Fireflies and glowing motes in the areas · fewer is faster', L.glowMotes, pct, undefined, 'gfx-glow');
     this.slider(body, 'leafFall', 'Falling leaves', 'Leaves, petals and spores in the wild areas · 0% is none', L.leafFall, pct, undefined, 'gfx-leaffall');
 

@@ -578,6 +578,7 @@ export class TreeGame {
         this.forest.grass.setAmount(g.grass);
         this.forest.cover.setAmount(g.flowers);
         glowMoteAmount.value = g.glowMotes;
+        this.particles.amount = g.effects;
         const draw = viewDistanceMetres(QUALITY_PRESETS[g.base].drawDistance, g); // Graphics tab "View distance", live
         this.camera.far = draw * GraphicsLimits.farPerDraw;
         this.camera.updateProjectionMatrix();
@@ -1047,6 +1048,7 @@ export class TreeGame {
     // Visual effects: particles, floating numbers, body motions and flashes (world/fx).
     this.particles = new Particles(FX, this.settings.quality);
     this.scene.add(this.particles.group);
+    this.particles.amount = this.settings.graphics!.effects; // Graphics tab "Effect particles"
     this.numbers = new FloatingNumbers(this.hud.element, FX.Numbers);
     const base = this.forest.sapling.trunk;
     this.treeFx = new TreeFx(FX, {

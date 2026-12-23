@@ -49,6 +49,8 @@ export interface GraphicsSettings {
   viewDistance: number;
   /** Share of the fireflies and glow motes in the areas (world/terrain/glowMotes.ts); 0 = none. */
   glowMotes: number;
+  /** × the particles in every effect burst (world/fx/particles.ts); bursts always keep at least one. */
+  effects: number;
 }
 
 export const GraphicsLimits = {
@@ -68,13 +70,14 @@ export const GraphicsLimits = {
   flowers: { min: 0, max: 1, step: 0.05 },
   viewDistance: { min: 0.6, max: 1.5, step: 0.05 },
   glowMotes: { min: 0, max: 1, step: 0.05 },
+  effects: { min: 0.25, max: 1, step: 0.05 },
   /** Camera far plane per metre of draw distance (as app.ts always had). */
   farPerDraw: 1.5,
   /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
   leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
 };
 
-const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1, flowers: 1, viewDistance: 1, glowMotes: 1 };
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1, flowers: 1, viewDistance: 1, glowMotes: 1, effects: 1 };
 // Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
@@ -146,6 +149,7 @@ export function resolveGraphics(
     flowers: clamp(saved.flowers, L.flowers, d.flowers),
     viewDistance: clamp(saved.viewDistance, L.viewDistance, d.viewDistance),
     glowMotes: clamp(saved.glowMotes, L.glowMotes, d.glowMotes),
+    effects: clamp(saved.effects, L.effects, d.effects),
   };
 }
 
