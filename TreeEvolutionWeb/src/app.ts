@@ -58,7 +58,7 @@ import { InteractionPanel } from './ui/interactionPanel';
 import { ResourcePanel } from './ui/resourcePanel';
 import { SpiritHud, HUD_COLORS, type HudBar, type SpiritHudModel } from './ui/spiritHud';
 import { SettingsPanel } from './ui/settingsPanel';
-import { cloudCoverWith, frameDue, GraphicsLimits, leafBlurBias, resolveGraphics } from './config/graphicsSettings';
+import { cloudCoverWith, frameDue, GraphicsLimits, leafBlurBias, resolveGraphics, viewDistanceMetres } from './config/graphicsSettings';
 import { syncLeafShadows } from './render/leafShadows';
 import { leafCardTexture } from './world/terrain/treeShapes';
 import { leafPictureBias } from './render/materials';
@@ -430,8 +430,9 @@ export class TreeGame {
     installFogCurve(); // before any material compiles
     this.gfx = new GameRenderer(canvas, this.settings.quality, this.settings.graphics!);
     leafPictureBias.value = leafBlurBias(this.settings.graphics!); // Graphics tab "Leaf blur"
-    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, preset.drawDistance * 1.5);
-    const atmosphere = (this.atmosphere = createAtmosphere(this.scene, t.Atmosphere, preset.drawDistance));
+    const draw = viewDistanceMetres(preset.drawDistance, this.settings.graphics!); // Graphics tab "View distance"
+    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, Render.nearPlane, draw * GraphicsLimits.farPerDraw);
+    const atmosphere = (this.atmosphere = createAtmosphere(this.scene, t.Atmosphere, draw));
     atmosphere.setShadows(this.settings.graphics!.shadows, this.settings.graphics!.shadowSize);
     this.dayClock = new DayNightClock(t.DayNight);
     this.lighting = new DayNightLighting(this.scene, atmosphere, t.Atmosphere, t.DayNight);
@@ -444,7 +445,7 @@ export class TreeGame {
       });
     };
 
-    this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
+    this.forest = new Forest(core, data, this.clock, { ...preset, drawDistance: draw }, this.settings.quality);
     this.forest.grass.setAmount(this.settings.graphics!.grass); // Graphics tab "Grass density"
     this.forest.cover.setAmount(this.settings.graphics!.flowers); // Graphics tab "Flowers & plants"
     // Low frame rate: auto quality thins the grass first (this session only; the setting is kept).
@@ -574,6 +575,12 @@ export class TreeGame {
         this.gfx.apply(g);
         this.forest.grass.setAmount(g.grass);
         this.forest.cover.setAmount(g.flowers);
+        const draw = viewDistanceMetres(QUALITY_PRESETS[g.base].drawDistance, g); // Graphics tab "View distance", live
+        this.camera.far = draw * GraphicsLimits.farPerDraw;
+        this.camera.updateProjectionMatrix();
+        this.atmosphere.setDrawDistance(draw);
+        this.forest.terrain.setView(draw);
+        this.limbs.visuals.atmosphere.setSurfaceFogFar(draw);
         leafPictureBias.value = leafBlurBias(g);
         this.leafShadowWait = 0; // re-sync at once
         writeSettings(this.settings);

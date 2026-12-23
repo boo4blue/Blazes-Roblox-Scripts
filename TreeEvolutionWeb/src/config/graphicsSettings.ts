@@ -45,6 +45,8 @@ export interface GraphicsSettings {
   leafFall: number;
   /** Share of the ground flowers and small plants (world/terrain/groundCover.ts); 0 = none. */
   flowers: number;
+  /** × the world quality's draw distance (fog end, terrain reach, camera far plane). */
+  viewDistance: number;
 }
 
 export const GraphicsLimits = {
@@ -62,11 +64,14 @@ export const GraphicsLimits = {
   clouds: { min: 0, max: 2, step: 0.05 },
   leafFall: { min: 0, max: 2, step: 0.05 },
   flowers: { min: 0, max: 1, step: 0.05 },
+  viewDistance: { min: 0.6, max: 1.5, step: 0.05 },
+  /** Camera far plane per metre of draw distance (as app.ts always had). */
+  farPerDraw: 1.5,
   /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
   leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
 };
 
-const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1, flowers: 1 };
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1, flowers: 1, viewDistance: 1 };
 // Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
@@ -136,6 +141,7 @@ export function resolveGraphics(
     areaMist: bool(saved.areaMist, d.areaMist),
     leafFall: clamp(saved.leafFall, L.leafFall, d.leafFall),
     flowers: clamp(saved.flowers, L.flowers, d.flowers),
+    viewDistance: clamp(saved.viewDistance, L.viewDistance, d.viewDistance),
   };
 }
 
@@ -157,4 +163,9 @@ export function frameDue(elapsedMs: number, fpsCap: number): boolean {
 /** The sky's cloud cover with the Clouds setting applied, 0 .. 1. */
 export function cloudCoverWith(cover: number, clouds: number): number {
   return Math.min(1, Math.max(0, cover * clouds));
+}
+
+/** Draw distance in metres for a world quality's base distance and the View distance setting. */
+export function viewDistanceMetres(base: number, g: Pick<GraphicsSettings, 'viewDistance'>): number {
+  return Math.round(base * g.viewDistance);
 }

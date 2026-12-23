@@ -2733,7 +2733,14 @@ Progress:
   flickers while walking; the capacity is unchanged (100 % is the most). Applied at start and live in app.ts.
   Tests: graphicsSettings.test.ts (+1), new coverThin.test.ts (2), new tests/e2e/flowers.mjs (Mistveil Ridge:
   120 → 57 → 0 flowers + plants, grass untouched, saved).
-  Still to add: draw distance, leaf cards amount/distance, other particles.
+- Part 2 step 6 DONE (2026-12-23 03:10 session): Screen → "View distance" slider 60–150 % (`viewDistance`, default 1).
+  `viewDistanceMetres(QUALITY_PRESETS[base].drawDistance, g)`: at start it feeds the camera far plane
+  (× GraphicsLimits.farPerDraw 1.5, as before), the fog end and the Forest's terrain reach; live it sets
+  camera.far, atmosphere.setDrawDistance, forest.terrain.setView and the new
+  `UndergroundAtmosphere.setSurfaceFogFar` (its surface fog reset value). Tree / decor / cover cull distances stay
+  per world quality. Tests: graphicsSettings.test.ts (+1), new tests/e2e/viewDistance.mjs (Medium 560 m → 336 / 840 m
+  live, saved, used after a reload).
+  Still to add: leaf cards amount/distance, other particles.
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

@@ -62,6 +62,7 @@ export class GraphicsTab {
       toSlider: (v) => Math.max(0, (caps as readonly number[]).indexOf(v)),
       fromSlider: (i) => caps[i],
     }, 'gfx-fps');
+    this.slider(body, 'viewDistance', 'View distance', 'How far the land and fog reach · shorter is faster', L.viewDistance, pct, undefined, 'gfx-view');
     this.toggle(body, 'autoQuality', 'Auto quality', 'Lowers settings when the game slows down');
 
     this.heading(body, 'Shadows');

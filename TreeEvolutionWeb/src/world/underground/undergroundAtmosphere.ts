@@ -31,7 +31,7 @@ export class UndergroundAtmosphere {
   private readonly skyColor: THREE.Color;
   private readonly groundColor: THREE.Color;
   private readonly baseNear: number;
-  private readonly baseFar: number;
+  private baseFar: number;
 
   /** Set by the app: hides the surface piece by piece instead of the whole group (keeps the creatures that are
    *  down in the dug spaces drawn; connected underground phase 3). */
@@ -64,6 +64,11 @@ export class UndergroundAtmosphere {
     scene.add(this.motes.points);
     this.strata = new StrataShell(this.fogTop, this.fogSub, this.fogDeep);
     scene.add(this.strata.mesh);
+  }
+
+  /** The surface fog's far end, metres (Graphics tab "View distance"); used from the next frame. */
+  setSurfaceFogFar(metres: number): void {
+    this.baseFar = metres;
   }
 
   /** Point size scale depends on the projection (call on resize / FOV change). */

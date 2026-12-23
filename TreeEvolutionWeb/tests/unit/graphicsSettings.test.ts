@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloudCoverWith, frameDue, GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
+import { viewDistanceMetres, cloudCoverWith, frameDue, GRAPHICS_PRESETS, GraphicsLimits, graphicsMode, leafBlurBias, needsFullChain, resolveGraphics } from '../../src/config/graphicsSettings';
 
 describe('graphics settings', () => {
   it('every preset is recognised as itself, and leaf blur defaults to on at 15%', () => {
@@ -65,5 +65,11 @@ describe('graphics settings', () => {
     expect(GRAPHICS_PRESETS.low.flowers).toBe(1);
     expect(resolveGraphics({ flowers: 4 }).flowers).toBe(1);
     expect(resolveGraphics({ flowers: -1 }).flowers).toBe(0);
+  });
+  it('view distance: default 100%, clamped, metres from the base', () => {
+    expect(GRAPHICS_PRESETS.ultra.viewDistance).toBe(1);
+    expect(resolveGraphics({ viewDistance: 0.1 }).viewDistance).toBe(GraphicsLimits.viewDistance.min);
+    expect(viewDistanceMetres(560, { viewDistance: 1.5 })).toBe(840);
+    expect(viewDistanceMetres(560, { viewDistance: 1 })).toBe(560);
   });
 });
