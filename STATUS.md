@@ -2919,6 +2919,8 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-23 05:10 · eef4ac0 · artifact 1798000419-e077 (hourly session; Part 2 step 8: other particles)
   - 05:17: artifact updated → 1798003050-fde6 (build 1e6c779: Effect particles slider). Restore the previous game: 1798000419-e077. Live hashed names: characters-GYOE05Hv, fx-C4XxysF9, genshinShader-Du-Grus3, geo-D6dtw_0_, index-DufvgPCW, outfits-Bu4-M1XO (.js), index-D8gnFjF-.css.
 - 2026-12-23 07:10 · ed9c76a · artifact 1798003050-fde6 (hourly session; 2 stacked firings 06:09→07:09 as one; visual queue 13: canopy camera)
+  - 07:2x: artifact update for build b157644 was cut off by a worker restart (approval never answered); retried 08:10.
+- 2026-12-23 08:10 · 3852d6b · artifact 1798003050-fde6 (hourly session; first: finish the canopy-camera artifact update)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
