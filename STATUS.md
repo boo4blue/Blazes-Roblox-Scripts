@@ -2923,6 +2923,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2026-12-23 08:10 · 3852d6b · artifact 1798003050-fde6 (hourly session; first: finish the canopy-camera artifact update)
   - 08:1x: the artifact update asked for approval again and was cut off by a worker restart before anyone answered.
 - 2026-12-23 09:10 · 1b05a8e · artifact 1798003050-fde6 (hourly session; artifact update for b157644 still pending approval)
+- 2026-12-23 10:10 · 2103303 · artifact 1798003050-fde6 (hourly session; backup only — new work held until the user approves the pending artifact update)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
