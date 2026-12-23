@@ -43,6 +43,8 @@ export interface GraphicsSettings {
   areaMist: boolean;
   /** × the falling leaves, petals and spores in the named areas (world/areaFall.ts); 0 = none. */
   leafFall: number;
+  /** Share of the ground flowers and small plants (world/terrain/groundCover.ts); 0 = none. */
+  flowers: number;
 }
 
 export const GraphicsLimits = {
@@ -59,11 +61,12 @@ export const GraphicsLimits = {
   leafBlurAmount: { min: 0.01, max: 1, step: 0.01 },
   clouds: { min: 0, max: 2, step: 0.05 },
   leafFall: { min: 0, max: 2, step: 0.05 },
+  flowers: { min: 0, max: 1, step: 0.05 },
   /** Mip levels of extra blur on the leaf picture at 100 % (the texture is 256 px: 8 levels in all). */
   leafBlurMaxBias: 2.5, // 4 broke the cards into blobs and thinned the canopies (checked 2026-12-21)
 };
 
-const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1 };
+const SHARED = { bloomStrength: 1, colorGrade: true, dofStrength: 1, leafBlur: true, leafBlurAmount: 0.15, autoQuality: true, clouds: 1, areaMist: true, leafFall: 1, flowers: 1 };
 // Low saves battery at 30 fps and keeps square leaf shadows (it has no shadows by default anyway).
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
@@ -132,6 +135,7 @@ export function resolveGraphics(
     clouds: clamp(saved.clouds, L.clouds, d.clouds),
     areaMist: bool(saved.areaMist, d.areaMist),
     leafFall: clamp(saved.leafFall, L.leafFall, d.leafFall),
+    flowers: clamp(saved.flowers, L.flowers, d.flowers),
   };
 }
 

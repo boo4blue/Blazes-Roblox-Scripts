@@ -2727,7 +2727,13 @@ Progress:
   preset): `AreaFall.amountScale` (world/areaFall.ts) multiplies the shown share of the falling leaves / petals / spores
   pool, capped at the whole pool; 0 hides them. Set each frame in app.ts before areaFall.apply. Tests:
   graphicsSettings.test.ts (+1), new tests/e2e/leafFall.mjs (Old Jaw Mire: show 0.36 at 100 %, 0.72 at 200 %, hidden at 0 %, saved).
-  Still to add: draw distance, leaf cards amount/distance, flowers/ferns, other particles.
+- Part 2 step 5 DONE (2026-12-23 02:10 session): Nature → "Flowers & plants" slider 0–100 % (`flowers`, default 1 in every
+  preset). `GroundCover.setAmount` (world/terrain/groundCover.ts) thins the Flowers and Plants kinds (never Grass) with
+  `coverKept(x, z, amount)`: a fixed hash roll per spot on a 10 cm grid, so lowering only removes spots and nothing
+  flickers while walking; the capacity is unchanged (100 % is the most). Applied at start and live in app.ts.
+  Tests: graphicsSettings.test.ts (+1), new coverThin.test.ts (2), new tests/e2e/flowers.mjs (Mistveil Ridge:
+  120 → 57 → 0 flowers + plants, grass untouched, saved).
+  Still to add: draw distance, leaf cards amount/distance, other particles.
 - USER 2026-12-21 ~01:20: "From now on all leafs are made like this game" + "So this is our new leaf style for
   everything" — but no game name / link / image came through. Asked which game; WAIT for the answer before changing
   the leaf look (hourly sessions: do not guess a game).

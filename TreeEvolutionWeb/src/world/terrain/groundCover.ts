@@ -22,6 +22,16 @@ const SLOPE_STEP = 1; // m
 const SINK = 0.05; // m: feet go this far into the ground (no floating on slopes)
 const CAPACITY_MARGIN = 1.3;
 const UP = new THREE.Vector3(0, 1, 0);
+const THIN_SALT = 0x7f10;
+const THIN_GRID = 10; // per metre: the spot's cell for its keep / drop roll
+
+/** Whether a flower / plant spot at (x, z) stays when only `amount` (0..1) of them show. The roll is fixed per
+ *  spot, so lowering the amount only takes spots away (and raising it brings the same ones back). */
+export function coverKept(x: number, z: number, amount: number): boolean {
+  if (amount >= 1) return true;
+  if (amount <= 0) return false;
+  return hash2(Math.floor(x * THIN_GRID), Math.floor(z * THIN_GRID), THIN_SALT) < amount;
+}
 
 /** Spots of one cover kind whose jittered cells start inside [x0, x0 + size)², COVER_STRIDE floats each. */
 export function scatterCover(
@@ -84,6 +94,8 @@ export class GroundCover {
   private cull: number[];
   private density: number;
   private last: { x: number; z: number } | null = null;
+  /** Share of the flowers and small plants that show (Graphics tab "Flowers & plants"); grass is not thinned. */
+  private amount = 1;
 
   constructor(
     private t: WorldTuning,
@@ -129,6 +141,14 @@ export class GroundCover {
     return c;
   }
 
+  /** Shows this share (0..1) of the flowers and small plants; redraws at the next update. */
+  setAmount(a: number): void {
+    const v = Math.min(1, Math.max(0, a));
+    if (v === this.amount) return;
+    this.amount = v;
+    this.last = null;
+  }
+
   private chunkSpots(x0: number, z0: number): Float32Array[] {
     const key = `${x0}:${z0}`;
     let lists = this.chunks.get(key);
@@ -164,8 +184,10 @@ export class GroundCover {
           const list = lists[n];
           const meshes = this.meshes[n];
           const lead = meshes[0];
+          const thin = COVER_KINDS[n] === 'Grass' ? 1 : this.amount;
           for (let k = 0; k < list.length; k += COVER_STRIDE) {
             if (Math.hypot(list[k] - camX, list[k + 2] - camZ) > cull) continue;
+            if (!coverKept(list[k], list[k + 2], thin)) continue;
             if (lead.count >= lead.instanceMatrix.count) break;
             const sz = list[k + 3];
             m.compose(pos.set(list[k], list[k + 1], list[k + 2]), q.setFromAxisAngle(UP, list[k + 4]), scale.set(sz, sz, sz));

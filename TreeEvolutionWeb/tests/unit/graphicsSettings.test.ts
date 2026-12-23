@@ -61,4 +61,9 @@ describe('graphics settings', () => {
     expect(resolveGraphics({ leafFall: -3 }).leafFall).toBe(0);
     expect(resolveGraphics({ leafFall: 9 }).leafFall).toBe(GraphicsLimits.leafFall.max);
   });
+  it('flowers & plants: default 100%, clamped to 0..1', () => {
+    expect(GRAPHICS_PRESETS.low.flowers).toBe(1);
+    expect(resolveGraphics({ flowers: 4 }).flowers).toBe(1);
+    expect(resolveGraphics({ flowers: -1 }).flowers).toBe(0);
+  });
 });

@@ -446,6 +446,7 @@ export class TreeGame {
 
     this.forest = new Forest(core, data, this.clock, preset, this.settings.quality);
     this.forest.grass.setAmount(this.settings.graphics!.grass); // Graphics tab "Grass density"
+    this.forest.cover.setAmount(this.settings.graphics!.flowers); // Graphics tab "Flowers & plants"
     // Low frame rate: auto quality thins the grass first (this session only; the setting is kept).
     this.gfx.onLowFrameRate = () => (this.forest.grass.thinForSpeed() ? `grass -> ${Math.round(this.forest.grass.effectiveAmount * 100)}%` : null);
     this.scene.add(this.forest.root);
@@ -572,6 +573,7 @@ export class TreeGame {
         }
         this.gfx.apply(g);
         this.forest.grass.setAmount(g.grass);
+        this.forest.cover.setAmount(g.flowers);
         leafPictureBias.value = leafBlurBias(g);
         this.leafShadowWait = 0; // re-sync at once
         writeSettings(this.settings);
