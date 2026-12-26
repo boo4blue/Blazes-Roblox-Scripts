@@ -1,0 +1,70 @@
+{
+  "Level": {
+    "Start": 1,
+    "XpPerLevel": 100,
+    "HealthBase": 50,
+    "HealthPerLevel": 9,
+    "AttackBase": 5,
+    "AttackPerLevel": 0.9,
+    "DefenseBase": 0.03,
+    "DefensePerLevel": 0.008,
+    "MaxDefense": 0.6,
+    "SpeedBase": 3.0,
+    "SpeedPerLevel": 0.02
+  },
+  "Body": {
+    "ModelScale": 0.85,
+    "TurnRateDeg": 360,
+    "ArriveReach": 0.4,
+    "RegenFractionPerSecond": 0.01,
+    "RegenDelaySeconds": 6,
+    "CameraTargetHeight": 1.1,
+    "FollowDistance": 2.5
+  },
+  "Arrival": {
+    "FirstDays": 2,
+    "NextDays": 3,
+    "SpawnRadiusFraction": 0.8,
+    "WalkSpeed": 1.4,
+    "WaitDistance": 12,
+    "TrustToJoin": 3,
+    "FruitTrust": 1,
+    "SpiritFruitTrust": 2,
+    "EssenceTrust": 1.5,
+    "GiftReach": 8,
+    "EssenceGiftCost": 1
+  },
+  "Skills": [
+    { "Id": "strike", "Name": "Strike", "Range": 1.8, "CooldownSeconds": 1.0, "DamageScale": 1.0, "Icon": "Attack" },
+    { "Id": "throw_stone", "Name": "Throw Stone", "Range": 12, "CooldownSeconds": 2.5, "DamageScale": 0.6, "Icon": "Rock" },
+    { "Id": "gather", "Name": "Gather", "Range": 2.5, "CooldownSeconds": 1.5, "DamageScale": 0, "Icon": "Harvest" }
+  ],
+  "Gather": { "Amount": 4, "Xp": 2 },
+  "Xp": { "KillMultiplier": 1.0 },
+  "Talk": {
+    "Lines": [
+      "This forest feels alive. Is that tree watching us?",
+      "I came from New Hope City. The roads out here are wild.",
+      "If you bring the tree's fruit, I might stay a while.",
+      "Monsters prowl at night. Stay close to the big tree.",
+      "Those glasses of yours... can you really see what a beast is thinking?"
+    ]
+  },
+  "Names": ["Aren", "Mira", "Tobin", "Lysa", "Corin", "Elsa", "Rowan", "Ines"],
+  "Looks": ["villager_m", "villager", "villager_m", "villager", "villager_m", "villager", "villager_m", "villager"],
+  "Retaliate": { "Seconds": 8, "Range": 2.2 },
+  "Anim": {
+    "_comment": "Overrides of the spirit's walk pose (spiritTuning.json Anim) for the villager's body (world/humanBody.ts): a grounded walk with a longer stride and less lean.",
+    "StepsPerMeter": 0.8,
+    "WalkStrideDeg": 30,
+    "WalkKneeDeg": 38,
+    "WalkArmSwingDeg": 24,
+    "WalkLeanDeg": 4,
+    "IdleArmDriftDeg": 3
+  },
+  "Look": {
+    "_comment": "Villager body (world/humanBody.ts): the shared base model in the villager outfit (concept/anime/outfits.js LOOKS.villager). StandInColor tints the soft glow shown until the model has downloaded.",
+    "StandInColor": "#d8c49a",
+    "NameTagHeight": 1.75
+  }
+}

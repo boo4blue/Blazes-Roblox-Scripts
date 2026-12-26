@@ -1,0 +1,34 @@
+{
+  "_comment": "Human items (phase B): hand slots, bag, items lying in the world, HUD Vision. Used by game/items/* and game/vision/*. Distances in m, times in real seconds.",
+  "HandSlots": 4,
+  "BagSlots": 20,
+  "StartItems": ["hud_vision"],
+  "PickUpReach": 1.8,
+  "DropDistance": 0.9,
+  "Items": [
+    {
+      "Id": "hud_vision",
+      "Name": "HUD Vision",
+      "Description": "Glasses. Worn: tap a creature or villager, or keep it in the middle of the screen, to open its menu.",
+      "Icon": "View",
+      "Wearable": true
+    }
+  ],
+  "Vision": {
+    "LookSeconds": 0.5,
+    "MaxDistance": 25,
+    "LookRadius": 0.12,
+    "MenuGap": 36,
+    "MenuWidth": 560,
+    "EdgeMargin": 20,
+    "BottomReserve": 330,
+    "RefreshSeconds": 0.15
+  },
+  "Visual": {
+    "GroundLift": 0.08,
+    "SpinPerSecond": 1.2,
+    "BobHeight": 0.06,
+    "BobPerSecond": 2.2,
+    "GlowColor": "#8fe3ff"
+  }
+}

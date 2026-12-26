@@ -1,0 +1,52 @@
+{
+  "Origin": [6000, 0],
+  "Radius": 120,
+  "SpeedMultiplier": 4,
+  "ArriveOffset": 6,
+  "ForestGate": {
+    "Distance": 24,
+    "AngleDeg": 200,
+    "TriggerRadius": 1.6,
+    "RearmDistance": 4,
+    "ArchWidth": 3.2,
+    "ArchHeight": 4.2,
+    "PostRadius": 0.22,
+    "Color": "#8fe3ff",
+    "PulsePerSecond": 2.2
+  },
+  "Areas": [
+    {
+      "Id": "forest",
+      "Name": "Whispering Forest",
+      "Centre": [-40, 10],
+      "Size": 18,
+      "GateOffset": [16, -4],
+      "Enterable": true,
+      "Note": "Your tree's home",
+      "Color": "#4f9a4a"
+    },
+    {
+      "Id": "new_hope",
+      "Name": "New Hope City",
+      "Centre": [45, -20],
+      "Size": 20,
+      "GateOffset": [-17, 7],
+      "Enterable": true,
+      "Note": "Tokyo-style city",
+      "Color": "#c9a46a"
+    }
+  ],
+  "Look": {
+    "GroundColor": "#7fae5c",
+    "EdgeColor": "#4a6f3a",
+    "RoadColor": "#d8c08c",
+    "RoadWidth": 3,
+    "SkyColor": "#a9d4f2",
+    "FogNear": 80,
+    "FogFar": 260,
+    "LabelHeight": 13,
+    "LabelScale": 10,
+    "GateRingRadius": 2.4
+  },
+  "BannerSeconds": 2.5
+}

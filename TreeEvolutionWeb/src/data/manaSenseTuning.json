@@ -1,0 +1,22 @@
+{
+	"Quest": {
+		"Id": "q_mana_sense",
+		"Title": "Sense the Flow",
+		"Description": "Mana runs through every living thing. Absorb Mana from crystals, motes or mushrooms until you can feel it.",
+		"Count": 30
+	},
+	"EvolutionCost": 1,
+	"BaseRange": 40,
+	"RangePerLevel": 15,
+	"UpgradeBaseCost": 1,
+	"UpgradeCostGrowth": 1.6,
+	"LimbRadius": 6,
+	"MaxLabels": 16,
+	"RefreshSeconds": 0.25,
+	"LabelCharWidth": 9.5,
+	"LabelHeight": 54,
+	"EdgeMargin": 110,
+	"TopReserve": 120,
+	"BottomReserve": 230,
+	"Power": { "Health": 1, "Mana": 0.5, "Stamina": 0.5, "Level": 10 }
+}
