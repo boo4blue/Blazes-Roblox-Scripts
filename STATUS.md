@@ -3004,6 +3004,7 @@ Backup log (UTC · commit SHA before the session · artifact version live before
 - 2027-01-02 17:10 · e5be283 · artifact 1798003050-fde6 (hourly session; backup only, still holding; new cloud container, repo matched origin)
 - 2027-01-02 18:10 · 9e88eb1 · artifact 1798003050-fde6 (hourly session; backup only, still holding)
 - 2027-01-02 19:10 · 9a15389 · artifact 1798003050-fde6 (hourly session; backup only, still holding)
+- 2027-01-02 20:10 · ac8a440 · artifact 1798003050-fde6 (hourly session; backup only, still holding)
 
 - **Spirit model preload (user, 2026-12-05: "preload the spirit in the background when you're close to getting it: when
   you have 3.5 evolution points it starts downloading"):** `app.ts` frame loop calls `spiritBody.load()` once the
