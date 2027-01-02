@@ -1,0 +1,918 @@
+{
+	"Camera": {
+		"EyeHeightAboveCrown": 18.0,
+		"EyePullBack": 30.0,
+		"EyeMinPitch": -70.0,
+		"EyeMaxPitch": 55.0,
+		"EyeFieldOfView": 80.0,
+		"CanopyPivotHeight": 250.0,
+		"CanopyDistance": 260.0,
+		"CanopyMinPitch": -60.0,
+		"CanopyMaxPitch": 20.0,
+		"CanopyFieldOfView": 70.0,
+		"StartYaw": 0.0,
+		"StartPitch": -10.0,
+		"RotationSmoothing": 0.06,
+		"ModeTransitionSmoothing": 0.18,
+		"FocusSmoothing": 0.16,
+		"FocusScreenX": 0.32,
+		"FocusScreenY": 0.52,
+		"DegreesPerScreenHeight": 110.0,
+		"DefaultSensitivity": 1.0,
+		"MinSensitivity": 0.3,
+		"MaxSensitivity": 2.5
+	},
+	"Input": {
+		"TapSlopFraction": 0.018,
+		"TapMaxSeconds": 0.35,
+		"LookZoneStartFraction": 0.35,
+		"SelectionMaxDistance": 6000.0,
+		"SelectionSweepRadius": 35.0
+	},
+	"Time": {
+		"SelectionTimeScale": 0.25,
+		"SettingsTimeScale": 0.05,
+		"SlowEaseSeconds": 0.18,
+		"RestoreEaseSeconds": 0.25
+	},
+	"Interaction": {
+		"RootReach": 1600.0,
+		"HighlightColor": {
+			"R": 0.55,
+			"G": 1.0,
+			"B": 0.6,
+			"A": 1.0
+		},
+		"HighlightPulseSpeed": 3.0,
+		"MinSelectRadius": 45.0,
+		"GainPulseSeconds": 0.6,
+		"WispFlightSeconds": 0.8,
+		"RegrowSeconds": 2.0,
+		"ToastSeconds": 2.6
+	},
+	"Creatures": {
+		"HareWanderRadius": 900.0,
+		"HareHopDistance": 70.0,
+		"HareHopSeconds": 0.32,
+		"HareHopHeight": 18.0,
+		"HareRestMin": 1.2,
+		"HareRestMax": 4.0,
+		"HareFleeHops": 6.0,
+		"MothOrbitRadius": 60.0,
+		"MothOrbitSpeed": 0.7,
+		"MothBobHeight": 25.0,
+		"MothWingFlapHz": 7.0,
+		"MothWingFlapDegrees": 55.0
+	},
+	"World": {
+		"Seed": 2026,
+		"TerrainHalfExtent": 6000.0,
+		"TerrainCellSize": 100.0,
+		"ClearingRadius": 1500.0,
+		"EdgeRise": 160.0,
+		"NoiseAmplitude": 30.0,
+		"SaplingHeight": 140.0,
+		"SaplingTrunkRadius": 4.2,
+		"SaplingBranches": 7,
+		"SaplingRoots": 7,
+		"SaplingKeepOut": 220.0,
+		"InnerPropRadius": 1350.0,
+		"EdgePropMin": 1750.0,
+		"EdgePropMax": 2100.0,
+		"ForestInnerRadius": 1750.0,
+		"ForestOuterRadius": 5200.0,
+		"PondRadius": 320.0,
+		"SpringRadius": 120.0,
+		"Sunpetals": 5,
+		"Dewferns": 3,
+		"Thornberries": 3,
+		"Glowcaps": 4,
+		"Puffballs": 3,
+		"MossyBoulders": 3,
+		"VeinedBoulders": 2,
+		"Crystals": 3,
+		"FallenLogs": 2,
+		"SeedPods": 5,
+		"LeyMotes": 3,
+		"Hares": 2,
+		"Glowmoths": 5,
+		"GrassClumps": 2000,
+		"TinyFlowerPatches": 140,
+		"Pebbles": 90,
+		"SmallFerns": 70,
+		"BroadleafTrees": 70,
+		"ConiferTrees": 55,
+		"SmallChunkSize": 1000.0,
+		"SmallCullDistance": 4000.0,
+		"TreeSectors": 12,
+		"TreeLowDetailDistance": 2600.0,
+		"PropCullDistance": 7000.0,
+		"MagicMotes": 48,
+		"MagicMoteRadius": 1300.0,
+		"MagicMoteUpdateHz": 30.0
+	},
+	"Atmosphere": {
+		"SunPitch": -32.0,
+		"SunYaw": -35.0,
+		"SunIntensityLux": 8.0,
+		"SunColor": {
+			"R": 1.0,
+			"G": 0.88,
+			"B": 0.7,
+			"A": 1.0
+		},
+		"SkyLightIntensity": 1.2,
+		"FogDensity": 0.03,
+		"FogHeightFalloff": 0.25,
+		"FogColor": {
+			"R": 0.42,
+			"G": 0.52,
+			"B": 0.5,
+			"A": 1.0
+		},
+		"FogStartDistance": 600.0,
+		"BloomIntensity": 0.6,
+		"Saturation": 1.08,
+		"VignetteIntensity": 0.3,
+		"ShadowDistance": 3500.0
+	},
+	"DayNight": {
+		"DaySeconds": 600.0,
+		"NightSeconds": 600.0,
+		"StartSeconds": 45.0,
+		"TwilightSeconds": 60.0,
+		"HorizonElevation": 18.0,
+		"NoonElevation": 58.0,
+		"RiseYaw": 45.0,
+		"SetYaw": -115.0,
+		"MoonIntensityLux": 1.4,
+		"MoonColor": {
+			"R": 0.55,
+			"G": 0.65,
+			"B": 1.0,
+			"A": 1.0
+		},
+		"NightSkyLightFraction": 0.16,
+		"NightFogColor": {
+			"R": 0.025,
+			"G": 0.04,
+			"B": 0.09,
+			"A": 1.0
+		},
+		"NightSkyTopColor": {
+			"R": 0.01,
+			"G": 0.015,
+			"B": 0.05,
+			"A": 1.0
+		},
+		"NightSkyHorizonColor": {
+			"R": 0.04,
+			"G": 0.06,
+			"B": 0.14,
+			"A": 1.0
+		},
+		"NightSkyLightColor": {
+			"R": 0.2,
+			"G": 0.3,
+			"B": 0.85,
+			"A": 1.0
+		}
+	},
+	"Evolution": {
+		"PointsPerDay": 0.1,
+		"NoticeSeconds": 3.2
+	},
+	"Resources": [
+		{
+			"Resource": "NatureEnergy",
+			"DisplayName": "Nature Energy",
+			"Description": "Life force from sunlight and green growth.",
+			"Color": {
+				"R": 0.45,
+				"G": 0.9,
+				"B": 0.35,
+				"A": 1.0
+			},
+			"Capacity": 100,
+			"Start": 20,
+			"RegenPerSecond": 0.2
+		},
+		{
+			"Resource": "Mana",
+			"DisplayName": "Mana",
+			"Description": "Wild magic drawn from crystals and ley motes.",
+			"Color": {
+				"R": 0.55,
+				"G": 0.45,
+				"B": 1.0,
+				"A": 1.0
+			},
+			"Capacity": 100,
+			"Start": 10,
+			"RegenPerSecond": 0.05
+		},
+		{
+			"Resource": "Water",
+			"DisplayName": "Water",
+			"Description": "Drawn up through the roots from ponds and springs.",
+			"Color": {
+				"R": 0.3,
+				"G": 0.7,
+				"B": 1.0,
+				"A": 1.0
+			},
+			"Capacity": 100,
+			"Start": 30,
+			"RegenPerSecond": 0
+		},
+		{
+			"Resource": "Nutrients",
+			"DisplayName": "Nutrients",
+			"Description": "Minerals and decay that feed new wood.",
+			"Color": {
+				"R": 0.85,
+				"G": 0.62,
+				"B": 0.3,
+				"A": 1.0
+			},
+			"Capacity": 100,
+			"Start": 15,
+			"RegenPerSecond": 0
+		}
+	],
+	"Abilities": [
+		{
+			"Id": "root_strength",
+			"DisplayName": "Root Strength",
+			"Description": "Roots strong enough to crack stone and wood."
+		},
+		{
+			"Id": "root_network",
+			"DisplayName": "Root Network",
+			"Description": "Link roots with other living things."
+		},
+		{
+			"Id": "influence",
+			"DisplayName": "Influence",
+			"Description": "Sway the minds of forest creatures."
+		}
+	],
+	"StartingAbilities": [],
+	"Actions": [
+		{
+			"Id": "inspect",
+			"DisplayName": "Inspect",
+			"ShortDescription": "Look closer",
+			"Icon": "Inspect",
+			"Effect": "Inspect"
+		},
+		{
+			"Id": "analyze",
+			"DisplayName": "Analyze",
+			"ShortDescription": "Reveal what it holds",
+			"Icon": "Analyze",
+			"Effect": "Analyze",
+			"Cost": [
+				{
+					"Resource": "Mana",
+					"Amount": 4
+				}
+			]
+		},
+		{
+			"Id": "absorb",
+			"DisplayName": "Absorb",
+			"ShortDescription": "Draw in its essence",
+			"Icon": "Absorb",
+			"Effect": "Collect",
+			"bRequiresReach": true,
+			"CollectFraction": 0.35
+		},
+		{
+			"Id": "absorb_nutrients",
+			"DisplayName": "Absorb",
+			"ShortDescription": "Draw in nutrients",
+			"Icon": "Absorb",
+			"Effect": "Collect",
+			"bRequiresReach": true,
+			"Collects": [
+				"Nutrients"
+			],
+			"CollectFraction": 0.35
+		},
+		{
+			"Id": "harvest",
+			"DisplayName": "Harvest",
+			"ShortDescription": "Take everything; regrows later",
+			"Icon": "Harvest",
+			"Effect": "Collect",
+			"bRequiresReach": true,
+			"CollectFraction": 1.0,
+			"bConsumesTarget": true,
+			"Cost": [
+				{
+					"Resource": "NatureEnergy",
+					"Amount": 2
+				}
+			]
+		},
+		{
+			"Id": "extract",
+			"DisplayName": "Extract",
+			"ShortDescription": "Pull out raw mana",
+			"Icon": "Extract",
+			"Effect": "Collect",
+			"bRequiresReach": true,
+			"Collects": [
+				"Mana"
+			],
+			"CollectFraction": 0.4,
+			"Cost": [
+				{
+					"Resource": "NatureEnergy",
+					"Amount": 3
+				}
+			]
+		},
+		{
+			"Id": "extract_minerals",
+			"DisplayName": "Extract",
+			"ShortDescription": "Leach minerals from stone",
+			"Icon": "Extract",
+			"Effect": "Collect",
+			"bRequiresReach": true,
+			"bHideWhenUnavailable": true,
+			"Collects": [
+				"Nutrients"
+			],
+			"CollectFraction": 0.3,
+			"Cost": [
+				{
+					"Resource": "Water",
+					"Amount": 3
+				}
+			]
+		},
+		{
+			"Id": "break",
+			"DisplayName": "Break",
+			"ShortDescription": "Shatter it for everything inside",
+			"Icon": "Break",
+			"Effect": "Collect",
+			"RequiredAbility": "root_strength",
+			"bRequiresReach": true,
+			"CollectFraction": 1.0,
+			"bConsumesTarget": true,
+			"Cost": [
+				{
+					"Resource": "NatureEnergy",
+					"Amount": 10
+				}
+			]
+		},
+		{
+			"Id": "connect_root",
+			"DisplayName": "Connect Root",
+			"ShortDescription": "Share a root bond",
+			"Icon": "ConnectRoot",
+			"Effect": "None",
+			"RequiredAbility": "root_network",
+			"bRequiresReach": true
+		},
+		{
+			"Id": "influence",
+			"DisplayName": "Influence",
+			"ShortDescription": "Bend it to your will",
+			"Icon": "Influence",
+			"Effect": "None",
+			"RequiredAbility": "influence"
+		},
+		{
+			"Id": "attack",
+			"DisplayName": "Attack",
+			"ShortDescription": "Lash out with your roots",
+			"Icon": "Attack",
+			"Effect": "Attack",
+			"bRequiresReach": true,
+			"Damage": 1,
+			"Cost": [
+				{
+					"Resource": "NatureEnergy",
+					"Amount": 4
+				}
+			]
+		},
+		{
+			"Id": "protect",
+			"DisplayName": "Protect",
+			"ShortDescription": "Shelter it for a while",
+			"Icon": "Protect",
+			"Effect": "Protect",
+			"bHideWhenUnavailable": true,
+			"ProtectSeconds": 20,
+			"Cost": [
+				{
+					"Resource": "Mana",
+					"Amount": 3
+				}
+			]
+		}
+	],
+	"Objects": [
+		{
+			"Id": "plant_sunpetal",
+			"DisplayName": "Sunpetal",
+			"Category": "Plant",
+			"CategoryIcon": "Plant",
+			"Description": "A golden bloom that drinks the sun.",
+			"InspectText": "Its petals turn to follow the light all day.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb",
+				"connect_root"
+			],
+			"Holds": [
+				{
+					"Resource": "NatureEnergy",
+					"Capacity": 14,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.35
+				}
+			]
+		},
+		{
+			"Id": "plant_dewfern",
+			"DisplayName": "Dewfern",
+			"Category": "Plant",
+			"CategoryIcon": "Plant",
+			"Description": "Fronds beaded with morning dew.",
+			"InspectText": "The dew never quite dries, even at noon.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb",
+				"connect_root"
+			],
+			"Holds": [
+				{
+					"Resource": "Water",
+					"Capacity": 16,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.3
+				},
+				{
+					"Resource": "NatureEnergy",
+					"Capacity": 6,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.15
+				}
+			]
+		},
+		{
+			"Id": "plant_thornberry",
+			"DisplayName": "Thornberry",
+			"Category": "Plant",
+			"CategoryIcon": "Plant",
+			"Description": "A prickly shrub heavy with red berries.",
+			"InspectText": "Birds avoid it; the thorns are faintly bitter.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"harvest",
+				"absorb",
+				"connect_root"
+			],
+			"Holds": [
+				{
+					"Resource": "NatureEnergy",
+					"Capacity": 10,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.1
+				},
+				{
+					"Resource": "Nutrients",
+					"Capacity": 8,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.05
+				}
+			],
+			"RespawnSeconds": 45
+		},
+		{
+			"Id": "mushroom_glowcap",
+			"DisplayName": "Glowcap",
+			"Category": "Mushroom",
+			"CategoryIcon": "Mushroom",
+			"Description": "A mushroom that glows with soft blue light.",
+			"InspectText": "The glow pulses slowly, like breathing.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb",
+				"extract"
+			],
+			"Holds": [
+				{
+					"Resource": "Mana",
+					"Capacity": 10,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.12
+				},
+				{
+					"Resource": "Nutrients",
+					"Capacity": 5,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.05
+				}
+			]
+		},
+		{
+			"Id": "mushroom_puffball",
+			"DisplayName": "Puffball",
+			"Category": "Mushroom",
+			"CategoryIcon": "Mushroom",
+			"Description": "A pale, swollen fungus full of spores.",
+			"InspectText": "A touch would burst it into a spore cloud.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"harvest",
+				"absorb_nutrients"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 14,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.08
+				}
+			],
+			"RespawnSeconds": 50
+		},
+		{
+			"Id": "rock_mossy",
+			"DisplayName": "Mossy Boulder",
+			"Category": "Rock",
+			"CategoryIcon": "Rock",
+			"Description": "An old boulder wrapped in thick moss.",
+			"InspectText": "The moss keeps the stone beneath it damp.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"extract_minerals",
+				"absorb",
+				"break"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 18,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.04
+				},
+				{
+					"Resource": "Water",
+					"Capacity": 6,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.05
+				}
+			]
+		},
+		{
+			"Id": "rock_veined",
+			"DisplayName": "Veined Boulder",
+			"Category": "Rock",
+			"CategoryIcon": "Rock",
+			"Description": "Stone shot through with glittering veins.",
+			"InspectText": "The veins hum faintly when touched by roots.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"extract_minerals",
+				"extract",
+				"break"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 22,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.03
+				},
+				{
+					"Resource": "Mana",
+					"Capacity": 6,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.03
+				}
+			]
+		},
+		{
+			"Id": "crystal_azure",
+			"DisplayName": "Azure Crystal",
+			"Category": "Crystal",
+			"CategoryIcon": "Crystal",
+			"Description": "A shard of pure crystallised mana.",
+			"InspectText": "It refills slowly from the ley lines below.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"extract",
+				"break"
+			],
+			"Holds": [
+				{
+					"Resource": "Mana",
+					"Capacity": 24,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.2
+				}
+			]
+		},
+		{
+			"Id": "water_pond",
+			"DisplayName": "Still Pond",
+			"Category": "Water",
+			"CategoryIcon": "Water",
+			"Description": "A clear pond fed by the forest rain.",
+			"InspectText": "Small fish dart away from your roots.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb"
+			],
+			"Holds": [
+				{
+					"Resource": "Water",
+					"Capacity": 60,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.5
+				}
+			]
+		},
+		{
+			"Id": "water_spring",
+			"DisplayName": "Spring",
+			"Category": "Water",
+			"CategoryIcon": "Water",
+			"Description": "Cold water bubbling up from deep stone.",
+			"InspectText": "The water tastes of minerals and old magic.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb"
+			],
+			"Holds": [
+				{
+					"Resource": "Water",
+					"Capacity": 24,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.6
+				},
+				{
+					"Resource": "Mana",
+					"Capacity": 4,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.04
+				}
+			]
+		},
+		{
+			"Id": "log_fallen",
+			"DisplayName": "Fallen Log",
+			"Category": "Fallen Tree",
+			"CategoryIcon": "FallenTree",
+			"Description": "A trunk slowly returning to the soil.",
+			"InspectText": "Beetles and fungi are hard at work inside.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb_nutrients",
+				"break",
+				"connect_root"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 30,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.06
+				},
+				{
+					"Resource": "Water",
+					"Capacity": 8,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.02
+				}
+			]
+		},
+		{
+			"Id": "seed_windborne",
+			"DisplayName": "Windborne Seed",
+			"Category": "Seed",
+			"CategoryIcon": "Seed",
+			"Description": "A seed pod carried here on the wind.",
+			"InspectText": "Another tree's future, waiting for a chance.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"harvest",
+				"connect_root"
+			],
+			"Holds": [
+				{
+					"Resource": "NatureEnergy",
+					"Capacity": 8,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.0
+				},
+				{
+					"Resource": "Nutrients",
+					"Capacity": 6,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.0
+				}
+			],
+			"RespawnSeconds": 60
+		},
+		{
+			"Id": "resource_leymote",
+			"DisplayName": "Ley Mote",
+			"Category": "Magic",
+			"CategoryIcon": "Mana",
+			"Description": "A drifting spark of raw ley energy.",
+			"InspectText": "It drifts where the ley lines run shallow.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"absorb",
+				"extract"
+			],
+			"Holds": [
+				{
+					"Resource": "Mana",
+					"Capacity": 12,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.15
+				},
+				{
+					"Resource": "NatureEnergy",
+					"Capacity": 4,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.05
+				}
+			]
+		},
+		{
+			"Id": "animal_hare",
+			"DisplayName": "Hare",
+			"Category": "Animal",
+			"CategoryIcon": "Animal",
+			"Description": "A wary hare nibbling the clearing grass.",
+			"InspectText": "It keeps one ear turned toward you.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"attack",
+				"protect",
+				"influence"
+			],
+			"RespawnSeconds": 180.0,
+			"MaxHealth": 2,
+			"RemainsId": "remains_hare",
+			"Level": {
+				"MinLevel": 1,
+				"MaxLevel": 5,
+				"HealthBase": 2.0,
+				"HealthPerLevel": 0.5,
+				"DefenseBase": 0.0,
+				"DefensePerLevel": 0.08,
+				"MaxDefense": 0.6,
+				"SpeedBase": 1.0,
+				"SpeedPerLevel": 0.06,
+				"KillPointsPerLevel": 0.1,
+				"RemainsPointsPerLevel": 0.1
+			}
+		},
+		{
+			"Id": "animal_glowmoth",
+			"DisplayName": "Glowmoth",
+			"Category": "Animal",
+			"CategoryIcon": "Animal",
+			"Description": "A moth with softly glowing wings.",
+			"InspectText": "Its wing dust shimmers with a trace of mana.",
+			"Actions": [
+				"inspect",
+				"analyze",
+				"attack",
+				"protect",
+				"influence"
+			],
+			"RespawnSeconds": 180.0,
+			"MaxHealth": 2,
+			"RemainsId": "remains_glowmoth",
+			"Level": {
+				"MinLevel": 3,
+				"MaxLevel": 8,
+				"HealthBase": 1.0,
+				"HealthPerLevel": 0.4,
+				"DefenseBase": 0.0,
+				"DefensePerLevel": 0.06,
+				"MaxDefense": 0.6,
+				"SpeedBase": 1.0,
+				"SpeedPerLevel": 0.05,
+				"KillPointsPerLevel": 0.1,
+				"RemainsPointsPerLevel": 0.1
+			}
+		},
+		{
+			"Id": "remains_hare",
+			"DisplayName": "Hare Remains",
+			"Category": "Remains",
+			"CategoryIcon": "Animal",
+			"Description": "What is left of the hare.",
+			"InspectText": "It will feed the soil, and you.",
+			"Actions": [
+				"inspect",
+				"absorb_nutrients"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 25,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.0
+				}
+			],
+			"RemainsTimeoutSeconds": 300.0
+		},
+		{
+			"Id": "remains_glowmoth",
+			"DisplayName": "Glowmoth Remains",
+			"Category": "Remains",
+			"CategoryIcon": "Animal",
+			"Description": "A fallen moth, its wings still faintly glowing.",
+			"InspectText": "The glow is fading back into the soil.",
+			"Actions": [
+				"inspect",
+				"absorb_nutrients"
+			],
+			"Holds": [
+				{
+					"Resource": "Nutrients",
+					"Capacity": 15,
+					"StartFraction": 1.0,
+					"RegenPerSecond": 0.0
+				}
+			],
+			"RemainsTimeoutSeconds": 300.0
+		}
+	],
+	"Upgrades": [
+		{
+			"Id": "deep_roots",
+			"DisplayName": "Deep Roots",
+			"Description": "Your roots reach farther across the clearing.",
+			"Icon": "ConnectRoot",
+			"Effect": "RootReach",
+			"MaxLevel": 5,
+			"BaseCost": 0.3,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.15
+		},
+		{
+			"Id": "thorned_roots",
+			"DisplayName": "Thorned Roots",
+			"Description": "Root attacks hit harder.",
+			"Icon": "Attack",
+			"Effect": "AttackDamage",
+			"MaxLevel": 5,
+			"BaseCost": 0.4,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.25
+		},
+		{
+			"Id": "broad_leaves",
+			"DisplayName": "Broad Leaves",
+			"Description": "Wider leaves catch more sunlight for Nature Energy.",
+			"Icon": "NatureEnergy",
+			"Effect": "EnergyRegen",
+			"MaxLevel": 5,
+			"BaseCost": 0.3,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 0.25
+		},
+		{
+			"Id": "heartwood",
+			"DisplayName": "Heartwood",
+			"Description": "A denser core stores more of every resource.",
+			"Icon": "Nutrients",
+			"Effect": "Capacity",
+			"MaxLevel": 5,
+			"BaseCost": 0.5,
+			"CostGrowth": 1.6,
+			"ValuePerLevel": 20
+		}
+	]
+}

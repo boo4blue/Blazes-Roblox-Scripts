@@ -1,0 +1,1 @@
+Cloudflare Pages deployment trigger. Static site source is in docs/.

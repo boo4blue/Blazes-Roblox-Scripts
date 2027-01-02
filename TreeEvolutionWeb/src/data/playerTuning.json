@@ -1,0 +1,14 @@
+{
+  "_comment": "Playing as a human (main menu: tree or human; one save). Numbers for game/role.ts and game/player/*. Stats, skills and walk pose come from humanTuning.json.",
+  "Name": {
+    "male": "You",
+    "female": "You"
+  },
+  "Looks": {
+    "male": "villager_m",
+    "female": "villager"
+  },
+  "SpawnDistance": 4,
+  "CameraTargetHeight": 1.1,
+  "LowHealthWarnFraction": 0.25
+}
